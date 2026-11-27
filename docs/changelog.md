@@ -6,6 +6,26 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.34 (2026-11-27)
+
+- **Ball devices, as MPF's:** troughs, plunger lanes, kickers and locks.
+  Counting by ball switches (with MPF's 500ms count delays and a jam switch)
+  or by an entrance switch, eject confirmation, retries with jam and retry
+  pulses, `max_eject_attempts`, missing and unexpected balls, chained ejects
+  (the shooter lane asks the trough), `eject_all_events`, and collecting
+  balls before a game. See [Ball devices](devices/ball-devices.md).
+- **The playfield counts its balls**, as MPF's: confirmed ejects add, captures
+  subtract, and ball search runs while it has any. `default_source_device`
+  is used now; `playfield.add_ball()` serves balls.
+- **Ball holds** (`ball_holds:`) and **multiballs** (`multiballs:`), MPF's
+  devices, with `event: delay` for any of their events.
+- **Scoring:** an entry can be a tuple, to change several variables at once:
+  `(Score(1000, block=True), Award(mb_score=1000))`.
+- **Ball saves:** `auto_launch: false` leaves the new ball in the plunger lane.
+- **Specs:** `game.settle()` lets devices count their balls; `game.drain()`
+  waits a second after the trough counts the ball, and lets a ball on its way
+  to the playfield get there first.
+
 ## 0.0.33 (2026-11-27)
 
 - **Docs:** every mention of [COMBAT](https://github.com/deathsave/combat)
