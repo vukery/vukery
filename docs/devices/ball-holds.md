@@ -1,0 +1,70 @@
+# Ball holds
+
+!!! note "0.0.x"
+    MPF's `ball_holds:` device: holding balls in ball devices, releasing
+    one, all, or one if full, resetting at the ball's start and end, and
+    events with delays. Specced with MPF's ball hold scenarios.
+    `source_playfield` isn't supported yet.
+
+A ball hold keeps balls that land in its [ball devices](ball-devices.md),
+and lets them go on events. COMBAT kicks the missile out a second after it
+lands:
+
+```yaml
+ball_holds:
+  missile_hold:
+    hold_devices: bd_missile
+    balls_to_hold: 1
+    enable_events: ball_starting
+    release_one_events:
+      s_kicker_missile_active: 1s   # any event can wait first: event: delay
+```
+
+From code:
+
+```python
+self.machine.ball_holds["missile_hold"].release_one()
+```
+
+## How it works
+
+- **Holding:** while it's enabled, a ball coming into one of its
+  `hold_devices` is claimed (from the device's `ball_enter` relay), up to
+  `balls_to_hold` (default: the devices' capacity). The device keeps it.
+- **Releasing:** `release_one_events`, `release_all_events` and
+  `release_one_if_full_events` eject held balls to the playfield, the last
+  held first.
+- **Resetting:** on `reset_events` (by default `machine_reset_phase_3`,
+  `ball_starting`, `ball_will_end`, `service_mode_entered`) it releases
+  everything. Those balls don't count as drains, and the ball doesn't end
+  until they've drained.
+- **On and off:** enabled on `ball_started` and disabled on
+  `ball_will_end` (MPF's machine-wide defaults), unless `enable_events` and
+  `disable_events` say otherwise. A disabled hold keeps what it has.
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `hold_devices` | (required) | ball devices |
+| `balls_to_hold` | their capacity | |
+| `enable_events` | `ball_started` | |
+| `disable_events` | `ball_will_end` | |
+| `release_one_events` | | |
+| `release_all_events` | | |
+| `release_one_if_full_events` | | |
+| `reset_events` | `machine_reset_phase_3, ball_starting, ball_will_end, service_mode_entered` | |
+| `priority` | `0` | among the handlers of the device's `ball_enter` |
+
+## Events
+
+MPF's: `ball_hold_<name>_held_ball` (`balls_held`, `total_balls_held`),
+`ball_hold_<name>_full` (`balls`), `ball_hold_<name>_balls_released`
+(`balls_released`).
+
+## Coming from MPF
+
+MPF's ball holds usually live in a mode's config, and are on while their
+mode runs. vukery's config is the machine's, so name the mode's events
+instead: `enable_events: mode_bombs_dropped_started`,
+`disable_events: mode_bombs_dropped_stopped`.

@@ -131,8 +131,8 @@ class Game(BuiltInMode, built_in=True):
         await events.post_queue_async("ball_starting", **info)
         ball_over = self._ball_over_event()
         ball_over.clear()
-        trough = self.machine.trough()
-        if trough and trough.eject():
+        if self.machine.trough() is not None:   # MPF: the ball waits in the plunger lane for the player
+            self.machine.playfield.add_ball(player_controlled=True)
             self.balls_in_play = 1
         await events.post_async("ball_started", **info)
         if len(self.players) == 1:

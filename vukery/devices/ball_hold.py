@@ -1,0 +1,230 @@
+"""Ball holds (MPF: ``ball_holds:``): keep balls that land in ball devices, and let them go on events.
+
+As MPF's ball hold device. While it's enabled, a ball coming into one of
+its ``hold_devices`` is held (claimed from ``balldevice_<name>_ball_enter``,
+so the device doesn't eject it), up to ``balls_to_hold`` (default: the
+devices' capacity). ``release_one_events``, ``release_all_events`` and
+``release_one_if_full_events`` eject them to the playfield, the last held
+first.
+
+``reset_events`` (the ball's start and end, by default) release them all;
+those balls then don't count as drains, and the ball doesn't end until they
+have drained.
+
+As in MPF's machine-wide config, it's enabled on ``ball_started`` and
+disabled on ``ball_will_end`` unless its ``enable_events`` and
+``disable_events`` say otherwise. Any event can take a delay::
+
+    ball_holds:
+      missile_hold:
+        hold_devices: bd_missile
+        balls_to_hold: 1
+        enable_events: ball_starting
+        release_one_events:
+          s_kicker_missile_active: 1s     # a second after the ball lands
+
+From code: ``machine.ball_holds["missile_hold"].release_one()``.
+
+Events (MPF's): ``ball_hold_<name>_held_ball`` (``balls_held``,
+``total_balls_held``), ``ball_hold_<name>_full`` (``balls``),
+``ball_hold_<name>_balls_released`` (``balls_released``).
+"""
+
+from collections import deque
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from vukery.core.errors import ConfigError
+from vukery.core.events import Handler
+from vukery.core.log import Logs
+from vukery.core.yaml_values import names, timed_events
+from vukery.devices.device_events import on_events
+
+if TYPE_CHECKING:
+    from vukery.core.machine import Machine
+    from vukery.devices.ball_device import BallDevice
+
+TimedEvents = tuple[tuple[str, float], ...]
+SETTINGS = frozenset({"balls_to_hold", "hold_devices", "enable_events", "disable_events", "priority", "reset_events",
+                      "release_one_events", "release_all_events", "release_one_if_full_events", "debug"})
+LATER = frozenset({"source_playfield"})
+RESET_EVENTS: TimedEvents = (("machine_reset_phase_3", 0.0), ("ball_starting", 0.0), ("ball_will_end", 0.0),
+                             ("service_mode_entered", 0.0))
+
+
+@dataclass(frozen=True)
+class BallHoldConfig:
+    name: str
+    hold_devices: tuple[str, ...]
+    balls_to_hold: int
+    enable_events: TimedEvents = (("ball_started", 0.0),)
+    disable_events: TimedEvents = (("ball_will_end", 0.0),)
+    reset_events: TimedEvents = RESET_EVENTS
+    release_one_events: TimedEvents = ()
+    release_all_events: TimedEvents = ()
+    release_one_if_full_events: TimedEvents = ()
+    priority: int = 0
+
+    @classmethod
+    def from_yaml(cls, name: str, data: dict[str, Any], devices: dict[str, BallDevice]) -> BallHoldConfig:
+        where = f"ball_holds: {name}"
+        if later := sorted(set(data) & LATER):
+            raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
+        if unknown := sorted(set(data) - SETTINGS):
+            raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+        holds = names(data.get("hold_devices"), f"{where}: hold_devices")
+        if not holds:
+            raise ConfigError(f"{where}: needs hold_devices")
+        if missing := [device for device in holds if device not in devices]:
+            raise ConfigError(f"{where}: hold_devices: no ball device named {', '.join(missing)}")
+        balls = data.get("balls_to_hold")
+
+        def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
+            return timed_events(data[key], f"{where}: {key}") if key in data else default
+
+        return cls(name=name, hold_devices=holds,
+                   balls_to_hold=int(balls) if balls is not None else sum(devices[d].capacity for d in holds),
+                   enable_events=timed("enable_events", cls.enable_events),
+                   disable_events=timed("disable_events", cls.disable_events),
+                   reset_events=timed("reset_events", RESET_EVENTS),
+                   release_one_events=timed("release_one_events"), release_all_events=timed("release_all_events"),
+                   release_one_if_full_events=timed("release_one_if_full_events"),
+                   priority=int(data.get("priority", 0)))
+
+
+class BallHold(Logs):
+    def __init__(self, config: BallHoldConfig, machine: Machine):
+        self.config = config
+        self.name = config.name
+        self.machine = machine
+        self.configure_logging(f"devices.ball_hold.{self.name}")
+        self.devices = [machine.ball_devices[name] for name in config.hold_devices]
+        self.enabled = False
+        self.balls_held = 0
+        self._queue: deque[tuple[BallDevice, int]] = deque()   # (device, balls) as they were held
+        self._handlers: list[Handler] = []
+        self._released = 0               # released by a reset, not drained yet
+        self._draining: list[Handler] = []
+        self._ball_ending: Any = None
+        on_events(machine, config.enable_events, self.enable)
+        on_events(machine, config.disable_events, self.disable)
+        on_events(machine, config.reset_events, self.reset)
+        on_events(machine, config.release_one_events, self.release_one)
+        on_events(machine, config.release_all_events, self.release_all)
+        on_events(machine, config.release_one_if_full_events, self.release_one_if_full)
+
+    def __repr__(self) -> str:
+        return f"<BallHold {self.name}: {self.balls_held}/{self.config.balls_to_hold}>"
+
+    # --- on and off
+
+    def enable(self) -> None:
+        if self.enabled:
+            return
+        self.enabled = True
+        self.debug_log("Enabled")
+        events = self.machine.events
+        for device in self.devices:
+            self._handlers += [
+                events.add_handler(f"balldevice_{device.name}_ball_enter", self._hold, priority=self.config.priority,
+                                   hold_device=device),
+                events.add_handler(f"balldevice_{device.name}_ball_missing", self._lost,
+                                   priority=self.config.priority),
+            ]
+
+    def disable(self) -> None:
+        """Hold no more balls (the ones it has stay held)."""
+        if not self.enabled:
+            return
+        self.enabled = False
+        self.debug_log("Disabled")
+        self.machine.events.remove_handlers(self._handlers)
+        self._handlers = []
+
+    # --- holding
+
+    @property
+    def remaining_space(self) -> int:
+        return max(self.config.balls_to_hold - self.balls_held, 0)
+
+    def is_full(self) -> bool:
+        return self.remaining_space == 0
+
+    def _hold(self, hold_device: BallDevice, unclaimed_balls: int = 0, **_: Any) -> dict[str, Any]:
+        if self.is_full() or unclaimed_balls <= 0:
+            return {"unclaimed_balls": unclaimed_balls}
+        held = min(unclaimed_balls, self.remaining_space)
+        self.balls_held += held
+        self._queue.append((hold_device, held))
+        self.info_log("Holding %s ball(s) in %s (%s held)", held, hold_device.name, self.balls_held)
+        self.machine.events.post(f"ball_hold_{self.name}_held_ball", balls_held=held,
+                                 total_balls_held=self.balls_held)
+        if self.is_full():
+            self.machine.events.post(f"ball_hold_{self.name}_full", balls=self.balls_held)
+        return {"unclaimed_balls": unclaimed_balls - held}
+
+    def _lost(self, balls: int = 0, **_: Any) -> None:
+        if self.balls_held:
+            self.balls_held = max(self.balls_held - balls, 0)
+            self.info_log("A held ball went missing: %s held", self.balls_held)
+
+    # --- releasing
+
+    def release_one(self) -> int:
+        return self.release(1)
+
+    def release_one_if_full(self) -> int:
+        return self.release(1) if self.is_full() else 0
+
+    def release_all(self) -> int:
+        return self.release(self.balls_held)
+
+    def release(self, balls: int) -> int:
+        """Eject up to ``balls`` held balls to the playfield, the last held first."""
+        released = 0
+        while self._queue and released < balls:
+            device, held = self._queue.pop()
+            count = min(held, device.balls)          # MPF: a ball the device no longer has is forgotten
+            wanted = balls - released
+            if count > wanted:
+                self._queue.append((device, held - wanted))
+                count = wanted
+            if count > 0:
+                device.eject(count)
+                released += count
+        if released:
+            self.balls_held -= released
+            self.info_log("Released %s ball(s)", released)
+            self.machine.events.post(f"ball_hold_{self.name}_balls_released", balls_released=released)
+        return released
+
+    # --- resetting
+
+    def reset(self) -> None:
+        """Release everything. Those balls don't count as drains, and the ball waits for them."""
+        released = self.release_all()
+        self.balls_held = 0
+        self._queue.clear()
+        if released and not self._draining:
+            events = self.machine.events
+            self._draining = [events.add_handler("ball_drain", self._released_drained, priority=10000),
+                              events.add_handler("ball_ending", self._hold_ball_ending, priority=10000)]
+        self._released += released
+
+    def _released_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:
+        if balls <= 0:
+            return {"balls": balls}
+        ours = min(balls, self._released)
+        self._released -= ours
+        if self._released <= 0:
+            self.machine.events.remove_handlers(self._draining)
+            self._draining = []
+            if self._ball_ending is not None:
+                queue, self._ball_ending = self._ball_ending, None
+                queue.clear()
+        return {"balls": balls - ours}
+
+    def _hold_ball_ending(self, queue: Any, **_: Any) -> None:
+        if self._released > 0:
+            queue.wait()
+            self._ball_ending = queue

@@ -42,7 +42,7 @@ class BallSaveConfig:
     active_time: float = 0.0     # seconds; 0: until disabled
     hurry_up_time: float = 0.0
     grace_period: float = 0.0
-    auto_launch: bool = True     # no player-controlled launch yet: the ball goes to the trough's eject target
+    auto_launch: bool = True     # false: the new ball waits in the plunger lane for the player
     balls_to_save: int = 1       # -1: any number
     only_last_ball: bool = False
     eject_delay: float = 0.0
@@ -188,7 +188,5 @@ class BallSave(Logs):
         return {"balls": balls - saving}
 
     def _serve(self, balls: int) -> None:
-        trough = self.machine.trough()
-        for _ in range(balls):
-            if trough is None or not trough.eject():
-                self.warning_log("Can't serve a saved ball: the trough has none to eject")
+        """MPF: a new ball to the playfield, waiting in the plunger lane unless ``auto_launch``."""
+        self.machine.playfield.add_ball(balls, player_controlled=not self.config.auto_launch)

@@ -91,7 +91,7 @@ def describe_switches():
             game.drain()
             game.drain()
             game.drain()  # game over: the mode is stopped for good
-            expect(game.machine.switches._timed).to_equal([])
+            expect([t for t in game.machine.switches._timed if t.switch == "s_target"]).to_equal([])
 
     def describe_events_from_config():
         def it_posts_events_when_activated_and_deactivated(tmp_path):

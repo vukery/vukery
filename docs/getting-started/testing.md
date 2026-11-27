@@ -74,7 +74,8 @@ happens until the test does something.
 | `game.switch("s_spinner", times=5, every=0.05)` | Repeated taps |
 | `game.advance(3)` | Let 3 seconds pass |
 | `game.start_game(players=2)` | Press start (a switch tagged `start`) once per player |
-| `game.drain()` | Return a ball to the trough (a ball waiting in a plunger lane is shot first) |
+| `game.drain()` | Return a ball to the trough, then let a second pass once it's counted (a ball waiting in a plunger lane is shot first; one on its way to the playfield gets there first) |
+| `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
 
 There's one method per action. "Hold a switch, then wait" is two calls:

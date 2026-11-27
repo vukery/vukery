@@ -29,14 +29,6 @@ def describe_the_machine():
             with pytest.raises(ConfigError, match="'p_roc' isn't supported"):
                 Machine.from_folder(basic_machine(tmp_path, edit=edit), env="test")
 
-    def describe_devices():
-        def it_only_has_troughs_for_ball_devices_so_far(tmp_path):
-            def edit(config):
-                config["ball_devices"]["bd_trough"]["tags"] = "home"
-
-            with pytest.raises(ConfigError, match="only troughs"):
-                GameRig(basic_machine(tmp_path, edit=edit))
-
     def describe_modes():
         def it_explains_a_mode_class_named_for_another_mode(tmp_path):
             folder = basic_machine(tmp_path, files={"modes/base/mode.py": '''

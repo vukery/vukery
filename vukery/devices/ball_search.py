@@ -49,7 +49,7 @@ SETTINGS = {"enable_ball_search", "ball_search_timeout", "ball_search_interval",
             "ball_search_phase_1_searches", "ball_search_phase_2_searches", "ball_search_phase_3_searches",
             "ball_search_failed_action", "ball_search_block_events", "ball_search_unblock_events",
             "ball_search_enable_events", "ball_search_disable_events",
-            "tags", "default_source_device"}   # MPF's playfield settings vukery doesn't need
+            "default_source_device", "tags"}   # tags: MPF's, not needed (there's one playfield)
 
 
 def _ms(value: Any, where: str) -> float:
@@ -73,6 +73,7 @@ class PlayfieldConfig:
     ball_search_unblock_events: tuple[str, ...] = ("flipper_cradle_release",)
     ball_search_enable_events: tuple[str, ...] = ()
     ball_search_disable_events: tuple[str, ...] = ()
+    default_source_device: str | None = None   # the device that serves balls (default: on the trough's way)
 
     @classmethod
     def from_yaml(cls, section: dict[str, Any]) -> PlayfieldConfig:
@@ -101,6 +102,8 @@ class PlayfieldConfig:
                                                defaults.ball_search_unblock_events),
             ball_search_enable_events=_events(data, "ball_search_enable_events", ()),
             ball_search_disable_events=_events(data, "ball_search_disable_events", ()),
+            default_source_device=None if data.get("default_source_device") is None
+            else str(data["default_source_device"]),
         )
 
 
@@ -268,15 +271,15 @@ class BallSearch(Logs):
         self.machine.events.post("ball_search_failed")
         lost, self._balls_out = self._balls_out, 0
         self.lost_balls += lost
+        self.machine.playfield.lost(lost)
         game = self.machine.game
         if game is None:
             return
         match self.config.ball_search_failed_action:
             case "new_ball":
                 trough = self.machine.trough()
-                if trough is not None and trough.balls >= lost > 0:
-                    for _ in range(lost):
-                        trough.eject()
+                if trough is not None and trough.available >= lost > 0:
+                    self.machine.playfield.add_ball(lost)
                 else:
                     self.info_log("No more balls left. Ending the game")
                     game.end_game()

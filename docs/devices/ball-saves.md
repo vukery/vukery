@@ -45,7 +45,7 @@ self.machine.ball_saves["pazuzu"].enable()
 | `enable_events` | none | |
 | `timer_start_events` | none | start the clock on these instead of when enabled (can't also be in `enable_events`) |
 | `disable_events` | `ball_will_end, service_mode_entered` | |
-| `auto_launch` | `true` | accepted; the ball goes to the trough's eject target either way, for now |
+| `auto_launch` | `true` | `false`: the new ball waits in the plunger lane for the player |
 
 Times take `10s`, `500ms` or a number: seconds for `active_time` (as MPF's),
 milliseconds for the others (as MPF's).

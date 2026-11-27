@@ -18,7 +18,9 @@ rest of the docs never describe something as if it already works.
 | FAST Nano: RGB port | Built and tested: LEDs, colors, fades. | [FAST hardware](hardware/fast.md) |
 | FAST port auto-detection | Built and tested (`port: auto`). | [FAST hardware](hardware/fast.md) |
 | Coils | Built: MPF's settings, with limits enforced in the engine. | [Coils](devices/coils.md) |
-| Troughs, flippers, autofire coils | First versions: a simple trough (count, eject, drain), a mechanical plunger lane (`eject_targets`, simulated as on smart_virtual), [flippers](devices/flippers.md), single- and dual-wound, with or without EOS (as MPF's), slingshots and pop bumpers. MPF's full ball device logic comes later. | [Writing a game](getting-started/writing-a-game.md) |
+| Ball devices | Built: MPF's ball devices (troughs, plunger lanes, kickers, locks): counting by ball switches or an entrance switch, eject confirmation, retries, jam and retry pulses, missing and unexpected balls, chained ejects, collecting balls, simulated as on smart_virtual; the playfield's ball count. Hold-coil ejectors and `confirm_eject_type` come later. | [Ball devices](devices/ball-devices.md) |
+| Ball holds, multiballs | Built: MPF's `ball_holds:` and `multiballs:` devices, events with delays. Add-a-ball and `multiball_locks:` come later. | [Ball holds](devices/ball-holds.md), [Multiballs](devices/multiballs.md) |
+| Flippers, autofire coils | Built: [flippers](devices/flippers.md), single- and dual-wound, with or without EOS (as MPF's), slingshots and pop bumpers. | [Flippers](devices/flippers.md) |
 | Lights | Built: MPF's channel numbering, colors, fades, RGBW, MPF's priority stack, light groups. | [Lights](devices/lights.md) |
 | FAST Neuron and EXP boards | Planned, after [COMBAT](https://github.com/deathsave/combat). | |
 | Built-in modes | Built: attract and game (core), [high score](modes/built-in/high-score.md) and [tilt](modes/built-in/tilt.md) (optional). Sealed: a game changes only what each declares, and replaces only the optional ones. | [Modes](modes/index.md#built-in-modes) |
