@@ -1,5 +1,6 @@
 """The docs site's config (mkdocs.yml)."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -39,3 +40,19 @@ def describe_the_docs_redirects():
 
     def it_redirects_to_pages_that_exist():
         expect(sorted(new for new in redirects().values() if not (DOCS / new).is_file())).to_equal([])
+
+
+COMBAT = "https://github.com/deathsave/combat"
+
+
+def prose(text: str) -> str:
+    """A page without its code blocks and inline code."""
+    outside = text.split("```")[::2]
+    return "\n".join(re.sub(r"`[^`]*`", "", part) for part in outside)
+
+
+def describe_the_docs_pages():
+    def it_links_every_mention_of_combat_to_its_repo():
+        unlinked = [str(path.relative_to(DOCS)) for path in sorted(DOCS.rglob("*.md"))
+                    if re.search(r"COMBAT(?!\]\(" + re.escape(COMBAT) + r"[/)])", prose(path.read_text()))]
+        expect(unlinked).to_equal([])

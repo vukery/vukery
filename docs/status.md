@@ -20,7 +20,7 @@ rest of the docs never describe something as if it already works.
 | Coils | Built: MPF's settings, with limits enforced in the engine. | [Coils](devices/coils.md) |
 | Troughs, flippers, autofire coils | First versions: a simple trough (count, eject, drain), a mechanical plunger lane (`eject_targets`, simulated as on smart_virtual), [flippers](devices/flippers.md), single- and dual-wound, with or without EOS (as MPF's), slingshots and pop bumpers. MPF's full ball device logic comes later. | [Writing a game](getting-started/writing-a-game.md) |
 | Lights | Built: MPF's channel numbering, colors, fades, RGBW, MPF's priority stack, light groups. | [Lights](devices/lights.md) |
-| FAST Neuron and EXP boards | Planned, after COMBAT. | |
+| FAST Neuron and EXP boards | Planned, after [COMBAT](https://github.com/deathsave/combat). | |
 | Built-in modes | Built: attract and game (core), [high score](modes/built-in/high-score.md) and [tilt](modes/built-in/tilt.md) (optional). Sealed: a game changes only what each declares, and replaces only the optional ones. | [Modes](modes/index.md#built-in-modes) |
 | Ball saves | Built: MPF's `ball_saves:` device (timer, hurry-up, grace period, balls to save, only the last ball, eject delay). | [Ball saves](devices/ball-saves.md) |
 | Ball search | Built: MPF's, on the playfield: the quiet timer, three phases, ball devices, autofire coils and a game's own devices, giving up (new ball, end ball, end game), lost balls found again. | [Ball search](devices/ball-search.md) |
@@ -33,4 +33,4 @@ rest of the docs never describe something as if it already works.
 
 - **MPF's own tests.** vukery's FAST tests use MPF's mock FAST boards and read
   the expected serial traffic straight out of MPF's test files.
-- **COMBAT**, the first game to move to vukery, which runs on a FAST Nano.
+- **[COMBAT](https://github.com/deathsave/combat)**, the first game to move to vukery, which runs on a FAST Nano.
