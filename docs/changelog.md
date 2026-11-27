@@ -6,6 +6,11 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.33 (2026-11-27)
+
+- **Docs:** every mention of [COMBAT](https://github.com/deathsave/combat)
+  links to its repo, and a spec keeps it that way.
+
 ## 0.0.32 (2026-11-27)
 
 - **Docs site:** `/modes/` and `/getting-started/` no longer redirect to
