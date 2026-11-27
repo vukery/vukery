@@ -31,11 +31,14 @@ from vukery.core.modes import Mode, ModeController
 from vukery.core.shows import Shows
 from vukery.core.switches import SwitchConfig, SwitchController
 from vukery.devices.ball_device import BallDevice, BallDeviceConfig
+from vukery.devices.ball_hold import BallHold, BallHoldConfig
 from vukery.devices.ball_save import BallSave, BallSaveConfig
 from vukery.devices.ball_search import BallSearch, PlayfieldConfig
 from vukery.devices.coil import Coil, CoilConfig
 from vukery.devices.light import Light, LightConfig
 from vukery.devices.light_group import LightGroup
+from vukery.devices.multiball import Multiball, MultiballConfig
+from vukery.devices.playfield import Playfield
 from vukery.devices.rules import AutofireCoil, Flipper
 from vukery.media import dashboard, keyboard, protocol
 from vukery.media.scenes import build, scene_name
@@ -80,7 +83,11 @@ class Machine(Logs):
         self.flippers: dict[str, Flipper] = {}
         self.autofire_coils: dict[str, AutofireCoil] = {}
         self.ball_saves: dict[str, BallSave] = {}
-        self.ball_search = BallSearch(PlayfieldConfig.from_yaml(config.section("playfields")), self)
+        self.ball_holds: dict[str, BallHold] = {}
+        self.multiballs: dict[str, Multiball] = {}
+        playfield_config = PlayfieldConfig.from_yaml(config.section("playfields"))
+        self.ball_search = BallSearch(playfield_config, self)
+        self.playfield = Playfield(self, playfield_config.default_source_device)
         self.keyboard: dict[str, keyboard.Key] = {}
         self.data_dir = config.game_dir / "data"   # what the machine keeps (high scores…); specs use a temp folder
         self._calls: dict[str, Any] = {}
@@ -148,8 +155,10 @@ class Machine(Logs):
         dashboard.config(self)  # checks dashboard: playfield: names, whether or not vuk me runs
         await self.platform.soft_reset()
         self.platform.start()
+        for device in self.ball_devices.values():
+            device.start()
         if self.config.platform == "development":
-            self._fill_troughs()
+            self.fill_troughs()
         self._load_modes()
         self.shows.load(self.config.game_dir, list(self.config.modes))
         if self.media is not None:
@@ -173,16 +182,16 @@ class Machine(Logs):
         for name, members in config.section("light_groups").items():
             self.light_groups[name] = LightGroup.from_yaml(name, members, self.lights)
         for name, entry in config.section("ball_devices").items():
-            device = BallDeviceConfig.from_yaml(name, entry or {})
-            if "trough" not in device.tags and not device.mechanical_eject:
-                raise ConfigError(f"ball_devices: {name}: only troughs (tags: trough) and plunger lanes "
-                                  "(mechanical_eject: true) are supported so far")
-            self.ball_devices[name] = BallDevice(device, self)
+            self.ball_devices[name] = BallDevice(BallDeviceConfig.from_yaml(name, entry or {}), self)
         for device in self.ball_devices.values():
             for target in device.config.eject_targets:
                 if target != "playfield" and target not in self.ball_devices:
                     raise ConfigError(f"ball_devices: {device.name}: eject_targets: no ball device named "
                                       f"{target!r} (or use playfield)")
+                if target in self.ball_devices:
+                    self.ball_devices[target].sources.append(device)
+            if any(tag in device.config.tags for tag in ("trough", "drain")):
+                self.events.add_handler(f"balldevice_{device.name}_ball_enter", self._ball_drained, priority=20)
         for name, entry in config.section("flippers").items():
             self.flippers[name] = Flipper.from_yaml(name, entry or {}, self)
         for name, entry in config.section("autofire_coils").items():
@@ -190,17 +199,31 @@ class Machine(Logs):
         self.keyboard = keyboard.load(config.section("keyboard"), set(self.switches.switches))  # vuk me's keys
         for name, entry in config.section("ball_saves").items():
             self.ball_saves[name] = BallSave(BallSaveConfig.from_yaml(name, entry or {}), self)
+        for name, entry in config.section("ball_holds").items():
+            self.ball_holds[name] = BallHold(BallHoldConfig.from_yaml(name, entry or {}, self.ball_devices), self)
+        for name, entry in config.section("multiballs").items():
+            self.multiballs[name] = Multiball(MultiballConfig.from_yaml(name, entry or {}, self.ball_devices), self)
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
 
-    def _fill_troughs(self) -> None:
-        """development: every ball starts in the trough, like MPF's smart_virtual platform."""
+    def fill_troughs(self) -> None:
+        """Simulated: every ball starts in the trough, like MPF's smart_virtual platform. The devices
+        count them as where the machine started, not as balls that just drained."""
         for device in self.ball_devices.values():
             if "trough" not in device.config.tags:
                 continue
             for name in device.config.ball_switches:
                 if not self.switches[name].state:
                     self.set_switch(name, 1)
+        for switch in self.switches.switches.values():   # as they've been since power-on: counts are steady
+            switch.last_change = self.clock.now() - POWERED_ON_SECONDS
+        for device in self.ball_devices.values():
+            device.baseline()
+
+    def _ball_drained(self, unclaimed_balls: int = 0, device: str = "", **_: Any) -> None:
+        """A ball nobody claimed came into the trough or a drain: MPF's ``ball_drain`` relay."""
+        if unclaimed_balls > 0:
+            self.events.post_relay("ball_drain", balls=unclaimed_balls, device=device)
 
     def _load_modes(self) -> None:
         """vukery's built-in modes, each customized or (if optional) replaced by the game's mode of the
@@ -246,7 +269,7 @@ class Machine(Logs):
         return None
 
     def _set_up_ball_search(self) -> None:
-        """The devices that take part, what counts as the ball moving, and how many balls are out."""
+        """The devices that take part, and what counts as the ball moving (the playfield counts the balls)."""
         search = self.ball_search
         for device in self.ball_devices.values():
             if device.coil is not None and device.config.ball_search_order:
@@ -256,30 +279,16 @@ class Machine(Logs):
                 search.register(autofire.ball_search_order, autofire.ball_search, autofire.name)
                 self.events.add_handler(f"{autofire.switch.name}_active", self._autofire_hit(autofire))
         self.events.add_handler("sw_playfield_active", self._playfield_active)
-        for event in ("ball_started", "ball_ended", "game_ended"):
-            self.events.add_handler(event, self._count_playfield_balls, priority=-2000)
-        self.events.add_handler("ball_drain", self._count_playfield_balls, priority=-2000)   # after the game counts it
-        for device in self.ball_devices.values():
-            if device.config.mechanical_eject:
-                for switch in device.config.ball_switches:
-                    for state in ("active", "inactive"):
-                        self.events.add_handler(f"{switch}_{state}", self._count_playfield_balls)
 
     def _autofire_hit(self, autofire: AutofireCoil) -> Callable[..., None]:
         """An autofire coil's switch is playfield activity, unless ball search just pulsed the coil (MPF)."""
         def hit(**_: Any) -> None:
             if autofire.hit_by_ball():
-                self.ball_search.playfield_active()
+                self.playfield.switch_hit()
         return hit
 
     def _playfield_active(self, **_: Any) -> None:
-        self.ball_search.playfield_active()
-
-    def _count_playfield_balls(self, **_: Any) -> None:
-        """Balls on the playfield: in play, and not waiting in a plunger lane."""
-        game = self.game
-        waiting = sum(d.balls for d in self.ball_devices.values() if d.config.mechanical_eject)
-        self.ball_search.balls_on_playfield(max(game.balls_in_play - waiting, 0) if game else 0)
+        self.playfield.switch_hit()
 
     def _balls_home_check(self, **_: Any) -> bool:
         home = [d for d in self.ball_devices.values() if "home" in d.config.tags or "trough" in d.config.tags]
@@ -288,7 +297,17 @@ class Machine(Logs):
             return True
         self.warning_log("Not starting a game: not every ball is home (%s)",
                          ", ".join(f"{d.name} {d.balls}/{d.capacity}" for d in home))
+        self._collect_balls(home)
         return False
+
+    def _collect_balls(self, home: list[BallDevice]) -> None:
+        """MPF's collect_balls: devices holding balls away from home send them on (a drain to the trough)."""
+        trough = self.trough()
+        for device in self.ball_devices.values():
+            if device in home or device.available <= 0 or device.config.mechanical_eject:
+                continue
+            self.info_log("Collecting %s ball(s) from %s", device.available, device.name)
+            device.eject_all(trough if "drain" in device.config.tags else None)
 
     # --- switches from code (simulation, tests, vuk me)
 
@@ -336,6 +355,7 @@ class Machine(Logs):
         return list_serial_ports()
 
 
+POWERED_ON_SECONDS = 60.0   # simulated balls filled at start count as having been there this long
 NOT_MODES = {"vukery", "__pycache__"}  # modes/vukery/ is for overrides, not a mode
 
 

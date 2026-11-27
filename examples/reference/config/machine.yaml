@@ -55,6 +55,14 @@ switches:
   s_slam:
     number: 11
     tags: slam_tilt               # slam_tilt: the tilt mode's slam switch; tilt: tilts at once
+  s_trough_jam:
+    number: 12                    # a ball stuck over the eject position
+  s_kicker:
+    number: 13                    # a rollover in front of the kicker: the ball sets it off going in
+  s_lock1:
+    number: 14
+  s_lock2:
+    number: 15
 
 # --- coils ----------------------------------------------------------------
 
@@ -84,6 +92,12 @@ coils:
   c_left_sling:
     number: 4
     default_pulse_ms: 15
+  c_kicker:
+    number: 6
+    default_pulse_ms: 20
+  c_lock:
+    number: 7
+    default_pulse_ms: 25
   c_diverter:
     number: 5
     default_timed_enable_ms: 2000      # how long timed_enable() holds it (default: none)
@@ -131,17 +145,73 @@ light_groups:                     # lights in order, for chases and fills: a lis
 
 # --- ball devices -----------------------------------------------------------
 
+# A device counts its balls with ball_switches (one per ball), or with an entrance_switch and a
+# ball_capacity. It needs an eject_coil, or mechanical_eject: true.
+
 ball_devices:
   bd_trough:
     ball_switches: s_trough1, s_trough2, s_trough3   # one per ball
+    jam_switch: s_trough_jam      # counts as a ball; while it's closed, ejects use the jam pulse
     eject_coil: c_trough_eject    # fired to eject a ball
+    eject_coil_jam_pulse: 15ms    # for the first three tries while jammed (default: the coil's pulse)
+    eject_coil_retry_pulse: 30ms  # from try retries_before_increasing_pulse on (default: the coil's pulse)
+    retries_before_increasing_pulse: 4      # default: 4
+    max_eject_attempts: 0         # give up after this many tries (default: 0: never)
     tags: trough, home, drain     # trough: balls drain here; home: a game starts when it's full; drain
-    eject_targets: bd_plunger     # where its balls go: playfield (the default) or a ball device
+    eject_targets: bd_plunger     # where its balls go: playfield (the default) or ball devices
+    eject_timeouts: 3s            # one per target: the ball must leave and get there this soon (default: 10s)
+    ball_missing_timeouts: 20s    # one per target: after this, it's missing (default: 20s)
+    entrance_count_delay: 500ms   # a switch must be closed this long to count (default: 500ms)
+    exit_count_delay: 500ms       # and open this long (default: 500ms)
     ball_search_order: 3          # its turn in ball search (default: 200); 0: left out
+    debug: false                  # MPF's; vukery logs it under devices.ball_device.<name>
   bd_plunger:
     ball_switches: s_plunger
     mechanical_eject: true        # a plunger the player pulls: the ball leaves when it's shot (default: false)
     eject_targets: playfield
+  bd_kicker:
+    entrance_switch: s_kicker     # each time it closes is a ball
+    ball_capacity: 1              # needed with an entrance_switch
+    eject_coil: c_kicker
+    eject_timeouts: 1s
+    auto_fire_on_unexpected_ball: true      # kick out a ball nothing holds (default: true)
+  bd_lock:
+    ball_switches: s_lock1, s_lock2
+    eject_coil: c_lock
+    eject_all_events: ball_will_end         # eject every ball on these events (default: none)
+
+ball_holds:                       # keep balls that land in devices; let them go on events
+  kicker_hold:
+    hold_devices: bd_kicker
+    balls_to_hold: 1              # default: the devices' capacity
+    enable_events: ball_started   # default: ball_started
+    disable_events: ball_will_end # default: ball_will_end
+    release_one_events:           # any event can wait first: event: delay
+      s_kicker_active: 1s
+    release_all_events: release_kicker
+    release_one_if_full_events: kicker_full_release
+    reset_events: ball_starting, ball_will_end   # release all (default: machine_reset_phase_3, ball_starting,
+                                                 # ball_will_end, service_mode_entered)
+    priority: 0                   # among the handlers of the device's ball_enter (default: 0)
+    debug: false                  # MPF's; vukery logs it under devices.ball_hold.<name>
+  lock:
+    hold_devices: bd_lock
+    enable_events: lock_lit
+
+multiballs:
+  two_ball:
+    ball_count: 2                 # balls in play
+    ball_count_type: total        # total (the default): up to ball_count; add: ball_count more
+    ball_locks: bd_lock           # take balls from these first, then the trough (default: none)
+    shoot_again: 10s              # drained balls come back this long (default: 10s; 0: not at all)
+    hurry_up_time: 2s             # multiball_two_ball_hurry_up this long before the end (default: 0)
+    grace_period: 1s              # still giving back this long after the end (default: 0)
+    enable_events: ball_started   # default: ball_started
+    disable_events: ball_will_end # default: ball_will_end
+    start_events: ball_hold_lock_full
+    stop_events: stop_shoot_again # end shoot again now (default: none)
+    reset_events: ball_starting   # default: machine_reset_phase_3, ball_starting
+    debug: false                  # MPF's; vukery logs it under devices.multiball.<name>
 
 # --- flippers and autofire coils (hardware rules) ----------------------------
 

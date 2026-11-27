@@ -27,3 +27,48 @@ def mapping(value: Any, where: str = "") -> dict[str, Any]:
             return {str(key): item for key, item in cast(dict[Any, Any], value).items()}
         case _:
             raise ConfigError(f"{where}: expected a mapping, got {value!r}")
+
+
+def ms_time(value: Any, where: str = "") -> float:
+    """An MPF ms setting, as seconds: a bare number is milliseconds; ``"15ms"`` and ``"1.5s"`` say which."""
+    match value:
+        case bool():
+            raise ConfigError(f"{where}: expected a time, got {value!r}")
+        case int() | float():
+            return float(value) / 1000
+        case str() as text:
+            text = text.strip()
+            try:
+                if text.endswith("ms"):
+                    return float(text[:-2]) / 1000
+                if text.endswith("s"):
+                    return float(text[:-1])
+                return float(text) / 1000
+            except ValueError:
+                raise ConfigError(f"{where}: {value!r} isn't a time (e.g. 500ms or 1.5s)") from None
+        case _:
+            raise ConfigError(f"{where}: expected a time, got {value!r}")
+
+
+def ms_times(value: Any, where: str = "") -> tuple[float, ...]:
+    """One MPF ms setting or a list of them (``eject_timeouts: 3s, 10s``), as seconds."""
+    match value:
+        case None:
+            return ()
+        case list() | tuple():
+            return tuple(ms_time(item, where) for item in cast(list[Any], value))
+        case str() if "," in value:
+            return tuple(ms_time(part, where) for part in value.split(",") if part.strip())
+        case _:
+            return (ms_time(value, where),)
+
+
+def timed_events(value: Any, where: str = "") -> tuple[tuple[str, float], ...]:
+    """MPF's event settings: names (``a, b``, or a list), or a mapping of each event to a delay
+    (``s_kicker_active: 1s``). Each event comes with its delay in seconds (0: at once)."""
+    match value:
+        case dict():
+            return tuple((str(event), ms_time(delay, f"{where}: {event}") if delay is not None else 0.0)
+                         for event, delay in cast(dict[Any, Any], value).items())
+        case _:
+            return tuple((event, 0.0) for event in names(value, where))

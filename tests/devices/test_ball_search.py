@@ -161,7 +161,9 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             rig.start_game()
             rig.advance(60)
             expect(rig).not_to_have_posted("ball_search_started")
-            rig.machine.set_switch("s_shooter_lane", 0)            # plunged
+            rig.switch("s_shooter_lane", state="inactive")        # plunged
+            rig.advance(10)                                        # on the playfield: no switch, so the eject
+            expect(rig.machine.playfield.balls).to_equal(1)        # is confirmed by its timeout (MPF)
             rig.advance(15.1)
             expect(rig).to_have_posted("ball_search_started", times=1)
         finally:

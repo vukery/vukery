@@ -1,0 +1,135 @@
+# Ball devices
+
+!!! note "0.0.x"
+    MPF's ball devices: troughs, plunger lanes, kickers, VUKs and locks.
+    Counting by ball switches (with MPF's count delays and a jam switch) or
+    by an entrance switch, eject confirmation, retries, jam and retry
+    pulses, giving up, missing balls, unexpected balls, chained ejects and
+    collecting balls before a game. Specced with MPF's ball device
+    scenarios. Hold-coil ejectors, `confirm_eject_type`,
+    `player_controlled_eject_event` and playfield transfers aren't
+    supported yet.
+
+A ball device is anything that holds balls: the trough, the plunger lane, a
+kicker, a lock. They use the `ball_devices:` section, with MPF's settings
+and events, so an MPF config carries over:
+
+```yaml
+ball_devices:
+  bd_trough:
+    ball_switches: s_trough_1, s_trough_2
+    tags: trough, home, drain
+    eject_coil: c_trough_eject
+    eject_targets: bd_shooter_lane
+    eject_timeouts: 1s
+    jam_switch: s_trough_jam
+    eject_coil_jam_pulse: 15ms
+  bd_shooter_lane:
+    ball_switches: s_shooter_lane
+    mechanical_eject: true        # the player shoots it
+    eject_timeouts: 3s
+  bd_gun:
+    entrance_switch: s_kicker_gun # each time it closes is a ball
+    ball_capacity: 1
+    eject_coil: c_kicker_gun
+    eject_timeouts: 1s
+```
+
+Every setting, with its default, is in the
+[configuration reference](../machine/config-reference.md).
+
+## Counting balls
+
+- **`ball_switches`:** a ball per active switch. A switch counts once it's
+  been closed for `entrance_count_delay`, and stops counting once it's been
+  open for `exit_count_delay` (500ms each), so a ball rolling over it
+  doesn't count. A `jam_switch` counts as a ball too.
+- **`entrance_switch` and `ball_capacity`:** for a kicker whose switch the
+  ball rolls over on the way in. Each time it closes is one more ball, and
+  an eject is one less. While it has room, it waits for the ball to settle
+  (the switch opening, or 2 seconds) before ejecting.
+
+## Balls coming in
+
+A new ball is either **expected**, one another device sent here, which
+confirms that device's eject, or **unexpected**, captured from the
+playfield (`balldevice_captured_from_playfield`).
+
+Either way, `balldevice_<name>_ball_enter` is posted as a relay with
+`unclaimed_balls`. A [ball hold](ball-holds.md) claims balls by lowering it,
+and so does the drain for the game (`ball_drain`). Balls nobody claims stay
+in a trough, go from a drain to the trough, and are ejected to the
+playfield from anything else (`auto_fire_on_unexpected_ball: false` lets a
+plunger lane wait for the player instead).
+
+## Ejecting
+
+Ejects go one ball at a time, in order:
+
+1. Wait for a ball, and for its count to be steady.
+2. Post `balldevice_<name>_ball_eject_attempt` (a queue event), and wait
+   for the target to have room.
+3. Fire `eject_coil`, and wait up to `eject_timeouts` for the ball to leave.
+4. Wait for it to get there: a device counts it, or, for the playfield, a
+   playfield switch (tagged `playfield_active`, or an autofire coil's), a
+   capture, or `eject_timeouts` passing without the ball coming back.
+   `balldevice_<name>_ball_eject_success`.
+
+If the ball doesn't leave, or comes back, that's
+`balldevice_<name>_ball_eject_failed` (`retry: true`), and it tries again:
+
+- with `eject_coil_jam_pulse` while the jam switch is closed (the first
+  three tries);
+- with `eject_coil_retry_pulse` from try `retries_before_increasing_pulse`
+  on (4);
+- until `max_eject_attempts` (0: forever), then
+  `balldevice_<name>_broken`.
+
+A ball that never gets to a device within `ball_missing_timeouts` (20s) is
+missing (`balldevice_<name>_ball_missing`, `balldevice_ball_missing`), and
+counts as on the playfield.
+
+A **plunger lane** (`mechanical_eject`), or any device without an eject
+coil, waits for the player to shoot the ball, as long as that takes.
+
+**Ejects chain:** asking the plunger lane for a ball when it's empty asks
+the trough for one first. From code:
+
+```python
+self.machine.ball_devices["bd_lock"].eject()          # one ball, to the playfield
+self.machine.ball_devices["bd_lock"].eject_all()
+self.machine.playfield.add_ball()                     # from the plunger lane, through the trough
+```
+
+`eject_all_events` does `eject_all()` on events.
+
+## The playfield
+
+The playfield counts the balls on it: one more for each confirmed eject to
+it, one less for each capture. [Ball search](ball-search.md) runs while it
+has balls. `playfields: playfield: default_source_device` is the device it
+serves balls from; by default, the one that ejects to the playfield on the
+trough's way there.
+
+A game can't start until every ball is home (in devices tagged `home` or
+`trough`). If one isn't, devices holding balls elsewhere send them on, as
+MPF's `collect_balls`.
+
+## Simulated balls
+
+On the `development` and `test` platforms, an eject moves the ball, as MPF's
+smart_virtual platform does: it leaves the device's switch and lands in its
+target device (over the entrance switch, for a kicker). A ball ejected to
+the playfield is just gone.
+
+## Coming from MPF
+
+- Settings and events keep MPF's names. Event arguments name devices
+  (`target: bd_shooter_lane`) rather than passing objects.
+- A ball that comes back during an eject to the playfield is retried at
+  once, rather than when `eject_timeouts` runs out.
+- Not yet: `hold_coil` ejectors, `eject_coil_enable_time`,
+  `confirm_eject_type`, `player_controlled_eject_event`, `captures_from`,
+  `target_on_unexpected_ball`, `request_ball_events`, `eject_events`,
+  `entrance_events`, `entrance_switch_full_timeout`, `ball_capacity` with
+  `ball_switches`.

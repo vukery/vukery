@@ -1,4 +1,7 @@
-"""Ball devices: a trough that ejects into a mechanical plunger lane, simulated as MPF's smart_virtual does."""
+"""Ball devices, as MPF's: counting, ejecting, confirming, retrying, kickers and plunger lanes.
+
+The scenarios follow MPF's ball device tests (test_BallDevice*.py at the pinned commit).
+"""
 
 import pytest
 
@@ -13,15 +16,47 @@ def _plunger_lane(config):
     config["ball_devices"]["bd_shooter_lane"] = {"ball_switches": "s_shooter_lane", "mechanical_eject": True}
 
 
+def _devices(config):
+    """A playfield switch, a kicker (entrance switch) and a two-ball lock."""
+    switches, coils = config["switches"], config["coils"]
+    switches["s_target"]["tags"] = "playfield_active"
+    switches |= {"s_kicker": {"number": "30"}, "s_lock1": {"number": "31"}, "s_lock2": {"number": "32"},
+                 "s_jam": {"number": "33"}}
+    coils |= {"c_kicker": {"number": "30"}, "c_lock": {"number": "31"}}
+    config["ball_devices"] |= {
+        "bd_kicker": {"entrance_switch": "s_kicker", "ball_capacity": 1, "eject_coil": "c_kicker",
+                      "eject_timeouts": "1s"},
+        "bd_lock": {"ball_switches": "s_lock1, s_lock2", "eject_coil": "c_lock", "eject_timeouts": "2s"},
+    }
+
+
+def _rig(tmp_path, *edits, simulate_balls=True):
+    def edit(config):
+        for change in edits:
+            change(config)
+    return GameRig(basic_machine(tmp_path, edit=edit), simulate_balls=simulate_balls)
+
+
 @pytest.fixture
 def game(tmp_path):
-    rig = GameRig(basic_machine(tmp_path, edit=_plunger_lane))
+    rig = _rig(tmp_path, _plunger_lane)
+    yield rig
+    rig.stop()
+
+
+@pytest.fixture
+def devices(tmp_path):
+    rig = _rig(tmp_path, _devices)
     yield rig
     rig.stop()
 
 
 def _shooter_lane(game):
     return game.machine.switches["s_shooter_lane"].state
+
+
+def _pulses(rig, coil):
+    return [pulse.duration for pulse in rig.machine.coils[coil].hw_driver.pulses]
 
 
 def describe_a_plunger_lane():
@@ -34,6 +69,7 @@ def describe_a_plunger_lane():
         game.advance(0.3)
         expect(game.machine.trough().balls).to_equal(2)
         expect(_shooter_lane(game)).to_be_true()
+        expect(game).to_have_posted("balldevice_bd_trough_ball_eject_success")   # the lane counted it
 
     def it_isnt_a_drain(game):  # it has no drain tag
         game.start_game()
@@ -52,15 +88,296 @@ def describe_a_plunger_lane():
     def it_lets_the_player_shoot_the_ball(game):
         game.start_game()
         game.advance(0.3)
-        game.machine.set_switch("s_shooter_lane", 0)   # plunged
+        game.switch("s_shooter_lane", state="inactive")   # plunged
         expect(game.machine.ball_devices["bd_shooter_lane"].balls).to_equal(0)
+
+    def it_waits_for_the_player_however_long_it_takes(game):   # no eject timeout for the player
+        game.start_game()
+        game.advance(120)
+        expect(_shooter_lane(game)).to_be_true()
+        expect(game).not_to_have_posted("balldevice_bd_shooter_lane_ball_eject_failed")
+
+
+def describe_ejecting_to_the_playfield():
+    def it_is_confirmed_by_a_playfield_switch(devices):
+        devices.start_game()
+        expect(devices.machine.playfield.balls).to_equal(0)   # on its way
+        devices.switch("s_target")
+        expect(devices.machine.playfield.balls).to_equal(1)
+        expect(devices).to_have_posted("balldevice_bd_trough_ball_eject_success")
+
+    def it_is_confirmed_by_the_timeout_when_the_ball_doesnt_come_back(devices):
+        devices.start_game()
+        devices.advance(9)
+        expect(devices.machine.playfield.balls).to_equal(0)
+        devices.advance(1)                                    # eject_timeouts: 10s by default
+        expect(devices.machine.playfield.balls).to_equal(1)
+
+    def it_tries_again_when_the_ball_comes_back(devices):
+        devices.start_game()
+        devices.switch("s_trough1", state="active")         # it rolled back in
+        devices.advance(1)
+        expect(devices).to_have_posted("balldevice_bd_trough_ball_eject_failed")
+        expect(devices.machine.coils["c_trough_eject"].pulses).to_equal(2)
+        expect(devices.machine.trough().balls).to_equal(2)   # and out again
+
+    def it_tries_again_when_the_ball_doesnt_leave(tmp_path):
+        rig = _rig(tmp_path, _devices, simulate_balls=False)   # the coil fires, nothing moves
+        try:
+            rig.start_game()
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(1)
+            rig.advance(10.1)
+            expect(rig).to_have_posted("balldevice_bd_trough_ball_eject_failed")
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(2)
+        finally:
+            rig.stop()
+
+    def it_gives_up_after_max_eject_attempts(tmp_path):
+        def two_tries(config):
+            config["ball_devices"]["bd_trough"] |= {"max_eject_attempts": 2, "eject_timeouts": "2s"}
+
+        rig = _rig(tmp_path, _devices, two_tries, simulate_balls=False)
+        try:
+            rig.start_game()
+            rig.advance(5)
+            expect(rig).to_have_posted("balldevice_bd_trough_broken")
+            expect(rig.machine.trough().state).to_equal("eject_broken")
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(2)
+        finally:
+            rig.stop()
+
+    def it_fires_the_jam_pulse_while_the_jam_switch_is_closed(tmp_path):
+        def jam(config):
+            config["ball_devices"]["bd_trough"] |= {"jam_switch": "s_jam", "eject_coil_jam_pulse": "15ms"}
+
+        rig = _rig(tmp_path, _devices, jam, simulate_balls=False)
+        try:
+            rig.switch("s_jam", state="active")
+            rig.advance(1)
+            rig.start_game()
+            expect(_pulses(rig, "c_trough_eject")).to_equal([15])
+        finally:
+            rig.stop()
+
+    def it_fires_the_retry_pulse_after_retries_before_increasing_pulse(tmp_path):
+        def retry(config):
+            config["ball_devices"]["bd_trough"] |= {"eject_coil_retry_pulse": "40ms", "eject_timeouts": "2s",
+                                                    "retries_before_increasing_pulse": 2}
+
+        rig = _rig(tmp_path, _devices, retry, simulate_balls=False)
+        try:
+            rig.start_game()
+            rig.advance(4.5)                              # a try every 2s
+            expect(_pulses(rig, "c_trough_eject")).to_equal([20, 20, 40])   # the coil's 20ms, then 40ms
+        finally:
+            rig.stop()
+
+
+def describe_a_drain():
+    def it_posts_ball_drain_for_a_ball_captured_from_the_playfield(devices):
+        devices.start_game()
+        devices.switch("s_target")
+        devices.drain()
+        expect(devices).to_have_posted("balldevice_captured_from_playfield")
+        expect(devices).to_have_posted("ball_drain")
+        expect(devices.machine.playfield.balls).to_equal(0)
+
+    def it_doesnt_post_ball_drain_for_a_ball_it_was_sent(game):   # an expected ball: a confirmed eject
+        game.start_game()
+        game.advance(1)
+        expect(game).to_have_posted("balldevice_bd_shooter_lane_ball_enter")
+        expect(game).not_to_have_posted("ball_drain")
+
+
+def describe_a_kicker():   # MPF: test_BallDeviceSingle, entrance switch counting
+    def it_counts_a_ball_on_its_entrance_switch_and_kicks_it_out(devices):
+        devices.start_game()
+        devices.switch("s_target")                       # ball 1 is on the playfield
+        devices.switch("s_kicker")                       # and goes in the kicker
+        expect(devices).to_have_posted("balldevice_captured_from_playfield")
+        expect(devices).to_have_posted("balldevice_bd_kicker_ball_enter")
+        expect(devices.machine.coils["c_kicker"].pulses).to_equal(1)   # nothing held it
+        devices.advance(1.1)                              # its eject_timeouts: 1s
+        expect(devices).to_have_posted("balldevice_bd_kicker_ball_eject_success")
+        expect(devices.machine.playfield.balls).to_equal(1)
+
+    def it_kicks_at_once_when_full_even_with_the_ball_on_its_switch(devices):   # a full count is certain
+        devices.start_game()
+        devices.switch("s_kicker", state="active")
+        expect(devices.machine.coils["c_kicker"].pulses).to_equal(1)
+
+    def it_waits_for_a_ball_resting_on_its_switch_to_settle_while_it_has_room(tmp_path):
+        def two_balls(config):
+            config["ball_devices"]["bd_kicker"]["ball_capacity"] = 2
+
+        rig = _rig(tmp_path, _devices, two_balls)
+        try:
+            rig.start_game()
+            rig.switch("s_kicker", state="active")       # stays closed: another ball may follow
+            rig.advance(1.9)
+            expect(rig.machine.coils["c_kicker"].pulses).to_equal(0)
+            rig.advance(0.2)                              # MPF's settle time: 2s
+            expect(rig.machine.coils["c_kicker"].pulses).to_equal(1)
+        finally:
+            rig.stop()
+
+    def it_takes_part_in_ball_search(devices):
+        expect([s.name for s in devices.machine.ball_search.searchers]).to_contain("bd_kicker")
+
+
+def describe_a_lock():
+    def it_ejects_a_ball_nothing_holds(devices):
+        devices.start_game()
+        devices.switch("s_target")
+        devices.switch("s_lock1", state="active")
+        devices.advance(0.6)                              # counted once still for entrance_count_delay
+        expect(devices.machine.coils["c_lock"].pulses).to_equal(1)
+
+    def it_says_when_a_ball_it_sent_never_arrives(tmp_path):   # MPF: ball_missing_timeouts
+        def to_lock(config):
+            config["ball_devices"]["bd_trough"] |= {"eject_targets": "bd_lock", "eject_timeouts": "2s",
+                                                    "ball_missing_timeouts": "5s"}
+
+        rig = _rig(tmp_path, _devices, to_lock, simulate_balls=False)
+        try:
+            rig.machine.trough().eject(1, rig.machine.ball_devices["bd_lock"])
+            rig.advance()
+            rig.switch("s_trough1", state="inactive")       # it left, and never got there
+            rig.advance(7.1)
+            expect(rig).to_have_posted("balldevice_bd_trough_ball_missing")
+            expect(rig).to_have_posted("balldevice_ball_missing")
+            expect(rig.machine.playfield.balls).to_equal(1)   # it's on the playfield, somewhere
+        finally:
+            rig.stop()
+
+
+def describe_eject_all_events():
+    def it_ejects_every_ball(tmp_path):
+        def eject_all(config):
+            config["ball_devices"]["bd_lock"]["eject_all_events"] = "empty_the_lock"
+
+        rig = _rig(tmp_path, _devices, eject_all)
+        try:
+            rig.machine.ball_devices["bd_lock"].baseline()
+            rig.switch("s_lock1", state="active")
+            rig.switch("s_lock2", state="active")
+            rig.machine.ball_devices["bd_lock"].baseline()   # two balls there from the start
+            rig.post("empty_the_lock")
+            rig.advance(5)
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(2)
+        finally:
+            rig.stop()
 
 
 def describe_ball_device_config():
     @pytest.mark.parametrize(("edit", "message"), [
         (lambda c: c["ball_devices"]["bd_trough"].update(eject_targets="bd_nope"), "no ball device named 'bd_nope'"),
-        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target"}), "plunger lanes"),
+        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target"}), "needs an eject_coil"),
+        (lambda c: c["ball_devices"].update(bd_lock={"eject_coil": "c_left_sling"}), "needs ball_switches"),
+        (lambda c: c["ball_devices"].update(bd_lock={"entrance_switch": "s_target", "eject_coil": "c_left_sling"}),
+         "needs a ball_capacity"),
+        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target", "entrance_switch": "s_target",
+                                                     "eject_coil": "c_left_sling"}), "not both"),
+        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target", "ball_capacity": 2,
+                                                     "eject_coil": "c_left_sling"}), "count the capacity"),
+        (lambda c: c["ball_devices"]["bd_trough"].update(eject_timeouts="300ms"), "longer than entrance_count_delay"),
+        (lambda c: c["ball_devices"]["bd_trough"].update(ball_missing_timeouts="5s"), "longer than every eject"),
+        (lambda c: c["ball_devices"]["bd_trough"].update(mechanical_eject=True), "one ball switch"),
+        (lambda c: c["ball_devices"]["bd_trough"].update(colour="red"), "not supported: colour"),
     ])
     def it_explains_a_mistake(tmp_path, edit, message):
         with pytest.raises(ConfigError, match=message):
             GameRig(basic_machine(tmp_path, edit=edit))
+
+
+def _at_power_on(rig, *balls, empty=()):
+    """Where the balls were when the machine started: ``balls`` switches closed, ``empty`` ones open."""
+    for switch in balls:
+        rig.machine.set_switch(switch, 1)
+    for switch in empty:
+        rig.machine.set_switch(switch, 0)
+    for switch in rig.machine.switches.switches.values():
+        switch.last_change = rig.clock.now() - 60
+    for device in rig.machine.ball_devices.values():
+        device.baseline()
+    rig.advance()
+
+
+def describe_balls_somewhere_at_power_on():
+    def it_lets_the_player_shoot_a_ball_nothing_asked_for(tmp_path):   # MPF: a mechanical eject while idle
+        rig = _rig(tmp_path, _devices, _plunger_lane)
+        try:
+            _at_power_on(rig, "s_shooter_lane")
+            rig.switch("s_shooter_lane", state="inactive")
+            rig.advance(0.6)
+            rig.switch("s_target")
+            expect(rig).to_have_posted("balldevice_bd_shooter_lane_ball_eject_success")
+            expect(rig.machine.playfield.balls).to_equal(1)
+        finally:
+            rig.stop()
+
+    def it_says_when_a_ball_disappears_from_an_idle_device(tmp_path):
+        rig = _rig(tmp_path, _devices)
+        try:
+            _at_power_on(rig, "s_lock1")
+            rig.switch("s_lock1", state="inactive")
+            rig.advance(0.6)
+            expect(rig).to_have_posted("balldevice_bd_lock_ball_missing")
+            expect(rig.machine.playfield.balls).to_equal(1)
+        finally:
+            rig.stop()
+
+    def it_collects_balls_away_from_home_before_a_game(tmp_path):   # MPF: collect_balls
+        rig = _rig(tmp_path, _devices)
+        try:
+            _at_power_on(rig, "s_lock1", empty=["s_trough3"])   # one of the three balls is in the lock
+            rig.start_game()
+            expect(rig.game).to_be_none()                # not every ball is home
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
+        finally:
+            rig.stop()
+
+
+def describe_a_drain_that_isnt_the_trough():
+    def it_posts_ball_drain_and_sends_the_ball_to_the_trough(tmp_path):
+        def drain(config):
+            config["switches"]["s_drain"] = {"number": "40"}
+            config["coils"]["c_drain"] = {"number": "40"}
+            config["ball_devices"]["bd_trough"]["tags"] = "trough, home"
+            config["ball_devices"]["bd_drain"] = {"ball_switches": "s_drain", "eject_coil": "c_drain",
+                                                  "eject_targets": "bd_trough", "tags": "drain"}
+
+        rig = _rig(tmp_path, _devices, drain)
+        try:
+            rig.start_game()
+            rig.switch("s_target")
+            rig.switch("s_drain", state="active")
+            rig.advance(1)
+            expect(rig).to_have_posted("ball_drain")
+            expect(rig.machine.coils["c_drain"].pulses).to_equal(1)
+            rig.advance(1)
+            expect(rig).to_have_posted("balldevice_bd_drain_ball_eject_success")   # into the trough
+        finally:
+            rig.stop()
+
+
+def describe_asking_for_a_ball_when_there_is_none():
+    def it_waits_until_one_comes(tmp_path):
+        rig = _rig(tmp_path, _devices)
+        try:
+            _at_power_on(rig, empty=["s_trough1", "s_trough2", "s_trough3"])
+            rig.machine.playfield.add_ball()
+            rig.advance(1)
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(0)
+            rig.switch("s_trough1", state="active")
+            rig.advance(1)
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(1)
+        finally:
+            rig.stop()
+
+
+def describe_a_full_kicker():
+    def it_ignores_another_ball_over_its_entrance(devices):
+        devices.machine.ball_devices["bd_kicker"].counter._balls = 1   # full already
+        devices.switch("s_kicker")
+        expect(devices.machine.ball_devices["bd_kicker"].balls).to_equal(0)

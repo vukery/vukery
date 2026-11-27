@@ -121,6 +121,7 @@ class Base(Mode):
         "s_spinner": lambda mode: 10 * mode.player.lanes,    # computed when it's hit
         "s_hole": Score(5000, block=True),                   # blocks lower modes (see below)
         "s_lane": Award(lanes=1),                            # another player variable, not the score
+        "s_bumper": (Score(1000, block=True), Award(mb_score=1000)),   # several at once
     }
 ```
 
@@ -131,7 +132,9 @@ class Base(Mode):
   - a number of points;
   - a function that gets the mode and returns points;
   - `Score(points, block=…)`;
-  - `Award(variable=amount, …, block=…)`.
+  - `Award(variable=amount, …, block=…)`;
+  - a tuple of them, to change several variables (MPF's `variable_player`
+    with several under one event).
 - **Only while the mode runs:** the table is active from the time the mode
   starts until it starts stopping.
 - **One entry per key, per mode.** For more on the same switch, add a

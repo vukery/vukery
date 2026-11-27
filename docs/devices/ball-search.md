@@ -20,7 +20,8 @@ playfields:
     ball_search_wait_after_iteration: 10s  # between rounds
 ```
 
-**Armed** while a ball is on the playfield: in play, and not waiting in a
+**Armed** while the [playfield](ball-devices.md#the-playfield) counts a
+ball on it: one a device's confirmed eject put there, not one waiting in a
 plunger lane. Every playfield switch starts the timeout over (switches tagged
 `playfield_active`, and the switches of autofire coils), and stops a search
 that's running.

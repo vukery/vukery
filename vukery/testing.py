@@ -77,11 +77,7 @@ class GameRig:
                 if dashboard:
                     self.machine.media.attach(self.dashboard.apply, dashboard=True)
             if fill_troughs:
-                for device in self.machine.ball_devices.values():
-                    if "trough" not in device.config.tags:
-                        continue   # balls start in the trough, as in the engine
-                    for name in device.config.ball_switches:
-                        self.machine.set_switch(name, 1)
+                self.machine.fill_troughs()   # balls start in the trough, as in the engine
             self.advance()
         except BaseException:
             self.loop.close()
@@ -138,16 +134,28 @@ class GameRig:
         trough = self.machine.trough()
         if trough is None:
             raise ConfigError("There's no trough to drain into")
+        self.settle()
         waiting = [s for d in self.machine.ball_devices.values() if d.config.mechanical_eject
                    for s in d.config.ball_switches if self.machine.switches[s].state]
         for name in waiting[:balls]:
             self.machine.set_switch(name, 0)
             self.advance()
+        for _ in list(self.machine.playfield.incoming)[:balls]:   # balls on their way get there first, as a
+            self.machine.playfield.ball_arrived()                 # real one does (or it would count as an
+            self.advance()                                        # eject that came back)
         empty = [s for s in trough.config.ball_switches if not self.machine.switches[s].state]
         for name in empty[:balls]:
             self.machine.set_switch(name, 1)
             self.advance()
-        self.advance(1)
+        self.advance(trough.config.entrance_count_delay + 1)   # a second after the trough counts them
+
+    def settle(self, most: float = 5.0) -> None:
+        """Let every ball device count the balls it holds (a switch must be still for
+        ``entrance_count_delay`` first), for at most ``most`` seconds."""
+        waited = 0.0
+        while waited < most and any(d.counter.count_now() != d.counted for d in self.machine.ball_devices.values()):
+            self.advance(0.1)
+            waited += 0.1
 
     def post(self, event: str, **kwargs: Any) -> None:
         self.machine.events.post(event, **kwargs)
