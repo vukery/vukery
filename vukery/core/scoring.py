@@ -10,10 +10,12 @@ The Python equivalent of MPF's ``variable_player``::
             "s_spinner": lambda mode: 50 * mode.player.spins_lit,
             "s_hole": Score(5000, block=True),                   # MPF's |block
             "s_lane": Award(lanes=1),                            # another player variable
+            "s_bumper": (Score(1000, block=True), Award(mb_score=1000)),   # several at once
         }
 
 A value is points (an ``int``), a function of the mode that returns points,
-a ``Score`` or an ``Award``. Points pass through every running mode's
+a ``Score`` or an ``Award``, or a tuple of them (MPF's several variables for
+one event). Points pass through every running mode's
 ``adjust_score()`` (multipliers and the like). ``Award`` variables don't.
 
 Blocking is per variable, as in MPF: ``Score(..., block=True)`` stops
@@ -61,7 +63,8 @@ class Award:
         return f"Award({', '.join(f'{k}={v!r}' for k, v in self.variables.items())}, block={self.block!r})"
 
 
-Entry = int | Callable[["Mode"], int] | Score | Award
+Single = int | Callable[["Mode"], int] | Score | Award
+Entry = Single | tuple[Single, ...]
 
 
 def resolve(value: Any, mode: Mode) -> Any:
@@ -76,6 +79,8 @@ def entries(value: Entry) -> list[tuple[str, Amount, Condition]]:
             return [("score", points, block)]
         case Award():
             return [(name, amount, value.block) for name, amount in value.variables.items()]
+        case tuple():
+            return [entry for single in value for entry in entries(single)]
         case bool():
             raise TypeError(f"Not a scoring value: {value!r}")
         case int():
@@ -83,4 +88,4 @@ def entries(value: Entry) -> list[tuple[str, Amount, Condition]]:
         case _ if callable(value):
             return [("score", value, False)]
         case _:
-            raise TypeError(f"Not a scoring value: {value!r} (use points, a function, Score(...) or Award(...))")
+            raise TypeError(f"Not a scoring value: {value!r} (use points, a function, Score(...), Award(...) or a tuple of them)")

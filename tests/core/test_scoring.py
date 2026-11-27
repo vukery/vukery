@@ -12,7 +12,7 @@ BASIC = Path(__file__).parents[2] / "examples" / "basic" / "config" / "machine.y
 
 MODES = {
     "base": '''
-        from vukery import Award, Mode, on
+        from vukery import Award, Mode, Score, on
 
 
         class Base(Mode):
@@ -26,6 +26,7 @@ MODES = {
                 "s_spinner": lambda mode: 10 * (mode.player.get("lanes", 0) + 1),
                 "s_hole": 500,
                 "ramp_made": 2500,
+                "combo_made": (Score(100), Award(combos=1)),
             }
 
             @on.switch("s_pop")
@@ -124,6 +125,10 @@ def describe_scoring_tables():
         game.switch("s_lane", times=3)
         expect(game.player.lanes).to_equal(3)
         expect(game.player.score).to_equal(0)
+
+    def it_changes_several_variables_with_a_tuple(game):   # MPF: variable_player with several variables
+        game.post("combo_made")
+        expect((game.player.score, game.player.combos)).to_equal((100, 1))
 
     def it_doesnt_score_once_the_mode_stops(game):
         game.drain()
