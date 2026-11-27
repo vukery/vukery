@@ -121,6 +121,8 @@ think one is wrong, say so instead of working around it.
 - **Examples are the tutorial.** Code in `examples/` (config, modes, specs) has
   comments on the lines that show a concept (priority, scoring, blocks,
   scenes…), not on every line. Keep them current when an example changes.
+- **In `docs/`, every mention of COMBAT links to
+  [its repo](https://github.com/deathsave/combat)** (code blocks aside).
 - **Build the docs as you build the features.** Every user-visible change
   updates its page in `docs/` and the table in `docs/status.md` in the same
   commit. Pages say plainly what works in 0.0.x and what's planned, and never
