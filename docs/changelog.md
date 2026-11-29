@@ -6,6 +6,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.38 (2026-11-28)
+
+- **Bonus**, an optional built-in mode, as MPF's `bonus`: the end-of-ball bonus
+  counted up entry by entry (points, or a function of the mode, times a player
+  variable), the multiplier, hurry-up on `flipper_cancel`, `end_bonus_event`,
+  rounding, `keep_multiplier`. See [Bonus](modes/built-in/bonus.md).
+- **Specs:** `game.last_posted(event)` gives the arguments an event was last
+  posted with.
+
 ## 0.0.37 (2026-11-28)
 
 - **`vuk on` sets the whole machine up**, so a game needs no setup files of its

@@ -74,6 +74,7 @@ happens until the test does something.
 | `game.advance(3)` | Let 3 seconds pass |
 | `game.start_game(players=2)` | Press start (a switch tagged `start`) once per player |
 | `game.drain()` | Return a ball to the trough, then let a second pass once it's counted (a ball waiting in a plunger lane is shot first; one on its way to the playfield gets there first) |
+| `game.last_posted("bonus_total")` | The arguments an event was last posted with |
 | `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
 

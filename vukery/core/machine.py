@@ -45,6 +45,7 @@ from vukery.media.scenes import build, scene_name
 from vukery.media.server import DisplayConfig, MediaServer
 from vukery.media.sounds import Sounds
 from vukery.modes.attract import Attract
+from vukery.modes.bonus import Bonus
 from vukery.modes.built_in import BuiltInMode, resolve
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
@@ -53,7 +54,7 @@ from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
 
 BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, Game)   # always loaded
-OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {mode.name: mode for mode in (HighScore, Tilt)}   # when listed in modes:
+OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {mode.name: mode for mode in (Bonus, HighScore, Tilt)}   # when listed in modes:
 
 
 class Machine(Logs):

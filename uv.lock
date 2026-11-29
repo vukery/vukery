@@ -646,7 +646,7 @@ wheels = [
 
 [[package]]
 name = "vukery"
-version = "0.0.37"
+version = "0.0.38"
 source = { editable = "." }
 default-groups = ["dev", "docs"]
 dependencies = [

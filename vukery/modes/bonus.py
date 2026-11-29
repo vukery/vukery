@@ -1,0 +1,223 @@
+"""Bonus: the end-of-ball bonus, counted up entry by entry, as MPF's ``bonus`` mode.
+
+An optional built-in mode: list ``bonus`` in ``modes:`` and give it its
+entries in a subclass (``modes/bonus/mode.py``)::
+
+    from vukery.modes import Bonus, Entry
+
+    class FuturamaBonus(Bonus):
+        entries = (
+            Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", reset=True),
+            Entry("bonus_caps", lambda mode: mode.player.slurm_caps_total * 25, label="SLURM CAPS"),
+        )
+
+As each ball ends (``ball_ending``, which it holds until it's done), unless the
+ball was tilted:
+
+1. ``bonus_start``;
+2. each entry, ``display_seconds`` apart: its score (points, or a function of
+   the mode) times its player variable (or once, without one), posting its
+   event (``score``, ``bonus_score``: the running total, ``hits``). An entry
+   worth 0 is skipped (``skip_if_zero``), and so is a negative one with
+   ``skip_if_negative``. ``reset`` sets the player variable back to 0;
+3. with a ``bonus_multiplier`` player variable other than 1:
+   ``bonus_subtotal``, then ``bonus_multiplier`` (``multiplier``);
+4. ``bonus_total``: the total goes to the player's score (no scoring rules or
+   adjusters, as MPF's), and ``bonus_multiplier`` goes back to 1 unless
+   ``keep_multiplier``.
+
+``hurry_up_event`` (``flipper_cancel``) speeds it up to ``hurry_up_seconds``
+an entry. With an ``end_bonus_event``, it waits for that event to end instead
+of ``display_seconds``.
+
+**Scenes** read ``{bonus.label}``, ``{bonus.score}``, ``{bonus.hits}`` and
+``{bonus.total}`` (the running total). Change the look with ``look``.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from vukery.core.errors import ConfigError
+from vukery.core.player import Player
+from vukery.media.scenes import Scene, SceneFunction, Text, scene
+from vukery.modes.built_in import BuiltInMode
+
+Points = int | Callable[[Any], int]
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One line of the bonus (MPF: one of ``bonus_entries``)."""
+
+    event: str
+    score: Points                       # points per hit, or a function of the mode that returns the points
+    player_variable: str | None = None  # MPF: player_score_entry; none: counted once
+    label: str = ""                     # what the scene shows (default: the event)
+    reset: bool = False                 # MPF: reset_player_score_entry
+    skip_if_zero: bool = True
+    skip_if_negative: bool = False
+
+
+@scene
+def bonus() -> Scene:
+    return Scene(
+        Text("BONUS", y=0.8, size=0.15, color="ffcc00"),
+        Text("{bonus.label}", y=0.5, size=0.12),
+        Text("{bonus.score:,}", y=0.25, size=0.15),
+    )
+
+
+class Bonus(BuiltInMode, built_in=True):
+    optional = True
+    customizable = frozenset({"entries", "display_seconds", "hurry_up_seconds", "hurry_up_event", "end_bonus_event",
+                              "keep_multiplier", "rounding_value", "rounding_direction", "look"})
+    priority = 500                     # as MPF's
+    start_on = "ball_ending"
+    use_wait_queue = True              # the ball ends once the bonus is done
+    stop_on_ball_end = False
+
+    @dataclass(frozen=True)
+    class Look:
+        scene: SceneFunction | None = bonus
+        music: str | None = None       # a sound to play while it runs
+
+    entries: ClassVar[tuple[Entry, ...]] = ()
+    display_seconds: ClassVar[float] = 2.0
+    hurry_up_seconds: ClassVar[float] = 0.5
+    hurry_up_event: ClassVar[str | None] = "flipper_cancel"
+    end_bonus_event: ClassVar[str | None] = None
+    keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
+    rounding_value: ClassVar[int | None] = None
+    rounding_direction: ClassVar[str] = "up"
+    look: ClassVar[Look] = Look()
+
+    def __init__(self, machine: Any):
+        super().__init__(machine)
+        if not self.entries:
+            raise ConfigError(f"{type(self).__name__}: the bonus needs its entries: a subclass of vukery.modes.Bonus "
+                              "in modes/bonus/mode.py, with entries = (Entry(...), ...)")
+        if self.rounding_direction not in ("up", "down"):
+            raise ConfigError(f"{type(self).__name__}: rounding_direction is up or down, "
+                              f"not {self.rounding_direction!r}")
+        self._next: Callable[[], None] | None = None
+        self._seconds = self.display_seconds
+        self._total = 0
+        self._left: list[Entry] = []
+        self._handlers: list[Any] = []
+
+    @property
+    def _player(self) -> Player:
+        player = self.player
+        assert player is not None, "the bonus runs during a game"
+        return player
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        return (self.look.scene,) if self.look.scene is not None else ()
+
+    # --- running
+
+    def mode_start(self, **_: Any) -> None:
+        game = self.machine.game
+        if game is None:
+            self.stop()
+            return
+        if game.tilted:
+            self.debug_log("Tilted: no bonus")
+            self._reset_variables()
+            self.stop()
+            return
+        self._total = 0
+        self._left = list(self.entries)
+        self._seconds = self.display_seconds
+        events = self.machine.events
+        self._handlers = [events.add_handler(event, handler) for event, handler in
+                          ((self.hurry_up_event, self.hurry_up), (self.end_bonus_event, self._end)) if event]
+        self.post("bonus_start")
+        self.publish(label="", score=0, hits=0, total=0)
+        if self.look.scene is not None:
+            self.show_scene(self.look.scene)
+        if self.look.music:
+            self.play_sound(self.look.music)
+        self._then(self._next_entry)
+
+    def mode_stop(self, **_: Any) -> None:
+        self.machine.events.remove_handlers(self._handlers)
+        self._handlers = []
+        self._next = None
+
+    def _then(self, step: Callable[[], None]) -> None:
+        self._next = step
+        self.delay("bonus", self._seconds, self._step)
+
+    def _step(self) -> None:
+        step, self._next = self._next, None
+        if step is not None:
+            step()
+
+    def hurry_up(self, **_: Any) -> None:
+        """MPF's flipper_cancel: the rest goes by faster, starting now."""
+        self._seconds = self.hurry_up_seconds
+        if self._next is not None:
+            self.cancel_delay("bonus")
+            self._step()
+
+    # --- the steps
+
+    def _next_entry(self) -> None:
+        while self._left:
+            entry = self._left.pop(0)
+            hits = int(self._player.get(entry.player_variable, 0) or 0) if entry.player_variable else 1
+            points = entry.score(self) if callable(entry.score) else entry.score
+            score = self._rounded(points * hits)
+            if (score == 0 and entry.skip_if_zero) or (score < 0 and entry.skip_if_negative):
+                continue
+            self._total += score
+            self.post(entry.event, score=score, bonus_score=self._total, hits=hits)
+            self.publish(label=entry.label or entry.event, score=score, hits=hits, total=self._total)
+            if entry.reset and entry.player_variable:
+                setattr(self._player, entry.player_variable, 0)
+            self._then(self._next_entry)
+            return
+        self._subtotal()
+
+    def _rounded(self, score: int) -> int:
+        if not self.rounding_value or not (remainder := score % self.rounding_value):
+            return score
+        return score - remainder if self.rounding_direction == "down" else score + self.rounding_value - remainder
+
+    def _multiplier(self) -> int:
+        return int(self._player.get("bonus_multiplier", 1) or 1)
+
+    def _subtotal(self) -> None:
+        if self._multiplier() == 1:
+            self._grand_total()
+            return
+        self.post("bonus_subtotal", score=self._total)
+        self.publish(label="SUBTOTAL", score=self._total)
+        self._then(self._multiply)
+
+    def _multiply(self) -> None:
+        multiplier = self._multiplier()
+        self.post("bonus_multiplier", multiplier=multiplier)
+        self.publish(label=f"x {multiplier}", score=self._total * multiplier)
+        self._total *= multiplier
+        self._then(self._grand_total)
+
+    def _grand_total(self) -> None:
+        self._player.score += self._total   # as MPF's: straight to the score, no scoring rules
+        self.post("bonus_total", score=self._total)
+        self.publish(label="TOTAL", score=self._total, total=self._total)
+        if not self.end_bonus_event:
+            self._then(self._end)
+
+    def _end(self, **_: Any) -> None:
+        keep: Any = type(self).keep_multiplier   # from the class: a function given here isn't a method
+        if not (keep(self) if callable(keep) else keep):
+            self._player.bonus_multiplier = 1
+        self.stop()
+
+    def _reset_variables(self) -> None:
+        for entry in self.entries:
+            if entry.reset and entry.player_variable:
+                setattr(self._player, entry.player_variable, 0)

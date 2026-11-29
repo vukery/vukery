@@ -209,6 +209,13 @@ class GameRig:
     def times_posted(self, event: str) -> int:
         return sum(1 for name, _ in self.posted if name == event)
 
+    def last_posted(self, event: str) -> dict[str, Any]:
+        """The arguments ``event`` was last posted with (MPF: ``_last_event_kwargs``)."""
+        for name, kwargs in reversed(self.posted):
+            if name == event:
+                return kwargs
+        raise AssertionError(f"{event!r} hasn't been posted")
+
     def sounds(self) -> list[str]:
         """The sounds played so far, in order (a pool's pick, not the pool's name)."""
         return [m["sound"] for m in self.display.played] if self.machine.media is not None else []
