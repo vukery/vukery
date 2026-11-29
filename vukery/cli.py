@@ -46,36 +46,36 @@ def _parser() -> argparse.ArgumentParser:
         run.add_argument("--preload", action="store_true", help="load every asset at startup (MPF: -f)")
         run.add_argument("--log-dir", default="log", help="where log files go (default: log/)")
 
-    up = commands.add_parser("up", help="run the game as a service on a Linux machine: at boot, and again if it "
+    on = commands.add_parser("on", help="run the game as a service on a Linux machine: at boot, and again if it "
                                         "stops (sudo)")
-    up.add_argument("--status", action="store_true", help="is it running?")
-    up.add_argument("--print", dest="show", action="store_true", help="show the service and udev files, "
+    on.add_argument("--status", action="store_true", help="is it running?")
+    on.add_argument("--print", dest="show", action="store_true", help="show the service and udev files, "
                                                                      "install nothing")
-    off = commands.add_parser("off", help="stop the service (it starts again at boot, or with vuk up)")
+    off = commands.add_parser("off", help="stop the service (it starts again at boot, or with vuk on)")
     off.add_argument("--remove", action="store_true", help="take the service away for good")
 
-    commands.add_parser("top", help="terminal dashboard of a running game (MPF: mpf -t)")
-    commands.add_parser("console", help="Python prompt attached to the running game (MPF: mpf service)")
+    commands.add_parser("up", help="what's up: a terminal view of a running game (MPF: mpf -t)")
+    commands.add_parser("with", help="a Python prompt in the running game (MPF: mpf service)")
 
-    hardware = commands.add_parser("hardware", help="talk to the hardware directly (MPF: mpf hardware)")
+    hardware = commands.add_parser("around", help="poke around the hardware directly (MPF: mpf hardware)")
     hardware.add_argument("action", choices=("scan", "switches", "lights", "coil"),
                           help="scan: boards and firmware; switches: live switch states; "
                                "lights: walk every LED; coil: pulse one coil (asks first)")
     hardware.add_argument("name", nargs="?", help="the coil to pulse (for: coil)")
 
-    commands.add_parser("health", help="check the setup: versions, where vukery is from, pyglet and FFmpeg "
+    commands.add_parser("what", help="what's wrong? check the setup: versions, where vukery is from, pyglet and FFmpeg "
                                        "(MPF: mpf diagnosis)")
-    commands.add_parser("wire", help="FAST wiring instructions for the config (MPF: mpf wire)")
+    commands.add_parser("knows", help="how it's wired: FAST wiring instructions for the config (MPF: mpf wire)")
 
-    you = commands.add_parser("you", aliases=["test"],
+    you = commands.add_parser("you",
                               help="run the specs, in the test environment, with coverage (MPF: mpf test)")
     you.add_argument("pytest_args", nargs=argparse.REMAINDER, help="passed to pytest, e.g. -k scoring")
 
-    generate = commands.add_parser("generate", help="create a mode, show or scene in a game (MPF: mpf create_config)")
+    generate = commands.add_parser("this", help="add a mode, show or scene to a game (MPF: mpf create_config)")
     generate.add_argument("kind", choices=("mode", "show", "scene"))
     generate.add_argument("name")
 
-    commands.add_parser("stubs", help="generate typed stubs from the machine config")
+    commands.add_parser("that", help="typed stubs from the machine config")
     return parser
 
 
@@ -101,7 +101,7 @@ def installed_from() -> str:
             return url
 
 
-def _health() -> int:
+def _what() -> int:
     print(f"vukery {__version__}, from {installed_from()}")
     print(f"Python {platform.python_version()} ({sys.executable})")
     print(f"Platform {platform.platform()}")
@@ -366,7 +366,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args, unknown = parser.parse_known_args(argv)
     match args.command, unknown:
-        case "you" | "test", _:
+        case "you", _:
             args.pytest_args = [*unknown, *args.pytest_args]  # options like -k go to pytest
         case _, [_, *_]:
             parser.error(f"unrecognized arguments: {' '.join(unknown)}")
@@ -376,17 +376,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         case None:
             parser.print_help()
             return 0
-        case "health":
-            return _health()
+        case "what":
+            return _what()
         case "it":
             return _create(args)
-        case "you" | "test":  # vuk test is an alias
+        case "you":
             return _specs(args)
         case "us" | "me":
             return _run(args)
-        case "up":
+        case "on":
             from vukery import service
-            return service.up(Path(args.game_dir), status=args.status, show=args.show)
+            return service.on(Path(args.game_dir), status=args.status, show=args.show)
         case "off":
             from vukery import service
             return service.off(Path(args.game_dir), remove=args.remove)

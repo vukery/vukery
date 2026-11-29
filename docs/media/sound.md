@@ -12,7 +12,7 @@
 the extension: `assets/sounds/explosion.ogg` is the sound `explosion`. Use
 `.ogg`, `.wav`, `.mp3` or `.flac`. vukery decodes everything but `.wav` with
 the `ffmpeg` command (see [Getting started](../getting-started/index.md)): short
-sounds once, into memory, and music as it plays. `vuk health` says whether
+sounds once, into memory, and music as it plays. `vuk what` says whether
 `ffmpeg` is there; without it, only `.wav` sounds play.
 
 ## Playing a sound

@@ -119,7 +119,7 @@ is older than this:
 ## Running it
 
 ```console
-VUK_ENV=production uv run vuk us   # or, to run it from boot: vuk up
+VUK_ENV=production uv run vuk us   # or, to run it from boot: vuk on
 ```
 
 vukery opens the serial ports with pyserial, on Linux and macOS. On Linux,
