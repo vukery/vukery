@@ -1,9 +1,14 @@
 # Modes
 
 Game logic lives in modes. A mode is a Python class that extends `Mode`, in
-`modes/<name>/mode.py`, listed under `modes:` in the config. Name it for
-what it does (`HoleScore`, `Frenzy`). vukery has no `CustomCode`: anything
-that hooks into the machine is a mode.
+`modes/<name>/mode.py`. Name it for what it does (`HoleScore`, `Frenzy`).
+vukery has no `CustomCode`: anything that hooks into the machine is a mode.
+
+**Every folder in `modes/` is a mode,** loaded without a config entry.
+`modes/vukery/` is the exception: it's for overrides. A folder without a
+`mode.py` stops the machine with a message. To turn a mode off, remove its
+folder. The config's `modes:` lists only vukery's
+[optional built-in modes](#built-in-modes) that run.
 
 ```python
 from vukery import Mode, Score, on
@@ -263,7 +268,8 @@ player_vars:
 ## Built-in modes
 
 vukery ships the modes every pinball machine needs: attract and game, and
-optional ones a game lists in `modes:`, such as high score and tilt. A game
+optional ones a game turns on by listing them in `modes:` (bonus, high score
+and tilt). Listing anything else in `modes:` is refused. A game
 changes one only in the ways it declares. See [Built-in modes](built-in/index.md).
 
 ## Lifecycle
@@ -285,6 +291,7 @@ A mode stops on its `stop_on` events, at the end of each ball
 | MPF | vukery |
 |---|---|
 | `mode:` YAML plus `code:` | a `Mode` class in `modes/<name>/mode.py` |
+| `modes:` lists every mode | `modes:` lists only optional built-in modes; a game's own are found in `modes/` |
 | `mode: priority: 200` | `priority = 200` |
 | `start_events` / `stop_events` | `start_on` / `stop_on` |
 | `variable_player: s_target_active: score: 1000` | `scoring = {"s_target": 1000}` |

@@ -89,10 +89,7 @@ def describe_replacing_a_built_in_mode():
             resolve(Attract, MyAttract)
 
     def it_loads_a_games_customization_from_its_mode_folder(tmp_path):
-        def edit(config):
-            config["modes"] = [*config["modes"], "attract"]
-
-        folder = basic_machine(tmp_path, edit=edit, files={"modes/attract/mode.py": """
+        folder = basic_machine(tmp_path, files={"modes/attract/mode.py": """
             from vukery.modes import Attract
 
 
@@ -107,10 +104,7 @@ def describe_replacing_a_built_in_mode():
             rig.stop()
 
     def it_explains_a_games_attract_that_isnt_a_customization(tmp_path):
-        def edit(config):
-            config["modes"] = [*config["modes"], "attract"]
-
-        folder = basic_machine(tmp_path, edit=edit, files={"modes/attract/mode.py": """
+        folder = basic_machine(tmp_path, files={"modes/attract/mode.py": """
             from vukery import Mode
 
 

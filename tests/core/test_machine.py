@@ -56,9 +56,39 @@ def describe_the_machine():
             with pytest.raises(ConfigError, match="expected one Mode subclass"):
                 GameRig(folder)
 
-        def it_names_a_mode_with_no_folder(tmp_path):
-            with pytest.raises(ConfigError, match="no .*modes/jackpot/mode.py"):
+        def it_loads_every_folder_in_modes_without_a_config_entry(tmp_path):
+            folder = basic_machine(tmp_path, files={"modes/jackpot/mode.py": """
+                from vukery import Mode
+
+
+                class Jackpot(Mode):
+                    pass
+            """})
+            rig = GameRig(folder)
+            try:
+                expect(list(rig.machine.modes.modes)).to_equal(["attract", "game", "base", "frenzy", "jackpot"])
+            finally:
+                rig.stop()
+
+        def it_lists_only_optional_built_in_modes_in_modes(tmp_path):
+            with pytest.raises(ConfigError, match="modes: jackpot isn't one of vukery's optional built-in modes"):
                 GameRig(basic_machine(tmp_path, edit=lambda c: c["modes"].append("jackpot")))
+            with pytest.raises(ConfigError, match="modes: base is found in modes/base/ on its own"):
+                GameRig(basic_machine(tmp_path / "2", edit=lambda c: c["modes"].append("base")))
+            with pytest.raises(ConfigError, match="modes: game always runs"):
+                GameRig(basic_machine(tmp_path / "3", edit=lambda c: c["modes"].append("game")))
+
+        def it_needs_an_optional_built_in_mode_listed_to_change_it(tmp_path):
+            folder = basic_machine(tmp_path, files={"modes/tilt/mode.py": """
+                from vukery.modes import Tilt
+
+
+                class CombatTilt(Tilt):
+                    pass
+            """})
+            with pytest.raises(ConfigError, match="modes/tilt/ changes vukery's tilt mode, which runs only when "
+                                                  "listed: add tilt to modes:"):
+                GameRig(folder)
 
         def it_describes_a_mode(tmp_path):
             rig = GameRig(basic_machine(tmp_path))

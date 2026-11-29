@@ -69,10 +69,11 @@ autofire_coils:
 game:
   balls_per_game: 3           # default 3
   max_players: 4              # default 4
-
-modes:
-  - base
 ```
+
+Your own modes need no config entry: every folder in `modes/` is a mode.
+`modes:` lists only vukery's optional built-in modes, such as
+`high_score`.
 
 **Write it as indented YAML,** one setting per line, as above. Hardware
 numbers can be bare (`number: 1`) and are read as text; quote one that

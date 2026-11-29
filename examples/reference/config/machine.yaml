@@ -14,6 +14,14 @@
 # dashboard.yaml), then config/environments/<VUK_ENV>.yaml on top. The FAST
 # hardware is in environments/production.yaml.
 
+# --- modes ----------------------------------------------------------------
+
+modes:                            # vukery's optional built-in modes, which run only when listed:
+  - high_score                    # bonus, high_score, tilt (default: none)
+  - tilt
+                                  # The game's own modes need no entry: every folder in modes/ is
+                                  # one (modes/vukery/ is for overrides). Attract and game always run.
+
 # --- switches -------------------------------------------------------------
 
 switches:
@@ -337,11 +345,6 @@ player_vars:                      # each player's variables and their starting v
     initial_value: 1
     value_type: int               # MPF's; accepted, the value keeps its own type
   lanes_lit: 0                    # a bare value works too
-
-modes:                            # the modes that run: the game's own, from modes/<name>/
-  - base
-  - high_score                    # optional built-in modes: listed to run
-  - tilt
 
 # --- displays and sound -----------------------------------------------------
 

@@ -9,7 +9,8 @@ Startup, in order:
    ``test`` by default; ``fast`` needs ``--hardware`` outside production);
 3. connect to the hardware, then create switches, coils, lights, ball
    devices, flippers and autofire coils;
-4. load the built-in modes (attract, game) and the game's own;
+4. load the built-in modes (attract, game, and the optional ones listed in ``modes:``) and
+   the game's own, every folder in ``modes/``;
 5. post ``init_done`` and ``reset_complete``. Attract starts on the second.
 """
 
@@ -170,7 +171,7 @@ class Machine(Logs):
         if self.config.platform == "development":
             self.fill_troughs()
         self._load_modes()
-        self.shows.load(self.config.game_dir, list(self.config.modes))
+        self.shows.load(self.config.game_dir, list(self.modes.modes))
         if self.media is not None:
             for mode in self.modes.modes.values():
                 for function in mode.scene_functions():
@@ -241,21 +242,20 @@ class Machine(Logs):
             self.events.post_relay("ball_drain", balls=unclaimed_balls, device=device)
 
     def _load_modes(self) -> None:
-        """vukery's built-in modes, each customized or (if optional) replaced by the game's mode of the
-        same name, then the game's own."""
-        check_mode_folders(self.config.game_dir)
-        package = modes_package(self.config.game_dir)
-        mine: dict[str, type[Mode]] = {}
-        for name in self.config.modes:
-            if name in OPTIONAL_MODES and not (self.config.game_dir / "modes" / name).is_dir():
-                mine[name] = OPTIONAL_MODES[name]   # vukery's, as it is
-            else:
-                mine[name] = load_mode(self.config.game_dir, name, package)
-        for name in [n for n in mine if n in OPTIONAL_MODES]:
-            mine[name] = resolve(OPTIONAL_MODES[name], mine[name])
+        """vukery's core modes, the optional built-in ones listed in ``modes:``, and every mode in the
+        game's ``modes/`` folder. A folder named for a built-in mode customizes it (or, if optional,
+        replaces it)."""
+        game_dir = self.config.game_dir
+        folders = game_modes(game_dir)
+        listed = self.config.modes
+        check_listed_modes(listed, folders)
+        package = modes_package(game_dir)
+        mine = {name: load_mode(game_dir, name, package) for name in folders}
         for built_in in BUILT_IN_MODES:
             mode_class = resolve(built_in, mine.pop(built_in.name)) if built_in.name in mine else built_in
             self.modes.add(mode_class(self))
+        for name in listed:
+            self.modes.add(resolve(OPTIONAL_MODES[name], mine.pop(name, OPTIONAL_MODES[name]))(self))
         for mode_class in mine.values():
             self.modes.add(mode_class(self))
 
@@ -394,6 +394,41 @@ def check_mode_folders(game_dir: Path) -> None:
     if missing:
         raise ConfigError("every folder in modes/ is a mode, with its class in mode.py. No mode.py in: "
                           + ", ".join(f"modes/{name}/" for name in missing))
+
+
+def game_modes(game_dir: Path) -> list[str]:
+    """The game's modes: every folder in ``modes/``, by name (see ``check_mode_folders``)."""
+    check_mode_folders(game_dir)
+    modes = game_dir / "modes"
+    if not modes.is_dir():
+        return []
+    return sorted(folder.name for folder in modes.iterdir()
+                  if folder.is_dir() and folder.name not in NOT_MODES and not folder.name.startswith(".")
+                  and not _only_caches(folder))
+
+
+def check_listed_modes(listed: list[str], folders: list[str]) -> None:
+    """``modes:`` lists vukery's optional built-in modes, the ones that run only when listed. The
+    core ones always run, and the game's own are found in ``modes/``."""
+    optional = ", ".join(sorted(OPTIONAL_MODES))
+    core = {mode.name for mode in BUILT_IN_MODES}
+    for name in listed:
+        match name:
+            case _ if name in OPTIONAL_MODES:
+                pass
+            case _ if name in core:
+                raise ConfigError(f"modes: {name} always runs, so leave it out of modes: (it lists only the "
+                                  f"optional built-in modes: {optional})")
+            case _ if name in folders:
+                raise ConfigError(f"modes: {name} is found in modes/{name}/ on its own, so leave it out of "
+                                  f"modes: (it lists only the optional built-in modes: {optional})")
+            case _:
+                raise ConfigError(f"modes: {name} isn't one of vukery's optional built-in modes ({optional}). "
+                                  "The game's own modes are the folders in modes/, each with a mode.py")
+    for name in folders:
+        if name in OPTIONAL_MODES and name not in listed:
+            raise ConfigError(f"modes/{name}/ changes vukery's {name} mode, which runs only when listed: "
+                              f"add {name} to modes:")
 
 
 def _only_caches(folder: Path) -> bool:
