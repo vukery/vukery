@@ -1,4 +1,4 @@
-"""vuk up and vuk off: the game as a systemd service. Nothing is installed: the commands are recorded."""
+"""vuk on and vuk off: the game as a systemd service. Nothing is installed: the commands are recorded."""
 
 from pathlib import Path
 
@@ -12,7 +12,7 @@ GAME = Path(__file__).parents[1] / "examples" / "basic"
 
 @pytest.fixture
 def ran(monkeypatch):
-    """The commands vuk up and vuk off would run (with their input), on a Linux machine."""
+    """The commands vuk on and vuk off would run (with their input), on a Linux machine."""
     monkeypatch.setattr(service.sys, "platform", "linux")
 
     class Ran(list):
@@ -42,9 +42,9 @@ def describe_the_service():
                                                 'ENV{ID_MM_DEVICE_IGNORE}="1"')
 
 
-def describe_vuk_up():
+def describe_vuk_on():
     def it_installs_the_files_then_starts_the_service(ran):
-        expect(service.up(GAME, run=ran.run)).to_equal(0)
+        expect(service.on(GAME, run=ran.run)).to_equal(0)
         expect([command for command, _ in ran]).to_equal([
             ["sudo", "tee", "/etc/systemd/system/vukery-basic.service"],
             ["sudo", "tee", "/etc/udev/rules.d/99-vukery.rules"],
@@ -59,25 +59,25 @@ def describe_vuk_up():
         def failing(command, text=None):
             ran.append((list(command), text))
             return 1
-        expect(service.up(GAME, run=failing)).to_equal(1)
+        expect(service.on(GAME, run=failing)).to_equal(1)
         expect(len(ran)).to_equal(1)
 
     def it_shows_the_status(ran):
-        service.up(GAME, status=True, run=ran.run)
+        service.on(GAME, status=True, run=ran.run)
         expect(ran[0][0]).to_equal(["systemctl", "status", "--no-pager", "vukery-basic"])
 
     def it_prints_the_files_without_installing_anything(ran, capsys):
-        expect(service.up(GAME, show=True, run=ran.run)).to_equal(0)
+        expect(service.on(GAME, show=True, run=ran.run)).to_equal(0)
         expect(ran).to_equal([])
         expect(capsys.readouterr().out).to_contain("/etc/systemd/system/vukery-basic.service")
 
     def it_explains_a_folder_that_isnt_a_game(ran, tmp_path, capsys):
-        expect(service.up(tmp_path, run=ran.run)).to_equal(1)
+        expect(service.on(tmp_path, run=ran.run)).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no config/ folder")
 
     def it_is_for_linux(monkeypatch, capsys):
         monkeypatch.setattr(service.sys, "platform", "darwin")
-        expect(service.up(GAME)).to_equal(1)
+        expect(service.on(GAME)).to_equal(1)
         expect(capsys.readouterr().err).to_contain("a service is for a Linux machine")
 
 
@@ -98,11 +98,11 @@ def describe_vuk_off():
 
 
 def describe_the_command_line():
-    def it_runs_vuk_up_and_vuk_off(monkeypatch):
+    def it_runs_vuk_on_and_vuk_off(monkeypatch):
         from vukery import cli
         calls = []
-        monkeypatch.setattr(service, "up", lambda game_dir, status, show: calls.append(("up", status, show)) or 0)
+        monkeypatch.setattr(service, "on", lambda game_dir, status, show: calls.append(("on", status, show)) or 0)
         monkeypatch.setattr(service, "off", lambda game_dir, remove: calls.append(("off", remove)) or 0)
-        cli.main(["up", "--status"])
+        cli.main(["on", "--status"])
         cli.main(["off", "--remove"])
-        expect(calls).to_equal([("up", True, False), ("off", True)])
+        expect(calls).to_equal([("on", True, False), ("off", True)])

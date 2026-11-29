@@ -1,6 +1,6 @@
-"""``vuk up`` and ``vuk off``: run a machine's game as a systemd service, on Linux.
+"""``vuk on`` and ``vuk off``: run a machine's game as a systemd service, on Linux.
 
-``vuk up`` installs a service that runs ``vuk us`` in production when the
+``vuk on`` installs a service that runs ``vuk us`` in production when the
 machine boots (once its display is up), keeps the screen from blanking, and
 starts the game again if it stops. It also installs udev rules so
 ModemManager leaves the FAST boards' serial ports alone. ``vuk off`` stops it;
@@ -45,7 +45,7 @@ class Service:
         return SYSTEMD / f"{self.name}.service"
 
     def unit(self) -> str:
-        return f"""# Made by `vuk up` (vukery). `vuk off` stops it, `vuk off --remove` takes it away.
+        return f"""# Made by `vuk on` (vukery). `vuk off` stops it, `vuk off --remove` takes it away.
 [Unit]
 Description={self.game_dir.name} (vukery)
 After=graphical.target sound.target
@@ -76,7 +76,7 @@ WantedBy=graphical.target
 
 def udev_rules() -> str:
     """Keep ModemManager off the FAST boards' serial ports (it probes new ports with AT commands)."""
-    lines = ["# Made by `vuk up` (vukery): ModemManager leaves the pinball boards' serial ports alone."]
+    lines = ["# Made by `vuk on` (vukery): ModemManager leaves the pinball boards' serial ports alone."]
     for (vid, pid), (_, description) in USB_IDS.items():
         lines.append(f'# {description}\nSUBSYSTEM=="tty", ATTRS{{idVendor}}=="{vid:04x}", '
                      f'ATTRS{{idProduct}}=="{pid:04x}", ENV{{ID_MM_DEVICE_IGNORE}}="1"')
@@ -108,18 +108,18 @@ def _linux_only(command: str) -> int | None:
     return 1
 
 
-def up(game_dir: Path, status: bool = False, show: bool = False, run: Run = _run) -> int:
+def on(game_dir: Path, status: bool = False, show: bool = False, run: Run = _run) -> int:
     """Install and start the service (or show its status, or print its files)."""
     service = for_this_user(game_dir)
     if show:
         print(f"# {service.unit_path}\n{service.unit()}\n# {UDEV / UDEV_RULES}\n{udev_rules()}")
         return 0
-    if (refused := _linux_only("up")) is not None:
+    if (refused := _linux_only("on")) is not None:
         return refused
     if status:
         return run(["systemctl", "status", "--no-pager", service.name], None)
     if not (game_dir / "config").is_dir():
-        print(f"vuk up: {game_dir} has no config/ folder. Is this a vukery game?", file=sys.stderr)
+        print(f"vuk on: {game_dir} has no config/ folder. Is this a vukery game?", file=sys.stderr)
         return 1
     steps: list[Callable[[], int]] = [
         lambda: _install(service.unit_path, service.unit(), run),
@@ -145,7 +145,7 @@ def off(game_dir: Path, remove: bool = False, run: Run = _run) -> int:
     if not remove:
         code = run(["sudo", "systemctl", "stop", service.name], None)
         if code == 0:
-            print(f"{service.name} is stopped. It starts again at the next boot (or `vuk up`); "
+            print(f"{service.name} is stopped. It starts again at the next boot (or `vuk on`); "
                   "`vuk off --remove` takes it away.")
         return code
     for command in (["sudo", "systemctl", "disable", "--now", service.name],
@@ -154,5 +154,5 @@ def off(game_dir: Path, remove: bool = False, run: Run = _run) -> int:
                     ["sudo", "udevadm", "control", "--reload-rules"]):
         if (code := run(command, None)) != 0:
             return code
-    print(f"{service.name} is gone. `vuk up` puts it back.")
+    print(f"{service.name} is gone. `vuk on` puts it back.")
     return 0

@@ -8,11 +8,16 @@ Check your version with `vuk --version`.
 
 ## 0.0.36 (2026-11-28)
 
-- **`vuk up` and `vuk off`:** run the game as a systemd service on the machine
+- **`vuk on` and `vuk off`:** run the game as a systemd service on the machine
   (Linux): from boot, once the display is up, started again if it stops, the
   screen kept from blanking, and udev rules that keep ModemManager off the
   FAST boards. `--status`, `--print` and `--remove`. See
   [Running a machine](tools/cli.md#running-a-machine).
+- **Every command reads as "vuk ___":** `vuk health` is now `vuk what`, and the
+  `vuk test` alias is gone (`vuk you` runs the specs). The planned commands are
+  `vuk up` (a view of a running game), `vuk with` (a prompt in it),
+  `vuk around` (the hardware), `vuk this` (add a mode, show or scene),
+  `vuk knows` (wiring) and `vuk that` (typed stubs).
 - **`vuk us` stops cleanly on SIGTERM** (systemd, `kill`), and on Ctrl-C even
   when a script started it in the background.
 - **One `vuk us` at a time on real hardware:** a second one would talk to the

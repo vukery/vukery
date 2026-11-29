@@ -52,8 +52,8 @@ def describe_vuk():
             main(["--version"])
         expect(capsys.readouterr().out.strip()).to_equal(f"vukery {project['version']}")
 
-    def it_runs_health(capsys):
-        expect(main(["health"])).to_equal(0)
+    def it_runs_what(capsys):   # what's wrong? the setup check
+        expect(main(["what"])).to_equal(0)
         expect(capsys.readouterr().out).to_contain("Python")
 
     @pytest.mark.parametrize(("direct_url", "says"), [
@@ -84,7 +84,7 @@ def describe_vuk():
             main(["run"])
 
     def it_says_when_a_command_isnt_built_yet(capsys):
-        expect(main(["hardware", "scan"])).to_equal(2)
+        expect(main(["around", "scan"])).to_equal(2)
         expect(capsys.readouterr().err).to_contain("isn't built yet")
 
 
@@ -192,8 +192,10 @@ def describe_vuk_you():
         monkeypatch.setenv("VUK_ENV", "production")
         expect(main(["-C", str(folder), "you", "-k", "test_env"])).to_equal(0)
 
-    def it_answers_to_vuk_test_too(tmp_path, capsys):
-        expect(main(["-C", str(_machine(tmp_path)), "test"])).to_equal(0)
+    def it_has_no_vuk_test_alias(capsys):   # every command reads "vuk ___"
+        with pytest.raises(SystemExit):
+            main(["test"])
+        capsys.readouterr()
 
     def it_measures_the_machines_own_code(tmp_path, capfd):
         expect(main(["-C", str(_machine(tmp_path)), "you", "-q"])).to_equal(0)
