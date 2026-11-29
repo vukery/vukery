@@ -1,7 +1,7 @@
 # Built-in modes
 
 vukery ships the modes every pinball machine needs. Today that's **attract**,
-**game**, **[high score](high-score.md)** and **[tilt](tilt.md)**; replay,
+**game**, **[bonus](bonus.md)**, **[high score](high-score.md)** and **[tilt](tilt.md)**; replay,
 match and the others are planned. (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;
 optional ones run when the game lists them in `modes:`. A game changes a
@@ -43,5 +43,6 @@ be replaced, only customized.
 |---|---|---|
 | `attract` | core | nothing yet |
 | `game` | core | nothing yet (balls and players are in `game:`) |
+| [`bonus`](bonus.md) | optional | `entries`, `display_seconds`, `hurry_up_event`, `hurry_up_seconds`, `end_bonus_event`, `keep_multiplier`, `rounding_value`, `rounding_direction`, `look` |
 | [`high_score`](high-score.md) | optional | `categories`, `defaults`, `enter_initials_seconds`, `award_seconds`, `look` |
 | [`tilt`](tilt.md) | optional | `warnings_to_tilt`, `multiple_hit_window`, `settle_time`, `reset_warnings_events`, the switch tags, `tilt_warnings_player_var`, `look` |

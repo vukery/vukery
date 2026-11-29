@@ -27,6 +27,7 @@ nav:
       - modes/index.md
       - Built-in modes:
           - modes/built-in/index.md
+          - Bonus: modes/built-in/bonus.md
           - High score: modes/built-in/high-score.md
           - Tilt: modes/built-in/tilt.md
   - Shows, displays and sound:

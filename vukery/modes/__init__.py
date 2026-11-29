@@ -1,9 +1,10 @@
 """vukery's built-in modes. A game customizes one with a subclass, where it says it can (``customizable``)."""
 
 from vukery.modes.attract import Attract
+from vukery.modes.bonus import Bonus, Entry
 from vukery.modes.built_in import BuiltInMode
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
 from vukery.modes.tilt import Moment, Tilt
 
-__all__ = ["Attract", "BuiltInMode", "Game", "HighScore", "Moment", "Tilt"]
+__all__ = ["Attract", "Bonus", "BuiltInMode", "Entry", "Game", "HighScore", "Moment", "Tilt"]

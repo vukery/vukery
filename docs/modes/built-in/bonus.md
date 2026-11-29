@@ -1,0 +1,67 @@
+# Bonus
+
+!!! note "0.0.x"
+    Built: entries (points, or a function of the mode, times a player
+    variable), skipping, resetting, rounding, the multiplier, hurry-up, an
+    end event, the look. As MPF's `bonus` mode, and specced with MPF's bonus
+    scenarios.
+
+An optional [built-in mode](index.md): the end-of-ball bonus, counted up
+entry by entry. List `bonus` in `modes:`, and give it its entries in a
+subclass, in `modes/bonus/mode.py`:
+
+```python
+from vukery.modes import Bonus, Entry
+
+
+class FuturamaBonus(Bonus):
+    entries = (
+        Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", reset=True),
+        Entry("bonus_caps", lambda mode: mode.player.slurm_caps_total * 25, label="SLURM CAPS"),
+        Entry("bonus_lit", 5000, label="ALL LIT"),     # no player variable: counted once
+    )
+```
+
+As each ball ends (it holds `ball_ending` until it's done), unless the ball
+was tilted:
+
+1. `bonus_start`;
+2. each entry, `display_seconds` apart: its score times its player variable,
+   posting its event with `score`, `bonus_score` (the running total) and
+   `hits`. An entry worth 0 is skipped (`skip_if_zero=True`), and so is a
+   negative one with `skip_if_negative=True`. `reset=True` sets the player
+   variable back to 0;
+3. with a `bonus_multiplier` player variable other than 1: `bonus_subtotal`,
+   then `bonus_multiplier` (`multiplier`);
+4. `bonus_total`: the total goes straight to the player's score (no scoring
+   rules or adjusters, as in MPF), and `bonus_multiplier` goes back to 1
+   unless `keep_multiplier`.
+
+After a tilt, there's no bonus, but entries with `reset=True` are still
+reset.
+
+## Customizing it
+
+| Setting | Default | |
+|---|---|---|
+| `entries` | (required) | `Entry(event, score, player_variable=None, label="", reset=False, skip_if_zero=True, skip_if_negative=False)` |
+| `display_seconds` | `2.0` | between steps |
+| `hurry_up_event` | `"flipper_cancel"` | speeds the rest up… |
+| `hurry_up_seconds` | `0.5` | …to this |
+| `end_bonus_event` | `None` | wait for this event to end, instead of `display_seconds` after the total |
+| `keep_multiplier` | `False` | or a function of the mode |
+| `rounding_value` | `None` | round each entry to a multiple of this… |
+| `rounding_direction` | `"up"` | …`up` or `down` |
+| `look` | `Bonus.Look(scene=bonus, music=None)` | |
+
+**Scenes** read `{bonus.label}`, `{bonus.score}`, `{bonus.hits}` and
+`{bonus.total}`. vukery's scene shows "BONUS", the label and the score.
+
+## Coming from MPF
+
+- `mode_settings: bonus_entries:` become `entries = (Entry(...), ...)`:
+  `player_score_entry` is `player_variable`, `reset_player_score_entry` is
+  `reset`. A template score (`(current_player.caps * 25)`) is a function.
+- `display_delay_ms` and `hurry_up_delay_ms` are `display_seconds` and
+  `hurry_up_seconds`.
+- Slides per entry event are scenes, reading what the bonus publishes.
