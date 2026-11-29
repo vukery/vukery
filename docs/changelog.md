@@ -6,6 +6,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.43 (2026-11-29)
+
+- **A game's modes are found in `modes/`:** every folder there is a mode,
+  loaded without a config entry. `modes:` now lists only vukery's optional
+  built-in modes (bonus, high score, tilt), and sits at the top of the
+  examples' configs. A game mode or a core one (attract, game) listed there
+  stops the machine with a message saying to remove it. **To update a game:**
+  remove its own modes from `modes:`, and leave the optional built-in ones.
+  See [Modes](modes/index.md).
+
 ## 0.0.42 (2026-11-29)
 
 - **Images in scenes:** `Image("attract")` shows `assets/images/attract.png`

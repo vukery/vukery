@@ -3,8 +3,8 @@
 A built-in mode declares what a game can change (``customizable``): settings
 (class attributes), its look (scenes, sounds, shows for each moment) and a
 few hooks (methods with a fixed signature that return a decision). A game
-changes those in a subclass, in ``modes/<name>/mode.py``, and lists the mode
-in ``modes:`` as usual::
+changes those in a subclass, in ``modes/<name>/mode.py`` (an optional one is also
+listed in ``modes:``, which turns it on)::
 
     from vukery.modes import HighScore
 

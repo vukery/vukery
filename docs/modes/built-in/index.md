@@ -17,8 +17,10 @@ editing it.
 - **hooks:** a few methods with a fixed signature that return a
   decision, such as what a replay pays.
 
-Change them in a subclass, in the mode's folder, and list the mode in
-`modes:` as usual:
+Change them in a subclass, in the mode's folder (`modes/high_score/`). A
+folder for an optional built-in mode needs the mode listed in `modes:` too,
+since that's what turns it on. Attract and game always run, so their folders
+are picked up on their own:
 
 ```python
 # modes/high_score/mode.py

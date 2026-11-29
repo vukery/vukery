@@ -91,7 +91,6 @@ def game(tmp_path):
         "s_spinner": {"number": "22"},
         "s_hole": {"number": "23"},
     })
-    config["modes"] = list(MODES)
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "machine.yaml").write_text(yaml.safe_dump(config))
     for name, code in MODES.items():

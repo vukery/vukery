@@ -26,7 +26,7 @@ HELD = '''
 
 @pytest.fixture
 def game(tmp_path):
-    folder = basic_machine(tmp_path, edit=lambda c: c["modes"].append("held"), files={"modes/held/mode.py": HELD})
+    folder = basic_machine(tmp_path, files={"modes/held/mode.py": HELD})
     rig = GameRig(folder)
     rig.start_game()
     yield rig

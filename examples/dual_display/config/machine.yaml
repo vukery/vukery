@@ -5,6 +5,10 @@
 # what happens when) lives in Python, in modes/. Section and setting names
 # are MPF's, so an MPF machine config mostly carries over as is.
 
+modes: []                        # vukery's optional built-in modes to run: bonus, high_score, tilt.
+                                 # The game's own modes need no entry: every folder in modes/ is
+                                 # one. Attract and game are built in and always run.
+
 switches:
   s_start:
     number: 0        # the hardware number; on the simulated platforms any unique one works
@@ -69,10 +73,6 @@ autofire_coils:                 # slingshots and pop bumpers: the switch fires t
 
 game:
   balls_per_game: 3
-
-modes:                          # the game's own modes, from modes/<name>/mode.py
-  - start_screen                # between games: a title on main, "PRESS START" on the apron
-  - base                        # scoring; the score on main, player and ball on the apron
 
 displays:                       # having this section is what loads media controllers
   main:                         # the first display is the default for show_slide()

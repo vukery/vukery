@@ -23,10 +23,7 @@ GAME_OVER = """
 
 
 def _game(tmp_path):
-    def edit(config):
-        config["modes"] = [*config["modes"], "game_over"]
-
-    return GameRig(basic_machine(tmp_path, edit=edit, files={"modes/game_over/mode.py": GAME_OVER}))
+    return GameRig(basic_machine(tmp_path, files={"modes/game_over/mode.py": GAME_OVER}))
 
 
 def describe_use_wait_queue():
