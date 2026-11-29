@@ -44,6 +44,7 @@ nav:
           - Ball holds: devices/ball-holds.md
           - Multiballs: devices/multiballs.md
           - Ball saves: devices/ball-saves.md
+          - Drop targets: devices/drop-targets.md
           - Ball search: devices/ball-search.md
       - Hardware:
           - FAST: hardware/fast.md

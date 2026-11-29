@@ -35,6 +35,12 @@ from vukery.devices.ball_hold import BallHold, BallHoldConfig
 from vukery.devices.ball_save import BallSave, BallSaveConfig
 from vukery.devices.ball_search import BallSearch, PlayfieldConfig
 from vukery.devices.coil import Coil, CoilConfig
+from vukery.devices.drop_target import (
+    DropTarget,
+    DropTargetBank,
+    DropTargetBankConfig,
+    DropTargetConfig,
+)
 from vukery.devices.light import Light, LightConfig
 from vukery.devices.light_group import LightGroup
 from vukery.devices.multiball import Multiball, MultiballConfig
@@ -86,6 +92,8 @@ class Machine(Logs):
         self.ball_saves: dict[str, BallSave] = {}
         self.ball_holds: dict[str, BallHold] = {}
         self.multiballs: dict[str, Multiball] = {}
+        self.drop_targets: dict[str, DropTarget] = {}
+        self.drop_target_banks: dict[str, DropTargetBank] = {}
         playfield_config = PlayfieldConfig.from_yaml(config.section("playfields"))
         self.ball_search = BallSearch(playfield_config, self)
         self.playfield = Playfield(self, playfield_config.default_source_device)
@@ -170,6 +178,7 @@ class Machine(Logs):
             if self.environment != "test":
                 await self.media.serve()
         self.events.post("init_done")
+        self.events.post("machine_reset_phase_3")   # MPF's: devices reset (drop targets go up)
         self.events.post("reset_complete")
 
     def _create_devices(self) -> None:
@@ -205,6 +214,10 @@ class Machine(Logs):
             self.ball_holds[name] = BallHold(BallHoldConfig.from_yaml(name, entry or {}, self.ball_devices), self)
         for name, entry in config.section("multiballs").items():
             self.multiballs[name] = Multiball(MultiballConfig.from_yaml(name, entry or {}, self.ball_devices), self)
+        for name, entry in config.section("drop_targets").items():
+            self.drop_targets[name] = DropTarget(DropTargetConfig.from_yaml(name, entry or {}), self)
+        for name, entry in config.section("drop_target_banks").items():
+            self.drop_target_banks[name] = DropTargetBank(DropTargetBankConfig.from_yaml(name, entry or {}), self)
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
 

@@ -6,6 +6,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.41 (2026-11-29)
+
+- **Drop targets**, MPF's `drop_targets:` and `drop_target_banks:`: down and up
+  from the switch, reset and knockdown coils, keep up, ignoring the switches
+  while a coil fires, reset retries, reset on complete, and ball search. See
+  [Drop targets](devices/drop-targets.md).
+- vukery now posts MPF's `machine_reset_phase_3` at power on, so devices with
+  the default `reset_events` (drop targets, ball holds, multiballs) reset then.
+
 ## 0.0.40 (2026-11-29)
 
 - **Linux and macOS only.** vukery doesn't support Windows: `vuk` stops with a

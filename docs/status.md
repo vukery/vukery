@@ -21,12 +21,13 @@ rest of the docs never describe something as if it already works.
 | Coils | Built: MPF's settings, with limits enforced in the engine. | [Coils](devices/coils.md) |
 | Ball devices | Built: MPF's ball devices (troughs, plunger lanes, kickers, locks): counting by ball switches or an entrance switch, eject confirmation, retries, jam and retry pulses, missing and unexpected balls, chained ejects, collecting balls, simulated as on smart_virtual; the playfield's ball count. Hold-coil ejectors and `confirm_eject_type` come later. | [Ball devices](devices/ball-devices.md) |
 | Ball holds, multiballs | Built: MPF's `ball_holds:` and `multiballs:` devices, events with delays. Add-a-ball and `multiball_locks:` come later. | [Ball holds](devices/ball-holds.md), [Multiballs](devices/multiballs.md) |
+| Drop targets | Built: MPF's `drop_targets:` and `drop_target_banks:` (reset and knockdown coils, keep up, ignoring the switches while a coil fires, reset retries, reset on complete, ball search). MPF's coil queueing (`*_max_wait_ms`) comes later. | [Drop targets](devices/drop-targets.md) |
 | Flippers, autofire coils | Built: [flippers](devices/flippers.md), single- and dual-wound, with or without EOS (as MPF's), slingshots and pop bumpers. | [Flippers](devices/flippers.md) |
 | Lights | Built: MPF's channel numbering, colors, fades, RGBW, MPF's priority stack, light groups. | [Lights](devices/lights.md) |
 | FAST Neuron and EXP boards | Planned, after [COMBAT](https://github.com/deathsave/combat). | |
 | Built-in modes | Built: attract and game (core), [bonus](modes/built-in/bonus.md), [high score](modes/built-in/high-score.md) and [tilt](modes/built-in/tilt.md) (optional). Sealed: a game changes only what each declares, and replaces only the optional ones. | [Modes](modes/index.md#built-in-modes) |
 | Ball saves | Built: MPF's `ball_saves:` device (timer, hurry-up, grace period, balls to save, only the last ball, eject delay). | [Ball saves](devices/ball-saves.md) |
-| Ball search | Built: MPF's, on the playfield: the quiet timer, three phases, ball devices, autofire coils and a game's own devices, giving up (new ball, end ball, end game), lost balls found again. | [Ball search](devices/ball-search.md) |
+| Ball search | Built: MPF's, on the playfield: the quiet timer, three phases, ball devices, autofire coils, drop targets and a game's own devices, giving up (new ball, end ball, end game), lost balls found again. | [Ball search](devices/ball-search.md) |
 | Match, replay, other built-in modes | Planned. | |
 | Sound | Built: sounds from `assets/sounds/`, MPF's `sounds:`, `sound_pools:` and tracks; `play_sound` with MPF's `sound_player` options; mixed with priorities, queueing, loops and ducking; played by `vuk me` and by `vuk us`. Fades, markers and sounds in shows come later. | [Sound](media/sound.md) |
 | Images, video | Planned. | |
