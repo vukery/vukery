@@ -34,6 +34,11 @@ as one idea). Scenes are made by functions in a mode's ``scenes.py``::
   off and on (``fade=True`` fades it instead). Both start once it has entered.
 - **Live values:** ``{player.score:,}`` is filled in by the media controller,
   with Python formatting, from the current player's variables.
+- **Fonts:** ``Text("TILT", font="stencil")`` or ``Scene(..., font="DejaVu Sans")``
+  (for every text in it): a font in ``assets/fonts/`` by file name, or a font
+  installed on the computer (``vuk what fonts`` lists them). Without one, a
+  text uses its scene's, its mode's ``font``, then ``media: font:`` (see
+  ``vukery.media.fonts``).
 """
 
 import copy
@@ -51,6 +56,12 @@ def _color(value: str) -> str:
     if len(text) != 6 or any(c not in "0123456789abcdefABCDEF" for c in text):
         raise ConfigError(f"Not a color: {value!r} (use 6 hex digits, e.g. 'ffcc00')")
     return text.lower()
+
+
+def _font(value: str | None) -> str | None:
+    if value is not None and (not isinstance(cast(object, value), str) or not value.strip()):
+        raise ConfigError(f"A font is a name (a font in assets/fonts/, or a system font), not {value!r}")
+    return value
 
 
 def _with[T](actor: T, **changes: Any) -> T:
@@ -156,15 +167,16 @@ class Text(Actor):
     size: float = 0.1
     color: str = "ffffff"
     anchor: str = "center"  # left, center or right: which part of the text is at x
+    font: str | None = None  # a font in assets/fonts/ by file name, or a system font; none: its scene's
 
     def __init__(self, text: str, x: float = 0.5, y: float = 0.5, size: float = 0.1, color: str = "ffffff",
-                 anchor: str = "center", *, enter: Move | None = None, exit: Move | None = None,
-                 motion: Motion | None = None, blink: Blink | None = None):
+                 anchor: str = "center", *, font: str | None = None, enter: Move | None = None,
+                 exit: Move | None = None, motion: Motion | None = None, blink: Blink | None = None):
         if anchor not in ("left", "center", "right"):
             raise ConfigError(f"Text anchor must be left, center or right, got {anchor!r}")
         for name, value in (("text", text), ("x", x), ("y", y), ("size", size), ("color", _color(color)),
-                            ("anchor", anchor), ("enter", enter), ("exit", exit), ("motion", motion),
-                            ("blink", blink)):
+                            ("anchor", anchor), ("font", _font(font)), ("enter", enter), ("exit", exit),
+                            ("motion", motion), ("blink", blink)):
             object.__setattr__(self, name, value)
 
     def to_data(self) -> dict[str, Any]:
@@ -181,13 +193,15 @@ class Scene(Actor):
     background: str | None = None
     width: float = 1.0
     height: float = 1.0
+    font: str | None = None   # for the texts in it (and in scenes inside it) that don't name their own
 
-    def __init__(self, *actors: Actor, background: str | None = None):
+    def __init__(self, *actors: Actor, background: str | None = None, font: str | None = None):
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(f"A scene holds actors (Text, or another scene), not {actor!r}")
         object.__setattr__(self, "actors", tuple(actors))
         object.__setattr__(self, "background", None if background is None else _color(background))
+        object.__setattr__(self, "font", _font(font))
         for name, value in (("x", 0.5), ("y", 0.5), ("width", 1.0), ("height", 1.0), ("enter", None),
                             ("exit", None), ("motion", None), ("blink", None)):
             object.__setattr__(self, name, value)
@@ -201,8 +215,8 @@ class Scene(Actor):
     def to_data(self) -> dict[str, Any]:
         data: dict[str, Any] = {"type": "scene", "x": self.x, "y": self.y, "width": self.width,
                                 "height": self.height, "actors": [actor.to_data() for actor in self.actors]}
-        for key, value in (("background", self.background), ("enter", self.enter), ("exit", self.exit),
-                           ("motion", self.motion), ("blink", self.blink)):
+        for key, value in (("background", self.background), ("font", self.font), ("enter", self.enter),
+                           ("exit", self.exit), ("motion", self.motion), ("blink", self.blink)):
             if value is not None:
                 data[key] = value if isinstance(value, str) else asdict(value)
         return data

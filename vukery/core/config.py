@@ -34,7 +34,7 @@ SUPPORTED_SECTIONS = {
 # The settings of the sections read here and there (the others check their own, by their device).
 HARDWARE_SETTINGS = frozenset({"platform"})
 GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})
-MEDIA_SETTINGS = frozenset({"port"})
+MEDIA_SETTINGS = frozenset({"port", "font"})
 PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})   # value_type: MPF's; the value keeps its own type
 
 # MPF sections that hold game logic. In vukery that's Python, in a mode.

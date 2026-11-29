@@ -51,6 +51,7 @@ class DrawText:
     color: str
     anchor: str
     opacity: float = 1.0
+    font: str | None = None   # the name it was given (or its scene's, its mode's, media: font:)
 
 
 @dataclass(frozen=True)
@@ -126,6 +127,8 @@ class MediaState:
         self.sound_messages: deque[dict[str, Any]] = deque()     # for the mixer, until it takes them
         self.displays: dict[str, dict[str, Any]] = {}
         self.scenes: dict[str, dict[str, Any]] = {}
+        self.font: str | None = None                   # media: font:
+        self.fonts: dict[str, dict[str, Any]] = {}     # assets/fonts/: name -> file and family
         self.showing: dict[str, str | None] = {}
         self.shown_at: dict[str, float] = {}
         self.settled: set[str] = set()   # displays whose scene was already up when we connected: no entrances
@@ -141,6 +144,9 @@ class MediaState:
             case {"type": "welcome"}:
                 self.displays = mapping(message.get("displays"))
                 self.scenes = mapping(message.get("scenes"))
+                font = message.get("font")
+                self.font = font if isinstance(font, str) else None
+                self.fonts = mapping(message.get("fonts"))
                 self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
                 self.shown_at = dict.fromkeys(self.showing, self.now())
                 self.settled = set(self.showing)  # already in place: no entrances
@@ -192,7 +198,7 @@ class MediaState:
         scene = self.scenes.get(self.showing.get(display) or "")
         if scene:
             self._flatten(scene, _Clock(now - self.shown_at.get(display, now), None, display not in self.settled),
-                          (0.5, 0.5, 1.0, 1.0), 1.0, result, top=True)
+                          (0.5, 0.5, 1.0, 1.0), 1.0, result, self.font, top=True)
         if display in self.leaving:
             name, left_at, shown_at, settled = self.leaving[display]
             gone = self.scenes.get(name, {})
@@ -200,7 +206,7 @@ class MediaState:
                 del self.leaving[display]
             else:
                 self._flatten(gone, _Clock(now - shown_at, now - left_at, not settled), (0.5, 0.5, 1.0, 1.0), 1.0,
-                              result, top=True)
+                              result, self.font, top=True)
         return result
 
     def texts(self, display: str) -> list[DrawText]:
@@ -219,13 +225,16 @@ class MediaState:
         return SimpleNamespace(**self.players.get(self.current or 0, {}), number=self.current or "")
 
     def _flatten(self, scene: dict[str, Any], clock: _Clock, region: tuple[float, float, float, float],
-                 opacity: float, out: list[Draw], top: bool = False) -> None:
+                 opacity: float, out: list[Draw], font: str | None = None, top: bool = False) -> None:
         """Place a scene's actors in ``region`` (center x, center y, width, height of the display).
+
+        ``font``: the one around it (the scene it's in, or media: font:), for texts that name none.
 
         For a scene that's going away (``clock.since_left`` set), only actors with an
         exit (or inside one that has) are drawn, moving off.
         """
         cx, cy, width, height = region
+        font = scene.get("font") or font
         if not top and scene.get("background"):
             out.append(DrawRect(cx - width / 2, cy - height / 2, width, height, str(scene["background"]), opacity))
         for actor in scene.get("actors", []):
@@ -257,10 +266,11 @@ class MediaState:
                     text = _FORMATTER.format(str(actor["text"]), **self._modes(), player=self._player(),
                                              players=self._players())
                     out.append(DrawText(text, x, y, float(actor.get("size", 0.1)) * height,
-                                        str(actor.get("color", "ffffff")), str(actor.get("anchor", "center")), seen))
+                                        str(actor.get("color", "ffffff")), str(actor.get("anchor", "center")), seen,
+                                        actor.get("font") or font))
                 case "scene":
                     inner = (x, y, float(actor.get("width", 1.0)) * width, float(actor.get("height", 1.0)) * height)
-                    self._flatten(actor, inner_clock, inner, seen, out)
+                    self._flatten(actor, inner_clock, inner, seen, out, font)
                 case _:
                     pass
 

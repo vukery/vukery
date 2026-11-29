@@ -100,7 +100,8 @@ class Machine(Logs):
             self.sounds = Sounds.load(config.game_dir, config.section("sound_system"), config.section("sounds"),
                                       config.section("sound_pools"))
             # A media server runs when there's something to show or play: displays, sounds, or vuk me.
-            self.media: MediaServer | None = (MediaServer(self, displays, port)
+            font = config.section("media").get("font")
+            self.media: MediaServer | None = (MediaServer(self, displays, port, None if font is None else str(font))
                                               if displays or dashboard or self.sounds.sounds else None)
         except BaseException:
             if clock is None:  # the loop is ours: don't leave it (and its sockets) open
@@ -165,7 +166,7 @@ class Machine(Logs):
         if self.media is not None:
             for mode in self.modes.modes.values():
                 for function in mode.scene_functions():
-                    self.media.define(scene_name(function), build(function), mode.name)
+                    self.media.define(scene_name(function), build(function), mode.name, mode.font)
             if self.environment != "test":
                 await self.media.serve()
         self.events.post("init_done")

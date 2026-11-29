@@ -1,0 +1,126 @@
+"""Fonts: the system's, and a machine's own in ``assets/fonts/``, by name.
+
+A text's font is a **name**:
+
+- a font file in ``assets/fonts/``, by its file name without the extension
+  (``assets/fonts/stencil.ttf`` is ``"stencil"``), which wins;
+- or a font family installed on the computer (``"DejaVu Sans"``,
+  ``"Helvetica"``). ``vuk what fonts`` lists them, ready to copy.
+
+Where a text gets its font, first found: the ``Text``'s ``font``, its scene's
+(or the scene around it), its mode's ``font``, then ``media: font:``. With
+none, the media controller's default. A name that isn't found anywhere falls
+back the same way, with a warning in the log.
+
+Family names are read from the font files themselves (their ``name``
+table), so nothing here needs pyglet: the engine and ``vuk what`` use it too.
+"""
+
+import os
+import struct
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+from vukery.core.errors import ConfigError
+
+FONT_FILES = (".ttf", ".otf", ".ttc", ".otc")
+TYPOGRAPHIC_FAMILY, FAMILY = 16, 1   # name IDs: "Helvetica Neue" (16), "Helvetica Neue Light" (1)
+
+
+def system_font_folders() -> list[Path]:
+    """Where this computer keeps its fonts (the folders pyglet's font libraries look in)."""
+    home = Path.home()
+    match sys.platform:
+        case "darwin":
+            return [Path("/System/Library/Fonts"), Path("/Library/Fonts"), home / "Library" / "Fonts"]
+        case "win32":
+            windows = Path(os.environ.get("WINDIR", r"C:\Windows"))
+            local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
+            return [windows / "Fonts", local / "Microsoft" / "Windows" / "Fonts"]
+        case _:   # Linux: fontconfig's folders
+            data = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share"))
+            return [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), data / "fonts", home / ".fonts"]
+
+
+def font_files(folder: Path) -> Iterator[Path]:
+    """The font files in a folder and the folders inside it."""
+    if not folder.is_dir():
+        return
+    for path in sorted(folder.rglob("*")):
+        if path.suffix.lower() in FONT_FILES and path.is_file():
+            yield path
+
+
+def families(path: Path) -> list[str]:
+    """The family names in a font file (several in a collection), or none if it can't be read."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return []
+    try:
+        if data[:4] == b"ttcf":
+            count = struct.unpack_from(">I", data, 8)[0]
+            offsets = struct.unpack_from(f">{count}I", data, 12)
+        else:
+            offsets = (0,)
+        found = [name for offset in offsets if (name := _family(data, offset))]
+    except (struct.error, IndexError, UnicodeDecodeError):
+        return []
+    return list(dict.fromkeys(found))
+
+
+def _family(data: bytes, offset: int) -> str | None:
+    """One font's family name: its typographic family if it has one, else its family."""
+    tables = struct.unpack_from(">H", data, offset + 4)[0]
+    for i in range(tables):
+        tag, _, table, _ = struct.unpack_from(">4sIII", data, offset + 12 + 16 * i)
+        if tag == b"name":
+            names = _names(data, table)
+            return names.get(TYPOGRAPHIC_FAMILY) or names.get(FAMILY)
+    return None
+
+
+def _names(data: bytes, table: int) -> dict[int, str]:
+    """A name table's family names, by name ID, preferring English (Windows, then Mac, records)."""
+    count, strings = struct.unpack_from(">HH", data, table + 2)
+    best: dict[int, tuple[int, str]] = {}
+    for i in range(count):
+        platform, encoding, language, name_id, length, at = struct.unpack_from(">6H", data, table + 6 + 12 * i)
+        if name_id not in (FAMILY, TYPOGRAPHIC_FAMILY):
+            continue
+        raw = data[table + strings + at:table + strings + at + length]
+        match platform, encoding, language:
+            case (3, 1 | 10, 0x409):
+                rank, text = 0, raw.decode("utf-16-be")
+            case (1, 0, 0):
+                rank, text = 1, raw.decode("mac_roman")
+            case (0, _, _) | (3, 1 | 10, _):
+                rank, text = 2, raw.decode("utf-16-be")
+            case _:
+                continue
+        if text and (name_id not in best or rank < best[name_id][0]):
+            best[name_id] = (rank, text)
+    return {name_id: text for name_id, (_, text) in best.items()}
+
+
+def system_fonts(folders: list[Path] | None = None) -> list[str]:
+    """Every font family on this computer, sorted (not the hidden ones, named with a leading dot)."""
+    names = {name for folder in (system_font_folders() if folders is None else folders)
+             for path in font_files(folder) for name in families(path) if not name.startswith(".")}
+    return sorted(names, key=str.casefold)
+
+
+def machine_fonts(game_dir: Path) -> dict[str, Path]:
+    """A machine's own fonts, ``assets/fonts/``: name (the file name, no extension) → file."""
+    return {path.stem: path for path in font_files(game_dir / "assets" / "fonts")}
+
+
+def to_data(game_dir: Path) -> dict[str, dict[str, str]]:
+    """What a media controller needs for a machine's own fonts: each one's file and family name."""
+    found: dict[str, dict[str, str]] = {}
+    for name, path in machine_fonts(game_dir).items():
+        if not (names := families(path)):
+            raise ConfigError(f"assets/fonts/{path.name}: not a font vukery can read (use a .ttf or .otf file)")
+        found[name] = {"file": str(path), "family": names[0]}
+    return found

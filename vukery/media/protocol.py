@@ -12,7 +12,11 @@ The engine decides what's shown; media controllers only render.
         "displays": {"main": {"width": 800, "height": 480}},
         "scenes": {"score": {"type": "scene", "background": "000000", "actors": [...]}},
         "showing": {"main": "attract"},
-        "player": null, "players": {}}
+        "player": null, "players": {},
+        "font": "DejaVu Sans",                     # media: font: (null: the media controller's own)
+        "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family": "Stencil Std"}}}
+
+   A scene or text may have a ``font``: one of ``fonts`` by name, or a system font.
 
 3. Then, as things change::
 

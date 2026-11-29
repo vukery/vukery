@@ -117,8 +117,10 @@ class Base(Mode):
 
 ### `Scene`
 
-`Scene(*actors, background=None)`. Actors are drawn in order. A scene on a
-display has a black background unless you give one.
+`Scene(*actors, background=None, font=None)`. Actors are drawn in order. A
+scene on a display has a black background unless you give one. `font` is
+for every text in it, and in the scenes inside it, that doesn't name its own
+(see [Fonts](#fonts)).
 
 **Placing a scene inside another:**
 `ball_info().placed(x=0.75, y=0.15, width=0.4, height=0.25)`. Its center goes
@@ -134,6 +136,44 @@ actors are placed in it in turn, so everything scales together.
 | `size` | `0.1` | Height as a fraction of its scene's height |
 | `color` | `"ffffff"` | Six hex digits |
 | `anchor` | `"center"` | `left`, `center` or `right` |
+| `font` | its scene's | A font's name: see [Fonts](#fonts) |
+
+### Fonts
+
+A font is a **name**, either of these:
+
+- **a font of the machine's own**, in `assets/fonts/`, by its file name
+  without the extension: `assets/fonts/stencil.ttf` is `"stencil"`. `.ttf`,
+  `.otf` and `.ttc` files work. It wins over a system font of the same name;
+- **a font installed on the computer**, by its family name: `"DejaVu Sans"`,
+  `"Helvetica"`.
+
+`uv run vuk what fonts` lists both, one name per line, ready to copy. The
+machine's own come first.
+
+**Where a text gets its font**, the first one given:
+
+1. the text's own: `Text("TILT", font="stencil")`;
+2. its scene's: `Scene(..., font="stencil")`, or the scene around that;
+3. its mode's: `font = "stencil"` on the mode class (a built-in mode's
+   subclass can set it too);
+4. the machine's: `media: font:` in the config;
+5. the media controller's default.
+
+```yaml
+media:
+  font: DejaVu Sans
+```
+
+```python
+class Tilt(vukery.modes.Tilt):
+    font = "stencil"     # every tilt scene's texts
+```
+
+A name that's neither in `assets/fonts/` nor on the computer falls back down
+the list, with a warning in the log. The machine's display computer is the
+one that counts: install the fonts your scenes use there (or put them in
+`assets/fonts/`, which travels with the game).
 
 ### Entrances and exits
 
@@ -265,4 +305,5 @@ The message formats are in `vukery/media/protocol.py`.
 | `animations:` on `opacity` (pulsate, flash) | `.blinks(every=..., fade=True)`, or without `fade` for on and off |
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |
+| widget `font_name:`, `widget_styles:` | `font=` on a text or scene, a mode's `font`, `media: font:` |
 | MPF-MC (Kivy) or GMC (Godot) | the pyglet media controller, over vukery's own protocol (no BCP) |

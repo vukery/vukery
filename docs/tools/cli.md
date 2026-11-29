@@ -11,7 +11,8 @@ vuk us             # run the game the way a machine does: displays full screen
 vuk you            # run the specs, with coverage
 vuk on             # on the machine: run the game as a service, from boot
 vuk off            # stop it
-vuk what           # what's wrong? check your setup
+vuk what           # what's here? check your setup
+vuk what fonts     # every font a text can use, to copy
 vuk --help
 ```
 
@@ -31,7 +32,7 @@ folder (or in the folder given with `-C DIR`):
 
 Every command reads as "vuk ___": `it` (make one), `me` (on your computer),
 `us` (for everyone), `you` (the specs), `on` and `off` (the service), `what`
-(what's wrong?).
+(what's here?).
 
 ## Environment variables
 
@@ -59,7 +60,9 @@ VUK_LOG=debug vuk us
 
 | Command | Status | What it does | MPF equivalent |
 |---|---|---|---|
-| `vuk what` | **works** | Shows versions, where vukery was installed from, pyglet and FFmpeg | `mpf diagnosis` |
+| `vuk what` | **works** | Shows versions, where vukery was installed from, pyglet, FFmpeg and how many fonts there are | `mpf diagnosis` |
+| `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
+| `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |

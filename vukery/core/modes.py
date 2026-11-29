@@ -103,6 +103,7 @@ class Mode(Logs):
     stop_on_ball_end: ClassVar[bool] = True
     use_wait_queue: ClassVar[bool] = False  # started by a queue event (game_ending…): hold it until the mode stops
     scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
+    font: ClassVar[str | None] = None  # for its scenes' texts that don't name a font (default: media: font:)
     scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:

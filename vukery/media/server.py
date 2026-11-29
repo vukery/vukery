@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
-from vukery.media import dashboard, protocol
+from vukery.media import dashboard, fonts, protocol
 from vukery.media.scenes import Scene
 from vukery.media.sounds import Sound
 
@@ -84,10 +84,12 @@ class _Played:
 class MediaServer(Logs):
     """Tracks what each display shows and keeps media controllers up to date."""
 
-    def __init__(self, machine: Machine, displays: dict[str, DisplayConfig], port: int):
+    def __init__(self, machine: Machine, displays: dict[str, DisplayConfig], port: int, font: str | None = None):
         self.machine = machine
         self.displays = displays
         self.port = port
+        self.font = font   # media: font: the default for every text
+        self.fonts = fonts.to_data(machine.config.game_dir)   # assets/fonts/: name -> file and family
         self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
         self.showing: dict[str, str | None] = {name: None for name in displays}
         self._stack: list[_Shown] = []
@@ -112,10 +114,14 @@ class MediaServer(Logs):
 
     # --- scenes
 
-    def define(self, name: str, scene: Scene, mode: str) -> None:
+    def define(self, name: str, scene: Scene, mode: str, font: str | None = None) -> None:
+        """Add a mode's scene. ``font``: the mode's, for its texts that don't name one."""
         if name in self.scenes:
             raise ConfigError(f"Scene {name!r} is defined twice (again in mode {mode})")
-        self.scenes[name] = scene.to_data()
+        data = scene.to_data()
+        if font and "font" not in data:
+            data["font"] = font
+        self.scenes[name] = data
 
     def show(self, mode: Mode, scene: str, display: str | None = None, priority: int = 0) -> None:
         if not self.displays:
@@ -227,6 +233,8 @@ class MediaServer(Logs):
             "version": protocol.VERSION,
             "displays": {name: {"width": d.width, "height": d.height} for name, d in self.displays.items()},
             "scenes": dict(self.scenes),
+            "font": self.font,
+            "fonts": dict(self.fonts),
             "showing": dict(self.showing),
             "player": game.player.number if game and game.player else None,
             "players": players,

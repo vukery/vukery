@@ -28,7 +28,8 @@ from vukery.core.modes import Mode
 
 ALWAYS_ALLOWED = {"__module__", "__qualname__", "__doc__", "__annotations__", "__firstlineno__",
                   "__static_attributes__", "__dict__", "__weakref__", "__annotate_func__", "__annotate__",
-                  "__classdictcell__", "__orig_bases__", "__parameters__", "name"}
+                  "__classdictcell__", "__orig_bases__", "__parameters__", "name",
+                  "font"}   # any mode's scenes can change font
 
 
 class BuiltInMode(Mode):
