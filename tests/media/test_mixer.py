@@ -74,11 +74,36 @@ def describe_mixer():
     def describe_tracks():
         def it_plays_as_many_at_once_as_the_track_allows_and_queues_the_rest():
             mixer, clock = _mixer()
-            for _ in range(3):
-                _play(mixer, "ping")
+            for sound in ("boom", "callout", "ping"):
+                _play(mixer, sound)
             expect(len(mixer.playing)).to_equal(2)
             expect(len(mixer.queued)).to_equal(1)
-            expect(_now(mixer, clock, 1.0)).to_equal(["ping"])   # the queued one, once there's room
+            expect(_now(mixer, clock, 2.0)).to_equal(["callout", "ping"])   # the queued one, once there's room
+
+        def it_never_waits_behind_itself():   # pop bumpers: each ping on time, the oldest one cut off
+            mixer, clock = _mixer()
+            first = _play(mixer, "ping")
+            _play(mixer, "ping")
+            clock.time = 0.2
+            _play(mixer, "ping")
+            expect([p.id for p in mixer.playing]).not_to_contain(first)
+            expect(len(mixer.playing)).to_equal(2)
+            expect(mixer.queued).to_equal([])
+
+        def it_counts_a_pools_sounds_as_itself():
+            mixer, _ = _mixer()
+            first = _play(mixer, "ping", name="pings")
+            _play(mixer, "boom", name="pings")
+            _play(mixer, "callout", name="pings")
+            expect([p.id for p in mixer.playing]).not_to_contain(first)
+            expect(sorted(p.sound for p in mixer.playing)).to_equal(["boom", "callout"])
+
+        def it_still_queues_behind_other_sounds():
+            mixer, _ = _mixer()
+            _play(mixer, "boom")
+            _play(mixer, "callout")
+            _play(mixer, "ping")
+            expect([q.sound for q in mixer.queued]).to_equal(["ping"])
 
         def it_lets_a_higher_priority_sound_stop_the_lowest():
             mixer, clock = _mixer()
@@ -177,3 +202,29 @@ def describe_mixer():
         mixer, _ = _mixer()
         mixer.handle({"action": "pause", "id": 1})
         expect(mixer.playing).to_equal([])
+
+
+def describe_simultaneous_limit():   # MPF's: how many of one sound play at once
+    def _limit(mixer, method=None):
+        options = {"simultaneous_limit": 1} | ({"stealing_method": method} if method else {})
+        first = _play(mixer, "ping", **options)
+        second = _play(mixer, "ping", **options)
+        return first, second
+
+    def it_stops_the_oldest_by_default():
+        mixer, _ = _mixer()
+        _, second = _limit(mixer)
+        expect([p.id for p in mixer.playing]).to_equal([second])
+
+    def it_can_stop_the_newest_instead():
+        mixer, _ = _mixer()
+        first = _play(mixer, "ping", simultaneous_limit=2, stealing_method="newest")
+        _play(mixer, "ping", simultaneous_limit=2, stealing_method="newest")
+        third = _play(mixer, "ping", simultaneous_limit=2, stealing_method="newest")
+        expect(sorted(p.id for p in mixer.playing)).to_equal([first, third])
+
+    def it_can_skip_the_new_one():
+        mixer, _ = _mixer()
+        first, _ = _limit(mixer, "skip")
+        expect([p.id for p in mixer.playing]).to_equal([first])
+        expect(mixer.queued).to_equal([])

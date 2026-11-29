@@ -4,7 +4,8 @@
   without the extension (``assets/sounds/explosion.ogg`` is ``explosion``).
 - **``sounds:``** gives a sound settings, or a name of its own for a file
   (MPF's section: ``file``, ``track``, ``volume``, ``priority``, ``loops``,
-  ``max_queue_time``, ``mode_end_action``, ``ducking``).
+  ``max_queue_time``, ``simultaneous_limit``, ``stealing_method``,
+  ``mode_end_action``, ``ducking``).
 - **``sound_pools:``** groups sounds; playing a pool plays one of them
   (``type: random`` or ``sequence``; ``name|3`` weighs a random pick).
 - **``sound_system: tracks:``** are the channels sounds play on, each with a
@@ -28,7 +29,9 @@ from vukery.core.yaml_values import mapping
 AUDIO_FILES = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".aac")
 MODE_END_ACTIONS = ("stop", "stop_looping")
 POOL_TYPES = ("random", "sequence")
-SOUND_SETTINGS = {"file", "track", "volume", "priority", "loops", "max_queue_time", "mode_end_action", "ducking"}
+SOUND_SETTINGS = {"file", "track", "volume", "priority", "loops", "max_queue_time", "simultaneous_limit",
+                  "stealing_method", "mode_end_action", "ducking"}
+STEALING_METHODS = ("oldest", "newest", "skip")
 DUCKING_SETTINGS = {"target", "attack", "attenuation", "release_point", "release"}
 TRACK_SETTINGS = {"volume", "simultaneous_sounds", "preload"}
 POOL_SETTINGS = {"sounds", "type", "track"}
@@ -90,6 +93,8 @@ class Sound:
     max_queue_time: float | None = None   # how long it may wait for its track; None: as long as it takes
     mode_end_action: str = "stop_looping"
     ducking: Ducking | None = None
+    simultaneous_limit: int | None = None   # how many of it play at once; None: as many as the track allows
+    stealing_method: str = "oldest"         # one more than the limit: stop the oldest or newest copy, or skip
 
 
 @dataclass(frozen=True)
@@ -177,11 +182,17 @@ def _sound(name: str, data: dict[str, Any], folder: Path, files: dict[str, Path]
     if action not in MODE_END_ACTIONS:
         raise ConfigError(f"{where}: mode_end_action is {' or '.join(MODE_END_ACTIONS)}, not {action!r}")
     queue = data.get("max_queue_time")
+    limit = data.get("simultaneous_limit")
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
+        raise ConfigError(f"{where}: simultaneous_limit must be 1 or more, not {limit!r}")
+    stealing = str(data.get("stealing_method", "oldest"))
+    if stealing not in STEALING_METHODS:
+        raise ConfigError(f"{where}: stealing_method is {', '.join(STEALING_METHODS)}, not {stealing!r}")
     ducking = mapping(data.get("ducking"), f"{where}: ducking") if data.get("ducking") is not None else None
     return Sound(name, str(path), track, _volume(data.get("volume", 0.5), f"{where}: volume"),
                  int(data.get("priority", 0)), int(data.get("loops", 0)),
                  None if queue is None else seconds(queue, f"{where}: max_queue_time"), action,
-                 None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks))
+                 None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks), limit, stealing)
 
 
 def _ducking(data: dict[str, Any], where: str, tracks: dict[str, Track]) -> Ducking:

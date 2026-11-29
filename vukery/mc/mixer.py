@@ -9,6 +9,14 @@ sound's length, then plays what it says. It follows MPF's sound system:
   playing (the oldest of those); otherwise it waits in the track's queue for
   up to its ``max_queue_time`` (``None``: as long as it takes; ``0``: it's
   dropped).
+- **A sound never waits behind itself** (vukery's): on a full track, a sound
+  that a higher priority doesn't let in stops the oldest copy of itself
+  playing there (the same sound, or a sound from the same pool) instead of
+  queueing, so a run of pop bumper pings stays on time. Queueing is for
+  waiting on other sounds.
+- **``simultaneous_limit``** (MPF's): at most that many of one sound play at
+  once. One more plays by stopping the oldest (``stealing_method: oldest``,
+  the default) or the newest (``newest``) copy, or doesn't play (``skip``).
 - **Loops:** ``0`` plays once, ``-1`` forever, ``2`` three times.
   ``start_at`` skips into the file the first time through. A ``stop_looping``
   lets the current pass finish.
@@ -47,6 +55,7 @@ class Playing:
     ends_at: float = math.inf     # when it stops by itself
     order: int = 0
     elapsed: float = 0.0          # how long ago it started, when we joined late
+    name: str = ""                # what was played: the sound, or the pool it was picked from
 
     @property
     def first_pass(self) -> float:
@@ -104,15 +113,29 @@ class Mixer:
                         int(message.get("priority", 0)), int(message.get("loops", 0)),
                         float(message.get("start_at", 0.0)), self.length(str(message["sound"])),
                         message.get("ducking"), message.get("max_queue_time"), now, order=self._order,
-                        elapsed=float(message.get("elapsed", 0.0)))
+                        elapsed=float(message.get("elapsed", 0.0)), name=str(message.get("name", message["sound"])))
         self.update()
+        if (limit := message.get("simultaneous_limit")) is not None:
+            copies = sorted((p for p in self.playing if p.sound == sound.sound), key=lambda p: p.order)
+            if len(copies) >= int(limit):
+                match message.get("stealing_method", "oldest"):
+                    case "skip":
+                        return
+                    case "newest":
+                        self._end(copies[-1], now)
+                    case _:
+                        self._end(copies[0], now)
         on_track = [p for p in self.playing if p.track == sound.track]
         if len(on_track) < self._limit(sound.track):
             self._start(sound, now)
             return
         lowest = min(on_track, key=lambda p: (p.priority, p.order))
+        itself = [p for p in on_track if p.name == sound.name]
         if sound.priority > lowest.priority:
             self._end(lowest, now)
+            self._start(sound, now)
+        elif itself:   # never wait behind yourself: take the place of your oldest copy
+            self._end(min(itself, key=lambda p: p.order), now)
             self._start(sound, now)
         elif sound.max_queue_time is None or float(sound.max_queue_time) > 0:
             self.queued.append(sound)

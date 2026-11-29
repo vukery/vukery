@@ -6,6 +6,19 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.45 (2026-11-29)
+
+- **Sounds on time:**
+  - A sound never waits behind itself. On a full track, a new copy of a
+    sound that's playing (the same sound, or one from the same pool) stops
+    the oldest copy and plays at once, instead of queueing. Pop bumper pings
+    keep up with the bumpers with no settings.
+  - MPF's `simultaneous_limit` and `stealing_method` (`oldest`, `newest`,
+    `skip`) on sounds.
+  - The media controller starts each sound as its message arrives, not at
+    the next frame.
+  See [How sounds are mixed](media/sound.md#how-sounds-are-mixed).
+
 ## 0.0.44 (2026-11-29)
 
 - **`vuk it --font NAME`**, in a machine folder, sets every text's font

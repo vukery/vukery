@@ -1,5 +1,7 @@
 """Sounds: assets/sounds/ files, MPF's sounds:, sound_pools: and sound_system:, played by modes."""
 
+from dataclasses import replace
+
 import pytest
 
 from tests.helpers import basic_machine
@@ -83,6 +85,19 @@ def describe_sounds():
         expect(played.ducking.attenuation).to_be_close_to(0.501, within=0.001)   # -6 dB
         expect((played.ducking.release_point, played.ducking.release)).to_equal((1.0, 6.0))
 
+    def it_sends_mpfs_simultaneous_limit_only_when_a_sound_has_one(game):
+        _base(game).play_sound("boom")
+        expect(game.display.played[-1]).not_to_contain("simultaneous_limit")
+        game.machine.sounds.sounds["boom"] = replace(game.machine.sounds.sounds["boom"], simultaneous_limit=2,
+                                                     stealing_method="skip")
+        _base(game).play_sound("boom")
+        played = game.display.played[-1]
+        expect((played["simultaneous_limit"], played["stealing_method"])).to_equal((2, "skip"))
+
+    def it_tells_the_mixer_what_was_played(game):   # a pool's sounds count as one for stealing
+        _base(game).play_sound("pings")
+        expect(game.display.played[-1]["name"]).to_equal("pings")
+
     def it_waits_for_a_delay(game):
         _base(game).play_sound("callout", delay=0.5)
         expect(game).not_to_have_played("callout")
@@ -138,6 +153,8 @@ def describe_sound_config():
         (lambda c: c["sounds"].update(boom={"volume": 2}), "from 0.0 to 1.0"),
         (lambda c: c["sounds"].update(boom={"volume": "loud"}), "isn't a volume"),
         (lambda c: c["sounds"].update(boom={"mode_end_action": "fade"}), "stop or stop_looping"),
+        (lambda c: c["sounds"].update(boom={"simultaneous_limit": 0}), "simultaneous_limit must be 1 or more"),
+        (lambda c: c["sounds"].update(boom={"stealing_method": "random"}), "stealing_method is oldest, newest, skip"),
         (lambda c: c["sounds"].update(boom={"ducking": {"target": "drums"}}), "target must be a track"),
         (lambda c: c["sound_pools"].update(bad={"sounds": ["nope"]}), "no sound named 'nope'"),
         (lambda c: c["sound_pools"].update(bad={"type": "random_force_all", "sounds": ["boom"]}), "isn't supported"),

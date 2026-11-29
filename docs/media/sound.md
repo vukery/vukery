@@ -111,6 +111,8 @@ otherwise (or on the first track, if there's no `sfx`). `buffer`,
 | `priority` | `0` | decides who plays when a track is full |
 | `loops` | `0` | `0` once, `-1` forever, `2` three times |
 | `max_queue_time` | none (waits) | how long it may wait for a full track; `0`: play now or not at all |
+| `simultaneous_limit` | none | at most this many of it play at once |
+| `stealing_method` | `oldest` | one over the limit: `oldest` or `newest` stops that copy, `skip` doesn't play the new one |
 | `mode_end_action` | `stop_looping` | `stop`, or `stop_looping` to finish the pass it's on |
 | `ducking` | | turns another track down while it plays, below |
 
@@ -138,6 +140,17 @@ mode stops. The media controller mixes, as MPF's does:
 - **A full track:** a new sound with a higher priority stops the
   lowest-priority sound playing; otherwise it waits up to its
   `max_queue_time`, and the highest priority waiting plays next.
+- **A sound never waits behind itself.** On a full track, a sound that
+  isn't let in by its priority stops the oldest copy of itself playing there
+  and plays at once. A copy is the same sound, or any sound from the same
+  pool. So a run of pop bumper pings stays on time with no settings: each
+  hit pings, cutting off the oldest ring-out. It only queues behind *other*
+  sounds. (vukery's choice: MPF queues it.)
+- **`simultaneous_limit`** caps one sound below its track's limit, as in MPF:
+  `simultaneous_limit: 2` keeps two pings at most, and `stealing_method`
+  says which copy goes.
+- **On time:** the media controller hands each sound to the mixer as its
+  message arrives, not at the next frame.
 - **Volume** is the sound's, times its track's, times any ducking.
 
 **Who plays sound:** in `vuk me`, the dashboard. With `vuk us`, the first
@@ -170,5 +183,7 @@ makes pool picks repeat from run to run.
 | `sound_player` `{condition}` | an `if` in the handler |
 | `assets: sounds:` and `sounds/` folders | `assets/sounds/`, every file a sound |
 | track `events_when_played` and other track events | not yet |
-| `fade_in`, `fade_out`, `markers`, `simultaneous_limit`, `key` | not yet |
+| `simultaneous_limit`, `stealing_method` | the same |
+| a full track queues another copy of a sound that's playing | it stops the oldest copy and plays (pools count as one sound) |
+| `fade_in`, `fade_out`, `markers`, `key` | not yet |
 | pool types `random_force_next`, `random_force_all` | not yet |
