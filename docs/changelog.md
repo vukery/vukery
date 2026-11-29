@@ -13,6 +13,9 @@ Check your version with `vuk --version`.
   attract looks for missing ones; with fewer than `min_balls` found, a game
   doesn't start and a ball search starts instead. See
   [Ball devices](devices/ball-devices.md#the-playfield).
+- A spec now checks that FAST startup turns off driver rules left on the
+  board from before (a restart, or an old config), and the
+  [FAST page](hardware/fast.md#safety) says so.
 
 ## 0.0.46 (2026-11-29)
 

@@ -104,6 +104,10 @@ is older than this:
   board. When vukery stops normally, it tells the board to expire the
   watchdog right away.
 - **If the Nano reboots** while running, vukery stops the machine.
+- **No rules left over:** at startup vukery reads every driver's setup from
+  the board and resets any that doesn't match the config, as MPF does. A
+  flipper or pop bumper rule left from an earlier run, or from an old config
+  that no longer has that coil, is turned off before the game starts.
 - **If a board sends something vukery can't handle at startup** (such as old
   firmware, or I/O boards that don't match the config), startup fails with
   that error and the serial ports are closed.

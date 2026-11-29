@@ -43,6 +43,17 @@ def describe_fast_nano():
         def it_sends_exactly_the_startup_commands_mpf_expects(rig):  # MPF: setUp
             expect(rig.unsent("com6")).to_equal({})
 
+        def it_clears_a_rule_left_on_the_board_from_before():   # a vukery spec: a restart, or an old config
+            net = MockFastNetNano(None)
+            stale = STARTUP | {"DN:2F": "DN:2F,81,05,10,0A,FF,00,00,00",          # the board still pops a coil
+                               "DN:2F,00,00,00,00,00,00,00,00": "DN:P"}           # vukery turns it off
+            rig = FastRig("nano.yaml", boards={"com6": net, "com5": MockFastRgb(None)}, expected={"com6": stale})
+            rig.start()
+            try:
+                expect(rig.unsent("com6")).to_equal({})
+            finally:
+                rig.stop()
+
         def it_finds_the_io_boards(rig):  # MPF: setUp
             boards = rig.platform.io_boards
             expect([(b.switch_count, b.driver_count) for b in boards.values()]).to_equal([
