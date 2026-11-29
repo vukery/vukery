@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from vukery import __version__
@@ -44,6 +45,14 @@ def _parser() -> argparse.ArgumentParser:
         run.add_argument("--hardware", action="store_true", help="use real hardware in development")
         run.add_argument("--preload", action="store_true", help="load every asset at startup (MPF: -f)")
         run.add_argument("--log-dir", default="log", help="where log files go (default: log/)")
+
+    up = commands.add_parser("up", help="run the game as a service on a Linux machine: at boot, and again if it "
+                                        "stops (sudo)")
+    up.add_argument("--status", action="store_true", help="is it running?")
+    up.add_argument("--print", dest="show", action="store_true", help="show the service and udev files, "
+                                                                     "install nothing")
+    off = commands.add_parser("off", help="stop the service (it starts again at boot, or with vuk up)")
+    off.add_argument("--remove", action="store_true", help="take the service away for good")
 
     commands.add_parser("top", help="terminal dashboard of a running game (MPF: mpf -t)")
     commands.add_parser("console", help="Python prompt attached to the running game (MPF: mpf service)")
@@ -375,6 +384,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _specs(args)
         case "us" | "me":
             return _run(args)
+        case "up":
+            from vukery import service
+            return service.up(Path(args.game_dir), status=args.status, show=args.show)
+        case "off":
+            from vukery import service
+            return service.off(Path(args.game_dir), remove=args.remove)
         case command:
             print(f"vuk {command} isn't built yet.", file=sys.stderr)
             return 2

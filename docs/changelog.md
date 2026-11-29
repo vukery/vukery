@@ -6,6 +6,18 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.36 (2026-11-28)
+
+- **`vuk up` and `vuk off`:** run the game as a systemd service on the machine
+  (Linux): from boot, once the display is up, started again if it stops, the
+  screen kept from blanking, and udev rules that keep ModemManager off the
+  FAST boards. `--status`, `--print` and `--remove`. See
+  [Running a machine](tools/cli.md#running-a-machine).
+- **`vuk us` stops cleanly on SIGTERM** (systemd, `kill`), and on Ctrl-C even
+  when a script started it in the background.
+- **One `vuk us` at a time on real hardware:** a second one would talk to the
+  same serial ports. It says which process has them.
+
 ## 0.0.35 (2026-11-28)
 
 - **Real serial ports:** vukery opens a FAST controller's ports with pyserial
