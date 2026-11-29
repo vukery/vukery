@@ -229,6 +229,7 @@ class Machine(Logs):
             self.drop_target_banks[name] = DropTargetBank(DropTargetBankConfig.from_yaml(name, entry or {}), self)
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
+        self.events.add_handler("mode_attract_started", self._search_for_missing_balls)
 
     def fill_troughs(self) -> None:
         """Simulated: every ball starts in the trough, like MPF's smart_virtual platform. The devices
@@ -315,15 +316,44 @@ class Machine(Logs):
     def _playfield_active(self, **_: Any) -> None:
         self.playfield.switch_hit()
 
+    @property
+    def balls_installed(self) -> int:
+        """How many balls the machine has: ``machine: balls_installed``, or as many as its home devices hold."""
+        installed = self.config.section("machine").get("balls_installed")
+        if installed is not None:
+            return int(installed)
+        return sum(d.capacity for d in self._home())
+
+    def _home(self) -> list[BallDevice]:
+        return [d for d in self.ball_devices.values() if "home" in d.config.tags or "trough" in d.config.tags]
+
     def _balls_home_check(self, **_: Any) -> bool:
-        home = [d for d in self.ball_devices.values() if "home" in d.config.tags or "trough" in d.config.tags]
-        known = sum(d.capacity for d in home) - self.ball_search.lost_balls   # less any ball search gave up on
-        if sum(d.balls for d in home) >= known:
+        home = self._home()
+        at_home = sum(d.balls for d in home)
+        found = sum(d.balls for d in self.ball_devices.values())   # home or not: a held ball can be collected
+        least = int(self.config.section("machine").get("min_balls", 1))
+        if found < least:   # MPF: too many balls missing to play; look for them
+            self.warning_log("Not starting a game: %s ball(s) found, and machine: min_balls is %s", found, least)
+            self.ball_search.enable()
+            self.ball_search.start()
+            return False
+        known = self.balls_installed - self.ball_search.lost_balls   # less any ball search gave up on
+        if at_home >= known:
             return True
         self.warning_log("Not starting a game: not every ball is home (%s)",
                          ", ".join(f"{d.name} {d.balls}/{d.capacity}" for d in home))
         self._collect_balls(home)
         return False
+
+    def _search_for_missing_balls(self, **_: Any) -> None:
+        """Attract: with ``machine: balls_installed``, look for balls the devices don't account for (MPF's)."""
+        if "balls_installed" not in self.config.section("machine"):
+            return
+        found = sum(d.balls for d in self.ball_devices.values())
+        if 0 < found < self.balls_installed - self.ball_search.lost_balls:
+            self.info_log("%s of %s balls found: searching for the rest", found, self.balls_installed)
+            self.ball_search.enable()
+            self.ball_search.start()
 
     def _collect_balls(self, home: list[BallDevice]) -> None:
         """MPF's collect_balls: devices holding balls away from home send them on (a drain to the trough)."""

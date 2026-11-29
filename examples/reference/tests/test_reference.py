@@ -54,6 +54,7 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("drop_targets", EACH): set(drop_target.TARGET_SETTINGS),
     ("drop_target_banks", EACH): set(drop_target.BANK_SETTINGS),
     ("game",): set(core_config.GAME_SETTINGS),
+    ("machine",): set(core_config.MACHINE_SETTINGS),
     ("player_vars", EACH): set(core_config.PLAYER_VAR_SETTINGS),
     ("machine_vars", EACH): set(variables.MACHINE_VAR_SETTINGS),
     ("settings", EACH): set(variables.SETTING_SETTINGS),

@@ -336,6 +336,10 @@ ball_saves:
 
 # --- the game ---------------------------------------------------------------
 
+machine:                          # MPF's: how many balls the machine has
+  balls_installed: 3              # default: as many as the home devices (trough) hold
+  min_balls: 2                    # fewer found than this: no game, a ball search instead (default: 1)
+
 game:
   balls_per_game: 3               # default: 3
   max_players: 4                  # default: 4
