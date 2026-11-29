@@ -19,7 +19,7 @@ import pytest
 from vukery.core import config as core_config
 from vukery.core import log, switches
 from vukery.core.config import load_game_config
-from vukery.devices import ball_device, ball_hold, ball_save, ball_search, multiball
+from vukery.devices import ball_device, ball_hold, ball_save, ball_search, drop_target, multiball
 from vukery.devices.coil import CoilConfig
 from vukery.devices.light import LightConfig
 from vukery.devices.rules import AutofireCoil, Flipper
@@ -51,6 +51,8 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("ball_saves", EACH): set(ball_save.SETTINGS),
     ("ball_holds", EACH): set(ball_hold.SETTINGS),
     ("multiballs", EACH): set(multiball.SETTINGS),
+    ("drop_targets", EACH): set(drop_target.TARGET_SETTINGS),
+    ("drop_target_banks", EACH): set(drop_target.BANK_SETTINGS),
     ("game",): set(core_config.GAME_SETTINGS),
     ("player_vars", EACH): set(core_config.PLAYER_VAR_SETTINGS),
     ("hardware",): set(core_config.HARDWARE_SETTINGS),

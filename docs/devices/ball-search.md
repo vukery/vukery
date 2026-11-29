@@ -3,8 +3,8 @@
 !!! note "0.0.x"
     MPF's ball search: the quiet timer, three phases of rounds, ball devices,
     autofire coils and a game's own devices taking part, giving up. Specced
-    with MPF's ball search scenarios. Flippers, drop targets and other
-    devices taking part come with those devices.
+    with MPF's ball search scenarios. [Drop targets](drop-targets.md) take
+    part too. Other devices join as they're built.
 
 When the playfield goes quiet with a ball on it, the ball is probably stuck:
 in a saucer that didn't kick, behind a slingshot, on a post. Ball search

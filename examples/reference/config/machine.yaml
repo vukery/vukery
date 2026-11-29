@@ -63,6 +63,12 @@ switches:
     number: 14
   s_lock2:
     number: 15
+  s_dt_left:
+    number: 16                    # a drop target's switch: active while it's down (not playfield_active:
+  s_dt_center:                    # the drop target counts its own changes as playfield activity)
+    number: 17
+  s_dt_right:
+    number: 18
 
 # --- coils ----------------------------------------------------------------
 
@@ -106,6 +112,17 @@ coils:
     default_hold_power: 0.25
     platform_settings:
       pwm2_ms: 2000                    # FAST only: hold up to 25.5 s (over 255 ms, in steps of 100)
+  c_dt_bank_reset:
+    number: 8                     # raises the whole drop target bank
+    default_pulse_ms: 35
+  c_dt_right_reset:
+    number: 9
+    default_pulse_ms: 25
+    allow_enable: true            # enable_keep_up_events holds it on
+    default_hold_power: 0.25
+  c_dt_right_knockdown:
+    number: 10
+    default_pulse_ms: 20
 
 # --- lights ---------------------------------------------------------------
 # Give each light one of: number, previous, start_channel or channels.
@@ -212,6 +229,42 @@ multiballs:
     stop_events: stop_shoot_again # end shoot again now (default: none)
     reset_events: ball_starting   # default: machine_reset_phase_3, ball_starting
     debug: false                  # MPF's; vukery logs it under devices.multiball.<name>
+
+# --- drop targets -----------------------------------------------------------
+
+drop_targets:                     # a target that stays down once hit, until a coil raises it
+  dt_left:
+    switch: s_dt_left             # required: active while the target is down
+  dt_center:
+    switch: s_dt_center
+  dt_right:
+    switch: s_dt_right
+    reset_coil: c_dt_right_reset  # raises this one (default: none: a bank's coil does)
+    knockdown_coil: c_dt_right_knockdown    # drops it (default: none)
+    reset_events: ball_starting, machine_reset_phase_3   # default: these two
+    knockdown_events: drop_right  # default: none
+    enable_keep_up_events: hold_right_up    # hold the reset coil on so it can't drop (default: none)
+    disable_keep_up_events: let_right_drop  # default: none
+    ignore_switch_ms: 500         # ignore the switch while a coil fires, then read it (default: 500)
+    max_reset_attempts: 3         # still down after a reset: try again, this often (default: none)
+    ball_search_order: 100        # ball search pulses its coils (default: 100; 0: leave it out)
+    playfield: playfield          # MPF's; there's one playfield (default: playfield)
+    debug: false                  # MPF's; vukery logs it under devices.drop_target.<name>
+
+drop_target_banks:                # targets together: down once they're all down
+  dt_bank:
+    drop_targets: dt_left, dt_center, dt_right    # required
+    reset_coil: c_dt_bank_reset   # raises them all (default: none: each target's own coil)
+    reset_coils: c_dt_bank_reset  # several coils; together with reset_coil, each fires once (default: none)
+    reset_events:                 # default: ball_starting, machine_reset_phase_3
+      drop_target_bank_dt_bank_down: 1s     # a second after the last one drops
+      ball_starting: 0
+    reset_on_complete: 2s         # reset this long after they're all down (default: none)
+    ignore_switch_ms: 500         # ignore the switches while resetting, then read them (default: 500)
+    max_reset_attempts: 3         # default: none
+    ball_search_order: 100        # its own reset coils take part (default: 100; 0: leave it out)
+    playfield: playfield          # default: playfield
+    debug: false                  # MPF's; vukery logs it under devices.drop_target_bank.<name>
 
 # --- flippers and autofire coils (hardware rules) ----------------------------
 
