@@ -7,7 +7,7 @@
     `source_playfield` isn't supported yet.
 
 A ball hold keeps balls that land in its [ball devices](ball-devices.md),
-and lets them go on events. COMBAT kicks the missile out a second after it
+and lets them go on events. [COMBAT](https://github.com/deathsave/combat) kicks the missile out a second after it
 lands:
 
 ```yaml
