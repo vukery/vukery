@@ -1,0 +1,187 @@
+"""Maintenance: the switch, lamp and coil tests, from the machine's own buttons, between games."""
+
+import pytest
+
+from tests.helpers import basic_machine
+from vukery.testing import GameRig, expect
+
+OFF = (0, 0, 0)
+WHITE = (255, 255, 255)
+
+
+def _lights(config):
+    config["lights"] = {"l_one": {"number": 0}, "l_two": {"number": 1}, "l_three": {"number": 2}}
+
+
+@pytest.fixture
+def game(tmp_path):
+    rig = GameRig(basic_machine(tmp_path, example="display", edit=_lights))
+    yield rig
+    rig.stop()
+
+
+def _enter(game):
+    game.switch("s_left_flipper", "s_right_flipper", state="active")   # both flippers first
+    game.switch("s_start", state="active")                             # then start
+    game.advance(2)
+    game.switch("s_start", "s_left_flipper", "s_right_flipper", state="inactive")
+
+
+def _both_flippers(game):
+    game.switch("s_left_flipper", "s_right_flipper", state="active")
+    game.switch("s_left_flipper", "s_right_flipper", state="inactive")
+
+
+def _pick(game, item):
+    for _ in range(item):
+        game.switch("s_right_flipper")
+    game.switch("s_start")
+
+
+def describe_getting_in():
+    def it_opens_with_both_flippers_then_start_held(game):
+        _enter(game)
+        expect(game.mode("maintenance")).to_be_running()
+        expect(game).to_have_posted("service_mode_entered")
+        expect(game.game).to_be_none()                              # start didn't start a game
+        expect(game.screen()).to_equal(["MAINTENANCE", "SWITCH TEST", "1/3"])
+
+    def it_needs_the_whole_hold(game):
+        game.switch("s_left_flipper", "s_right_flipper", state="active")
+        game.switch("s_start", state="active")
+        game.advance(1)
+        game.switch("s_start", state="inactive")
+        game.advance(2)
+        expect(game.mode("maintenance")).to_be_stopped()
+
+    def it_leaves_start_alone_otherwise(game):
+        game.switch("s_left_flipper", state="active")              # one flipper is fine
+        game.switch("s_start")
+        expect(game.game).not_to_be_none()
+
+    def it_stays_shut_during_a_game(game):
+        game.start_game()
+        _enter(game)
+        expect(game.mode("maintenance")).to_be_stopped()
+
+    def it_opens_with_a_service_button_too(tmp_path):
+        def edit(config):
+            config["switches"]["s_service_enter"] = {"number": "40", "tags": "service_enter"}
+
+        game = GameRig(basic_machine(tmp_path, edit=edit))
+        try:
+            game.switch("s_service_enter")
+            expect(game.mode("maintenance")).to_be_running()
+        finally:
+            game.stop()
+
+    def it_is_off_in_production_unless_turned_on(tmp_path):   # and off wherever it's turned off
+        def edit(config):
+            config["maintenance"] = {"enabled": False}
+
+        game = GameRig(basic_machine(tmp_path, edit=edit))
+        try:
+            expect(list(game.machine.modes.modes)).not_to_contain("maintenance")
+        finally:
+            game.stop()
+
+
+def describe_getting_around():
+    def it_moves_with_the_flippers_and_backs_out_with_both(game):
+        _enter(game)
+        game.switch("s_right_flipper")
+        expect(game.screen()[1:]).to_equal(["LAMP TEST", "2/3"])
+        game.switch("s_left_flipper")
+        game.switch("s_left_flipper")
+        expect(game.screen()[1:]).to_equal(["COIL TEST", "3/3"])
+        _pick(game, 0)
+        expect(game.screen()[0]).to_equal("COIL TEST")
+        _both_flippers(game)                                          # back to the menu
+        expect(game.screen()[0]).to_equal("MAINTENANCE")
+        _both_flippers(game)                                          # and out
+        expect(game.mode("maintenance")).to_be_stopped()
+        expect(game).to_have_posted("service_mode_exited")
+
+    def it_lets_a_game_start_again_once_its_left(game):
+        _enter(game)
+        _both_flippers(game)
+        game.switch("s_start")
+        expect(game.game).not_to_be_none()
+
+
+def describe_the_switch_test():
+    def it_shows_the_active_switches_newest_first(game):
+        _enter(game)
+        _pick(game, 0)
+        game.switch("s_target", state="active")
+        expect(game.screen()[1]).to_equal("s_target")
+        game.switch("s_left_sling", state="active")
+        expect(game.screen()[1:3]).to_equal(["s_left_sling", "s_target"])
+        game.switch("s_target", state="inactive")
+        expect(game.screen()).not_to_contain("s_target")
+
+    def it_counts_the_ones_past_ten(tmp_path):
+        def edit(config):
+            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(12)}
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
+        try:
+            _enter(game)
+            _pick(game, 0)
+            for i in range(12):
+                game.switch(f"s_extra_{i}", state="active")
+            screen = game.screen()
+            expect(screen[1]).to_equal("s_extra_11")                     # the newest first
+            expect(screen).not_to_contain("s_extra_0")
+            expect(screen[-1]).to_contain("MORE")                        # the trough's balls and the oldest
+        finally:
+            game.stop()
+
+
+def describe_the_lamp_test():
+    def _color(game, light):
+        return game.machine.lights[light].current_color()
+
+    def it_lights_one_at_a_time_and_steps_with_the_flippers(game):
+        _enter(game)
+        _pick(game, 1)
+        expect(game.screen()[1:]).to_equal(["l_one", "1/3"])
+        expect((_color(game, "l_one"), _color(game, "l_two"))).to_equal((WHITE, OFF))
+        game.switch("s_right_flipper")
+        expect((_color(game, "l_one"), _color(game, "l_two"))).to_equal((OFF, WHITE))
+
+    def it_runs_through_them_by_itself_from_start(game):
+        _enter(game)
+        _pick(game, 1)
+        game.switch("s_start")
+        game.advance(1)
+        expect(game.screen()[1]).to_equal("l_two")
+        game.advance(1)
+        expect(game.screen()[1:]).to_equal(["l_three", "3/3"])            # once through, then it stops
+        game.advance(1)
+        expect(game.screen()[1]).to_equal("l_three")
+
+    def it_gives_the_lights_back_when_its_done(game):
+        game.machine.lights["l_two"].color("ff0000")   # an attract show's, say
+        _enter(game)
+        _pick(game, 1)
+        expect(_color(game, "l_two")).to_equal(OFF)
+        _both_flippers(game)
+        expect(_color(game, "l_two")).to_equal((255, 0, 0))
+
+
+def describe_the_coil_test():
+    def it_pulses_the_coil_it_shows(game):
+        _enter(game)
+        _pick(game, 2)
+        expect(game.screen()[1]).to_equal("c_trough_eject")
+        game.switch("s_right_flipper")
+        expect(game.screen()[1]).to_equal("c_left_flipper")
+        game.switch("s_start")
+        expect(game.machine.coils["c_left_flipper"].pulses).to_equal(1)
+
+
+def describe_free_play():
+    def it_is_a_setting_every_machine_has(game):
+        expect(game.machine.settings.get("free_play")).to_equal(1)
+        expect(game.machine.settings.label("free_play")).to_equal("On")
