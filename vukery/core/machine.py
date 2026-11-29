@@ -30,7 +30,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.events import EventManager
 from vukery.core.log import Logs
 from vukery.core.modes import Mode, ModeController
-from vukery.core.shows import Shows
+from vukery.core.shows import Shows, seconds
 from vukery.core.switches import SwitchConfig, SwitchController
 from vukery.core.variables import MachineVariables, Settings
 from vukery.devices.ball_device import BallDevice, BallDeviceConfig
@@ -58,6 +58,7 @@ from vukery.modes.bonus import Bonus
 from vukery.modes.built_in import BuiltInMode, resolve
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
+from vukery.modes.maintenance import Maintenance, MaintenanceDoor
 from vukery.modes.tilt import Tilt
 from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
@@ -260,6 +261,7 @@ class Machine(Logs):
         check_listed_modes(listed, folders)
         package = modes_package(game_dir)
         mine = {name: load_mode(game_dir, name, package) for name in folders}
+        maintenance = mine.pop(Maintenance.name, None)   # modes/maintenance/ customizes it, when it's on
         for built_in in BUILT_IN_MODES:
             mode_class = resolve(built_in, mine.pop(built_in.name)) if built_in.name in mine else built_in
             self.modes.add(mode_class(self))
@@ -267,6 +269,11 @@ class Machine(Logs):
             self.modes.add(resolve(OPTIONAL_MODES[name], mine.pop(name, OPTIONAL_MODES[name]))(self))
         for mode_class in mine.values():
             self.modes.add(mode_class(self))
+        if self.maintenance_enabled:
+            mode = (resolve(Maintenance, maintenance) if maintenance is not None else Maintenance)(self)
+            assert isinstance(mode, Maintenance)
+            self.modes.add(mode)
+            MaintenanceDoor(self, mode, seconds(self.config.section("maintenance").get("hold", 2), "maintenance: hold"))
 
     def stop(self, reason: str = "") -> None:
         if self.is_shutting_down:
@@ -315,6 +322,11 @@ class Machine(Logs):
 
     def _playfield_active(self, **_: Any) -> None:
         self.playfield.switch_hit()
+
+    @property
+    def maintenance_enabled(self) -> bool:
+        """``maintenance: enabled``: by default on in development and test, off in production."""
+        return bool(self.config.section("maintenance").get("enabled", not self.production))
 
     @property
     def balls_installed(self) -> int:
@@ -456,6 +468,9 @@ def check_listed_modes(listed: list[str], folders: list[str]) -> None:
         match name:
             case _ if name in OPTIONAL_MODES:
                 pass
+            case "maintenance":
+                raise ConfigError("modes: maintenance is turned on and off with maintenance: enabled, "
+                                  "so leave it out of modes:")
             case _ if name in core:
                 raise ConfigError(f"modes: {name} always runs, so leave it out of modes: (it lists only the "
                                   f"optional built-in modes: {optional})")

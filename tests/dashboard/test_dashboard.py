@@ -39,7 +39,7 @@ def describe_the_engine_side():
             ["c_trough_eject", "c_left_flipper", "c_right_flipper", "c_left_sling", "c_right_sling"])
         expect(layout["positions"]["playfield"]["l_frenzy"]).to_equal([0.5, 0.54])
         expect(layout["positions"]["backbox"]).to_equal({})
-        expect(layout["modes"]).to_equal(["attract", "game", "base", "frenzy"])
+        expect(layout["modes"]).to_equal(["attract", "game", "base", "frenzy", "maintenance"])
         expect(layout["switch_input"]).to_equal(True)
 
     def it_follows_switches(rig):

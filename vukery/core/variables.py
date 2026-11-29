@@ -179,6 +179,9 @@ class Setting:
     setting_type: str = "standard"
 
 
+FREE_PLAY = Setting("free_play", "Free play", 100, {0: "Off", 1: "On"}, 1, "free_play")
+
+
 class Settings:
     """``machine.settings``: operator settings, each kept in a machine variable."""
 
@@ -187,6 +190,7 @@ class Settings:
         self._settings: dict[str, Setting] = {}
         for name, spec in config.items():
             self._settings[str(name)] = _setting(str(name), mapping(spec, f"settings: {name}"))
+        self._settings.setdefault(FREE_PLAY.name, FREE_PLAY)   # vukery's, unless the game has its own
 
     def get(self, name: str) -> Any:
         """A setting's value: what the operator chose, or its default."""

@@ -1,0 +1,345 @@
+"""Maintenance: working on the machine from the machine itself, with its buttons and its display.
+
+vukery's counterpart of MPF's service mode, between games only. It's on when
+``maintenance: enabled`` (by default in development and test, not in
+production: turn it on there for live debugging on location).
+
+- **Getting in:** in attract, hold both flippers, then hold start too, for
+  ``maintenance: hold`` seconds (2 by default). A start pressed while both
+  flippers are down doesn't start a game. A machine with service buttons
+  (switches tagged ``service_enter``, ``service_up``, ``service_down``,
+  ``service_esc``, MPF's tags) can use those instead: enter gets in.
+- **Around:** a flipper moves through the items (left back, right on), start
+  picks one, and both flippers together go back, and out from the top.
+  Service buttons do the same: up, down, enter, esc.
+- **Switch test:** the active switches, live, in two columns of five, newest
+  first; with more than ten, the oldest are counted below.
+- **Lamp test:** one light at a time, white, with its name; the flippers
+  step, start runs through them by itself (and stops).
+- **Coil test:** pick a coil and start pulses it with its own pulse. The
+  engine's coil limits apply, as everywhere.
+
+It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
+saves turn off on the first, as in MPF).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from vukery.media.scenes import Scene, SceneFunction, Text, scene
+from vukery.modes.built_in import BuiltInMode
+
+ITEMS = ("SWITCH TEST", "LAMP TEST", "COIL TEST")
+GRID = 10                                  # two columns of five
+LIGHTS_KEY = "maintenance"
+WHITE = "ffffff"
+
+
+@scene
+def maintenance_menu() -> Scene:
+    return Scene(Text("MAINTENANCE", y=0.85, size=0.1, color="ffcc00"),
+                 Text("{maintenance.item}", y=0.5, size=0.15),
+                 Text("{maintenance.position}", y=0.2, size=0.07))
+
+
+@scene
+def maintenance_switches() -> Scene:
+    cells = [Text(f"{{maintenance.switch_{i + 1}}}", x=0.05 + 0.5 * (i // 5), y=0.78 - 0.14 * (i % 5), size=0.08,
+                  anchor="left") for i in range(GRID)]
+    return Scene(Text("SWITCH TEST", y=0.93, size=0.07, color="ffcc00"), *cells,
+                 Text("{maintenance.more}", y=0.06, size=0.06))
+
+
+@scene
+def maintenance_lamps() -> Scene:
+    return Scene(Text("LAMP TEST", y=0.85, size=0.1, color="ffcc00"),
+                 Text("{maintenance.name}", y=0.5, size=0.15),
+                 Text("{maintenance.position}", y=0.2, size=0.07))
+
+
+@scene
+def maintenance_coils() -> Scene:
+    return Scene(Text("COIL TEST", y=0.85, size=0.1, color="ffcc00"),
+                 Text("{maintenance.name}", y=0.5, size=0.15),
+                 Text("{maintenance.position}  START PULSES", y=0.2, size=0.07))
+
+
+class Maintenance(BuiltInMode, built_in=True):
+    customizable = frozenset({"lamp_test_seconds", "look"})
+    priority = 2_000_000           # above everything, tilt included, while it's in use
+    start_on = ()                  # its door (below) starts it
+    game_mode = False
+    stop_on_ball_end = False
+
+    @dataclass(frozen=True)
+    class Look:
+        menu: SceneFunction = maintenance_menu
+        switches: SceneFunction = maintenance_switches
+        lamps: SceneFunction = maintenance_lamps
+        coils: SceneFunction = maintenance_coils
+
+    lamp_test_seconds: ClassVar[float] = 1.0   # how long each light stays on when the lamp test runs by itself
+    look: ClassVar[Look] = Look()
+
+    def __init__(self, machine: Any):
+        super().__init__(machine)
+        self.door: MaintenanceDoor | None = None   # set by the machine
+        self.inside = False
+        self.page = "menu"                 # menu, switches, lamps or coils
+        self.index = {"menu": 0, "lamps": 0, "coils": 0}
+        self.running = False               # the lamp test, by itself
+        self._handlers: list[Any] = []
+        self._pressed: set[str] = set()    # flippers down since the last chord ended
+        self._chord: set[str] = set()      # every flipper down in this chord
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        look = self.look
+        return (look.menu, look.switches, look.lamps, look.coils)
+
+    # --- in and out (the door below starts it)
+
+    def mode_start(self, **_: Any) -> None:
+        self.info_log("Entering maintenance")
+        self.inside = True
+        events = self.machine.events
+        self._handlers = [
+            events.add_handler("sw_start", self._start_pressed),
+            *(events.add_handler(f"sw_{side}_flipper_active", self._flipper_down, side=side)
+              for side in ("left", "right")),
+            *(events.add_handler(f"sw_{side}_flipper_inactive", self._flipper_up, side=side)
+              for side in ("left", "right")),
+            events.add_handler("sw_service_enter", self._service, button="enter"),
+            events.add_handler("sw_service_up", self._service, button="up"),
+            events.add_handler("sw_service_down", self._service, button="down"),
+            events.add_handler("sw_service_esc", self._service, button="esc"),
+        ]
+        self._pressed, self._chord = set(), set()   # the buttons held to get in don't count when let go
+        self.post("service_mode_entered")
+        self._go("menu")
+
+    def mode_stop(self, **_: Any) -> None:
+        self.info_log("Leaving maintenance")
+        self._leave_page()
+        self.page = "menu"
+        self.machine.events.remove_handlers(self._handlers)
+        self._handlers = []
+        self.inside = False
+        self.post("service_mode_exited")
+
+    def exit(self) -> None:
+        self.stop()
+
+    def _start_pressed(self, **_: Any) -> None:
+        self._pick()
+
+    # --- the buttons
+
+    def _flipper_down(self, side: str, **_: Any) -> None:
+        self._pressed.add(side)
+        self._chord.add(side)
+
+    def _flipper_up(self, side: str, **_: Any) -> None:
+        if side not in self._pressed:
+            return
+        self._pressed.discard(side)
+        if self._pressed:
+            return   # the chord ends when every flipper in it is up
+        chord, self._chord = self._chord, set()
+        match sorted(chord):
+            case ["left", "right"]:
+                self._back()
+            case ["left"]:
+                self._step(-1)
+            case _:
+                self._step(1)
+
+    def _service(self, button: str, **_: Any) -> None:
+        match button:
+            case "enter":
+                self._pick()
+            case "up":
+                self._step(1)
+            case "down":
+                self._step(-1)
+            case _:
+                self._back()
+
+    def _step(self, by: int) -> None:
+        match self.page:
+            case "menu":
+                self.index["menu"] = (self.index["menu"] + by) % len(ITEMS)
+            case "lamps" | "coils" as page if self._things(page):
+                self.running = False
+                self.cancel_delay("lamp_test")
+                self.index[page] = (self.index[page] + by) % len(self._things(page))
+            case _:
+                return
+        self._refresh()
+
+    def _pick(self) -> None:
+        match self.page:
+            case "menu":
+                self._go(("switches", "lamps", "coils")[self.index["menu"]])
+            case "lamps":
+                self.running = not self.running
+                if self.running and self.index["lamps"] >= len(self._things("lamps")) - 1:
+                    self.index["lamps"] = 0   # from the last one: run through again from the first
+                if self.running:
+                    self.delay("lamp_test", self.lamp_test_seconds, self._run_lamps)
+                else:
+                    self.cancel_delay("lamp_test")
+                self._refresh()
+            case "coils" if (coils := self._things("coils")):
+                name = coils[self.index["coils"]]
+                self.info_log("Coil test: pulsing %s", name)
+                self.machine.coils[name].pulse()
+            case _:
+                pass
+
+    def _back(self) -> None:
+        if self.page == "menu":
+            self.exit()
+        else:
+            self._go("menu")
+
+    def _run_lamps(self) -> None:
+        if not self.running or self.page != "lamps":
+            return
+        lights = self._things("lamps")
+        self.index["lamps"] = min(self.index["lamps"] + 1, len(lights) - 1)
+        if self.index["lamps"] == len(lights) - 1:   # once through, then it stops on the last one
+            self.running = False
+        else:
+            self.delay("lamp_test", self.lamp_test_seconds, self._run_lamps)
+        self._refresh()
+
+    # --- pages
+
+    def _things(self, page: str) -> list[str]:
+        match page:
+            case "lamps":
+                return list(self.machine.lights)
+            case "coils":
+                return list(self.machine.coils)
+            case _:
+                return []
+
+    def _go(self, page: str) -> None:
+        self._leave_page()
+        self.page = page
+        self.show_scene(getattr(self.look, page))
+        self._refresh()
+
+    def _leave_page(self) -> None:
+        self.running = False
+        self.cancel_delay("lamp_test")
+        if self.page == "lamps":
+            for light in self.machine.lights.values():
+                light.remove(LIGHTS_KEY)
+        self.remove_scene(getattr(self.look, self.page))
+
+    def _refresh(self) -> None:
+        match self.page:
+            case "menu":
+                self.publish(item=ITEMS[self.index["menu"]], position=f"{self.index['menu'] + 1}/{len(ITEMS)}")
+            case "switches":
+                self._publish_switches()
+            case "lamps":
+                self._publish_thing("lamps", self._light_up)
+            case "coils":
+                self._publish_thing("coils", None)
+            case _:
+                pass
+
+    def _publish_thing(self, page: str, show: Callable[[str], None] | None) -> None:
+        things = self._things(page)
+        if not things:
+            self.publish(name="NONE", position="0/0")
+            return
+        name = things[self.index[page]]
+        auto = "  AUTO" if self.running else ""
+        self.publish(name=name, position=f"{self.index[page] + 1}/{len(things)}{auto}")
+        if show is not None:
+            show(name)
+
+    def _light_up(self, name: str) -> None:
+        for light_name, light in self.machine.lights.items():
+            light.color(WHITE if light_name == name else "000000", priority=self.priority, key=LIGHTS_KEY)
+
+    # --- the switch test
+
+    def switch_changed(self) -> None:
+        """The door saw a switch change."""
+        if self.inside and self.page == "switches":
+            self._publish_switches()
+
+    def _publish_switches(self) -> None:
+        active = self.door.active if self.door is not None else []
+        newest = list(reversed(active))[:GRID]
+        values: dict[str, Any] = {f"switch_{i + 1}": "" for i in range(GRID)}
+        for i, name in enumerate(newest):
+            values[f"switch_{i + 1}"] = name
+        extra = len(active) - len(newest)
+        values["more"] = f"+{extra} MORE" if extra > 0 else ""
+        self.publish(**values)
+
+
+class MaintenanceDoor:
+    """The way in, always listening while maintenance is on: the combo, the service enter button, and
+    no game starting while someone's getting in or it's in use. It also keeps the switch test's list."""
+
+    def __init__(self, machine: Any, mode: Maintenance, hold: float) -> None:
+        self.machine, self.mode, self.hold = machine, mode, hold
+        self.active: list[str] = []   # active switches, oldest first
+        self._timer: Any = None
+        mode.door = self
+        events = machine.events
+        events.add_handler("request_to_start_game", self._may_start_game, priority=1_000)
+        events.add_handler("sw_start", self._start_pressed)
+        for event in ("sw_start_inactive", "sw_left_flipper_inactive", "sw_right_flipper_inactive"):
+            events.add_handler(event, self._let_go)
+        events.add_handler("sw_service_enter", self._service_enter)
+        events.add_handler("reset_complete", self._power_on)
+        machine.switches.monitors.append(self._switch_changed)
+
+    def _open(self) -> bool:
+        return self.machine.game is None and not (self.mode.active or self.mode.starting)
+
+    def _flippers_down(self) -> bool:
+        """Both flipper buttons (tagged left_flipper and right_flipper) are down."""
+        sides = [self.machine.switches.tagged(f"{side}_flipper") for side in ("left", "right")]
+        return all(sides) and all(switch.state for switches in sides for switch in switches)
+
+    def _may_start_game(self, **_: Any) -> bool:
+        """No game while it's in use, or while both flippers are down (someone's getting in)."""
+        return not (self.mode.active or self.mode.starting or self._flippers_down())
+
+    def _start_pressed(self, **_: Any) -> None:
+        if self._open() and self._flippers_down():
+            self._let_go()
+            self._timer = self.machine.clock.call_later(self.hold, self._enter)
+
+    def _let_go(self, **_: Any) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _enter(self) -> None:
+        self._timer = None
+        if self._open():
+            self.mode.start()
+
+    def _service_enter(self, **_: Any) -> None:
+        if self._open():
+            self.mode.start()
+
+    def _power_on(self, **_: Any) -> None:
+        self.active = [name for name, switch in self.machine.switches.switches.items() if switch.state]
+
+    def _switch_changed(self, name: str, state: int) -> None:
+        if name in self.active:
+            self.active.remove(name)
+        if state:
+            self.active.append(name)
+        self.mode.switch_changed()

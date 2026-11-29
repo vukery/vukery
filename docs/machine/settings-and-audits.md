@@ -2,8 +2,8 @@
 
 !!! note "0.0.x"
     vukery keeps machine variables, operator settings and audits, and saves
-    them in `data/`. It has no menu for changing settings on the machine yet:
-    that's the planned maintenance mode. Until then, a mode changes them (from
+    them in `data/`. It has no page for changing settings on the machine yet:
+    that's planned for the [maintenance mode](../modes/built-in/maintenance.md). Until then, a mode changes them (from
     a button combo, say), and `vuk what audits` prints the audits.
 
 What a machine remembers between games and restarts lives in the game
@@ -75,6 +75,9 @@ self.machine.settings.set("free_play", 0)          # must be one of its values
 self.machine.settings.label("free_play")           # "No"
 self.machine.settings.entries()                    # the standard settings, in sort order
 ```
+
+**Free play:** every machine has a `free_play` setting (`0` Off, `1` On, on
+by default) unless `settings:` defines its own.
 
 A saved value that isn't one of the setting's values (a choice that was
 removed, say) reads as the default, with a warning.

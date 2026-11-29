@@ -6,6 +6,18 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.48 (2026-11-29)
+
+- **The maintenance mode:** work on the machine from its own buttons and
+  display, between games. Hold both flippers, then start, for 2 seconds (or
+  press a service button tagged `service_enter`). Then use the switch test
+  (live, newest first, in two columns of five), the lamp test (one light at a
+  time, by hand or by itself) and the coil test (a pulse, within the coil's
+  limits). It's on in development and test, and off in production unless
+  `maintenance: enabled: true`. See [Maintenance](modes/built-in/maintenance.md).
+- Every machine has a built-in `free_play` setting, unless `settings:`
+  defines its own.
+
 ## 0.0.47 (2026-11-29)
 
 - **Ball counts**, MPF's `machine:` section: `balls_installed` says how many

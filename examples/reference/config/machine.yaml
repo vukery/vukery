@@ -334,6 +334,12 @@ ball_saves:
     disable_events: ball_will_end, service_mode_entered   # default: these two
     debug: false                  # MPF's; vukery logs it under devices.ball_save.<name>
 
+# --- maintenance: tests from the machine's own buttons and display -----------
+
+maintenance:
+  enabled: true                   # default: true in development and test, false in production
+  hold: 2s                        # how long start + both flippers are held to get in (default: 2s)
+
 # --- the game ---------------------------------------------------------------
 
 machine:                          # MPF's: how many balls the machine has

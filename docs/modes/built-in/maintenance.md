@@ -1,0 +1,87 @@
+# Maintenance
+
+!!! note "0.0.x"
+    Built: getting in with the buttons or service buttons, the switch, lamp
+    and coil tests. Planned: settings and audits pages, and items a game adds
+    to the menu.
+
+A [built-in mode](index.md) for working on the machine from the machine
+itself, with its buttons and its display, and no laptop. It's vukery's
+counterpart of MPF's service mode, and it only opens **between games**.
+
+```yaml
+maintenance:
+  enabled: true      # default: true in development and test, false in production
+  hold: 2s           # how long the combo is held (default: 2s)
+```
+
+It's on by default in development and test, and off in production. To debug
+a machine on location, turn it on in `config/environments/production.yaml`.
+It isn't listed in `modes:`.
+
+## Getting in and around
+
+| | With the game's buttons | With service buttons |
+|---|---|---|
+| **Get in** (in attract) | hold both flippers, then hold start too, for `hold` | enter |
+| **Next / previous** | right flipper / left flipper | up / down |
+| **Pick** | start | enter |
+| **Back** (and out, from the menu) | both flippers together | esc |
+
+- The buttons are the switches tagged `start`, `left_flipper` and
+  `right_flipper`. Service buttons are switches tagged MPF's
+  `service_enter`, `service_up`, `service_down` and `service_esc`.
+- Start pressed while both flippers are down doesn't start a game, so the
+  combo never starts one. Start with one flipper down still does.
+- A flipper counts when it's let go: left alone steps back, right alone steps
+  on, both together go back.
+- It posts MPF's `service_mode_entered` and `service_mode_exited`. Ball saves
+  turn off on the first, as in MPF.
+
+## The tests
+
+- **Switch test:** the switches that are active right now, live, in two
+  columns of five, newest first. A switch appears when it closes and goes when
+  it opens. With more than ten active, the screen says how many more there
+  are.
+- **Lamp test:** one light at a time, white, with its name, in the config's
+  order. Everything else is off, shows included. The flippers step through
+  them. Start runs through them by itself (`lamp_test_seconds` each, then it
+  stops on the last one), and start again stops it. On the way out, every
+  light goes back to what it was showing.
+- **Coil test:** pick a coil, and start pulses it with its own pulse. The
+  engine's [coil limits](../../devices/coils.md) apply, as everywhere.
+
+## Free play
+
+Every machine has a `free_play` [setting](../../machine/settings-and-audits.md)
+(on by default), unless `settings:` defines its own. The auditor reads it.
+The settings page that toggles it is planned. Until then a mode can
+`self.machine.settings.set("free_play", 0)`.
+
+## Customizing
+
+`modes/maintenance/mode.py` changes the look and `lamp_test_seconds`:
+
+```python
+from vukery.modes import Maintenance
+
+
+class CombatMaintenance(Maintenance):
+    lamp_test_seconds = 0.5
+```
+
+Its `look` has the four screens (`menu`, `switches`, `lamps`, `coils`), each
+a scene. They read `{maintenance.item}`, `{maintenance.position}`,
+`{maintenance.name}`, `{maintenance.switch_1}` to `{maintenance.switch_10}`
+and `{maintenance.more}`.
+
+## Coming from MPF
+
+| MPF | vukery |
+|---|---|
+| the `service` mode, with the service door and buttons | `maintenance:`, between games, with the game's buttons or the service buttons |
+| `service_mode_entered`, `service_mode_exited` | the same events |
+| switch, coil and light tests | the same three tests |
+| settings and audits menus | planned (`vuk what audits` prints the audits now) |
+| entering during a game ends it | it opens only between games |

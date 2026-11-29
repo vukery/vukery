@@ -16,6 +16,9 @@ from vukery.testing import expect
 EXAMPLE = Path(__file__).parents[2] / "examples" / "display"
 
 
+MAINTENANCE_SCENES = {"maintenance_menu", "maintenance_switches", "maintenance_lamps", "maintenance_coils"}
+
+
 def welcome(scene=None, **overrides):
     shown = scene or Scene(Text("{player.score:,}"), Text("BALL {player.ball}"), Text("{player.missing}"))
     message = {"type": "welcome", "displays": {"main": {"width": 800, "height": 480}},
@@ -292,7 +295,7 @@ def describe_media_server():
             message = loop.run_until_complete(scenario())
             expect(message["type"]).to_equal("welcome")
             expect(message["showing"]).to_equal({"main": "start_screen"})
-            expect(set(message["scenes"])).to_equal({"start_screen", "score"})
+            expect(set(message["scenes"]) - MAINTENANCE_SCENES).to_equal({"start_screen", "score"})
             expect(message["displays"]).to_equal({"main": {"width": 800, "height": 480}})
         finally:
             machine.stop("test")
