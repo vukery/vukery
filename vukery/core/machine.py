@@ -23,6 +23,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from vukery.core.auditor import Auditor
 from vukery.core.clock import Clock, RealClock
 from vukery.core.config import GameConfig, load_game_config
 from vukery.core.errors import ConfigError
@@ -31,6 +32,7 @@ from vukery.core.log import Logs
 from vukery.core.modes import Mode, ModeController
 from vukery.core.shows import Shows
 from vukery.core.switches import SwitchConfig, SwitchController
+from vukery.core.variables import MachineVariables, Settings
 from vukery.devices.ball_device import BallDevice, BallDeviceConfig
 from vukery.devices.ball_hold import BallHold, BallHoldConfig
 from vukery.devices.ball_save import BallSave, BallSaveConfig
@@ -102,6 +104,10 @@ class Machine(Logs):
         self.data_dir = config.game_dir / "data"   # what the machine keeps (high scores…); specs use a temp folder
         self._calls: dict[str, Any] = {}
         try:
+            self.variables = MachineVariables(self.events, self.clock, config.section("machine_vars"),
+                                              lambda: self.data_dir)
+            self.settings = Settings(self.variables, config.section("settings"))
+            self.auditor = Auditor(self, config.section("auditor") if "auditor" in config.data else None)
             self.platform = self._create_platform(hardware)
             displays = {name: DisplayConfig.from_yaml(name, entry or {})
                         for name, entry in config.section("displays").items()}
@@ -161,8 +167,10 @@ class Machine(Logs):
     # --- startup and shutdown
 
     async def start(self) -> None:
+        self.variables.load()   # data_dir is set by now (specs give a temporary one)
         await self.platform.initialize()
         self._create_devices()
+        self.auditor.start()
         dashboard.config(self)  # checks dashboard: playfield: names, whether or not vuk me runs
         await self.platform.soft_reset()
         self.platform.start()
@@ -265,6 +273,8 @@ class Machine(Logs):
         self.is_shutting_down = True
         self.stopped_reason = reason
         self.warning_log("Stopping: %s", reason or "requested")
+        self.variables.save()
+        self.auditor.save()
         if self.media is not None:
             self.media.stop()
         self.platform.stop()

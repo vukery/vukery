@@ -68,9 +68,10 @@ def _parser() -> argparse.ArgumentParser:
 
     what = commands.add_parser("what", help="what's here? the setup: versions, where vukery is from, pyglet, "
                                             "FFmpeg, fonts and screens (MPF: mpf diagnosis)")
-    what.add_argument("topic", nargs="?", choices=("fonts", "screens"),
+    what.add_argument("topic", nargs="?", choices=("fonts", "screens", "audits"),
                       help="fonts: every font a text can use, to copy into a config or scene; "
-                           "screens: the monitors, for a display's screen:")
+                           "screens: the monitors, for a display's screen:; "
+                           "audits: what the auditor counted (data/audits.yaml), and switches that seem broken")
     commands.add_parser("knows", help="how it's wired: FAST wiring instructions for the config (MPF: mpf wire)")
 
     you = commands.add_parser("you",
@@ -150,6 +151,45 @@ def _what_fonts(game_dir: Path) -> int:
     for name in found:
         print(name)
     print('\nUse a name as media: font: (every text), a mode\'s font = "..." or Text(..., font="...").')
+    return 0
+
+
+def _what_audits(game_dir: Path) -> int:
+    """vuk what audits: the auditor's counts, best scores, and switches that haven't closed in a while."""
+    from contextlib import suppress
+
+    from vukery.core.auditor import missing_switches
+    from vukery.core.variables import read_yaml
+
+    file = game_dir / "data" / "audits.yaml"
+    audits = read_yaml(file)
+    if not audits:
+        print(f"No audits yet ({file}): the auditor keeps them during games, with an auditor: section")
+        return 0
+    least = 10
+    with suppress(Exception):   # the audits are worth reading even if the config doesn't load here
+        from vukery.core.config import load_game_config
+
+        least = int(load_game_config(game_dir).section("auditor").get("missing_switch_min_games", 10))
+    for category, title in (("events", "Events"), ("switches", "Switches (times active)")):
+        if entries := audits.get(category):
+            print(f"{title}:")
+            for name, count in sorted(entries.items(), key=lambda item: (-int(item[1]), item[0])):
+                print(f"  {count:>8}  {name}")
+            print()
+    if players := audits.get("player"):
+        print("Players (each game):")
+        for name, entry in players.items():
+            top = ", ".join(f"{value:,}" for value in entry.get("top", []))
+            print(f"  {name}: best {top or '-'}, average {int(entry.get('average', 0)):,}, "
+                  f"over {entry.get('total', 0)} players")
+        print()
+    if missing := missing_switches(audits, least):
+        print(f"Switches that haven't closed in {least} games or more (broken? stuck?):")
+        for name, games in missing:
+            print(f"  {games:>8}  {name}")
+    else:
+        print(f"Every audited switch has closed in the last {least} games.")
     return 0
 
 
@@ -445,6 +485,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     return _what_fonts(Path(args.game_dir))
                 case "screens":
                     return _what_screens()
+                case "audits":
+                    return _what_audits(Path(args.game_dir))
                 case _:
                     return _what(Path(args.game_dir))
         case "it":

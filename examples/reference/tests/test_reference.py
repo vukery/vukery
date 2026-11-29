@@ -16,8 +16,8 @@ from typing import Any
 
 import pytest
 
+from vukery.core import auditor, log, switches, variables
 from vukery.core import config as core_config
-from vukery.core import log, switches
 from vukery.core.config import load_game_config
 from vukery.devices import ball_device, ball_hold, ball_save, ball_search, drop_target, multiball
 from vukery.devices.coil import CoilConfig
@@ -55,6 +55,9 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("drop_target_banks", EACH): set(drop_target.BANK_SETTINGS),
     ("game",): set(core_config.GAME_SETTINGS),
     ("player_vars", EACH): set(core_config.PLAYER_VAR_SETTINGS),
+    ("machine_vars", EACH): set(variables.MACHINE_VAR_SETTINGS),
+    ("settings", EACH): set(variables.SETTING_SETTINGS),
+    ("auditor",): set(auditor.SETTINGS),
     ("hardware",): set(core_config.HARDWARE_SETTINGS),
     ("media",): set(core_config.MEDIA_SETTINGS),
     ("displays", EACH): set(DisplayConfig.SETTINGS),

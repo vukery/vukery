@@ -346,6 +346,42 @@ player_vars:                      # each player's variables and their starting v
     value_type: int               # MPF's; accepted, the value keeps its own type
   lanes_lit: 0                    # a bare value works too
 
+# --- what the machine remembers (kept in data/) ------------------------------
+
+machine_vars:                     # the machine's own values, not a player's (data/machine_vars.yaml)
+  games_since_service:
+    initial_value: 0              # before it's ever set (default: 0, or "" for a str)
+    value_type: int               # int (the default), float or str
+    persist: true                 # kept across restarts (default: true)
+
+settings:                         # what an operator can change; each is kept in a machine variable
+  free_play:                      # the auditor reads this one: no_audit_free switches count only off free play
+    label: Free play              # required: what a menu shows
+    sort: 100                     # required: a menu's order
+    values:                       # required: each value and what it's called
+      0: "No"
+      1: "Yes"
+    key_type: int                 # the values' type: str (the default), int or float
+    default: 1                    # required: one of the values
+    machine_var: free_play        # the machine variable it's kept in (default: the setting's name)
+    settingType: standard         # MPF's grouping of settings (default: standard)
+
+auditor:                          # what the machine has been doing, in data/audits.yaml (vuk what audits)
+  audit: switches, events, player # what it keeps (default: all three)
+  enable_events: game_starting    # when it counts from (default: game_starting)
+  disable_events: game_ended      # and until (default: game_ended)
+  save_events: ball_ended         # when it writes the file anyway (default: ball_ended)
+  autosave: true                  # write soon after each change (default: true)
+  autosave_events: true           # write soon after each audited event, even without autosave (default: true)
+  events:                         # events to count (default: none)
+    - ball_started
+    - game_ended
+  player:                         # player variables to keep the best and average of, each game (default: none)
+    - score
+  num_player_top_records: 3       # how many best values it keeps (default: 1)
+  missing_switch_min_games: 10    # vuk what audits names switches that haven't closed in this many games (default: 10)
+  reset_audit_events: auditor_reset, factory_reset   # start them over (default: these two)
+
 # --- displays and sound -----------------------------------------------------
 
 displays:                         # one media controller per display
