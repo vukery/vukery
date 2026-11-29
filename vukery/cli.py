@@ -7,9 +7,11 @@ with one verb per concept and options instead of combined command names.
 import argparse
 import platform
 import shutil
+import signal
 import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from vukery import __version__
@@ -43,6 +45,14 @@ def _parser() -> argparse.ArgumentParser:
         run.add_argument("--hardware", action="store_true", help="use real hardware in development")
         run.add_argument("--preload", action="store_true", help="load every asset at startup (MPF: -f)")
         run.add_argument("--log-dir", default="log", help="where log files go (default: log/)")
+
+    up = commands.add_parser("up", help="run the game as a service on a Linux machine: at boot, and again if it "
+                                        "stops (sudo)")
+    up.add_argument("--status", action="store_true", help="is it running?")
+    up.add_argument("--print", dest="show", action="store_true", help="show the service and udev files, "
+                                                                     "install nothing")
+    off = commands.add_parser("off", help="stop the service (it starts again at boot, or with vuk up)")
+    off.add_argument("--remove", action="store_true", help="take the service away for good")
 
     commands.add_parser("top", help="terminal dashboard of a running game (MPF: mpf -t)")
     commands.add_parser("console", help="Python prompt attached to the running game (MPF: mpf service)")
@@ -197,8 +207,11 @@ def _run(args: argparse.Namespace) -> int:
     from vukery.core.machine import Machine
 
     game_dir = Path(args.game_dir).resolve()
+    hardware_lock = None
     try:
         config = load_game_config(game_dir)
+        if config.platform not in ("development", "test"):   # real hardware: one vuk at a time
+            hardware_lock = hardware_lock_or_explain(HARDWARE_LOCK)
         logging_config = LoggingConfig.from_yaml(config.section("logging")).with_vuk_log(os.environ.get("VUK_LOG"))
         log_dir = None if config.environment == "test" else game_dir / args.log_dir
         setup_logging(logging_config, config.environment, log_dir)
@@ -213,6 +226,24 @@ def _run(args: argparse.Namespace) -> int:
 
     loop = machine.loop
     asyncio.set_event_loop(loop)
+    stopping = asyncio.Event()
+
+    def stop(reason: str) -> None:
+        machine.stop(reason)
+        stopping.set()
+
+    # SIGTERM is how systemd (and kill) stop a service. SIGINT is handled here too, because a
+    # background process started by a script ignores it otherwise.
+    for signal_number, reason in ((signal.SIGTERM, "SIGTERM"), (signal.SIGINT, "Ctrl-C")):
+        loop.add_signal_handler(signal_number, stop, reason)
+
+    async def until_stopped(work: Any) -> None:
+        """Run ``work`` until it's done, or a signal stops the machine."""
+        task = asyncio.ensure_future(work)
+        waiting = asyncio.ensure_future(stopping.wait())
+        await asyncio.wait([task, waiting], return_when=asyncio.FIRST_COMPLETED)
+        for unfinished in (task, waiting):
+            unfinished.cancel()
 
     async def type_switches() -> None:
         """development: type a switch name and press Enter to tap it ("quit" to stop)."""
@@ -242,21 +273,23 @@ def _run(args: argparse.Namespace) -> int:
         if dashboard:
             assert machine.media is not None
             media_controllers = [subprocess.Popen([sys.executable, "-m", "vukery.dashboard", str(machine.media.port)])]
-            loop.run_until_complete(until_closed(media_controllers[0]))
+            loop.run_until_complete(until_stopped(until_closed(media_controllers[0])))
         elif config.platform == "development":
             media_controllers = _start_media_controllers(game_dir, machine.media_controllers(), machine.plays_sound())
             if sys.stdin.isatty():
                 print("Type a switch name and press Enter to tap it, e.g. s_start.")
-            loop.run_until_complete(type_switches())
+            loop.run_until_complete(until_stopped(type_switches()))
         else:
             media_controllers = _start_media_controllers(game_dir, machine.media_controllers(), machine.plays_sound())
-            loop.run_forever()
+            loop.run_until_complete(stopping.wait())
     except KeyboardInterrupt:
         machine.stop("Ctrl-C")
     except VukeryError as e:
         print(f"vuk {args.command}: {e}", file=sys.stderr)
         return 1
     finally:
+        for signal_number in (signal.SIGTERM, signal.SIGINT):
+            loop.remove_signal_handler(signal_number)
         _shut_down(loop)
         for process in media_controllers:
             try:
@@ -264,7 +297,39 @@ def _run(args: argparse.Namespace) -> int:
             except subprocess.TimeoutExpired:
                 process.terminate()
         loop.close()
+        if hardware_lock is not None:
+            hardware_lock.close()
     return 0
+
+
+HARDWARE_LOCK = "vukery-hardware.lock"
+
+
+def hardware_lock_or_explain(name: str, folder: str | None = None) -> Any:
+    """Hold a lock while this process runs real hardware: a second ``vuk`` on the same computer would
+    talk to the same serial ports. The OS lets go of it when the process ends, however it ends."""
+    import fcntl
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from vukery.core.errors import HardwareError
+
+    path = Path(folder or tempfile.gettempdir()) / name
+    lock = path.open("a+")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.seek(0)
+        holder = lock.read().strip() or "?"
+        lock.close()
+        raise HardwareError(f"another vuk (process {holder}) is already running the hardware. "
+                            f"Stop it first (systemctl stop, or kill {holder})") from None
+    lock.seek(0)
+    lock.truncate()
+    lock.write(str(os.getpid()))
+    lock.flush()
+    return lock
 
 
 def _shut_down(loop: Any) -> None:
@@ -319,6 +384,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _specs(args)
         case "us" | "me":
             return _run(args)
+        case "up":
+            from vukery import service
+            return service.up(Path(args.game_dir), status=args.status, show=args.show)
+        case "off":
+            from vukery import service
+            return service.off(Path(args.game_dir), remove=args.remove)
         case command:
             print(f"vuk {command} isn't built yet.", file=sys.stderr)
             return 2

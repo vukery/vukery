@@ -9,6 +9,8 @@ cd my_machine
 vuk me             # play the game on your computer, with the dashboard
 vuk us             # run the game the way a machine does: displays full screen
 vuk you            # run the specs, with coverage
+vuk up             # on the machine: run the game as a service, from boot
+vuk off            # stop it
 vuk health         # check your setup
 vuk --help
 ```
@@ -58,6 +60,8 @@ VUK_LOG=debug vuk us
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk you` (or `vuk test`) | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
+| `vuk up` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](#running-a-machine)). `--status` says whether it's running; `--print` shows the files it would install. | |
+| `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk up`). `--remove` takes it away. | |
 | `vuk top` | planned | Terminal dashboard of a running game; works over SSH | `mpf -t` |
 | `vuk console` | planned | Python prompt attached to the running game | `mpf service` |
 | `vuk hardware scan` | planned | Lists boards and firmware | `mpf hardware scan` |
@@ -89,6 +93,30 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
 | `--version` | Print vukery's version |
+
+## Running a machine
+
+On the machine (Linux), in the game's folder:
+
+```console
+vuk up               # install the service and start it (asks for your password: sudo)
+vuk up --status      # is it running?
+journalctl -u vukery-combat -f   # follow its output
+vuk off              # stop it; it starts again at the next boot
+vuk off --remove     # take it away
+```
+
+`vuk up` installs `vukery-<folder>.service`. It runs `uv run vuk us` with
+`VUK_ENV=production` in the game folder, as you, once the display is up. It
+keeps the screen from blanking, and starts the game again three seconds
+after it stops. It also installs udev rules (`99-vukery.rules`) so
+ModemManager doesn't probe the FAST boards' serial ports at boot. Run it
+again after changing the game: it rewrites the files and restarts the
+service. `vuk up --print` shows both files without installing anything.
+
+`vuk us` stops cleanly on SIGTERM, which is how systemd stops it. Only one
+`vuk us` can run the hardware at a time: a second one says which process
+has it.
 
 ## Coming from MPF
 
