@@ -10,9 +10,12 @@ Check your version with `vuk --version`.
 
 - **`vuk on` sets the whole machine up**, so a game needs no setup files of its
   own: besides the service and the udev rules, it joins you to `dialout` for
-  the serial ports, and with lightdm (Xubuntu) logs you in to the desktop at
-  boot with no mouse cursor and no screen blanking. `vuk off --remove` takes it
-  all away. See [Running a machine](tools/cli.md#running-a-machine).
+  the serial ports, and logs you in to the desktop at boot with no screen
+  blanking: with lightdm (Xubuntu), with no mouse cursor either; with GDM
+  (Ubuntu), on Xorg, with GNOME's idle blanking and lock screen off.
+  `vuk off --remove` takes it all away, and puts GDM's config back.
+- **No mouse cursor** over the full-screen displays `vuk us` opens, on any
+  desktop. See [Running a machine](tools/cli.md#running-a-machine).
 
 ## 0.0.36 (2026-11-28)
 

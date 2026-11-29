@@ -19,6 +19,20 @@ def _machine(**facts):
 
 XUBUNTU = _machine(groups=("unrared",), lightdm=True, sessions=("xfce", "xubuntu"))
 
+UBUNTU_GDM = """# GDM configuration storage
+
+[daemon]
+# Uncomment the line below to force the login screen to use Xorg
+#WaylandEnable=false
+
+# Enabling automatic login
+#  AutomaticLoginEnable = true
+#  AutomaticLogin = user1
+
+[security]
+"""
+UBUNTU = _machine(gdm_conf=UBUNTU_GDM)   # Ubuntu's desktop logs in with GDM
+
 
 @pytest.fixture
 def ran(monkeypatch):
@@ -124,13 +138,56 @@ def describe_setting_the_machine_up():   # a game needs no setup files of its ow
     def it_leaves_the_desktop_to_lightdm_when_it_cant_tell():
         expect(_machine(lightdm=True, sessions=("gnome", "xfce")).autologin()).not_to_contain("autologin-session")
 
-    def it_says_to_turn_on_auto_login_without_lightdm(ran, capsys):
+    def it_says_to_turn_on_auto_login_without_lightdm_or_gdm(ran, capsys):
         service.on(GAME, run=ran.run, machine=_machine())
         expect(capsys.readouterr().out).to_contain("turn on auto-login")
 
     def it_prints_the_auto_login_too(ran, capsys):
         service.on(GAME, show=True, run=ran.run, machine=XUBUNTU)
         expect(capsys.readouterr().out).to_contain("/etc/lightdm/lightdm.conf.d/50-vukery.conf")
+
+
+def describe_on_ubuntu():   # GDM, as on Glowfly's and Fallout's machines
+    def _settings(text):
+        return [line for line in text.splitlines() if line and not line.startswith("#")]
+
+    def it_turns_on_auto_login_on_xorg(ran):
+        service.on(GAME, run=ran.run, machine=UBUNTU)
+        conf = next(text for command, text in ran if command[-1] == "/etc/gdm3/custom.conf")
+        expect(_settings(conf)).to_equal(["[daemon]", "WaylandEnable=false", "AutomaticLoginEnable=true",
+                                          "AutomaticLogin=unrared", "[security]"])
+
+    def it_keeps_your_file_once(ran):
+        service.on(GAME, run=ran.run, machine=UBUNTU)
+        expect([c for c, _ in ran]).to_contain(["sudo", "cp", "-n", "/etc/gdm3/custom.conf",
+                                                "/etc/gdm3/custom.conf.vukery-backup"])
+
+    def it_gives_the_same_file_when_run_again():
+        once = UBUNTU.gdm_autologin()
+        expect(_machine(gdm_conf=once).gdm_autologin()).to_equal(once)
+
+    def it_adds_a_daemon_section_when_there_is_none():
+        expect(_settings(_machine(gdm_conf="[security]\n").gdm_autologin())[:4]).to_equal(
+            ["[daemon]", "AutomaticLoginEnable=true", "WaylandEnable=false", "AutomaticLogin=unrared"])
+
+    def it_finds_the_display_key_where_gdm_keeps_it():
+        expect(UBUNTU.unit()).to_contain("XAUTHORITY=/run/user/1000/gdm/Xauthority")
+        expect(XUBUNTU.unit()).to_contain("XAUTHORITY=/home/unrared/.Xauthority")
+
+    def it_turns_off_gnomes_blanking_and_lock_screen():
+        unit = UBUNTU.unit()
+        expect(unit).to_contain("gsettings set org.gnome.desktop.session idle-delay 0")
+        expect(unit).to_contain("gsettings set org.gnome.desktop.screensaver lock-enabled false")
+
+    def it_puts_your_file_back_on_remove(ran):
+        service.off(GAME, remove=True, run=ran.run, machine=UBUNTU)
+        restore = ("[ ! -f /etc/gdm3/custom.conf.vukery-backup ] "
+                   "|| mv /etc/gdm3/custom.conf.vukery-backup /etc/gdm3/custom.conf")
+        expect([c for c, _ in ran][2]).to_equal(["sudo", "sh", "-c", restore])
+
+    def it_prefers_lightdm_when_both_are_there(ran):   # Xubuntu with GDM installed too
+        service.on(GAME, run=ran.run, machine=_machine(lightdm=True, gdm_conf=UBUNTU_GDM))
+        expect([c for c, _ in ran if c[-1] == "/etc/gdm3/custom.conf"]).to_equal([])
 
 
 def describe_vuk_off():

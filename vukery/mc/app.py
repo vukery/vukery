@@ -139,6 +139,7 @@ def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None 
             index = int(size.get("screen", list(display_configs).index(name)))
             window = pyglet.window.Window(fullscreen=True, screen=screens[min(index, len(screens) - 1)],
                                           caption=f"vukery: {name}")
+            window.set_mouse_visible(False)   # a machine's displays have no mouse cursor, whatever the desktop
         windows[name] = window
 
     async def frames() -> None:
