@@ -63,8 +63,11 @@ def _parser() -> argparse.ArgumentParser:
                                "lights: walk every LED; coil: pulse one coil (asks first)")
     hardware.add_argument("name", nargs="?", help="the coil to pulse (for: coil)")
 
-    commands.add_parser("what", help="what's wrong? check the setup: versions, where vukery is from, pyglet and FFmpeg "
-                                       "(MPF: mpf diagnosis)")
+    what = commands.add_parser("what", help="what's here? the setup: versions, where vukery is from, pyglet, "
+                                            "FFmpeg, fonts and screens (MPF: mpf diagnosis)")
+    what.add_argument("topic", nargs="?", choices=("fonts", "screens"),
+                      help="fonts: every font a text can use, to copy into a config or scene; "
+                           "screens: the monitors, for a display's screen:")
     commands.add_parser("knows", help="how it's wired: FAST wiring instructions for the config (MPF: mpf wire)")
 
     you = commands.add_parser("you",
@@ -101,10 +104,15 @@ def installed_from() -> str:
             return url
 
 
-def _what() -> int:
+def _what(game_dir: Path) -> int:
+    from vukery.media import fonts
+
     print(f"vukery {__version__}, from {installed_from()}")
     print(f"Python {platform.python_version()} ({sys.executable})")
     print(f"Platform {platform.platform()}")
+    own = len(fonts.machine_fonts(game_dir))
+    print(f"Fonts: {len(fonts.system_fonts())} on this computer" + (f", {own} in assets/fonts/" if own else "")
+          + " (vuk what fonts lists them)")
     try:
         import pyglet
     except ImportError:
@@ -122,6 +130,41 @@ def _what() -> int:
     else:
         print("FFmpeg libraries: not found. Only video will need them "
               "(macOS: brew install ffmpeg; Debian: apt install ffmpeg)")
+    return 0
+
+
+def _what_fonts(game_dir: Path) -> int:
+    """vuk what fonts: the names a text's font can be, one a line, ready to copy."""
+    from vukery.media import fonts
+
+    if own := fonts.machine_fonts(game_dir):
+        print("This machine's fonts (assets/fonts/, by file name):\n")
+        for name, path in own.items():
+            print(f"{name}    ({' / '.join(fonts.families(path)) or 'unreadable'})")
+        print()
+    found = fonts.system_fonts()
+    print(f"Fonts on this computer ({len(found)}):\n")
+    for name in found:
+        print(name)
+    print('\nUse a name as media: font: (every text), a mode\'s font = "..." or Text(..., font="...").')
+    return 0
+
+
+def _what_screens() -> int:
+    """vuk what screens: the monitors pyglet sees, numbered for a display's screen: setting."""
+    try:
+        import pyglet
+    except ImportError:
+        print("vuk what screens: needs pyglet: install vukery[mc]", file=sys.stderr)
+        return 1
+    pyglet.options["shadow_window"] = False
+    try:
+        screens = pyglet.display.get_display().get_screens()
+    except Exception as e:  # noqa: BLE001  no screen at all: over SSH, with no display
+        print(f"vuk what screens: no screens here ({e}). Over SSH, try DISPLAY=:0", file=sys.stderr)
+        return 1
+    for index, screen in enumerate(screens):
+        print(f"screen: {index}    {screen.width}x{screen.height} at {screen.x},{screen.y}")
     return 0
 
 
@@ -377,7 +420,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
             return 0
         case "what":
-            return _what()
+            match args.topic:
+                case "fonts":
+                    return _what_fonts(Path(args.game_dir))
+                case "screens":
+                    return _what_screens()
+                case _:
+                    return _what(Path(args.game_dir))
         case "it":
             return _create(args)
         case "you":

@@ -15,4 +15,5 @@ def score():
         # formatting: 12340 shows as 12,340. Any player variable works.
         Text("{player.score:,}", y=0.55, size=0.25).enters("left"),   # slides in when the ball starts
         Text("PLAYER {player.number}   BALL {player.ball}", y=0.15, size=0.07, color="aaaaaa"),
+        font="Courier New",   # every text in it: a system font, or one in assets/fonts/ (vuk what fonts)
     )

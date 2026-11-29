@@ -6,6 +6,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.39 (2026-11-29)
+
+- **Fonts:** a text uses any font installed on the computer, or one in
+  `assets/fonts/` by file name. Set it on a `Text` (`font=`), a `Scene` (every
+  text in it), a mode (`font = ...`, built-in modes too), or the whole
+  machine (`media: font:`); a name that isn't found falls back, with a
+  warning. See [Fonts](media/scenes.md#fonts).
+- **`vuk what fonts`** lists every font a text can use, ready to copy: the
+  machine's own, then the computer's. **`vuk what screens`** numbers the
+  monitors for a display's `screen:`.
+
 ## 0.0.38 (2026-11-28)
 
 - **Bonus**, an optional built-in mode, as MPF's `bonus`: the end-of-ball bonus
