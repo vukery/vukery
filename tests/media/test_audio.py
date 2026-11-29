@@ -145,3 +145,34 @@ def describe_audio():
         _play(state, 2)
         audio.frame()                                      # and stays quiet
         expect(audio.players).to_equal({})
+
+
+def describe_starting_sounds_on_time():
+    def it_hands_a_sound_to_the_mixer_as_its_message_arrives():   # not at the next frame
+        import asyncio
+
+        from vukery.mc.app import connect
+        from vukery.media import protocol
+
+        state = MediaState(audio=True)
+        seen: list[int] = []
+
+        async def engine(reader, writer):
+            await reader.readline()   # the hello
+            writer.write(protocol.encode({"type": "sound", "action": "play", "id": 7, "sound": "ping",
+                                          "track": "sfx", "volume": 1.0}))
+            await writer.drain()
+            writer.close()
+
+        def on_sound():
+            seen.append(len(state.sound_messages))
+            state.engine_stopped = True   # one connection is enough here
+
+        async def run():
+            server = await asyncio.start_server(engine, "127.0.0.1", 0)
+            port = server.sockets[0].getsockname()[1]
+            async with server:
+                await asyncio.wait_for(connect(state, port, [], audio=True, on_sound=on_sound), 5)
+
+        asyncio.run(run())
+        expect(seen).to_equal([1])

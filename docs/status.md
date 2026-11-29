@@ -29,7 +29,7 @@ rest of the docs never describe something as if it already works.
 | Ball saves | Built: MPF's `ball_saves:` device (timer, hurry-up, grace period, balls to save, only the last ball, eject delay). | [Ball saves](devices/ball-saves.md) |
 | Ball search | Built: MPF's, on the playfield: the quiet timer, three phases, ball devices, autofire coils, drop targets and a game's own devices, giving up (new ball, end ball, end game), lost balls found again. | [Ball search](devices/ball-search.md) |
 | Match, replay, other built-in modes | Planned. | |
-| Sound | Built: sounds from `assets/sounds/`, MPF's `sounds:`, `sound_pools:` and tracks; `play_sound` with MPF's `sound_player` options; mixed with priorities, queueing, loops and ducking; played by `vuk me` and by `vuk us`. Fades, markers and sounds in shows come later. | [Sound](media/sound.md) |
+| Sound | Built: sounds from `assets/sounds/`, MPF's `sounds:`, `sound_pools:` and tracks; `play_sound` with MPF's `sound_player` options; mixed with priorities, queueing, stealing (a sound never waits behind itself; MPF's `simultaneous_limit`), loops and ducking; played by `vuk me` and by `vuk us`. Fades, markers and sounds in shows come later. | [Sound](media/sound.md) |
 | Video, sprite sheets | Planned. | |
 | `vuk me` dashboard | Built: a scrolling list of the game, switches, lights, coils and devices; the backbox, a pane per display, and the playfield; clicking switches; MPF's `keyboard:` keys for switches and events; dragging switches and lights into the backbox or onto the playfield; resizable panes; all saved to `config/dashboard.yaml` (`arrangement_lock`). Your own playfield and backbox pictures from `assets/images/`. Never fires coils. | [The dashboard](tools/dashboard.md) |
 

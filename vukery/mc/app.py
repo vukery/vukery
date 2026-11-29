@@ -172,11 +172,13 @@ def draw(window: Any, state: MediaState, display: str, fonts: FontBook | None = 
 
 
 async def connect(state: MediaState, port: int, displays: list[str], audio: bool,
-                  dashboard: bool = False, link: dict[str, Any] | None = None) -> None:
+                  dashboard: bool = False, link: dict[str, Any] | None = None,
+                  on_sound: Callable[[], None] | None = None) -> None:
     """Stay connected to the engine, reconnecting if it restarts.
 
     ``link["writer"]`` is the open connection while there is one (the dashboard
-    sends switch changes through it).
+    sends switch changes through it). ``on_sound`` runs as each sound message
+    arrives, so a sound starts then, not at the next frame.
     """
     while not state.engine_stopped:
         try:
@@ -192,7 +194,10 @@ async def connect(state: MediaState, port: int, displays: list[str], audio: bool
             link["writer"] = writer
         log.info("Connected to the engine on port %s", port)
         while line := await reader.readline():
-            state.apply(protocol.decode(line))
+            message = protocol.decode(line)
+            state.apply(message)
+            if on_sound is not None and message.get("type") == "sound":
+                on_sound()
         state.connected = False
         if link is not None:
             link.pop("writer", None)
@@ -243,7 +248,8 @@ def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None 
             await asyncio.sleep(FRAME_SECONDS)
 
     async def main() -> None:
-        connection = asyncio.create_task(connect(state, port, names, audio=audio))
+        connection = asyncio.create_task(connect(state, port, names, audio=audio,
+                                                 on_sound=None if sound is None else sound.frame))
         try:
             await frames()
         finally:

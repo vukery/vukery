@@ -594,7 +594,7 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
             await asyncio.sleep(FRAME_SECONDS)
 
     async def main() -> None:
-        connection = asyncio.create_task(connect(state, port, [], audio=True, dashboard=True, link=link))
+        connection = asyncio.create_task(connect(state, port, [], audio=True, dashboard=True, link=link, on_sound=sound.frame))
         try:
             await frames()
         finally:

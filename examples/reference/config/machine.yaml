@@ -386,7 +386,9 @@ sounds:                           # every file in assets/sounds/ is already a so
     track: voice
     volume: -3db                  # default: 0.5
     priority: 10                  # a full track stops a lower one for it (default: 0)
-    max_queue_time: 2s            # a busy track may queue it this long (default: never queue)
+    max_queue_time: 2s            # a busy track may queue it this long (default: as long as it takes)
+    simultaneous_limit: 1         # at most this many of it at once (default: as many as the track plays)
+    stealing_method: oldest       # one more stops the oldest (the default) or newest copy, or skip: it doesn't play
     ducking:                      # turn another track down while it plays
       target: music
       attack: 100ms               # how fast it goes down (default: 0.01s)

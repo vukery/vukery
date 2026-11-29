@@ -176,6 +176,8 @@ class MediaServer(Logs):
                    "start_at": start_at,
                    "max_queue_time": sound.max_queue_time if max_queue_time is None else max_queue_time,
                    "ducking": None if sound.ducking is None else asdict(sound.ducking)}
+        if sound.simultaneous_limit is not None:
+            message |= {"simultaneous_limit": sound.simultaneous_limit, "stealing_method": sound.stealing_method}
         if delay > 0:
             timers = self._delayed.setdefault(mode.name, [])
             timers.append(self.machine.clock.call_later(delay, self._play, mode, name, sound, message))
