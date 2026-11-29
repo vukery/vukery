@@ -6,6 +6,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.37 (2026-11-28)
+
+- **`vuk on` sets the whole machine up**, so a game needs no setup files of its
+  own: besides the service and the udev rules, it joins you to `dialout` for
+  the serial ports, and with lightdm (Xubuntu) logs you in to the desktop at
+  boot with no mouse cursor and no screen blanking. `vuk off --remove` takes it
+  all away. See [Running a machine](tools/cli.md#running-a-machine).
+
 ## 0.0.36 (2026-11-28)
 
 - **`vuk on` and `vuk off`:** run the game as a systemd service on the machine

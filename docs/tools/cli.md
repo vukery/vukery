@@ -100,27 +100,41 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 
 ## Running a machine
 
-On the machine (Linux), in the game's folder:
+On the machine (Linux), once, in the game's folder:
 
 ```console
-vuk on               # install the service and start it (asks for your password: sudo)
+vuk on               # set the machine up and start the game (asks for your password: sudo)
+```
+
+That's all: a game needs no setup files of its own. `vuk on`:
+
+- installs `vukery-<folder>.service`, which runs `uv run vuk us` with
+  `VUK_ENV=production` in the game folder, as you, once the display is up. It
+  keeps the screen from blanking, and starts the game again three seconds
+  after it stops;
+- installs udev rules (`99-vukery.rules`) so ModemManager doesn't probe the
+  FAST boards' serial ports at boot;
+- adds you to the `dialout` group for the serial ports, if you aren't in it
+  (it counts from the next login);
+- with lightdm (Xubuntu's login manager), logs you in to the desktop at boot,
+  with no mouse cursor and no screen blanking
+  (`/etc/lightdm/lightdm.conf.d/50-vukery.conf`). With another login manager,
+  it says to turn on auto-login in its settings.
+
+Then reboot once to see it all come up by itself.
+
+```console
 vuk on --status      # is it running?
 journalctl -u vukery-combat -f   # follow its output
 vuk off              # stop it; it starts again at the next boot
-vuk off --remove     # take it away
+vuk off --remove     # take it all away (your group membership stays)
+vuk on --print       # show the files vuk on writes, install nothing
 ```
 
-`vuk on` installs `vukery-<folder>.service`. It runs `uv run vuk us` with
-`VUK_ENV=production` in the game folder, as you, once the display is up. It
-keeps the screen from blanking, and starts the game again three seconds
-after it stops. It also installs udev rules (`99-vukery.rules`) so
-ModemManager doesn't probe the FAST boards' serial ports at boot. Run it
-again after changing the game: it rewrites the files and restarts the
-service. `vuk on --print` shows both files without installing anything.
-
-`vuk us` stops cleanly on SIGTERM, which is how systemd stops it. Only one
-`vuk us` can run the hardware at a time: a second one says which process
-has it.
+Run `vuk on` again after changing the game: it rewrites the files and
+restarts the service. `vuk us` stops cleanly on SIGTERM, which is how systemd
+stops it. Only one `vuk us` can run the hardware at a time: a second one says
+which process has it.
 
 ## Coming from MPF
 
