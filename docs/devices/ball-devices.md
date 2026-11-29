@@ -115,6 +115,22 @@ A game can't start until every ball is home (in devices tagged `home` or
 `trough`). If one isn't, devices holding balls elsewhere send them on, as
 MPF's `collect_balls`.
 
+**How many balls:** MPF's `machine:` section says how many the machine has.
+
+```yaml
+machine:
+  balls_installed: 2      # default: as many as the home devices hold
+  min_balls: 2            # a game needs at least this many found (default: 1)
+```
+
+- **`balls_installed`:** "every ball" means this many, less any a
+  [ball search](ball-search.md) gave up on, so a trough with room for three
+  can run two. With it set, attract looks for missing balls: if the devices
+  hold fewer, a ball search starts.
+- **`min_balls`:** with fewer balls found than this (in any device), a game
+  doesn't start and a ball search starts instead. That keeps a machine
+  missing balls from starting games it can't play.
+
 ## Simulated balls
 
 On the `development` and `test` platforms, an eject moves the ball, as MPF's
@@ -133,3 +149,6 @@ the playfield is just gone.
   `target_on_unexpected_ball`, `request_ball_events`, `eject_events`,
   `entrance_events`, `entrance_switch_full_timeout`, `ball_capacity` with
   `ball_switches`.
+- `machine: balls_installed` is the number of balls, not a count of the
+  balls seen since power-on. Not yet: `game: allow_start_with_loose_balls`
+  and `allow_start_with_ball_in_drain`.

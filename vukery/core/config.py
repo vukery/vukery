@@ -29,12 +29,13 @@ SUPPORTED_SECTIONS = {
     "hardware", "fast", "switches", "coils", "lights", "ball_devices", "flippers", "autofire_coils",
     "game", "modes", "player_vars", "logging", "displays", "media", "dashboard", "light_groups",
     "sound_system", "sounds", "sound_pools", "keyboard", "ball_saves", "playfields", "ball_holds", "multiballs",
-    "drop_targets", "drop_target_banks", "machine_vars", "settings", "auditor",
+    "drop_targets", "drop_target_banks", "machine_vars", "settings", "auditor", "machine",
 }
 
 # The settings of the sections read here and there (the others check their own, by their device).
 HARDWARE_SETTINGS = frozenset({"platform"})
 GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})
+MACHINE_SETTINGS = frozenset({"balls_installed", "min_balls"})
 MEDIA_SETTINGS = frozenset({"port", "font"})
 PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})   # value_type: MPF's; the value keeps its own type
 
@@ -142,7 +143,8 @@ def load_game_config(game_dir: Path, env: str | None = None) -> GameConfig:
 
 
 def _check_settings(data: dict[str, Any]) -> None:
-    for section, settings in (("hardware", HARDWARE_SETTINGS), ("game", GAME_SETTINGS), ("media", MEDIA_SETTINGS)):
+    for section, settings in (("hardware", HARDWARE_SETTINGS), ("game", GAME_SETTINGS), ("media", MEDIA_SETTINGS),
+                              ("machine", MACHINE_SETTINGS)):
         if unknown := sorted(set(mapping(data.get(section), section)) - settings):
             raise ConfigError(f"{section}: unknown setting(s): {', '.join(unknown)}")
     for name, spec in mapping(data.get("player_vars"), "player_vars").items():

@@ -6,6 +6,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.47 (2026-11-29)
+
+- **Ball counts**, MPF's `machine:` section: `balls_installed` says how many
+  balls the machine has (a trough with room for three can run two), and
+  attract looks for missing ones; with fewer than `min_balls` found, a game
+  doesn't start and a ball search starts instead. See
+  [Ball devices](devices/ball-devices.md#the-playfield).
+
 ## 0.0.46 (2026-11-29)
 
 - **Settings, machine variables and audits**, MPF's `settings:`,

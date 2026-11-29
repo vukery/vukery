@@ -381,3 +381,59 @@ def describe_a_full_kicker():
         devices.machine.ball_devices["bd_kicker"].counter._balls = 1   # full already
         devices.switch("s_kicker")
         expect(devices.machine.ball_devices["bd_kicker"].balls).to_equal(0)
+
+
+def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
+    def _counts(**machine):
+        def edit(config):
+            config["machine"] = machine
+            config["playfields"] = {"playfield": {"enable_ball_search": True}}   # off by default, as in MPF
+        return edit
+
+    def it_starts_a_game_with_the_balls_the_machine_has(tmp_path):   # 2 balls in a 3-ball trough
+        rig = _rig(tmp_path, _counts(balls_installed=2))
+        try:
+            _at_power_on(rig, empty=["s_trough3"])
+            rig.start_game()
+            expect(rig.game).not_to_be_none()
+        finally:
+            rig.stop()
+
+    def it_wont_start_with_fewer_than_min_balls_and_looks_for_them(tmp_path):
+        rig = _rig(tmp_path, _counts(min_balls=3))
+        try:
+            rig.machine.ball_search.lost_balls = 1   # a search gave up on one: the rest would do otherwise
+            _at_power_on(rig, empty=["s_trough3"])
+            rig.start_game()
+            expect(rig.game).to_be_none()
+            expect(rig).to_have_posted("ball_search_started")
+        finally:
+            rig.stop()
+
+    def it_looks_for_missing_balls_when_attract_starts(tmp_path):
+        rig = _rig(tmp_path, _counts(balls_installed=3))
+        try:
+            _at_power_on(rig, empty=["s_trough3"])
+            rig.mode("attract").stop()
+            rig.advance()
+            rig.mode("attract").start()   # as after a game
+            rig.advance()
+            expect(rig).to_have_posted("ball_search_started")
+        finally:
+            rig.stop()
+
+    def it_doesnt_look_without_balls_installed(tmp_path):   # the trough's capacity is only a guess
+        rig = _rig(tmp_path, _counts())
+        try:
+            _at_power_on(rig, empty=["s_trough3"])
+            rig.mode("attract").stop()
+            rig.advance()
+            rig.mode("attract").start()
+            rig.advance()
+            expect(rig).not_to_have_posted("ball_search_started")
+        finally:
+            rig.stop()
+
+    def it_refuses_a_setting_it_doesnt_know(tmp_path):
+        with pytest.raises(ConfigError, match="machine: unknown setting"):
+            _rig(tmp_path, _counts(balls=3))
