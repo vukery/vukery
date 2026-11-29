@@ -6,6 +6,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.35 (2026-11-28)
+
+- **Real serial ports:** vukery opens a FAST controller's ports with pyserial
+  (Linux and macOS), and `port: auto` finds them by USB ID. Until now only
+  MPF's mock boards were ever connected, so a real machine couldn't start.
+  [COMBAT](https://github.com/deathsave/combat)'s Nano now starts: ports
+  detected, boards registered, attract mode.
+- **Mode folders** with nothing but caches in them (left by an MPF branch of
+  the same checkout) aren't taken for modes.
+
 ## 0.0.34 (2026-11-27)
 
 - **Ball devices, as MPF's:** troughs, plunger lanes, kickers and locks.

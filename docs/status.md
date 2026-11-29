@@ -14,7 +14,7 @@ rest of the docs never describe something as if it already works.
 | Displays and scenes | Built: scenes of texts and nested scenes on any number of displays, full screen per monitor, scene priorities, entrances and exits, moves and blinks, live player values, the pyglet media controller, the media protocol (version 2). Images, sprite sheets, video and sound come later. | [Displays and scenes](media/scenes.md) |
 | Shows | Built: YAML shows in a mode's folder, as a frames grid or MPF's steps; lights, coils and events; tokens; MPF's `show_player` options and built-in shows. Sounds, scenes and shows inside a show come later. | [Shows](media/shows.md) |
 | Logging | Built and started by `vuk me` and `vuk us`: MPF's line format, one file per environment, per-component levels, `VUK_LOG`. | [Logging](tools/logging.md) |
-| FAST Nano: NET port | Built and tested against MPF's mock board: startup, switches, coils, hardware rules, firmware checks, reboot handling. Not yet tried on a real machine. | [FAST hardware](hardware/fast.md) |
+| FAST Nano: NET port | Built and tested against MPF's mock board: startup, switches, coils, hardware rules, firmware checks, reboot handling. Real serial ports (pyserial, Linux and macOS). Started on a real machine ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O boards): ports detected, boards registered, attract mode; a game on it is still to come. | [FAST hardware](hardware/fast.md) |
 | FAST Nano: RGB port | Built and tested: LEDs, colors, fades. | [FAST hardware](hardware/fast.md) |
 | FAST port auto-detection | Built and tested (`port: auto`). | [FAST hardware](hardware/fast.md) |
 | Coils | Built: MPF's settings, with limits enforced in the engine. | [Coils](devices/coils.md) |
