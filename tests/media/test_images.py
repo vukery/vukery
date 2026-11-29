@@ -1,0 +1,180 @@
+"""Images: Image actors from assets/images/, their sizes, placement, and how they're drawn."""
+
+import struct
+import zlib
+from types import SimpleNamespace
+
+import pytest
+
+from tests.helpers import basic_machine
+from vukery.core.errors import ConfigError
+from vukery.mc.app import ImageBook
+from vukery.mc.state import DrawImage, MediaState, image_box
+from vukery.media import images
+from vukery.media.scenes import Image, Scene, Text, images_in
+from vukery.testing import GameRig, expect
+
+
+def png(width: int, height: int) -> bytes:
+    """A tiny, real PNG (black)."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\x00" + bytes(3 * width) for _ in range(height))
+    return (images.PNG + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def jpeg(width: int, height: int, frame: int = 0xC0) -> bytes:
+    """The start of a JPEG: an APP0 segment, then the frame header that holds its size."""
+    app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + bytes(9)
+    sof = bytes((0xFF, frame)) + struct.pack(">HBHHB", 11, 8, height, width, 1) + bytes(3)
+    return b"\xff\xd8" + app0 + sof + b"\xff\xd9"
+
+
+def describe_reading_image_files():
+    def it_reads_a_pngs_size(tmp_path):
+        (tmp_path / "a.png").write_bytes(png(40, 20))
+        expect(images.size(tmp_path / "a.png")).to_equal((40, 20))
+
+    @pytest.mark.parametrize("frame", [0xC0, 0xC2])   # baseline and progressive
+    def it_reads_a_jpegs_size(tmp_path, frame):
+        (tmp_path / "a.jpg").write_bytes(jpeg(1920, 1080, frame))
+        expect(images.size(tmp_path / "a.jpg")).to_equal((1920, 1080))
+
+    def it_reads_nothing_from_a_file_that_isnt_an_image(tmp_path):
+        (tmp_path / "a.png").write_bytes(b"not an image")
+        (tmp_path / "b.jpg").write_bytes(b"\xff\xd8\x00")
+        expect(images.size(tmp_path / "a.png")).to_be_none()
+        expect(images.size(tmp_path / "b.jpg")).to_be_none()
+        expect(images.size(tmp_path / "missing.png")).to_be_none()
+
+    def it_reads_the_built_in_artwork():   # the dashboard's own playfield and backbox are JPEGs
+        from vukery.core.assets import BUILT_IN
+
+        expect(images.size(BUILT_IN / "playfield.jpg")).not_to_be_none()
+
+
+def describe_a_machines_images():
+    def it_names_them_by_file_name_with_their_size(tmp_path):
+        folder = tmp_path / "assets" / "images"
+        folder.mkdir(parents=True)
+        (folder / "attract.png").write_bytes(png(16, 9))
+        (folder / "notes.txt").write_text("not an image")
+        expect(images.to_data(tmp_path)).to_equal(
+            {"attract": {"file": str(folder / "attract.png"), "width": 16, "height": 9}})
+
+    def it_leaves_out_one_it_cant_read(tmp_path):   # unless a scene shows it (below)
+        folder = tmp_path / "assets" / "images"
+        folder.mkdir(parents=True)
+        (folder / "broken.png").write_bytes(b"nope")
+        expect(images.to_data(tmp_path)).to_equal({})
+
+
+def describe_the_image_actor():
+    def it_is_data_with_only_the_sizes_it_was_given():
+        expect(Image("logo", y=0.7, width=0.5).to_data()).to_equal(
+            {"type": "image", "image": "logo", "x": 0.5, "y": 0.7, "width": 0.5})
+
+    def it_moves_like_any_actor():
+        data = Image("logo").enters("left").blinks(every=0.2).to_data()
+        expect(data["enter"]).to_equal({"side": "left", "seconds": 0.3})
+        expect(data["blink"]["every"]).to_equal(0.2)
+
+    def it_refuses_what_isnt_an_image():
+        with pytest.raises(ConfigError, match="An image is a name"):
+            Image("")
+        with pytest.raises(ConfigError, match="width must be above 0"):
+            Image("logo", width=0)
+
+    def it_is_found_in_nested_scenes():
+        scene = Scene(Image("a"), Text("x"), Scene(Image("b")).placed(width=0.5)).to_data()
+        expect(images_in(scene)).to_equal({"a", "b"})
+
+
+def describe_placing_an_image():
+    WIDE = (1600, 900)   # 16:9 pixels
+
+    def it_fills_as_much_as_it_can_in_proportion():
+        expect(image_box({}, (1.0, 1.0), WIDE, 16 / 9)).to_equal((1.0, 1.0))        # same shape: fills it
+        w, h = image_box({}, (1.0, 1.0), WIDE, 4 / 3)                                # a squarer display
+        expect((w, round(h, 4))).to_equal((1.0, 0.75))
+        w, h = image_box({}, (1.0, 1.0), (100, 100), 2.0)                            # square, on a wide one
+        expect((w, h)).to_equal((0.5, 1.0))
+
+    def it_follows_its_proportions_from_one_size():
+        expect(image_box({"width": 0.5}, (1.0, 1.0), WIDE, 16 / 9)).to_equal((0.5, 0.5))
+        expect(image_box({"height": 0.5}, (1.0, 1.0), (100, 100), 2.0)).to_equal((0.25, 0.5))
+
+    def it_stretches_to_both_sizes():
+        expect(image_box({"width": 0.4, "height": 0.9}, (0.5, 1.0), WIDE, 16 / 9)).to_equal((0.2, 0.9))
+
+    def it_is_placed_in_its_scene_on_the_display():
+        state = MediaState()
+        scene = Scene(Image("logo", x=0.25), Scene(Image("logo")).placed(x=0.75, width=0.5)).to_data()
+        state.apply({"type": "welcome", "displays": {"main": {"width": 800, "height": 400}},
+                     "scenes": {"s": scene}, "showing": {"main": "s"},
+                     "images": {"logo": {"file": "/m/logo.png", "width": 200, "height": 100}}})
+        expect(state.pictures("main")).to_equal([DrawImage("logo", 0.25, 0.5, 1.0, 1.0),
+                                                 DrawImage("logo", 0.75, 0.5, 0.5, 0.5)])
+
+
+def describe_images_in_a_game():
+    def _machine(tmp_path, shows="logo"):
+        folder = basic_machine(tmp_path, example="display", files={"modes/start_screen/scenes.py": f"""
+            from vukery.media.scenes import Image, Scene, Text, scene
+
+
+            @scene
+            def start_screen():
+                return Scene(Image("{shows}"), Text("PRESS START"))
+        """})
+        (folder / "assets" / "images" / "logo.png").write_bytes(png(20, 12))
+        return folder
+
+    def it_shows_them_and_tells_media_controllers_about_them(tmp_path):
+        rig = GameRig(_machine(tmp_path))
+        try:
+            expect(rig.images()).to_equal(["logo"])
+            expect(rig.display.images["logo"]["width"]).to_equal(20)
+        finally:
+            rig.stop()
+
+    def it_refuses_a_scene_with_an_image_it_doesnt_have(tmp_path):
+        with pytest.raises(ConfigError, match="shows image 'logos', which isn't in assets/images/"):
+            GameRig(_machine(tmp_path, shows="logos"))
+
+    def it_refuses_a_scene_with_an_image_it_cant_read(tmp_path):
+        folder = _machine(tmp_path, shows="broken")
+        (folder / "assets" / "images" / "broken.png").write_bytes(b"nope")
+        with pytest.raises(ConfigError, match="assets/images/broken.png isn't an image vukery can read"):
+            GameRig(folder)
+
+
+def describe_the_media_controllers_images():
+    def _state():
+        state = MediaState()
+        state.images = {"logo": {"file": "/m/logo.png", "width": 20, "height": 10}}
+        return state
+
+    def it_loads_each_image_once_placed_by_its_center():
+        loaded = []
+
+        def load(path):
+            loaded.append(path)
+            return SimpleNamespace(width=20, height=10, anchor_x=0, anchor_y=0)
+
+        book = ImageBook(load=load)
+        picture = book.image(_state(), "logo")
+        expect(book.image(_state(), "logo")).to_be(picture)
+        expect(loaded).to_equal(["/m/logo.png"])
+        expect((picture.anchor_x, picture.anchor_y)).to_equal((10, 5))
+
+    def it_skips_one_that_wont_load(caplog):
+        def broken(path):
+            raise OSError("bad file")
+
+        book = ImageBook(load=broken)
+        expect(book.image(_state(), "logo")).to_be_none()
+        expect(book.image(_state(), "nope")).to_be_none()
+        expect(caplog.text).to_contain("didn't load: bad file")
+        expect(caplog.text).to_contain("Image 'nope' isn't in assets/images/")

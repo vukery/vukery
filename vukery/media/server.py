@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
-from vukery.media import dashboard, fonts, protocol
-from vukery.media.scenes import Scene
+from vukery.media import dashboard, fonts, images, protocol
+from vukery.media.scenes import Scene, images_in
 from vukery.media.sounds import Sound
 
 if TYPE_CHECKING:
@@ -90,6 +90,7 @@ class MediaServer(Logs):
         self.port = port
         self.font = font   # media: font: the default for every text
         self.fonts = fonts.to_data(machine.config.game_dir)   # assets/fonts/: name -> file and family
+        self.images = images.to_data(machine.config.game_dir)   # assets/images/: name -> file and size
         self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
         self.showing: dict[str, str | None] = {name: None for name in displays}
         self._stack: list[_Shown] = []
@@ -119,6 +120,8 @@ class MediaServer(Logs):
         if name in self.scenes:
             raise ConfigError(f"Scene {name!r} is defined twice (again in mode {mode})")
         data = scene.to_data()
+        if (wanted := images_in(data)) - set(self.images):
+            images.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
         if font and "font" not in data:
             data["font"] = font
         self.scenes[name] = data
@@ -235,6 +238,7 @@ class MediaServer(Logs):
             "scenes": dict(self.scenes),
             "font": self.font,
             "fonts": dict(self.fonts),
+            "images": dict(self.images),
             "showing": dict(self.showing),
             "player": game.player.number if game and game.player else None,
             "players": players,

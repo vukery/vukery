@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any, cast
 
 from vukery.core.log import get_logger
-from vukery.mc.state import DrawRect, DrawText, MediaState
+from vukery.mc.state import DrawImage, DrawRect, DrawText, MediaState
 from vukery.media import protocol
 
 log = get_logger("mc")
@@ -69,6 +69,37 @@ class FontBook:
         return self.family(state, state.font) if state.font and state.font != name else None
 
 
+class ImageBook:
+    """The pictures pyglet draws, loaded the first time each one's shown. ``load`` is pyglet's
+    image loader unless given (in specs). An image that won't load is skipped, with one warning."""
+
+    def __init__(self, load: Callable[[str], Any] | None = None) -> None:
+        if load is None:
+            import pyglet.image
+
+            load = pyglet.image.load
+        self._load = load
+        self._loaded: dict[str, Any] = {}
+
+    def image(self, state: MediaState, name: str) -> Any:
+        if name not in self._loaded:
+            self._loaded[name] = self._find(state, name)
+        return self._loaded[name]
+
+    def _find(self, state: MediaState, name: str) -> Any:
+        known = state.images.get(name)
+        if known is None:
+            log.warning("Image %r isn't in assets/images/", name)
+            return None
+        try:
+            picture = self._load(str(known["file"]))
+        except Exception as e:  # noqa: BLE001  pyglet's decoders raise their own errors
+            log.warning("Image %r (%s) didn't load: %s", name, known["file"], e)
+            return None
+        picture.anchor_x, picture.anchor_y = picture.width // 2, picture.height // 2   # placed by its center
+        return picture
+
+
 def pixel_ratio(window: Any) -> float:
     """Framebuffer pixels per window unit. pyglet may already give window sizes in framebuffer
     pixels on a HiDPI screen (then this is 1.0, whatever ``get_pixel_ratio()`` says)."""
@@ -76,28 +107,28 @@ def pixel_ratio(window: Any) -> float:
 
 
 def draw_scene(state: MediaState, display: str, x: float, y: float, width: float, height: float,
-               pixel_ratio: float = 1.0, fonts: FontBook | None = None) -> None:
+               pixel_ratio: float = 1.0, fonts: FontBook | None = None, images: ImageBook | None = None) -> None:
     """Draw ``display``'s scene into a rect, in window units: nested scenes' backgrounds and
     every text, with entrances, exits, moves and blinks where they are now.
 
     Nothing is drawn outside the rect, as on a real display: an actor moving off the
     edge is cut off there. ``pixel_ratio`` is framebuffer pixels per window unit
     (``pixel_ratio(window)``), since clipping works in framebuffer pixels. The display windows use the whole
-    window; the vuk me dashboard draws into a pane per display. ``fonts`` keeps the fonts
-    it found between frames.
+    window; the vuk me dashboard draws into a pane per display. ``fonts`` and ``images`` keep the
+    fonts and pictures they found between frames.
     """
     from pyglet import gl
 
     gl.glEnable(gl.GL_SCISSOR_TEST)
     gl.glScissor(int(x * pixel_ratio), int(y * pixel_ratio), round(width * pixel_ratio), round(height * pixel_ratio))
     try:
-        _draw_scene(state, display, x, y, width, height, fonts or FontBook())
+        _draw_scene(state, display, x, y, width, height, fonts or FontBook(), images or ImageBook())
     finally:
         gl.glDisable(gl.GL_SCISSOR_TEST)
 
 
 def _draw_scene(state: MediaState, display: str, x: float, y: float, width: float, height: float,
-                fonts: FontBook) -> None:
+                fonts: FontBook, images: ImageBook) -> None:
     import pyglet
 
     pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(state.background(display))).draw()
@@ -110,6 +141,16 @@ def _draw_scene(state: MediaState, display: str, x: float, y: float, width: floa
             case DrawRect():
                 pyglet.shapes.Rectangle(x + item.x * width, y + item.y * height, item.width * width,
                                         item.height * height, color=(*_rgb(item.color), _alpha(item.opacity))).draw()
+            case DrawImage():
+                picture = images.image(state, item.image)
+                if picture is None:
+                    continue
+                sprite = pyglet.sprite.Sprite(picture, x + item.x * width, y + item.y * height)
+                sprite.scale_x = item.width * width / picture.width
+                sprite.scale_y = item.height * height / picture.height
+                sprite.opacity = _alpha(item.opacity)
+                sprite.draw()
+                sprite.delete()
             case DrawText():
                 pyglet.text.Label(item.text, font_name=fonts.family(state, item.font),
                                   font_size=max(int(item.size * height * 0.75), 1),
@@ -118,7 +159,8 @@ def _draw_scene(state: MediaState, display: str, x: float, y: float, width: floa
                                   color=(*_rgb(item.color), _alpha(item.opacity))).draw()
 
 
-def draw(window: Any, state: MediaState, display: str, fonts: FontBook | None = None) -> None:
+def draw(window: Any, state: MediaState, display: str, fonts: FontBook | None = None,
+         images: ImageBook | None = None) -> None:
     """Draw ``display``'s scene filling ``window``.
 
     pyglet's own resize handling sets the viewport and projection (including on
@@ -126,7 +168,7 @@ def draw(window: Any, state: MediaState, display: str, fonts: FontBook | None = 
     """
     window.switch_to()
     window.clear()
-    draw_scene(state, display, 0, 0, window.width, window.height, pixel_ratio(window), fonts)
+    draw_scene(state, display, 0, 0, window.width, window.height, pixel_ratio(window), fonts, images)
 
 
 async def connect(state: MediaState, port: int, displays: list[str], audio: bool,
@@ -175,6 +217,7 @@ def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None 
     sound = Audio(state) if audio else None
     windows: dict[str, Any] = {}
     fonts = FontBook()
+    images = ImageBook()
     screens = pyglet.display.get_display().get_screens()
     for name in names:
         size = display_configs[name]
@@ -195,7 +238,7 @@ def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None 
                 sound.frame()
             for name, window in windows.items():
                 window.dispatch_events()
-                draw(window, state, name, fonts)
+                draw(window, state, name, fonts, images)
                 window.flip()
             await asyncio.sleep(FRAME_SECONDS)
 

@@ -28,6 +28,7 @@ def describe_display():
         def it_shows_press_start(game):
             expect(game.scene()).to_equal("start_screen")
             expect(game.screen()).to_equal(["vukery", "PRESS START"])
+            expect(game.images()).to_equal(["stars"])   # the pictures on screen, by name
 
     def describe_during_a_game():
         def it_shows_the_score_and_ball(game):

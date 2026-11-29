@@ -66,7 +66,44 @@ class DrawRect:
     opacity: float = 1.0
 
 
-Draw = DrawText | DrawRect
+@dataclass(frozen=True)
+class DrawImage:
+    """An image, placed: its center and size in fractions of the display."""
+
+    image: str
+    x: float
+    y: float
+    width: float
+    height: float
+    opacity: float = 1.0
+
+
+Draw = DrawText | DrawRect | DrawImage
+
+
+def image_box(actor: dict[str, Any], region: tuple[float, float], pixels: tuple[float, float],
+              aspect: float) -> tuple[float, float]:
+    """An image's width and height in display fractions, inside a region (``width``, ``height`` of the
+    display), given the image's size in pixels and the display's aspect (its width / height).
+
+    Neither size given: as big as fits, in proportion. One: the other follows. Both: stretched."""
+    width, height = region
+    ratio = pixels[0] / pixels[1] if pixels[1] else 1.0   # the image's width / height
+    given_width: Any = actor.get("width")
+    given_height: Any = actor.get("height")
+    match given_width, given_height:
+        case None, None:
+            if width * aspect / height > ratio:            # the region is wider than the image
+                return height * ratio / aspect, height
+            return width, width * aspect / ratio
+        case _, None:
+            w = float(given_width) * width
+            return w, w * aspect / ratio
+        case None, _:
+            h = float(given_height) * height
+            return h * ratio / aspect, h
+        case _:
+            return float(given_width) * width, float(given_height) * height
 
 
 def _ease_out(p: float) -> float:
@@ -129,6 +166,8 @@ class MediaState:
         self.scenes: dict[str, dict[str, Any]] = {}
         self.font: str | None = None                   # media: font:
         self.fonts: dict[str, dict[str, Any]] = {}     # assets/fonts/: name -> file and family
+        self.images: dict[str, dict[str, Any]] = {}    # assets/images/: name -> file, width and height
+        self._aspect = 800 / 480                       # the display being drawn: its width / height
         self.showing: dict[str, str | None] = {}
         self.shown_at: dict[str, float] = {}
         self.settled: set[str] = set()   # displays whose scene was already up when we connected: no entrances
@@ -147,6 +186,7 @@ class MediaState:
                 font = message.get("font")
                 self.font = font if isinstance(font, str) else None
                 self.fonts = mapping(message.get("fonts"))
+                self.images = mapping(message.get("images"))
                 self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
                 self.shown_at = dict.fromkeys(self.showing, self.now())
                 self.settled = set(self.showing)  # already in place: no entrances
@@ -195,6 +235,8 @@ class MediaState:
         """Everything to draw on ``display`` now, in order: the scene, then any actors still exiting."""
         now = self.now() if now is None else now
         result: list[Draw] = []
+        size = mapping(self.displays.get(display))
+        self._aspect = float(size.get("width", 800)) / float(size.get("height", 480) or 480)
         scene = self.scenes.get(self.showing.get(display) or "")
         if scene:
             self._flatten(scene, _Clock(now - self.shown_at.get(display, now), None, display not in self.settled),
@@ -212,6 +254,10 @@ class MediaState:
     def texts(self, display: str) -> list[DrawText]:
         """The texts you could see on ``display`` now (what ``GameRig.screen()`` reads)."""
         return [item for item in self.draws(display) if isinstance(item, DrawText) and item.opacity > 0]
+
+    def pictures(self, display: str) -> list[DrawImage]:
+        """The images you could see on ``display`` now (what ``GameRig.images()`` reads)."""
+        return [item for item in self.draws(display) if isinstance(item, DrawImage) and item.opacity > 0]
 
     def _modes(self) -> dict[str, SimpleNamespace]:
         """What each mode published, by mode name: ``{high_score.initials}``."""
@@ -268,6 +314,11 @@ class MediaState:
                     out.append(DrawText(text, x, y, float(actor.get("size", 0.1)) * height,
                                         str(actor.get("color", "ffffff")), str(actor.get("anchor", "center")), seen,
                                         actor.get("font") or font))
+                case "image":
+                    known = mapping(self.images.get(str(actor.get("image"))))
+                    pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
+                    w, h = image_box(actor, (width, height), pixels, self._aspect)
+                    out.append(DrawImage(str(actor["image"]), x, y, w, h, seen))
                 case "scene":
                     inner = (x, y, float(actor.get("width", 1.0)) * width, float(actor.get("height", 1.0)) * height)
                     self._flatten(actor, inner_clock, inner, seen, out, font)
