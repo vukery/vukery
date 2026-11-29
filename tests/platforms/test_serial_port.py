@@ -1,0 +1,92 @@
+"""Real serial ports, tested on a pseudo-terminal: a real serial device, with the board's end in the spec."""
+
+import asyncio
+import os
+import pty
+
+import pytest
+
+from vukery.platforms.serial_port import list_serial_ports, open_serial
+from vukery.testing import expect
+
+BAUD = 115200   # a pseudo-terminal takes standard speeds; the Nano's 921600 needs a real port
+
+
+@pytest.fixture
+def board():
+    """(our end's path, the board's end as a file descriptor)."""
+    board_end, our_end = pty.openpty()
+    path = os.ttyname(our_end)
+    yield path, board_end
+    os.close(board_end)
+    os.close(our_end)
+
+
+def _run(coroutine):
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coroutine)
+    finally:
+        loop.close()
+
+
+def describe_a_serial_port():
+    def it_reads_what_the_board_sends(board):
+        path, board_end = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+            os.write(board_end, b"ID:NET FP-CPU-002-2 02.13\r")
+            data = await asyncio.wait_for(port.read(100), timeout=2)
+            port.close()
+            return data
+
+        expect(_run(talk())).to_equal(b"ID:NET FP-CPU-002-2 02.13\r")
+
+    def it_reads_no_more_than_asked_and_keeps_the_rest(board):
+        path, board_end = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+            os.write(board_end, b"WD:P\rWD:P\r")
+            await asyncio.sleep(0.1)
+            first = await port.read(5)
+            second = await port.read(100)
+            port.close()
+            return first, second
+
+        expect(_run(talk())).to_equal((b"WD:P\r", b"WD:P\r"))
+
+    def it_writes_to_the_board(board):
+        path, board_end = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+            port.write(b"ID:\r")
+            port.close()
+
+        _run(talk())
+        expect(os.read(board_end, 100)).to_equal(b"ID:\r")
+
+    def it_says_why_a_port_wont_open():
+        with pytest.raises(OSError, match="nope"):
+            _run(open_serial("/dev/nope", BAUD))
+
+    def it_stops_a_waiting_read_when_closed(board):
+        path, _ = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+            reading = asyncio.ensure_future(port.read(10))
+            await asyncio.sleep(0.05)
+            port.close()
+            with pytest.raises(OSError, match="closed"):
+                await reading
+
+        _run(talk())
+
+
+def describe_listing_ports():
+    def it_lists_what_the_os_sees():
+        ports = list_serial_ports()
+        expect(isinstance(ports, list)).to_be_true()

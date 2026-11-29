@@ -57,7 +57,7 @@ VUK_LOG=debug vuk us
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk you` (or `vuk test`) | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
-| `vuk us` | **works** in development | Runs the game and a full-screen media controller per display. On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
+| `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
 | `vuk top` | planned | Terminal dashboard of a running game; works over SSH | `mpf -t` |
 | `vuk console` | planned | Python prompt attached to the running game | `mpf service` |
 | `vuk hardware scan` | planned | Lists boards and firmware | `mpf hardware scan` |

@@ -3,8 +3,11 @@
 !!! note "0.0.x"
     The **FAST Nano** is supported: its NET port (I/O boards, switches,
     coils) and its RGB port (LEDs). It's tested against MPF's mock FAST
-    boards and hasn't been tried on a real machine yet. The **Neuron** and
-    **EXP** expansion boards come later.
+    boards, and has started on a real machine
+    ([COMBAT](https://github.com/deathsave/combat)'s Nano): ports
+    detected, boards registered, attract mode running. A full game on real
+    hardware is still to come. The **Neuron** and **EXP** expansion boards
+    come later.
 
 vukery's FAST support is ported from MPF's, so the `fast:` section of an
 MPF config works as is.
@@ -112,3 +115,14 @@ is older than this:
   displays aren't supported.
 - Config errors are reported as vukery errors with the setting's name,
   instead of Python `AssertionError`s.
+
+## Running it
+
+```console
+VUK_ENV=production uv run vuk us
+```
+
+vukery opens the serial ports with pyserial, on Linux and macOS. On Linux,
+the user running the game needs to be in the `dialout` group
+(`sudo usermod -aG dialout $USER`, then log in again). `VUK_LOG=debug` shows
+the ports found, the firmware and each I/O board as it registers.

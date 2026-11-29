@@ -7,7 +7,7 @@
     period, `replace_balls_in_play` and `source_playfield` aren't supported
     yet.
 
-A multiball puts more balls in play. COMBAT's starts when its multiball
+A multiball puts more balls in play. [COMBAT](https://github.com/deathsave/combat)'s starts when its multiball
 mode does:
 
 ```yaml

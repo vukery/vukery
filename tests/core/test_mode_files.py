@@ -90,6 +90,12 @@ def describe_mode_files():
         with pytest.raises(ConfigError, match=r"No mode.py in: modes/jackpot/"):
             GameRig(machine)
 
+    def it_skips_a_folder_with_nothing_but_caches(machine):   # left by another branch, e.g. MPF's
+        caches = machine / "modes" / "initialize" / "code" / "__pycache__"
+        caches.mkdir(parents=True)
+        (caches / "initialize.cpython-310.pyc").write_bytes(b"")
+        GameRig(machine).stop()
+
     def it_leaves_the_vukery_overrides_folder_and_folders_inside_modes_alone(machine):
         (machine / "modes" / "vukery").mkdir()
         (machine / "modes" / "vukery" / "README.md").write_text("overrides")
