@@ -6,6 +6,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.46 (2026-11-29)
+
+- **Settings, machine variables and audits**, MPF's `settings:`,
+  `machine_vars:` and `auditor:`, kept in `data/` across restarts:
+  - `machine.variables.get()` / `.set()`, posting `machine_var_<name>`;
+  - `machine.settings.get()`, `.set()`, `.label()` and `.entries()`;
+  - the auditor counts switches, events and players' scores during games,
+    and how many games each switch has gone without closing.
+  See [Settings, machine variables and audits](machine/settings-and-audits.md).
+- **`vuk what audits`** prints the audits and the switches that seem broken.
+
 ## 0.0.45 (2026-11-29)
 
 - **Sounds on time:**

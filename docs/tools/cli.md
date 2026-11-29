@@ -14,6 +14,7 @@ vuk on             # on the machine: run the game as a service, from boot
 vuk off            # stop it
 vuk what           # what's here? check your setup
 vuk what fonts     # every font a text can use, to copy
+vuk what audits    # what the machine has been doing, and switches that seem broken
 vuk --help
 ```
 
@@ -71,6 +72,7 @@ VUK_LOG=debug vuk us
 | `vuk what` | **works** | Shows versions, where vukery was installed from, pyglet, FFmpeg and how many fonts there are | `mpf diagnosis` |
 | `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
+| `vuk what audits` | **works** | Prints the [audits](../machine/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |

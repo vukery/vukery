@@ -1,0 +1,248 @@
+"""Machine variables and operator settings: what a machine remembers between games and restarts.
+
+- **Machine variables** (MPF: ``machine_vars:``, ``machine.variables``) are
+  values that belong to the machine, not a player. ``set()`` posts MPF's
+  ``machine_var_<name>`` (``value``, ``prev_value``, ``change``). The ones
+  that persist (every one in ``machine_vars:``, unless it says
+  ``persist: false``, and any set with ``persist=True``) are kept in
+  ``data/machine_vars.yaml``.
+- **Settings** (MPF: ``settings:``, ``machine.settings``) are what an operator
+  changes: each has a label, its choices (``values``, value → label), a
+  default and a sort order. A setting keeps its value in a machine variable
+  (its own name, or ``machine_var:``), so it survives a restart.
+
+Saving is gathered up: a change is written within ``SAVE_SECONDS``, and
+everything left is written when the machine stops.
+
+Reference: MPF's machine variables and settings controller,
+https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/core/machine_vars.py
+https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/core/settings_controller.py
+"""
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import yaml
+
+from vukery.core.errors import ConfigError
+from vukery.core.log import get_logger
+from vukery.core.yaml_values import mapping
+
+if TYPE_CHECKING:
+    from vukery.core.clock import Clock, Timer
+    from vukery.core.events import EventManager
+
+log = get_logger("variables")
+
+MACHINE_VAR_SETTINGS = frozenset({"initial_value", "value_type", "persist"})
+SETTING_SETTINGS = frozenset({"label", "sort", "values", "key_type", "default", "machine_var", "settingType"})
+VALUE_TYPES = {"int": int, "float": float, "str": str}
+SAVE_SECONDS = 1.0
+
+
+def write_yaml(path: Path, header: str, data: Any) -> None:
+    """Write a data file whole, so a power cut leaves the old file or the new one, never half of one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(f"# {header}\n" + yaml.safe_dump(data, sort_keys=False))
+    os.replace(partial, path)
+
+
+def read_yaml(path: Path) -> dict[str, Any]:
+    """A data file, or nothing if it's missing or unreadable (logged: the machine carries on)."""
+    if not path.is_file():
+        return {}
+    try:
+        data: Any = yaml.safe_load(path.read_text())
+    except (OSError, yaml.YAMLError) as e:
+        log.warning("Can't read %s (%s); starting it over", path, e)
+        return {}
+    return mapping(data, str(path)) if isinstance(data, dict) else {}
+
+
+class Saver:
+    """Writes a data file soon after it changes, once for a burst of changes."""
+
+    def __init__(self, clock: Clock, path: Callable[[], Path], header: str, data: Callable[[], Any]) -> None:
+        self._clock, self._path, self._header, self._data = clock, path, header, data
+        self._timer: Timer | None = None
+
+    def soon(self) -> None:
+        if self._timer is None:
+            self._timer = self._clock.call_later(SAVE_SECONDS, self.now)
+
+    def now(self, **_: Any) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+        write_yaml(self._path(), self._header, self._data())
+
+    @property
+    def pending(self) -> bool:
+        return self._timer is not None
+
+
+@dataclass
+class _Var:
+    value: Any
+    persist: bool
+
+
+class MachineVariables:
+    """``machine.variables``: the machine's own values, some kept across restarts."""
+
+    def __init__(self, events: EventManager, clock: Clock, config: dict[str, Any], data_dir: Callable[[], Path]):
+        self._events = events
+        self._vars: dict[str, _Var] = {}
+        self._data_dir = data_dir
+        self._saver = Saver(clock, lambda: self.file, "vukery's machine variables (kept between restarts)",
+                            self._persisted)
+        for name, spec in config.items():
+            entry = mapping(spec, f"machine_vars: {name}")
+            if unknown := sorted(set(entry) - MACHINE_VAR_SETTINGS):
+                raise ConfigError(f"machine_vars: {name}: unknown setting(s): {', '.join(unknown)}")
+            kind = str(entry.get("value_type", "int"))
+            if kind not in VALUE_TYPES:
+                raise ConfigError(f"machine_vars: {name}: value_type is int, float or str, not {kind!r}")
+            value = entry.get("initial_value", 0 if kind != "str" else "")
+            try:
+                value = VALUE_TYPES[kind](value)
+            except (TypeError, ValueError):
+                raise ConfigError(f"machine_vars: {name}: initial_value {value!r} isn't a {kind}") from None
+            self._vars[str(name)] = _Var(value, bool(entry.get("persist", True)))
+
+    @property
+    def file(self) -> Path:
+        return self._data_dir() / "machine_vars.yaml"
+
+    def load(self) -> None:
+        """The values kept from before (MPF: every one saved is kept again)."""
+        for name, value in read_yaml(self.file).items():
+            var = self._vars.setdefault(name, _Var(None, True))
+            var.value, var.persist = value, True
+
+    def get(self, name: str, default: Any = None) -> Any:
+        var = self._vars.get(name)
+        return default if var is None else var.value
+
+    def __contains__(self, name: str) -> bool:
+        return name in self._vars
+
+    @property
+    def vars(self) -> dict[str, Any]:
+        """Every variable and its value (a copy)."""
+        return {name: var.value for name, var in self._vars.items()}
+
+    def set(self, name: str, value: Any, persist: bool | None = None) -> None:
+        """Set a variable, posting ``machine_var_<name>`` if it changed. ``persist`` keeps it across
+        restarts; a variable in ``machine_vars:`` keeps its own setting unless this says otherwise."""
+        var = self._vars.get(name)
+        if var is None:
+            var = self._vars[name] = _Var(None, bool(persist))
+            prev, change = None, True
+        else:
+            prev = var.value
+            try:
+                change = value - prev
+            except TypeError:
+                change = prev != value
+            if persist is not None:
+                var.persist = persist
+        var.value = value
+        if not change:
+            return
+        if var.persist:
+            self._saver.soon()
+        log.debug("machine_var %s = %r (was %r)", name, value, prev)
+        self._events.post(f"machine_var_{name}", value=value, prev_value=prev, change=change)
+
+    def save(self) -> None:
+        """Write what's waiting to be written (when the machine stops)."""
+        if self._saver.pending:
+            self._saver.now()
+
+    def _persisted(self) -> dict[str, Any]:
+        return {name: var.value for name, var in self._vars.items() if var.persist}
+
+
+@dataclass(frozen=True)
+class Setting:
+    name: str
+    label: str
+    sort: int
+    values: dict[Any, str]   # value → its label
+    default: Any
+    machine_var: str
+    setting_type: str = "standard"
+
+
+class Settings:
+    """``machine.settings``: operator settings, each kept in a machine variable."""
+
+    def __init__(self, variables: MachineVariables, config: dict[str, Any]) -> None:
+        self._variables = variables
+        self._settings: dict[str, Setting] = {}
+        for name, spec in config.items():
+            self._settings[str(name)] = _setting(str(name), mapping(spec, f"settings: {name}"))
+
+    def get(self, name: str) -> Any:
+        """A setting's value: what the operator chose, or its default."""
+        setting = self._setting(name)
+        value = self._variables.get(setting.machine_var, setting.default)
+        if value not in setting.values:
+            log.warning("Setting %s holds %r, which isn't one of its values; using its default, %r",
+                        name, value, setting.default)
+            return setting.default
+        return value
+
+    def label(self, name: str) -> str:
+        """What a setting's current value is called (``values:``)."""
+        return self._setting(name).values[self.get(name)]
+
+    def set(self, name: str, value: Any) -> None:
+        setting = self._setting(name)
+        if value not in setting.values:
+            raise ConfigError(f"settings: {name}: {value!r} isn't one of its values "
+                              f"({', '.join(repr(v) for v in setting.values)})")
+        self._variables.set(setting.machine_var, value, persist=True)
+
+    def entries(self, setting_type: str = "standard") -> list[Setting]:
+        """The settings of one type (MPF's ``settingType``), in their ``sort`` order."""
+        return sorted((s for s in self._settings.values() if s.setting_type == setting_type), key=lambda s: s.sort)
+
+    def __contains__(self, name: str) -> bool:
+        return name in self._settings
+
+    def _setting(self, name: str) -> Setting:
+        if name not in self._settings:
+            raise ConfigError(f"No setting named {name!r} (settings: {', '.join(self._settings) or 'none'})")
+        return self._settings[name]
+
+
+def _setting(name: str, data: dict[str, Any]) -> Setting:
+    where = f"settings: {name}"
+    if unknown := sorted(set(data) - SETTING_SETTINGS):
+        raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+    if missing := [key for key in ("label", "sort", "values", "default") if key not in data]:
+        raise ConfigError(f"{where}: needs {', '.join(missing)}")
+    kind = str(data.get("key_type", "str"))
+    if kind not in VALUE_TYPES:
+        raise ConfigError(f"{where}: key_type is int, float or str, not {kind!r}")
+
+    def key(value: Any) -> Any:
+        try:
+            return VALUE_TYPES[kind](value)
+        except (TypeError, ValueError):
+            raise ConfigError(f"{where}: {value!r} isn't a {kind} (key_type: {kind})") from None
+
+    values = {key(value): str(label) for value, label in mapping(data["values"], f"{where}: values").items()}
+    if not values:
+        raise ConfigError(f"{where}: values: list its choices, value: label")
+    default = key(data["default"])
+    if default not in values:
+        raise ConfigError(f"{where}: default {default!r} isn't one of its values")
+    return Setting(name, str(data["label"]), int(data["sort"]), values, default,
+                   str(data.get("machine_var") or name), str(data.get("settingType", "standard")))

@@ -99,6 +99,7 @@ class SwitchController:
         self.switches: dict[str, Switch] = {}
         self._by_hw: dict[tuple[int, int], Switch] = {}
         self._timed: list[_TimedHandler] = []
+        self.monitors: list[Callable[[str, int], Any]] = []   # told of every change (the auditor)
 
     def add(self, config: SwitchConfig, platform: Any) -> Switch:
         if config.name in self.switches:
@@ -162,6 +163,8 @@ class SwitchController:
                 if timed.state == state:
                     timed.timer = self.clock.call_later(timed.seconds, timed.callback)
 
+        for monitor in list(self.monitors):
+            monitor(name, state)
         suffix = "active" if state else "inactive"
         self.events.post(f"{name}_{suffix}")
         for tag in switch.config.tags:

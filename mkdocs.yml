@@ -36,6 +36,7 @@ nav:
       - Sound: media/sound.md
   - Machine:
       - Configuration reference: machine/config-reference.md
+      - Settings, machine variables and audits: machine/settings-and-audits.md
       - Devices:
           - Coils: devices/coils.md
           - Lights: devices/lights.md
