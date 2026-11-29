@@ -52,6 +52,11 @@ def describe_vuk():
             main(["--version"])
         expect(capsys.readouterr().out.strip()).to_equal(f"vukery {project['version']}")
 
+    def it_doesnt_run_on_windows(monkeypatch, capsys):
+        monkeypatch.setattr("vukery.cli.sys.platform", "win32")
+        expect(main(["what"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("Windows isn't supported")
+
     def it_runs_what(capsys):   # what's wrong? the setup check
         expect(main(["what"])).to_equal(0)
         expect(capsys.readouterr().out).to_contain("Python")

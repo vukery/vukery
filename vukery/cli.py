@@ -406,6 +406,9 @@ def _start_media_controllers(game_dir: Any, displays: list[str], audio: bool) ->
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    if sys.platform == "win32":
+        print("vuk: vukery runs on Linux and macOS. Windows isn't supported.", file=sys.stderr)
+        return 1
     parser = _parser()
     args, unknown = parser.parse_known_args(argv)
     match args.command, unknown:

@@ -34,10 +34,6 @@ def system_font_folders() -> list[Path]:
     match sys.platform:
         case "darwin":
             return [Path("/System/Library/Fonts"), Path("/Library/Fonts"), home / "Library" / "Fonts"]
-        case "win32":
-            windows = Path(os.environ.get("WINDIR", r"C:\Windows"))
-            local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
-            return [windows / "Fonts", local / "Microsoft" / "Windows" / "Fonts"]
         case _:   # Linux: fontconfig's folders
             data = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share"))
             return [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), data / "fonts", home / ".fonts"]

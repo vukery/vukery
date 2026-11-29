@@ -6,6 +6,11 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.40 (2026-11-29)
+
+- **Linux and macOS only.** vukery doesn't support Windows: `vuk` stops with a
+  message there. See [What you need](getting-started/index.md#what-you-need).
+
 ## 0.0.39 (2026-11-29)
 
 - **Fonts:** a text uses any font installed on the computer, or one in

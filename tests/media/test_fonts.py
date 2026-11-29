@@ -83,7 +83,7 @@ def describe_system_fonts():
         expect(fonts.system_fonts([tmp_path, tmp_path / "none"])).to_equal(["Apple", "zebra"])
 
     @pytest.mark.parametrize(("platform", "folder"), [
-        ("darwin", "/Library/Fonts"), ("linux", "/usr/share/fonts"), ("win32", "Fonts")])
+        ("darwin", "/Library/Fonts"), ("linux", "/usr/share/fonts")])
     def it_knows_where_each_system_keeps_fonts(monkeypatch, platform, folder):
         monkeypatch.setattr(fonts.sys, "platform", platform)
         expect(any(str(f).endswith(folder) for f in fonts.system_font_folders())).to_be(True)

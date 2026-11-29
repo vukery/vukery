@@ -60,6 +60,8 @@ think one is wrong, say so instead of working around it.
   - the simulated platforms are named `development` and `test`, never
     "virtual" or "smart_virtual";
   - game code never branches on the environment.
+- **Linux and macOS only. No Windows**, now or later (user's call). Don't
+  add Windows code paths, ports or docs; `vuk` refuses to run there.
 - **Coil safety isn't optional.** Pulse and hold limits are enforced in
   the engine, and the `vuk me` dashboard can never fire a coil.
 

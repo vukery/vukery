@@ -5,6 +5,7 @@ rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
 |---|---|---|
+| Operating systems | Linux (machines, and working on games) and macOS (working on games). **Windows isn't supported**, and isn't planned. | [What you need](getting-started/index.md#what-you-need) |
 | `vuk` command | `vuk it`, `vuk me`, `vuk us` (simulated or real hardware), `vuk you`, `vuk on`, `vuk off` and `vuk what` work; the others say they aren't built yet. | [The vuk command](tools/cli.md) |
 | Game engine | Built: MPF's event rules, modes, the game loop (players, balls, turns, extra balls), attract, switches, player variables, config with environments. Runs on the simulated platforms. | [Writing a game](getting-started/writing-a-game.md) |
 | Modes and scoring | Built: scoring tables (`Score`, `Award`, functions), MPF's per-variable scoring blocks, `BLOCK`, score adjusters (multipliers). | [Modes](modes/index.md) |

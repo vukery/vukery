@@ -1,12 +1,14 @@
 # Getting started
 
 !!! note "0.0.x"
-    vukery runs games on its simulated platforms today. Real hardware (the
-    FAST Nano) is built but not yet tried on a machine. See
-    [Status](../status.md).
+    vukery runs games on its simulated platforms, and on the FAST Nano:
+    [COMBAT](https://github.com/deathsave/combat) has played full games on
+    its machine. See [Status](../status.md).
 
 ## What you need
 
+- **Linux or macOS.** vukery doesn't support Windows, and won't: `vuk` stops
+  with a message there. A machine runs Linux; macOS is for working on a game.
 - **[uv](https://docs.astral.sh/uv/)**. It installs Python 3.15 for you, so
   your system's Python doesn't matter.
 - **FFmpeg**, for video and sound in the media controller
