@@ -116,10 +116,15 @@ That's all: a game needs no setup files of its own. `vuk on`:
   FAST boards' serial ports at boot;
 - adds you to the `dialout` group for the serial ports, if you aren't in it
   (it counts from the next login);
-- with lightdm (Xubuntu's login manager), logs you in to the desktop at boot,
-  with no mouse cursor and no screen blanking
-  (`/etc/lightdm/lightdm.conf.d/50-vukery.conf`). With another login manager,
-  it says to turn on auto-login in its settings.
+- logs you in to the desktop at boot, on Xorg, with no screen blanking:
+  - **Xubuntu (lightdm):** with no mouse cursor either
+    (`/etc/lightdm/lightdm.conf.d/50-vukery.conf`);
+  - **Ubuntu (GDM):** sets auto-login and turns Wayland off in
+    `/etc/gdm3/custom.conf`, keeping your file as `custom.conf.vukery-backup`
+    (`vuk off --remove` puts it back). The service also turns off GNOME's
+    idle blanking and lock screen;
+  - with another login manager, it says to turn on auto-login in its
+    settings.
 
 Then reboot once to see it all come up by itself.
 
