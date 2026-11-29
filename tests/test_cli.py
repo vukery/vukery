@@ -280,3 +280,62 @@ def describe_the_media_controller():
 
         expect(mc([str(Path(__file__).parents[1] / "examples" / "display"), "--display", "apron"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no display named 'apron'")
+
+
+def describe_vuk_us_unattended():
+    """vuk us stops cleanly however it's stopped, and only one runs the hardware at a time."""
+
+    def _started(log_dir, **popen):
+        """vuk us on examples/basic (the development platform), once it says it's running."""
+        import os
+        import subprocess
+        import sys
+        import time
+        from pathlib import Path
+
+        game = Path(__file__).parents[1] / "examples" / "basic"
+        process = subprocess.Popen(
+            [sys.executable, "-c", "from vukery.cli import main; raise SystemExit(main())", "-C", str(game), "us",
+             "--log-dir", log_dir],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "VUK_ENV": "development"}, **popen)
+        deadline = time.monotonic() + 30
+        assert process.stdout is not None
+        while time.monotonic() < deadline:
+            if "is running" in process.stdout.readline():
+                return process
+        process.kill()
+        raise AssertionError("vuk us didn't start")
+
+    def _stopped(process):
+        import subprocess
+        try:
+            out = process.communicate(timeout=15)[0]
+        except subprocess.TimeoutExpired:
+            process.kill()
+            raise AssertionError("vuk us didn't stop") from None
+        return process.returncode, out
+
+    def it_stops_cleanly_on_sigterm(tmp_path):   # how systemd and kill stop it
+        import signal
+        process = _started(str(tmp_path))
+        process.send_signal(signal.SIGTERM)
+        expect(_stopped(process)[0]).to_equal(0)
+
+    def it_stops_on_ctrl_c_even_when_a_script_started_it_in_the_background(tmp_path):
+        import signal
+        process = _started(str(tmp_path), preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))   # as `cmd &` does
+        process.send_signal(signal.SIGINT)
+        expect(_stopped(process)[0]).to_equal(0)
+
+    def it_lets_only_one_vuk_run_the_hardware(tmp_path):
+        from vukery.cli import hardware_lock_or_explain
+        from vukery.core.errors import HardwareError
+
+        first = hardware_lock_or_explain("lock", str(tmp_path))
+        try:
+            with pytest.raises(HardwareError, match=r"another vuk \(process \d+\) is already running"):
+                hardware_lock_or_explain("lock", str(tmp_path))
+        finally:
+            first.close()
+        hardware_lock_or_explain("lock", str(tmp_path)).close()   # free again once it's gone
