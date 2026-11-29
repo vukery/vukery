@@ -37,7 +37,7 @@ from vukery.core.log import get_logger
 from vukery.dashboard import layout as lay
 from vukery.dashboard.keys import KeyboardInput, key_name
 from vukery.dashboard.state import DashboardState
-from vukery.mc.app import FRAME_SECONDS, FontBook, connect, draw_scene, pixel_ratio
+from vukery.mc.app import FRAME_SECONDS, FontBook, ImageBook, connect, draw_scene, pixel_ratio
 from vukery.media import protocol
 from vukery.media.arrangement import PLACES, Arrangement, write_config
 
@@ -159,6 +159,7 @@ class DashboardView:
         self.carried: _Carried | None = None
         self.locked: set[str] = set()
         self.fonts: FontBook | None = None   # made on the first draw: it needs pyglet
+        self.pictures: ImageBook | None = None   # scenes' images (self.images is the artwork)
         self.releases: list[tuple[float, str]] = []   # (when, switch) for quick clicks
         self.list_hits: list[tuple[lay.Rect, str, str]] = []   # (rect before scrolling, name, kind)
         self.spot_hits: list[tuple[lay.Rect, str, str]] = []   # (rect, name, kind) in the backbox and playfield
@@ -379,11 +380,13 @@ class DashboardView:
         self.window.clear()
         self.batch.draw()
         self.fonts = self.fonts or FontBook()
+        self.pictures = self.pictures or ImageBook()
         for name, size in state.displays.items():
             if name in self.panes:
                 screen = lay.fit(lay.content(self.panes[name]), int(size.get("width", 800)),
                                  int(size.get("height", 480)))
-                draw_scene(state, name, screen.x, screen.y, screen.w, screen.h, pixel_ratio(self.window), self.fonts)
+                draw_scene(state, name, screen.x, screen.y, screen.w, screen.h, pixel_ratio(self.window), self.fonts,
+                           self.pictures)
         if self.list_total > self.list_area.h:
             bar = lay.thumb(self.track, self.list_total, self.list_area.h, self.scroll)
             pyglet.shapes.Rectangle(bar.x, bar.y, bar.w, bar.h, color=(90, 90, 100)).draw()

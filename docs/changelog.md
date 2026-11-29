@@ -6,6 +6,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.42 (2026-11-29)
+
+- **Images in scenes:** `Image("attract")` shows `assets/images/attract.png`
+  (or `.jpg`), as big as fits in proportion, or at a `width` or `height` you
+  give. It enters, exits, moves and blinks like any actor. A scene naming an
+  image that isn't there stops the machine with a message.
+  See [`Image`](media/scenes.md#image).
+- `game.images()` in specs lists the images on a display.
+- `examples/display`'s start screen has a picture behind it.
+
 ## 0.0.41 (2026-11-29)
 
 - **Drop targets**, MPF's `drop_targets:` and `drop_target_banks:`: down and up

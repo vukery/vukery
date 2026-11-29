@@ -197,6 +197,10 @@ class GameRig:
         """The text on a display right now (the first display by default)."""
         return [text.text for text in self.display.texts(display or self._first_display())]
 
+    def images(self, display: str | None = None) -> list[str]:
+        """The images on a display right now, by name (the first display by default)."""
+        return [picture.image for picture in self.display.pictures(display or self._first_display())]
+
     def scene(self, display: str | None = None) -> str | None:
         """The name of the scene on a display right now."""
         return self.display.showing.get(display or self._first_display())

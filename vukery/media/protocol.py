@@ -14,9 +14,12 @@ The engine decides what's shown; media controllers only render.
         "showing": {"main": "attract"},
         "player": null, "players": {},
         "font": "DejaVu Sans",                     # media: font: (null: the media controller's own)
-        "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family": "Stencil Std"}}}
+        "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family": "Stencil Std"}},
+        "images": {"attract": {"file": "/.../assets/images/attract.png", "width": 1920, "height": 1080}}}
 
    A scene or text may have a ``font``: one of ``fonts`` by name, or a system font.
+   An ``image`` actor names one of ``images``; its ``width`` and ``height`` (fractions
+   of its scene) are optional, and the image keeps its proportions when one is missing.
 
 3. Then, as things change::
 

@@ -1,0 +1,84 @@
+"""Images: a machine's pictures in ``assets/images/``, by file name, for scenes' ``Image`` actors.
+
+An image is a **name**: ``assets/images/attract.png`` is ``"attract"``. PNG
+and JPEG files work. The engine reads each one's size in pixels from the file
+itself (so nothing here needs pyglet), and tells media controllers where the
+files are and how big they are, so an image keeps its proportions.
+"""
+
+import struct
+from pathlib import Path
+
+from vukery.core.assets import IMAGE_FILES
+from vukery.core.errors import ConfigError
+
+PNG = b"\x89PNG\r\n\x1a\n"
+JPEG_FRAMES = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})  # SOFn
+
+
+def size(path: Path) -> tuple[int, int] | None:
+    """An image file's width and height in pixels, or None if it isn't a PNG or JPEG vukery can read."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    try:
+        if data[:8] == PNG and data[12:16] == b"IHDR":
+            width, height = struct.unpack_from(">II", data, 16)
+            return (width, height) if width and height else None
+        if data[:2] == b"\xff\xd8":
+            return _jpeg_size(data)
+    except struct.error:
+        return None
+    return None
+
+
+def _jpeg_size(data: bytes) -> tuple[int, int] | None:
+    """A JPEG's size, from its frame header (the first SOFn segment)."""
+    at = 2
+    while at + 4 <= len(data):
+        if data[at] != 0xFF:
+            return None
+        marker = data[at + 1]
+        if marker == 0xFF:          # padding
+            at += 1
+            continue
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:   # no length
+            at += 2
+            continue
+        length = struct.unpack_from(">H", data, at + 2)[0]
+        if marker in JPEG_FRAMES:
+            height, width = struct.unpack_from(">HH", data, at + 5)
+            return (width, height) if width and height else None
+        at += 2 + length
+    return None
+
+
+def machine_images(game_dir: Path) -> dict[str, Path]:
+    """A machine's images, ``assets/images/``: name (the file name, no extension) → file."""
+    folder = game_dir / "assets" / "images"
+    if not folder.is_dir():
+        return {}
+    return {path.stem: path for path in sorted(folder.iterdir())
+            if path.is_file() and path.suffix.lower() in IMAGE_FILES}
+
+
+def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
+    """What a media controller needs for each image it can read: its file, width and height."""
+    found: dict[str, dict[str, object]] = {}
+    for name, path in machine_images(game_dir).items():
+        if (pixels := size(path)) is not None:
+            found[name] = {"file": str(path), "width": pixels[0], "height": pixels[1]}
+    return found
+
+
+def check(game_dir: Path, wanted: set[str], where: str) -> None:
+    """Refuse images a scene shows that aren't in ``assets/images/``, or that vukery can't read."""
+    readable = to_data(game_dir)
+    files = machine_images(game_dir)
+    for name in sorted(wanted - set(readable)):
+        if name in files:
+            raise ConfigError(f"{where} shows image {name!r}, but assets/images/{files[name].name} isn't an image "
+                              "vukery can read (use a .png or .jpg file)")
+        raise ConfigError(f"{where} shows image {name!r}, which isn't in assets/images/ (an image is a .png or "
+                          ".jpg there, named without its extension)")

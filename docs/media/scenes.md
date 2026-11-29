@@ -1,9 +1,9 @@
 # Displays and scenes
 
 !!! note "0.0.x"
-    Scenes with text and nested scenes, entrances and exits, moves and
-    blinks, on one or more displays, drawn by the pyglet media controller. Images, sprite sheets,
-    video and sound come later. The complete examples are
+    Scenes with text, images and nested scenes, entrances and exits, moves
+    and blinks, on one or more displays, drawn by the pyglet media controller.
+    Sprite sheets, video and sound in scenes come later. The complete examples are
     [`examples/display` and `examples/dual_display`](../getting-started/examples.md).
 
 vukery's game engine decides what each display shows. A **media
@@ -53,8 +53,8 @@ display in a pane of its own.
 ## Scenes and actors (Python)
 
 A **scene** is what a display shows: a container with a background and the
-**actors** in it. An actor is a `Text`, or another scene placed inside this
-one. (In MPF terms, a scene on a display is a slide, and a scene inside a
+**actors** in it. An actor is a `Text`, an `Image`, or another scene placed
+inside this one. (In MPF terms, a scene on a display is a slide, and a scene inside a
 scene is a widget or a group of them: one idea instead of two.)
 
 Scenes are functions marked `@scene`, in a `scenes.py` file next to the
@@ -137,6 +137,35 @@ actors are placed in it in turn, so everything scales together.
 | `color` | `"ffffff"` | Six hex digits |
 | `anchor` | `"center"` | `left`, `center` or `right` |
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
+
+### `Image`
+
+`Image("attract")` shows `assets/images/attract.png` (or `.jpg`), named by
+file name without the extension:
+
+```python
+@scene
+def attract():
+    return Scene(
+        Image("attract"),                         # listed first: behind everything else
+        Image("logo", y=0.75, width=0.4),         # 40% of the scene wide, in proportion
+        Text("PRESS START", y=0.2).blinks(every=0.5),
+    )
+```
+
+| Setting | Default | |
+|---|---|---|
+| `image` | (required) | A file in `assets/images/`, by name |
+| `x`, `y` | `0.5`, `0.5` | Where its center goes, as a fraction of its scene |
+| `width`, `height` | as big as fits | Fractions of its scene. Give one and the other follows the image's proportions; give both to stretch it |
+
+- With no size, an image is as big as it can be in its scene without being
+  cut off or stretched. A picture the same shape as the display fills it.
+- Actors are drawn in order, so an image listed first is a backdrop.
+- An image enters, exits, moves and blinks like any actor.
+- vukery reads each image's size when the machine starts. A scene that
+  shows an image that isn't in `assets/images/`, or one that isn't a PNG or
+  JPEG it can read, stops the machine with a message saying which.
 
 ### Fonts
 
@@ -272,10 +301,11 @@ def it_shows_the_score(game):
     game.switch("s_target")
     expect(game.scene()).to_equal("score")
     expect(game.screen()).to_equal(["1,000", "PLAYER 1   BALL 1"])
+    expect(game.images()).to_equal(["playfield_map"])   # the images, by name
 ```
 
-`game.scene()` and `game.screen()` look at the first display. Pass a display
-name for another one.
+`game.scene()`, `game.screen()` and `game.images()` look at the first
+display. Pass a display name for another one.
 
 ## The media protocol
 
@@ -296,7 +326,8 @@ The message formats are in `vukery/media/protocol.py`.
 |---|---|
 | `displays:` | `displays:` (`width`, `height`, `screen`) |
 | `slides:` | a `@scene` function returning a `Scene` |
-| `widgets:` | actors: `Text(...)`, or a scene placed in another with `.placed(...)` |
+| `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
+| `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |
 | `slide_player` `target:` | `display=` |
 | `widget_player` | a scene placed inside the scene that's showing |

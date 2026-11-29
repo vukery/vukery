@@ -1,8 +1,8 @@
 """Scenes and actors: what a display shows, defined in Python and sent to media controllers as data.
 
 A **scene** is a container: a background and the **actors** in it. An actor is
-a ``Text``, or another scene placed inside this one (MPF's slides and widgets,
-as one idea). Scenes are made by functions in a mode's ``scenes.py``::
+a ``Text``, an ``Image``, or another scene placed inside this one (MPF's slides
+and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py``::
 
     from vukery.media.scenes import Scene, Text, scene
 
@@ -26,6 +26,11 @@ as one idea). Scenes are made by functions in a mode's ``scenes.py``::
   ``size`` is its height, as a fraction of the parent's. A placed scene's
   ``width`` and ``height`` are fractions of its parent too, so everything
   scales with the display.
+- **Images:** ``Image("attract")`` is ``assets/images/attract.png`` (or
+  ``.jpg``), by file name. With no size it fills its scene as far as it can
+  without being cut off or stretched; give ``width`` or ``height`` (fractions
+  of the scene) and the other follows its proportions; give both to stretch
+  it. Actors are drawn in order, so an image listed first is a backdrop.
 - **Entrances and exits:** ``.enters("left", seconds=0.3)`` slides an actor in
   from that side when the scene appears; ``.exits("right")`` slides it out
   when the scene goes away. Sides: left, right, top, bottom.
@@ -185,6 +190,35 @@ class Text(Actor):
 
 
 @dataclass(frozen=True)
+class Image(Actor):
+    """A picture from ``assets/images/``, by file name, its center at ``x``, ``y``.
+
+    ``width`` and ``height`` are fractions of its scene. Neither: as big as fits, in proportion.
+    One: the other keeps its proportions. Both: stretched to that.
+    """
+
+    image: str = ""
+    width: float | None = None
+    height: float | None = None
+
+    def __init__(self, image: str, x: float = 0.5, y: float = 0.5, width: float | None = None,
+                 height: float | None = None, *, enter: Move | None = None, exit: Move | None = None,
+                 motion: Motion | None = None, blink: Blink | None = None):
+        if not isinstance(cast(object, image), str) or not image.strip():
+            raise ConfigError(f"An image is a name (a file in assets/images/, without its extension), not {image!r}")
+        for name, value in (("width", width), ("height", height)):
+            if value is not None and value <= 0:
+                raise ConfigError(f"Image {image!r}: {name} must be above 0, not {value}")
+        for name, value in (("image", image), ("x", x), ("y", y), ("width", width), ("height", height),
+                            ("enter", enter), ("exit", exit), ("motion", motion), ("blink", blink)):
+            object.__setattr__(self, name, value)
+
+    def to_data(self) -> dict[str, Any]:
+        data = {"type": "image", **asdict(self)}
+        return {k: v for k, v in data.items() if v is not None}
+
+
+@dataclass(frozen=True)
 class Scene(Actor):
     """A container: a background and its actors, drawn in order. Placed inside another scene,
     ``width`` and ``height`` are fractions of that scene."""
@@ -198,7 +232,7 @@ class Scene(Actor):
     def __init__(self, *actors: Actor, background: str | None = None, font: str | None = None):
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
-                raise ConfigError(f"A scene holds actors (Text, or another scene), not {actor!r}")
+                raise ConfigError(f"A scene holds actors (Text, Image, or another scene), not {actor!r}")
         object.__setattr__(self, "actors", tuple(actors))
         object.__setattr__(self, "background", None if background is None else _color(background))
         object.__setattr__(self, "font", _font(font))
@@ -248,3 +282,17 @@ def build(function: SceneFunction) -> Scene:
     if not isinstance(made, Scene):
         raise ConfigError(f"Scene {scene_name(function)} returned {made!r}, not a Scene")
     return made
+
+
+def images_in(data: dict[str, Any]) -> set[str]:
+    """The images a scene (as data) shows, in it and in the scenes inside it."""
+    found: set[str] = set()
+    for actor in data.get("actors", []):
+        match actor.get("type"):
+            case "image":
+                found.add(str(actor["image"]))
+            case "scene":
+                found |= images_in(actor)
+            case _:
+                pass
+    return found
