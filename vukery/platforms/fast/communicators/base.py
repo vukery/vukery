@@ -102,6 +102,7 @@ class FastSerialCommunicator(Logs):
 
     async def clear_board_serial_buffer(self):
         """Clear out the serial buffer."""
+        self.expected_xx = 4  # vukery: the board answers each empty line with XX:N
         self.write_to_port(b'\r\r\r\r')
 
     async def init(self):
@@ -110,6 +111,10 @@ class FastSerialCommunicator(Logs):
 
     def _process_xx(self, msg):
         """Process the XX response."""
+        if msg == 'N' and getattr(self, 'expected_xx', 0) > 0:  # vukery: the empty lines that cleared the buffer
+            self.expected_xx -= 1
+            self.log.debug("Received XX response:%s (expected: clearing the serial buffer)", msg)
+            return
         self.log.warning("Received XX response:%s", msg)  # what are we going to do here? TODO
 
     def _process_id(self, msg):

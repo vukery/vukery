@@ -17,6 +17,8 @@ Check your version with `vuk --version`.
   when a script started it in the background.
 - **One `vuk us` at a time on real hardware:** a second one would talk to the
   same serial ports. It says which process has them.
+- **FAST:** the LED port's four `XX:N` answers at startup, to the empty lines
+  that clear its buffer, are expected: logged at debug, not as warnings.
 
 ## 0.0.35 (2026-11-28)
 

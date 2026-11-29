@@ -62,6 +62,46 @@ def describe_fast_nano():
             # The SA: dump has switch 0x1A active. s_test_nc is NC, so it reads as inactive.
             expect(rig.host.switch_states["s_test_nc"]).to_equal(0)
 
+        def it_takes_the_led_ports_answers_to_its_buffer_clearing_in_stride():   # seen on COMBAT's Nano
+            import logging
+
+            class RealRgb(MockFastRgb):
+                """As the real LED processor: each empty line that clears its buffer gets XX:N."""
+
+                def write(self, msg):
+                    if not msg.strip(b"\r"):                     # nothing but empty lines
+                        self.queue.extend(["XX:N"] * msg.count(b"\r"))   # the mock adds the line end
+                    return super().write(msg)
+
+            class Heard(logging.Handler):
+                def __init__(self):
+                    super().__init__(logging.DEBUG)
+                    self.levels = []
+
+                def emit(self, record):
+                    if "XX response" in record.getMessage():
+                        self.levels.append(record.levelname)
+
+            heard = Heard()
+            vukery_log = logging.getLogger("vukery")
+            vukery_log.addHandler(heard)
+            level = vukery_log.level
+            vukery_log.setLevel(logging.DEBUG)
+            rig = FastRig("nano.yaml", boards={"com6": MockFastNetNano(None), "com5": RealRgb(None)},
+                          expected={"com6": STARTUP})
+            try:
+                rig.start()
+                rig.settle(0.1)
+                rgb = rig.platform.serial_connections["rgb"]
+                expect(rgb.expected_xx).to_equal(0)                  # all four answers came, and were expected
+                expect(heard.levels).not_to_contain("WARNING")
+                rgb._process_xx("N")                                 # any other XX:N still warns
+                expect(heard.levels[-1]).to_equal("WARNING")
+            finally:
+                rig.stop()
+                vukery_log.removeHandler(heard)
+                vukery_log.setLevel(level)
+
         def it_refuses_firmware_older_than_the_nano_minimum():  # a vukery spec
             rig = make_rig(id_response="ID:NET FP-CPU-002-2  01.04")
             with pytest.raises(HardwareError, match="01.05 or newer, but yours is 01.04"):
