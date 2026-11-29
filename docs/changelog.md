@@ -6,6 +6,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.44 (2026-11-29)
+
+- **`vuk it --font NAME`**, in a machine folder, sets every text's font
+  (`media: font:`), keeping the config's comments. The name has to be one
+  `vuk what fonts` lists. See [The vuk command](tools/cli.md).
+- The testing page lists `game.scene()`, `game.screen()`, `game.images()`
+  and `game.sounds()`.
+
 ## 0.0.43 (2026-11-29)
 
 - **A game's modes are found in `modes/`:** every folder there is a mode,

@@ -58,7 +58,8 @@ uv run vuk you     # run its specs
 | `pyproject.toml` | vukery, pinned to the version that made the machine |
 
 From there, change `config/machine.yaml` to match your machine and add
-modes. See [Writing a game](writing-a-game.md), and the
+modes: each folder in `modes/` with a `mode.py` is one, with no config entry.
+`vuk it --font NAME` sets every text's font. See [Writing a game](writing-a-game.md), and the
 [examples](examples.md) for more to copy.
 
 The folder name is the machine's name: lowercase letters, digits, `-` and

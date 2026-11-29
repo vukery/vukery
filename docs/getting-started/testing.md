@@ -93,6 +93,8 @@ game.advance(2)
 | `game.game` | The running game, or `None` |
 | `game.mode("base")` | A mode |
 | `game.switches("s_target")` | A switch |
+| `game.scene()`, `game.screen()`, `game.images()` | The scene on a display, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
+| `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
 | `game.machine` | Everything else |
 
 ### Expectations

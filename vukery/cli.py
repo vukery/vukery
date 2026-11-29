@@ -36,6 +36,9 @@ def _parser() -> argparse.ArgumentParser:
     it = commands.add_parser("it", help="create a new machine folder, ready to play and test (MPF: mpf create_config)")
     it.add_argument("name", nargs="?", help="the folder to create; its name is the machine's name, e.g. combat "
                                            "(asked for if left out)")
+    it.add_argument("--font", metavar="NAME",
+                    help="in a machine folder: make NAME every text's font (media: font:), "
+                         "one vuk what fonts lists")
 
     us = commands.add_parser("us", help="run the game, displays full screen, no dashboard: how a machine runs "
                                             "(MPF: mpf both)")
@@ -169,12 +172,26 @@ def _what_screens() -> int:
 
 
 def _create(args: argparse.Namespace) -> int:
-    """vuk it NAME: create a machine folder."""
+    """vuk it NAME: create a machine folder. vuk it --font NAME: change this one."""
     from pathlib import Path
 
     from vukery.core.errors import VukeryError
-    from vukery.generator import create_machine
+    from vukery.generator import create_machine, set_font
 
+    if args.font is not None:
+        if args.name:
+            print("vuk it: give a name to create a machine, or --font to change this one, not both",
+                  file=sys.stderr)
+            return 1
+        try:
+            path, overrides = set_font(Path(args.game_dir), args.font)
+        except VukeryError as e:
+            print(f"vuk it: {e}", file=sys.stderr)
+            return 1
+        print(f"      change  {path.relative_to(args.game_dir)}  (media: font: {args.font})")
+        for other in overrides:
+            print(f"vuk it: {other} sets its own media: font:, which wins in its environment", file=sys.stderr)
+        return 0
     name = args.name
     while not name:
         try:

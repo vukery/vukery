@@ -6,6 +6,7 @@ each one does one thing.
 ```console
 vuk it my_machine  # create a machine, ready to play and test
 cd my_machine
+vuk it --font Ubuntu  # change it: every text's font
 vuk me             # play the game on your computer, with the dashboard
 vuk us             # run the game the way a machine does: displays full screen
 vuk you            # run the specs, with coverage
@@ -20,6 +21,13 @@ vuk --help
   commented machine config, a base mode, specs, asset folders, and a
   `pyproject.toml` that pins vukery. Leave out the name and it asks. See
   [Getting started](../getting-started/index.md#make-a-machine-vuk-it).
+- **`vuk it --font NAME`**, in a machine folder, changes that machine: it
+  makes `NAME` every text's font (`media: font:` in `config/machine.yaml`).
+  `NAME` is one `vuk what fonts` lists, spelled the same way (it suggests the
+  right spelling if only the case differs). Only that line changes, or a
+  `media:` section is added, so the file's comments stay. If an environment's
+  file sets its own `media: font:`, it says so, since that one wins there.
+  `vuk it` takes a name or `--font`, not both.
 
 `vuk me` and `vuk us` run the game whose `config/` folder is in the current
 folder (or in the folder given with `-C DIR`):
@@ -64,6 +72,7 @@ VUK_LOG=debug vuk us
 | `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
+| `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |

@@ -83,8 +83,11 @@ octal number.
 **Supported sections so far:** `switches`, `coils`, `lights`,
 `light_groups`, `ball_devices` (troughs and plunger lanes, see below),
 [`ball_saves`](../devices/ball-saves.md), `playfields` ([ball search](../devices/ball-search.md)),
+[`ball_holds`](../devices/ball-holds.md), [`multiballs`](../devices/multiballs.md),
+[`drop_targets` and `drop_target_banks`](../devices/drop-targets.md),
 [`flippers`](../devices/flippers.md) (single- and dual-wound, with EOS),
-`autofire_coils`, `game`, `modes`, `player_vars`, `displays`, `media`,
+`autofire_coils`, `game`, `modes` (the optional built-in modes that run),
+`player_vars`, `displays`, `media`, `dashboard` ([the dashboard](../tools/dashboard.md)),
 `sound_system`, `sounds`, `sound_pools` ([Sound](../media/sound.md)),
 `keyboard` ([the dashboard](../tools/dashboard.md#keys)),
 `hardware`, `fast`, `logging`.

@@ -186,7 +186,7 @@ machine's own come first.
 2. its scene's: `Scene(..., font="stencil")`, or the scene around that;
 3. its mode's: `font = "stencil"` on the mode class (a built-in mode's
    subclass can set it too);
-4. the machine's: `media: font:` in the config;
+4. the machine's: `media: font:` in the config (`vuk it --font NAME` sets it);
 5. the media controller's default.
 
 ```yaml

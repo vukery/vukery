@@ -8,7 +8,7 @@ import pytest
 from vukery import __version__
 from vukery.cli import main
 from vukery.core.errors import ConfigError
-from vukery.generator import create_machine
+from vukery.generator import create_machine, set_font
 from vukery.testing import GameRig, expect
 
 
@@ -82,3 +82,61 @@ def describe_vuk_it():
         monkeypatch.setattr("builtins.input", no_input)
         expect(main(["-C", str(tmp_path), "it"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no name given")
+
+
+def describe_setting_the_font():
+    FONTS = ["DejaVu Sans", "Ubuntu"]   # what this "computer" has
+
+    @pytest.fixture
+    def machine(tmp_path):
+        create_machine(tmp_path / "combat")
+        return tmp_path / "combat"
+
+    def _config(machine):
+        return (machine / "config" / "machine.yaml").read_text()
+
+    def it_adds_the_media_section_when_there_isnt_one(machine):
+        before = _config(machine)
+        set_font(machine, "Ubuntu", system=FONTS)
+        expect(_config(machine)).to_equal(before + "\nmedia:\n  font: Ubuntu\n")
+
+    def it_changes_only_the_font_line_keeping_its_comment(machine):
+        path = machine / "config" / "machine.yaml"
+        path.write_text("# mine\nmedia:\n    volume: 0.5   # loud\n    font: Old    # every text\n\ngame:\n  balls_per_game: 3\n")
+        set_font(machine, "DejaVu Sans", system=FONTS)
+        expect(_config(machine)).to_equal(
+            "# mine\nmedia:\n    volume: 0.5   # loud\n    font: DejaVu Sans    # every text\n\ngame:\n  balls_per_game: 3\n")
+
+    def it_adds_the_font_to_a_media_section_without_one(machine):
+        path = machine / "config" / "machine.yaml"
+        path.write_text("media:   # sound and pictures\n  volume: 0.5\ngame:\n  balls_per_game: 3\n")
+        set_font(machine, "Ubuntu", system=FONTS)
+        expect(_config(machine)).to_equal(
+            "media:   # sound and pictures\n  font: Ubuntu\n  volume: 0.5\ngame:\n  balls_per_game: 3\n")
+
+    def it_takes_a_machines_own_font_and_quotes_what_yaml_needs(machine):
+        (machine / "assets" / "fonts" / "Big: Bold.ttf").write_bytes(b"")
+        set_font(machine, "Big: Bold", system=FONTS)
+        expect(_config(machine)).to_contain('  font: "Big: Bold"\n')
+
+    def it_refuses_a_font_it_cant_find_and_suggests_one(machine):
+        with pytest.raises(ConfigError, match="'ubuntu' isn't in assets/fonts/ or on this computer. Did you mean 'Ubuntu'"):
+            set_font(machine, "ubuntu", system=FONTS)
+        with pytest.raises(ConfigError, match="vuk what fonts lists"):
+            set_font(machine, "Comic", system=FONTS)
+
+    def it_needs_a_machine_folder(tmp_path):
+        with pytest.raises(ConfigError, match="isn't a machine folder"):
+            set_font(tmp_path, "Ubuntu", system=FONTS)
+
+    def it_names_an_environment_that_sets_its_own(machine):
+        (machine / "config" / "environments" / "production.yaml").write_text("media:\n  font: Old\n")
+        _, overrides = set_font(machine, "Ubuntu", system=FONTS)
+        expect(overrides).to_equal([machine / "config" / "environments" / "production.yaml"])
+
+    def it_is_vuk_it_with_font(machine, capsys, monkeypatch):
+        monkeypatch.setattr("vukery.media.fonts.system_fonts", lambda folders=None: FONTS)
+        expect(main(["-C", str(machine), "it", "--font", "Ubuntu"])).to_equal(0)
+        expect(capsys.readouterr().out).to_contain("change  config/machine.yaml  (media: font: Ubuntu)")
+        expect(main(["-C", str(machine), "it", "combat", "--font", "Ubuntu"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("not both")

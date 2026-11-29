@@ -14,6 +14,7 @@ created empty, with a ``.gitkeep`` so git keeps them.
 
 import re
 from pathlib import Path
+from typing import Any, cast
 
 from vukery import __version__
 from vukery.core.errors import ConfigError
@@ -54,3 +55,67 @@ def create_machine(folder: Path) -> list[Path]:
         (folder / keep).touch()
         created.append(keep)
     return sorted(created)
+
+
+TOP_LEVEL = re.compile(r"[^\s#]")
+
+
+def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tuple[Path, list[Path]]:
+    """``vuk it --font NAME``: make ``font`` every text's font (``media: font:`` in config/machine.yaml).
+
+    Only that line changes (or the section is added), so the file's comments and layout stay.
+    The name must be one ``vuk what fonts`` lists. Returns the file changed, and the other config
+    files whose own ``media: font:`` overrides it.
+    """
+    import yaml
+
+    from vukery.media import fonts
+
+    path = game_dir / "config" / "machine.yaml"
+    if not path.is_file():
+        raise ConfigError(f"{game_dir.resolve()} isn't a machine folder (no config/machine.yaml): cd into one, "
+                          "or give it with -C DIR")
+    known = [*fonts.machine_fonts(game_dir), *(fonts.system_fonts() if system is None else system)]
+    if font not in known:
+        close = [name for name in known if name.casefold() == font.casefold()]
+        hint = f" Did you mean {close[0]!r}?" if close else " vuk what fonts lists the ones it can use."
+        raise ConfigError(f"{font!r} isn't in assets/fonts/ or on this computer.{hint}")
+    try:
+        bare = yaml.safe_load(f"font: {font}") == {"font": font}
+    except yaml.YAMLError:
+        bare = False
+    value = font if bare else '"' + font.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    text = path.read_text()
+    changed = _with_font(text, value)
+    data: Any = yaml.safe_load(changed)
+    if _media(data).get("font") != font:
+        raise ConfigError(f"couldn't set media: font: in {path}: edit it by hand")
+    path.write_text(changed)
+    return path, [other for other in sorted((game_dir / "config").rglob("*.yaml"))
+                  if other != path and "font" in _media(yaml.safe_load(other.read_text()))]
+
+
+def _media(data: Any) -> dict[str, Any]:
+    """A config file's ``media:`` section, or nothing."""
+    media: Any = cast(Any, data).get("media") if isinstance(data, dict) else None
+    return cast(dict[str, Any], media) if isinstance(media, dict) else {}
+
+
+def _with_font(text: str, value: str) -> str:
+    """``text`` (a machine.yaml) with ``media: font: value``, changing as little as it can."""
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if re.match(r"media:\s*(#.*)?$", line)), None)
+    if start is None:
+        if any(line.startswith("media:") for line in lines):
+            raise ConfigError("media: is written on one line in config/machine.yaml: edit it by hand")
+        return text + ("" if text.endswith("\n") or not text else "\n") + f"\nmedia:\n  font: {value}\n"
+    end = next((i for i in range(start + 1, len(lines)) if TOP_LEVEL.match(lines[i])), len(lines))
+    section = [i for i in range(start + 1, end) if lines[i].strip() and not lines[i].lstrip().startswith("#")]
+    indent = lines[section[0]][:len(lines[section[0]]) - len(lines[section[0]].lstrip())] if section else "  "
+    for i in section:
+        if match := re.match(rf"{indent}font:\s*([^#\n]*?)(\s*#.*)?$", lines[i].rstrip("\n")):
+            comment = match.group(2) or ""
+            lines[i] = f"{indent}font: {value}{comment}\n"
+            return "".join(lines)
+    lines.insert(start + 1, f"{indent}font: {value}\n")
+    return "".join(lines)
