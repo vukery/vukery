@@ -110,6 +110,8 @@ think one is wrong, say so instead of working around it.
 - **Versioning: every push to `main` bumps the patch version.**
   - Run `uv version --bump patch` (the version lives only in
     `pyproject.toml`; `vukery.__version__` reads it).
+  - Run `uv run python scripts/docs_hooks.py`: it stamps the new version
+    where the docs name the latest (a docs spec fails until it's done).
   - Add an entry to `docs/changelog.md`.
   - Commit, then tag `vX.Y.Z` and push the tag with `main`.
   - Stay in 0.0.x until reasonable parity with MPF; then 0.1.0.
