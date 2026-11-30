@@ -349,6 +349,9 @@ class Machine(Logs):
             self.ball_search.enable()
             self.ball_search.start()
             return False
+        if at_home >= self.balls_installed:
+            self._all_balls_home()
+            return True
         known = self.balls_installed - self.ball_search.lost_balls   # less any ball search gave up on
         if at_home >= known:
             return True
@@ -356,6 +359,17 @@ class Machine(Logs):
                          ", ".join(f"{d.name} {d.balls}/{d.capacity}" for d in home))
         self._collect_balls(home)
         return False
+
+    def _all_balls_home(self) -> None:
+        """Every ball is home, so none is on the playfield or lost, whatever the counts say: a ball moved
+        without an eject (a coil fired by hand, say) can leave one there that isn't. Ball search, if it's
+        looking for it, stops; and a drain in the game isn't mistaken for a lost ball turning up."""
+        if self.playfield.balls or self.ball_search.lost_balls:
+            self.info_log("Every ball is home: %s on the playfield and %s lost were miscounted",
+                          self.playfield.balls, self.ball_search.lost_balls)
+        self.ball_search.lost_balls = 0
+        self.playfield.available = 0
+        self.playfield.balls = 0
 
     def _search_for_missing_balls(self, **_: Any) -> None:
         """Attract: with ``machine: balls_installed``, look for balls the devices don't account for (MPF's)."""

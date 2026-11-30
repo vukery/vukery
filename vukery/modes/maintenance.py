@@ -23,7 +23,9 @@ off without it (``vuk it``'s production config says so).
   step, start runs through them by itself (and stops).
 - **Coil test:** pick a coil and start pulses it with its own pulse. The
   engine's coil limits apply, as everywhere. Flippers' hold coils aren't in
-  it.
+  it. A ball device's eject coil, with a ball in the device, ejects it
+  through the device, so the ball is expected where it goes.
+- Ball search is off while it runs.
 
 It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
 saves turn off on the first, as in MPF).
@@ -118,6 +120,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def mode_start(self, **_: Any) -> None:
         self.info_log("Entering maintenance")
         self.inside = True
+        self.machine.ball_search.block()   # no searching (and pulsing coils) while someone works on it
         events = self.machine.events
         self._handlers = [
             events.add_handler("sw_start", self._start_pressed),
@@ -141,6 +144,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self.machine.events.remove_handlers(self._handlers)
         self._handlers = []
         self.inside = False
+        self.machine.ball_search.unblock()
         self.post("service_mode_exited")
 
     def exit(self) -> None:
@@ -207,11 +211,21 @@ class Maintenance(BuiltInMode, built_in=True):
                     self.cancel_delay("lamp_test")
                 self._refresh()
             case "coils" if (coils := self._things("coils")):
-                name = coils[self.index["coils"]]
-                self.info_log("Coil test: pulsing %s", name)
-                self.machine.coils[name].pulse()
+                self._fire(coils[self.index["coils"]])
             case _:
                 pass
+
+    def _fire(self, name: str) -> None:
+        """Pulse a coil. A ball device's eject coil, with a ball in the device, ejects it through the device
+        instead, so the ball is expected where it goes (otherwise the device thinks it lost a ball, and the
+        playfield gains one that isn't there)."""
+        device = next((d for d in self.machine.ball_devices.values() if d.config.eject_coil == name), None)
+        if device is not None and device.available > 0:
+            self.info_log("Coil test: %s ejects a ball", device.name)
+            device.eject(1, device.targets[0] if device.targets else None)
+            return
+        self.info_log("Coil test: pulsing %s", name)
+        self.machine.coils[name].pulse()
 
     def _back(self) -> None:
         if self.page == "menu":

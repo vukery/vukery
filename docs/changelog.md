@@ -6,6 +6,20 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.50 (2026-11-29)
+
+Fixes from COMBAT at the shop:
+
+- **Ball search no longer starts in the maintenance mode.**
+- **The coil test ejects balls through their device.** Firing the trough's
+  eject coil by hand moved a ball the devices didn't expect. The playfield
+  then counted a ball that wasn't there, so ball search hunted for it and held
+  game starts until it gave up.
+- **Every ball home sets the counts straight.** When start is pressed with
+  every ball home, the playfield's count and the lost balls go to 0 and any
+  search stops. A ball counted as lost could otherwise eat the game's first
+  drain, so the ball save didn't serve a new ball.
+
 ## 0.0.49 (2026-11-29)
 
 - The maintenance mode's coil test leaves out flippers' hold coils.

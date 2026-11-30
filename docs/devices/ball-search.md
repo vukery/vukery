@@ -53,6 +53,13 @@ If the lost ball turns up later, rolling into the trough, it's counted as
 found, not as a drain. A game can start with fewer balls home by however
 many are lost.
 
+**Every ball home sets the counts straight.** When start is pressed and
+every ball the machine has is home, none can be on the playfield or lost,
+whatever the counts say. A ball moved without an eject (a coil fired by hand)
+can leave one counted that isn't there. So vukery sets the playfield's count
+and the lost balls to 0, any search stops, and the game starts. Its first
+drain is then a drain, and the ball save serves a new ball.
+
 **While searching,** a game can't start (`ball_search_prevents_game_start`).
 `flipper_cradle` blocks ball search and `flipper_cradle_release` unblocks
 it (MPF's defaults); posting `cancel_ball_search` gives up now.
