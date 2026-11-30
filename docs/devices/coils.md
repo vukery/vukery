@@ -2,7 +2,8 @@
 
 !!! note "0.0.x"
     Coils are built and tested on the FAST Nano (pulse, enable, timed
-    enable, limits). Autofire coils and flippers come next.
+    enable, limits). [Flippers](flippers.md) and autofire coils (slingshots,
+    pop bumpers) drive them as hardware rules.
 
 Coils use the `coils:` section, with the same settings as MPF.
 
@@ -68,8 +69,20 @@ counted once, and "most machines" is the middle half of them.
 - **Pop bumpers and slingshots** fire as hardware rules (`autofire_coils`),
   so the board fires them instantly; their pulse is the coil's
   `default_pulse_ms`.
-- Dual-wound flippers aren't supported in vukery yet (see [Status](../status.md));
-  their figures are here for when they are.
+
+## From code
+
+```python
+coil = self.machine.coils["c_kicker"]
+coil.pulse()                          # its default_pulse_ms and default_pulse_power
+coil.pulse(pulse_ms=30, pulse_power=0.75)
+coil.enable()                         # pulse, then hold (needs hold power: below)
+coil.disable()
+coil.timed_enable(timed_enable_ms=500)   # pulse, hold for 500ms, then off: done on the board
+```
+
+Every call goes through the limits below. Game code rarely pulses a coil
+itself: ball devices, flippers, autofire coils, drop targets and shows do it.
 
 ## Limits are enforced
 

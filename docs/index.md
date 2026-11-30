@@ -30,8 +30,9 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: 0.0.x, early.** A game engine, scoring, displays and the FAST
-> Nano are in, with three example games. Not yet tried on a real machine.
+> **Status: 0.0.x, early.** A game engine, scoring, displays, sound and the
+> FAST Nano are in, with four example games, and
+> [COMBAT](https://github.com/deathsave/combat) plays on it.
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).
 
 ## The opinions
@@ -45,17 +46,17 @@ a great choice.
 - **Lean.** Only what real games need. vukery rewrites a lot of MPF and
   copies files from it where useful, but never depends on the `mpf`
   package.
-- **LLM-friendly.** Typed APIs, stubs generated from your machine config,
-  deterministic headless tests, and MPF's names, events and test API kept
-  so an LLM can help migrate an MPF game.
-- **Pinball basics are built in.** Attract, game, ball search, tilt, match,
-  high score, credits, bonus, service, ball save, extra ball and replay.
+- **LLM-friendly.** Typed APIs, deterministic headless tests, and MPF's
+  names, events and test API kept so an LLM can help migrate an MPF game.
+- **Pinball basics are built in.** Attract, game, ball search, ball saves,
+  tilt, bonus, high score, match, replay and a maintenance mode (switch,
+  lamp and coil tests, settings, audits). Credits are next.
 - **Modular.** One implementation of each part, with clean places to plug
   in your own media controller, hardware platform or mode library.
 - **Rails-style conventions.** `assets/` folders, `development` / `test` /
   `production` environments, and a `modes/vukery/` folder for game-specific
   overrides.
-- **No kivy, no Godot, no BCP.** The media controller (scenes, sound, video) uses
+- **No kivy, no Godot, no BCP.** The media controller (scenes and sound) uses
   pyglet and talks to the engine over a small JSON protocol.
 
 ## Hardware

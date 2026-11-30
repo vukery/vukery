@@ -1,9 +1,10 @@
-# Flippers
+# Flippers and autofire coils
 
 !!! note "0.0.x"
-    Single- and dual-wound flippers, with or without an EOS switch, as MPF's.
-    Specced against MPF's flipper tests and FAST's commands; not yet tried on
-    a real machine. Flipping from code (`sw_flip_events`), power settings and
+    Single- and dual-wound flippers, with or without an EOS switch, as MPF's,
+    and autofire coils (slingshots, pop bumpers). Specced against MPF's
+    flipper tests and FAST's commands, and played on
+    [COMBAT](https://github.com/deathsave/combat)'s FAST Nano. Flipping from code (`sw_flip_events`), power settings and
     ball search come later.
 
 Flippers use MPF's `flippers:` section. The controller drives them itself,
@@ -53,6 +54,31 @@ hold coil must be allowed to stay on: give it `default_hold_power`,
 `main_coil_overwrite`, `hold_coil_overwrite`, `power_setting_name`,
 `sw_flip_events`, `sw_release_events` and the ball search settings aren't
 supported yet; vukery says so if a config has them.
+
+## Autofire coils
+
+Slingshots and pop bumpers (MPF's `autofire_coils:`): the switch fires the
+coil, as a hardware rule, so the board fires it at once.
+
+```yaml
+autofire_coils:
+  left_sling:
+    coil: c_left_sling
+    switch: s_left_sling
+```
+
+| Setting | Default | |
+|---|---|---|
+| `coil` | (required) | fired with its `default_pulse_ms` |
+| `switch` | (required) | |
+| `reverse_switch` | `false` | fire when the switch opens instead |
+| `enable_events` | `ball_started` | |
+| `disable_events` | `ball_will_end, service_mode_entered` | |
+| `ball_search_order` | `100` | its turn in [ball search](ball-search.md); `0` leaves it out |
+
+A hit on its switch within 200ms of a ball search pulse is the pulse, not
+the ball, so it doesn't count as playfield activity. Pop bumper sounds need
+nothing extra: a sound never waits behind itself ([Sound](../media/sound.md)).
 
 ## In `vuk me`
 

@@ -36,7 +36,7 @@ The smallest complete vukery game, with no display or sound:
   scoring blocks. Its target scores 5000 *instead of* Base's 1000, and its
   slingshots score 100 *as well as* Base's 10.
 
-Its 22 specs cover:
+Its specs cover:
 - attract;
 - starting a game, and refusing to start unless every ball is home;
 - scoring, draining and game over;
@@ -73,7 +73,7 @@ controller:
 - a `start_screen` mode shows "PRESS START" between games;
 - the `base` mode shows the score, player and ball during a game.
 
-Its 7 specs check what's on screen from game start to game over, including
+Its specs check what's on screen from game start to game over, including
 two players taking turns.
 
 ```console
@@ -110,7 +110,7 @@ def mode_start(self, **_):
     self.show_scene(ball_info, display="apron")
 ```
 
-Its 7 specs check that a media controller loads for each display and what
+Its specs check that a media controller loads for each display and what
 each display shows, from the title screen through a two-player game and back.
 
 ```console
@@ -131,7 +131,7 @@ ladder (2X to 5X):
 - all three lit scores 5000, starts them over, and lights the next bonus X;
 - each player keeps their own lanes and bonus X from ball to ball.
 
-Its 8 specs cover the bank, lane change, completing it, two players, the
+Its specs cover the bank, lane change, completing it, two players, the
 ladder and the switch group.
 
 ```console

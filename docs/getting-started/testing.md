@@ -125,13 +125,21 @@ play many picks and only need the same ones on every run.
 | `game.lights("l_lane_a")` | A light |
 | `game.scene()`, `game.screen()`, `game.images()` | The scene on a display, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
+| `game.last_posted("event")`, `game.times_posted("event")` | An event's last arguments, and how many times it was posted |
+| `game.times_played("sound")` | How many times a sound (or any sound of a pool) was played |
 | `game.machine` | Everything else |
 
 ### Expectations
 
 | | |
 |---|---|
-| `expect(value).to_equal(x)` | |
+| `expect(value).to_equal(x)` / `.not_to_equal(x)` | |
+| `expect(value).to_be(x)` | the very same object (`is`) |
+| `expect(value).to_be_true()` / `.to_be_false()` | |
+| `expect(value).to_be_none()` / `.not_to_be_none()` | |
+| `expect(value).to_contain(x)` / `.not_to_contain(x)` | `in` a list, a string, a dict |
+| `expect(value).to_be_greater_than(x)` / `.to_be_less_than(x)` | |
+| `expect(value).to_be_close_to(x, within=0.01)` | for floats (`within` defaults to 0.000001) |
 | `expect(game.mode("base")).to_be_running()` / `.to_be_stopped()` | |
 | `expect(game.switches("s_hole")).to_be_active()` / `.to_be_inactive()` | |
 | `expect(game.lights("l_lane_a")).to_be_on()` / `.to_be_off()` | any color but black, once its fade is done |
@@ -139,6 +147,10 @@ play many picks and only need the same ones on every run.
 | `expect(game).to_have_posted("ball_started")` | posted at least once |
 | `expect(game).to_have_posted("ball_started", times=2)` | exactly twice |
 | `expect(game).not_to_have_posted("game_ended")` | |
+| `expect(game).to_have_played("ping")` / `.not_to_have_played("ping")` | a sound or a pool; `times=` as for events |
+
+A matcher that's missing is added to `vukery.testing`, never written as a
+bare `assert`.
 
 ## Coming from MPF
 

@@ -10,7 +10,6 @@ An optional [built-in mode](../index.md#built-in-modes), as MPF's
 
 ```yaml
 modes:
-  - base
   - high_score      # vukery's, as it is (or customized in modes/high_score/)
 ```
 

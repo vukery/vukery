@@ -166,12 +166,19 @@ game_will_start → game_starting (queue) → game_started
 game_will_end → game_ending (queue) → game_ended
 ```
 
+After every ball's `ball_started` comes `single_player_ball_started` or
+`multi_player_ball_started`.
+
 A switch tagged `start` posts `sw_start`. In attract it asks to start a game
 (`request_to_start_game`, which is refused unless every ball is home). During
-the first ball it adds a player.
+the first ball it adds a player: `player_add_request` (a boolean event a
+handler can refuse) → `player_will_add` → `player_adding` (queue) →
+`player_added`.
 
-Every switch posts `<switch>_active` and `<switch>_inactive`. Modes post
-`mode_<name>_started` and `mode_<name>_stopped`.
+As the machine starts: `init_done`, then `reset_complete` (start an
+always-on mode on it). Every switch posts `<switch>_active` and
+`<switch>_inactive`, and `sw_<tag>` for its tags ([Switches](../devices/switches.md)).
+Modes post `mode_<name>_started` and `mode_<name>_stopped`.
 
 ## Run it
 

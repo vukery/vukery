@@ -41,10 +41,11 @@ nav:
       - Configuration reference: machine/config-reference.md
       - Settings, machine variables and audits: machine/settings-and-audits.md
       - Devices:
+          - Switches: devices/switches.md
           - Coils: devices/coils.md
           - Lights: devices/lights.md
           - Groups, banks and ladders: devices/groups.md
-          - Flippers: devices/flippers.md
+          - Flippers and autofire coils: devices/flippers.md
           - Ball devices: devices/ball-devices.md
           - Ball holds: devices/ball-holds.md
           - Multiballs: devices/multiballs.md

@@ -3,11 +3,10 @@
 !!! note "0.0.x"
     The **FAST Nano** is supported: its NET port (I/O boards, switches,
     coils) and its RGB port (LEDs). It's tested against MPF's mock FAST
-    boards, and has started on a real machine
-    ([COMBAT](https://github.com/deathsave/combat)'s Nano): ports
-    detected, boards registered, attract mode running. A full game on real
-    hardware is still to come. The **Neuron** and **EXP** expansion boards
-    come later.
+    boards, and runs a real machine
+    ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O
+    boards), playing games at the shop. The **Neuron** and **EXP** expansion
+    boards come later.
 
 vukery's FAST support is ported from MPF's, so the `fast:` section of an
 MPF config works as is.

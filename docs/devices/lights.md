@@ -43,6 +43,7 @@ lights:
 | `channels` | Name each color's channel yourself. Can't be combined with `number`. |
 | `default_on_color` | Color for `on()`. Default `ffffff`. |
 | `fade_ms` | Default fade time |
+| `subtype` | `led`, the only one vukery supports (MPF's matrix lights and GI come later) |
 
 Use one of `number`, `previous`, `start_channel` or `channels`.
 

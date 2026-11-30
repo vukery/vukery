@@ -27,7 +27,18 @@ The engine decides what's shown; media controllers only render.
        {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables
        {"type": "turn", "number": 2}                               # whose turn it is (null: no game)
        {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}  # for scenes: {high_score.initials}
+       {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name": "ping", "track": "sfx", ...}
+       {"type": "sound", "action": "stop", "id": 7}               # or stop_looping: finish the loop it's on
        {"type": "bye"}                                             # the engine is stopping
+
+   The welcome also lists the sounds still ``playing`` (with ``elapsed``), for
+   a media controller that connects late, and an ``audio: true`` hello is one
+   that plays them.
+
+4. The ``vuk me`` dashboard says ``"dashboard": true`` in its hello. It also
+   gets the machine's layout and ``state`` messages, and may send ``switch``
+   (``name``, ``state``) and ``event`` (``name``, ``params``) messages back, which
+   the engine takes only on the simulated platforms.
 
 Messages a media controller doesn't recognize must be ignored, so the
 protocol can grow without breaking older controllers.

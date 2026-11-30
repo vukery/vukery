@@ -17,6 +17,11 @@ Check your version with `vuk --version`.
   (start twice).
 - **A game's own menu items:** `items = (MenuItem("CLEAR HIGH SCORES",
   action),)` in a `Maintenance` subclass.
+- **Docs, checked against the code:** a new [Switches](devices/switches.md)
+  page (settings, tags, events), autofire coils' settings, coils from code,
+  every spec matcher, the whole media protocol, the game's player and
+  start-up events, and pages brought up to date with [COMBAT](https://github.com/deathsave/combat) playing on a
+  real machine.
 
 ## 0.0.52 (2026-11-29)
 

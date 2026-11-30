@@ -9,7 +9,6 @@ it runs all the time, even between games, so a slam tilt is always caught.
 
 ```yaml
 modes:
-  - base
   - tilt
 
 switches:

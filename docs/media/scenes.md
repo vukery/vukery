@@ -323,14 +323,24 @@ display. Pass a display name for another one.
 
 The engine and media controllers talk JSON messages over a local socket
 (port `5051`, or `media: port:` in the config). Anyone can write a media
-controller in any language: it says hello with its displays, gets a welcome
-with every scene (as data) and the current state, then follows `show`,
-`player` and `turn` messages. Messages it doesn't recognize must be ignored.
-The protocol is version 2 (version 1 had slides).
+controller in any language. Messages it doesn't recognize must be ignored,
+so the protocol can grow. The protocol is version 2 (version 1 had slides).
+
+| Message | From | What it says |
+|---|---|---|
+| `hello` | the media controller | its `version`, the `displays` it draws, and whether it plays sound (`audio`) |
+| `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts and images by file, and the sounds still `playing` (to start them partway) |
+| `show` | the engine | the scene now on a display |
+| `player`, `turn` | the engine | a player's variables changed; whose turn it is (`null`: no game) |
+| `values` | the engine | a mode published values for scenes (`{<mode>.<key>}`) |
+| `sound` | the engine | `play` a sound (its file's name, track, volume, loops, priority, ducking, `simultaneous_limit`…, and an `id`), or `stop` / `stop_looping` one by `id` |
+| `bye` | the engine | it's stopping |
+
 The [`vuk me` dashboard](../tools/dashboard.md) is a media controller too: it says
 `"dashboard": true` in its hello and also gets the machine's layout and
-`state` messages, and it may send `switch` messages back.
-The message formats are in `vukery/media/protocol.py`.
+`state` messages, and it may send `switch` and `event` messages back (on the
+simulated platforms only). The message formats are in
+`vukery/media/protocol.py`.
 
 ## Coming from MPF
 
