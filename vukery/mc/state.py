@@ -229,7 +229,18 @@ class MediaState:
 
     def background(self, display: str) -> str:
         scene = self.scenes.get(self.showing.get(display) or "")
-        return str(scene["background"]) if scene and scene.get("background") else "000000"
+        return self._color(scene.get("background"), None) or "000000" if scene else "000000"
+
+    def _color(self, value: Any, default: str | None) -> str | None:
+        """A color as drawn: hex, or a published value (``{maintenance.background}``) that holds one.
+        A value that isn't a color (yet) gives ``default``."""
+        if value is None:
+            return default
+        text = str(value)
+        if text.startswith("{"):
+            text = _FORMATTER.format(text, **self._modes(), player=self._player(), players=self._players())
+        text = text.lstrip("#").lower()
+        return text if len(text) == 6 and all(c in "0123456789abcdef" for c in text) else default
 
     def draws(self, display: str, now: float | None = None) -> list[Draw]:
         """Everything to draw on ``display`` now, in order: the scene, then any actors still exiting."""
@@ -281,8 +292,8 @@ class MediaState:
         """
         cx, cy, width, height = region
         font = scene.get("font") or font
-        if not top and scene.get("background"):
-            out.append(DrawRect(cx - width / 2, cy - height / 2, width, height, str(scene["background"]), opacity))
+        if not top and (background := self._color(scene.get("background"), None)):
+            out.append(DrawRect(cx - width / 2, cy - height / 2, width, height, background, opacity))
         for actor in scene.get("actors", []):
             entrance = float(actor["enter"]["seconds"]) if "enter" in actor and clock.entering else 0.0
             t = clock.since_shown - entrance     # moves and blinks start once it has entered
@@ -312,7 +323,8 @@ class MediaState:
                     text = _FORMATTER.format(str(actor["text"]), **self._modes(), player=self._player(),
                                              players=self._players())
                     out.append(DrawText(text, x, y, float(actor.get("size", 0.1)) * height,
-                                        str(actor.get("color", "ffffff")), str(actor.get("anchor", "center")), seen,
+                                        self._color(actor.get("color"), "ffffff") or "ffffff",
+                                        str(actor.get("anchor", "center")), seen,
                                         actor.get("font") or font))
                 case "image":
                     known = mapping(self.images.get(str(actor.get("image"))))

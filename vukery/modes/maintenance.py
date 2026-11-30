@@ -13,8 +13,12 @@ off without it (``vuk it``'s production config says so).
 - **Around:** a flipper moves through the items (left back, right on), start
   picks one, and both flippers together go back, and out from the top.
   Service buttons do the same: up, down, enter, esc.
-- **Switch test:** the active switches, live, in two columns of five, newest
-  first; with more than ten, the oldest are counted below.
+- **Switch test:** a bordered grid of ten slots, two columns of five. A
+  switch takes the next empty slot the first time it closes and keeps it; it's
+  green with black text while active. With all ten taken, a new switch takes
+  the slot of the inactive switch hit longest ago, so switches that stay
+  closed (a trough full of balls) stay put. The ones already active fill
+  the first slots.
 - **Lamp test:** one light at a time, white, with its name; the flippers
   step, start runs through them by itself (and stops).
 - **Coil test:** pick a coil and start pulses it with its own pulse. The
@@ -27,6 +31,7 @@ saves turn off on the first, as in MPF).
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import count
 from typing import Any, ClassVar
 
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
@@ -36,6 +41,7 @@ ITEMS = ("SWITCH TEST", "LAMP TEST", "COIL TEST")
 GRID = 10                                  # two columns of five
 LIGHTS_KEY = "maintenance"
 WHITE = "ffffff"
+ACTIVE_BACKGROUND = "00c000"   # a switch test slot while its switch is active
 
 
 @scene
@@ -47,10 +53,15 @@ def maintenance_menu() -> Scene:
 
 @scene
 def maintenance_switches() -> Scene:
-    cells = [Text(f"{{maintenance.switch_{i + 1}}}", x=0.05 + 0.5 * (i // 5), y=0.78 - 0.14 * (i % 5), size=0.08,
-                  anchor="left") for i in range(GRID)]
-    return Scene(Text("SWITCH TEST", y=0.93, size=0.07, color="ffcc00"), *cells,
-                 Text("{maintenance.more}", y=0.06, size=0.06))
+    def cell(i: int) -> Scene:   # a bordered slot: green with black text while its switch is active
+        slot = f"maintenance.switch_{i + 1}"
+        inside = Scene(Text(f"{{{slot}}}", size=0.45, color=f"{{{slot}_color}}"),
+                       background=f"{{{slot}_background}}").placed(width=0.96, height=0.84)
+        return Scene(inside, background="808080").placed(x=0.25 + 0.5 * (i // 5), y=0.78 - 0.155 * (i % 5),
+                                                          width=0.48, height=0.145)
+
+    return Scene(Text("SWITCH TEST", y=0.94, size=0.07, color="ffcc00"), *(cell(i) for i in range(GRID)),
+                 Text("{maintenance.more}", y=0.05, size=0.05))
 
 
 @scene
@@ -94,6 +105,9 @@ class Maintenance(BuiltInMode, built_in=True):
         self._handlers: list[Any] = []
         self._pressed: set[str] = set()    # flippers down since the last chord ended
         self._chord: set[str] = set()      # every flipper down in this chord
+        self._slots: list[str | None] = [None] * GRID   # the switch test's grid, in order
+        self._hit: dict[str, int] = {}     # when each switch in it was last hit (an order)
+        self._hits = count(1)
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         look = self.look
@@ -232,6 +246,8 @@ class Maintenance(BuiltInMode, built_in=True):
     def _go(self, page: str) -> None:
         self._leave_page()
         self.page = page
+        if page == "switches":
+            self._start_switch_test()
         self.show_scene(getattr(self.look, page))
         self._refresh()
 
@@ -273,19 +289,44 @@ class Maintenance(BuiltInMode, built_in=True):
 
     # --- the switch test
 
-    def switch_changed(self) -> None:
-        """The door saw a switch change."""
-        if self.inside and self.page == "switches":
-            self._publish_switches()
+    def switch_changed(self, name: str, state: int) -> None:
+        """The door saw a switch change. A switch hit for the first time takes the next empty slot; with
+        none left, the slot of the inactive switch hit longest ago (the trough's stay, active)."""
+        if not (self.inside and self.page == "switches"):
+            return
+        if state:
+            self._hit[name] = next(self._hits)
+            if name not in self._slots:
+                self._place(name)
+        self._publish_switches()
+
+    def _place(self, name: str) -> None:
+        if None in self._slots:
+            self._slots[self._slots.index(None)] = name
+            return
+        idle = [i for i, slot in enumerate(self._slots) if slot is not None and not self.machine.switches[slot].state]
+        if idle:   # all ten taken: the oldest one that's open now makes room
+            self._slots[min(idle, key=lambda i: self._hit.get(self._slots[i] or "", 0))] = name
+
+    def _start_switch_test(self) -> None:
+        """The slots start with the switches that are active now (balls in the trough), oldest first,
+        but not the buttons held to get here (start picked it); those take a slot once they're hit."""
+        self._slots = [None] * GRID
+        self._hit = {}
+        buttons = {s.name for tag in ("start", "left_flipper", "right_flipper") for s in self.machine.switches.tagged(tag)}
+        for name in [n for n in (self.door.active if self.door is not None else []) if n not in buttons]:
+            self._hit[name] = next(self._hits)
+            self._place(name)
 
     def _publish_switches(self) -> None:
-        active = self.door.active if self.door is not None else []
-        newest = list(reversed(active))[:GRID]
-        values: dict[str, Any] = {f"switch_{i + 1}": "" for i in range(GRID)}
-        for i, name in enumerate(newest):
-            values[f"switch_{i + 1}"] = name
-        extra = len(active) - len(newest)
-        values["more"] = f"+{extra} MORE" if extra > 0 else ""
+        values: dict[str, Any] = {}
+        for i, name in enumerate(self._slots, start=1):
+            active = name is not None and bool(self.machine.switches[name].state)
+            values |= {f"switch_{i}": name or "",
+                       f"switch_{i}_background": ACTIVE_BACKGROUND if active else "000000",
+                       f"switch_{i}_color": "000000" if active else "ffffff"}
+        hidden = [n for n, s in self.machine.switches.switches.items() if s.state and n not in self._slots]
+        values["more"] = f"+{len(hidden)} MORE ACTIVE" if hidden else ""
         self.publish(**values)
 
 
@@ -346,4 +387,4 @@ class MaintenanceDoor:
             self.active.remove(name)
         if state:
             self.active.append(name)
-        self.mode.switch_changed()
+        self.mode.switch_changed(name, state)

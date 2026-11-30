@@ -284,6 +284,18 @@ They stay until published again, and a media controller that connects
 later gets them. [High score](../modes/built-in/high-score.md) publishes the initials being
 entered and its tables this way.
 
+**Colors from values:** a text's `color` or a scene's `background` can be a
+published value instead of hex digits, so it changes as the game goes:
+
+```python
+Scene(Text("{lanes.label}", color="{lanes.text_color}"), background="{lanes.lit}")
+self.publish(lit="00c000", text_color="000000")   # in the lanes mode
+```
+
+Until the value holds 6 hex digits, the text is white and the scene has no
+background. The [maintenance mode](../modes/built-in/maintenance.md)'s switch
+test colors its slots this way.
+
 ### Clipped to the display
 
 Nothing is drawn outside a display, as on real glass: an actor moving past

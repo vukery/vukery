@@ -47,6 +47,7 @@ and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py`
 """
 
 import copy
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, Self, cast
@@ -56,10 +57,16 @@ from vukery.core.errors import ConfigError
 SIDES = ("left", "right", "top", "bottom")
 
 
+VALUE = re.compile(r"\{[A-Za-z_][\w.]*\}")   # a color from a published value: "{maintenance.background}"
+
+
 def _color(value: str) -> str:
+    """6 hex digits (``ffcc00``), or a value a mode publishes (``{tilt.color}``), read as it's drawn."""
+    if VALUE.fullmatch(value):
+        return value
     text = value.lstrip("#")
     if len(text) != 6 or any(c not in "0123456789abcdefABCDEF" for c in text):
-        raise ConfigError(f"Not a color: {value!r} (use 6 hex digits, e.g. 'ffcc00')")
+        raise ConfigError(f"Not a color: {value!r} (use 6 hex digits, e.g. 'ffcc00', or a value: '{{mode.name}}')")
     return text.lower()
 
 
