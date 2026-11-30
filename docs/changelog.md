@@ -8,7 +8,7 @@ Check your version with `vuk --version`.
 
 ## 0.0.50 (2026-11-29)
 
-Fixes from COMBAT at the shop:
+Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
 
 - **Ball search no longer starts in the maintenance mode.**
 - **The coil test ejects balls through their device.** Firing the trough's
