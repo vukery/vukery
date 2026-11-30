@@ -50,6 +50,7 @@ from vukery.devices.light_group import LightGroup
 from vukery.devices.multiball import Multiball, MultiballConfig
 from vukery.devices.playfield import Playfield
 from vukery.devices.rules import AutofireCoil, Flipper
+from vukery.devices.switch_group import SwitchGroup
 from vukery.media import dashboard, keyboard, protocol
 from vukery.media.scenes import build, scene_name
 from vukery.media.server import DisplayConfig, MediaServer
@@ -93,6 +94,7 @@ class Machine(Logs):
         self.coils: dict[str, Coil] = {}
         self.lights: dict[str, Light] = {}
         self.light_groups: dict[str, LightGroup] = {}
+        self.switch_groups: dict[str, SwitchGroup] = {}
         self.ball_devices: dict[str, BallDevice] = {}
         self.flippers: dict[str, Flipper] = {}
         self.autofire_coils: dict[str, AutofireCoil] = {}
@@ -206,6 +208,8 @@ class Machine(Logs):
             self.lights[name] = Light(LightConfig.from_yaml(name, entry or {}), self.platform, self.lights, self.now)
         for name, members in config.section("light_groups").items():
             self.light_groups[name] = LightGroup.from_yaml(name, members, self.lights)
+        for name, members in config.section("switch_groups").items():
+            self.switch_groups[name] = SwitchGroup.from_yaml(name, members, self.switches.switches)
         for name, entry in config.section("ball_devices").items():
             self.ball_devices[name] = BallDevice(BallDeviceConfig.from_yaml(name, entry or {}), self)
         for device in self.ball_devices.values():

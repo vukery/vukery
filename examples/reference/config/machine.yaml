@@ -80,6 +80,12 @@ switches:
   s_dt_right:
     number: 18
 
+switch_groups:                    # switches in order, acting as one: @on.switch("dt_switches") gets index
+  dt_switches:                    # a list of switches (or "a, b, c")
+    - s_dt_left
+    - s_dt_center
+    - s_dt_right
+
 # --- coils ----------------------------------------------------------------
 
 coils:

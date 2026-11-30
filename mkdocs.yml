@@ -43,6 +43,7 @@ nav:
       - Devices:
           - Coils: devices/coils.md
           - Lights: devices/lights.md
+          - Groups, banks and ladders: devices/groups.md
           - Flippers: devices/flippers.md
           - Ball devices: devices/ball-devices.md
           - Ball holds: devices/ball-holds.md

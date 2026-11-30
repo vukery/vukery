@@ -1,0 +1,112 @@
+# examples/lanes: switch groups, light groups, a bank and a ladder.
+#
+# Three rollover lanes at the top, each with a light: roll through all three
+# and the bonus multiplier ladder (2X to 5X) goes up a step. The flipper
+# buttons move the lit lanes (lane change). The game side is in
+# modes/base/mode.py.
+
+modes: []                        # vukery's optional built-in modes to run: bonus, high_score, match,
+                                 # replay, tilt. The game's own modes need no entry.
+
+switches:
+  s_start:
+    number: 0
+    tags: start
+  s_trough1:
+    number: 1
+  s_trough2:
+    number: 2
+  s_trough3:
+    number: 3
+  s_left_flipper:
+    number: 4
+    tags: left_flipper
+  s_right_flipper:
+    number: 5
+    tags: right_flipper
+  s_lane_a:
+    number: 6
+  s_lane_b:
+    number: 7
+  s_lane_c:
+    number: 8
+
+switch_groups:                   # switches in order: index 0 is the leftmost lane
+  lanes:
+    - s_lane_a
+    - s_lane_b
+    - s_lane_c
+
+coils:
+  c_trough_eject:
+    number: 0
+    default_pulse_ms: 20
+  c_left_flipper:
+    number: 1
+    default_pulse_ms: 30
+    default_hold_power: 0.125
+  c_right_flipper:
+    number: 2
+    default_pulse_ms: 30
+    default_hold_power: 0.125
+
+lights:
+  l_lane_a:
+    number: 0
+  l_lane_b:
+    number: 1
+  l_lane_c:
+    number: 2
+  l_2x:
+    number: 3
+  l_3x:
+    number: 4
+  l_4x:
+    number: 5
+  l_5x:
+    number: 6
+
+light_groups:                    # lights in order, matching the lanes' switches one for one
+  l_lanes:
+    - l_lane_a
+    - l_lane_b
+    - l_lane_c
+  l_bonus_x:                     # a ladder's lights, bottom step first
+    - l_2x
+    - l_3x
+    - l_4x
+    - l_5x
+
+ball_devices:
+  bd_trough:
+    ball_switches: s_trough1, s_trough2, s_trough3
+    eject_coil: c_trough_eject
+    tags: trough, home, drain
+
+flippers:
+  left_flipper:
+    main_coil: c_left_flipper
+    activation_switch: s_left_flipper
+  right_flipper:
+    main_coil: c_right_flipper
+    activation_switch: s_right_flipper
+
+game:
+  balls_per_game: 3
+
+keyboard:
+  s:
+    switch: s_start
+  z:
+    switch: s_left_flipper
+  "/":
+    switch: s_right_flipper
+  a:
+    switch: s_lane_a
+  b:
+    switch: s_lane_b
+  c:
+    switch: s_lane_c
+  "1":
+    switch: s_trough1
+    toggle: true
