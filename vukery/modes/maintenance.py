@@ -1,8 +1,9 @@
 """Maintenance: working on the machine from the machine itself, with its buttons and its display.
 
 vukery's counterpart of MPF's service mode, between games only. It's on when
-``maintenance: enabled`` (by default in development and test, not in
-production: turn it on there for live debugging on location).
+``maintenance: enabled``: by default in production and test, not in
+development. A machine left unattended without service switches is better
+off without it (``vuk it``'s production config says so).
 
 - **Getting in:** in attract, hold both flippers, then hold start too, for
   ``maintenance: hold`` seconds (2 by default). A start pressed while both

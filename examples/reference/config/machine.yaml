@@ -337,7 +337,7 @@ ball_saves:
 # --- maintenance: tests from the machine's own buttons and display -----------
 
 maintenance:
-  enabled: true                   # default: true in development and test, false in production
+  enabled: true                   # default: true in production and test, false in development
   hold: 2s                        # how long start + both flippers are held to get in (default: 2s)
 
 # --- the game ---------------------------------------------------------------
