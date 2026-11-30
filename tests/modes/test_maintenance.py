@@ -181,6 +181,26 @@ def describe_the_coil_test():
         expect(game.machine.coils["c_left_flipper"].pulses).to_equal(1)
 
 
+def describe_the_coil_test_and_hold_coils():
+    def it_leaves_out_a_flippers_hold_coil(tmp_path):
+        def edit(config):
+            config["coils"]["c_left_hold"] = {"number": "20", "allow_enable": True}
+            config["flippers"]["left_flipper"]["hold_coil"] = "c_left_hold"
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
+        try:
+            _enter(game)
+            _pick(game, 2)
+            seen = set()
+            for _ in range(len(game.machine.coils)):
+                seen.add(game.screen()[1])
+                game.switch("s_right_flipper")
+            expect(seen).not_to_contain("c_left_hold")
+            expect(seen).to_contain("c_left_flipper")
+        finally:
+            game.stop()
+
+
 def describe_free_play():
     def it_is_a_setting_every_machine_has(game):
         expect(game.machine.settings.get("free_play")).to_equal(1)

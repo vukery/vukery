@@ -55,7 +55,9 @@ switches, so a player can't open it with the combo.
   stops on the last one), and start again stops it. On the way out, every
   light goes back to what it was showing.
 - **Coil test:** pick a coil, and start pulses it with its own pulse. The
-  engine's [coil limits](../../devices/coils.md) apply, as everywhere.
+  engine's [coil limits](../../devices/coils.md) apply, as everywhere. A
+  flipper's `hold_coil` isn't listed: a hold winding isn't made to be pulsed
+  on its own.
 
 ## Free play
 
