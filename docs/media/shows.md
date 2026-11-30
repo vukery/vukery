@@ -147,7 +147,7 @@ light_groups:
 
 A group does what a light does: `self.machine.light_groups["hole_score_lanes"].color("ff0000")`.
 Switch groups, and banks and ladders that light a group's lights for each
-player, are in [Groups, banks and ladders](../devices/groups.md).
+player, are in [Groups, banks and ladders](../modes/groups.md).
 
 ## Checked as the machine starts
 

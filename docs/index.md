@@ -4,6 +4,7 @@
 [![coverage](https://raw.githubusercontent.com/vukery/vukery/badges/coverage.svg)](https://github.com/vukery/vukery/actions/workflows/specs.yml)
 [![types](https://github.com/vukery/vukery/actions/workflows/types.yml/badge.svg)](https://github.com/vukery/vukery/actions/workflows/types.yml)
 [![lint](https://github.com/vukery/vukery/actions/workflows/lint.yml/badge.svg)](https://github.com/vukery/vukery/actions/workflows/lint.yml)
+[![version](https://img.shields.io/github/v/tag/vukery/vukery?label=version&sort=semver)](https://github.com/vukery/vukery/blob/main/docs/changelog.md)
 
 An AI-assisted total vukery of a pinball framework with a different mission.
 
@@ -30,7 +31,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: 0.0.x, early.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.0.54<!--/version-->, early.** A game engine, scoring, displays, sound and the
 > FAST Nano are in, with four example games, and
 > [COMBAT](https://github.com/deathsave/combat) plays on it.
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).

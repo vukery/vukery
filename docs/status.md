@@ -1,6 +1,6 @@
-# Status (0.0.x)
+# Status
 
-vukery is in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.54<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -27,7 +27,7 @@ rest of the docs never describe something as if it already works.
 | Lights | Built: MPF's channel numbering, colors, fades, RGBW, MPF's priority stack, light groups. | [Lights](devices/lights.md) |
 | FAST Neuron and EXP boards | Planned, after [COMBAT](https://github.com/deathsave/combat). | |
 | Built-in modes | Built: attract and game (core), [bonus](modes/built-in/bonus.md), [high score](modes/built-in/high-score.md), [match](modes/built-in/match.md), [replay](modes/built-in/replay.md) (with levels and auto-adjusting) and [tilt](modes/built-in/tilt.md) (optional). Sealed: a game changes only what each declares, and replaces only the optional ones. | [Modes](modes/index.md#built-in-modes) |
-| Groups, banks and ladders | Built: `switch_groups:` (`@on.switch` on a group, with `index`), light groups, `Bank` (lane change, in order) and `Ladder`, each kept per player. Ordering by playfield position is planned. | [Groups, banks and ladders](devices/groups.md) |
+| Groups, banks and ladders | Built: `switch_groups:` (`@on.switch` on a group, with `index`), light groups, `Bank` (lane change, in order) and `Ladder`, each kept per player. Ordering by playfield position is planned. | [Groups, banks and ladders](modes/groups.md) |
 | Chance | Built: `machine.random`, the one source of chance for game code; `game.random(...)` fixes what it picks in a spec. | [Testing a game](getting-started/testing.md#fixing-what-chance-picks) |
 | Ball saves | Built: MPF's `ball_saves:` device (timer, hurry-up, grace period, balls to save, only the last ball, eject delay). | [Ball saves](devices/ball-saves.md) |
 | Ball search | Built: MPF's, on the playfield: the quiet timer, three phases, ball devices, autofire coils, drop targets and a game's own devices, giving up (new ball, end ball, end game), lost balls found again. | [Ball search](devices/ball-search.md) |

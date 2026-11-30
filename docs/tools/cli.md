@@ -50,20 +50,13 @@ not command-line flags.
 
 | Variable | What it sets | Values | Default |
 |---|---|---|---|
-| `VUK_ENV` | The [environment](#environments) | `development`, `test`, `production` | `development` |
+| `VUK_ENV` | The [environment](../running/index.md#environments) | `development`, `test`, `production` | `development` |
 | `VUK_LOG` | One log level for everything (see [Logging](logging.md)) | `debug`, `info`, `warning`, `error` | from the `logging:` config |
 
 ```console
 VUK_ENV=production vuk us
 VUK_LOG=debug vuk us
 ```
-
-### Environments
-
-- **development** (the default) uses simulated hardware unless you pass
-  `--hardware`.
-- **test** is what `vuk you` always uses. It never touches hardware.
-- **production** runs the real machine.
 
 ## Commands
 
@@ -78,7 +71,7 @@ VUK_LOG=debug vuk us
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
-| `vuk on` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](#running-a-machine)). `--status` says whether it's running; `--print` shows the files it would install. | |
+| `vuk on` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](../running/index.md#from-boot-vuk-on)). `--status` says whether it's running; `--print` shows the files it would install. | |
 | `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk on`). `--remove` takes it away. | |
 | `vuk up` | planned | What's up: a terminal view of a running game; works over SSH | `mpf -t` |
 | `vuk with` | planned | A Python prompt in the running game | `mpf service` |
@@ -110,50 +103,7 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version |
-
-## Running a machine
-
-On the machine (Linux), once, in the game's folder:
-
-```console
-vuk on               # set the machine up and start the game (asks for your password: sudo)
-```
-
-That's all: a game needs no setup files of its own. `vuk on`:
-
-- installs `vukery-<folder>.service`, which runs `uv run vuk us` with
-  `VUK_ENV=production` in the game folder, as you, once the display is up. It
-  keeps the screen from blanking, and starts the game again three seconds
-  after it stops;
-- installs udev rules (`99-vukery.rules`) so ModemManager doesn't probe the
-  FAST boards' serial ports at boot;
-- adds you to the `dialout` group for the serial ports, if you aren't in it
-  (it counts from the next login);
-- logs you in to the desktop at boot, on Xorg, with no screen blanking:
-  - **Xubuntu (lightdm):** with no mouse cursor either
-    (`/etc/lightdm/lightdm.conf.d/50-vukery.conf`);
-  - **Ubuntu (GDM):** sets auto-login and turns Wayland off in
-    `/etc/gdm3/custom.conf`, keeping your file as `custom.conf.vukery-backup`
-    (`vuk off --remove` puts it back). The service also turns off GNOME's
-    idle blanking and lock screen;
-  - with another login manager, it says to turn on auto-login in its
-    settings.
-
-Then reboot once to see it all come up by itself.
-
-```console
-vuk on --status      # is it running?
-journalctl -u vukery-combat -f   # follow its output
-vuk off              # stop it; it starts again at the next boot
-vuk off --remove     # take it all away (your group membership stays)
-vuk on --print       # show the files vuk on writes, install nothing
-```
-
-Run `vuk on` again after changing the game: it rewrites the files and
-restarts the service. `vuk us` stops cleanly on SIGTERM, which is how systemd
-stops it. Only one `vuk us` can run the hardware at a time: a second one says
-which process has it.
+| `--version` | Print vukery's version (`vukery <!--version-->0.0.54<!--/version-->`) |
 
 ## Coming from MPF
 

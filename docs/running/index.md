@@ -1,0 +1,73 @@
+# Running a machine
+
+!!! note "0.0.x"
+    `vuk us` runs a game on real hardware, and `vuk on` sets a Linux machine
+    up to run it from boot. [COMBAT](https://github.com/deathsave/combat)
+    runs this way on its FAST Nano.
+
+This section is about the machine itself: its environments, running it from
+boot, its [hardware](../hardware/fast.md), the
+[settings and audits](../machine/settings-and-audits.md) it keeps, and its
+[logs](../tools/logging.md). Working on it from its own buttons is the
+[maintenance mode](../modes/built-in/maintenance.md).
+
+## Environments
+
+`VUK_ENV` picks one (`development` by default; see
+[the vuk command](../tools/cli.md#environment-variables)):
+
+- **development** uses simulated hardware unless you pass `--hardware`. The
+  troughs start full, and an ejected ball leaves the trough by itself.
+- **test** is what `vuk you` always uses. It never touches hardware, and
+  writes no log files.
+- **production** runs the real machine. It needs a `hardware: platform:`
+  (`fast`), and won't start without one.
+
+**Each environment has its own config on top of the shared one:** every
+`config/*.yaml` is merged, then `config/environments/<env>.yaml` (or every
+file in a `config/environments/<env>/` folder) over it. A new machine's
+`production.yaml` is where its hardware goes: the `fast:` section, ports and
+boards. Game code never asks which environment it's in.
+
+## From boot: `vuk on`
+
+On the machine (Linux), once, in the game's folder:
+
+```console
+vuk on               # set the machine up and start the game (asks for your password: sudo)
+```
+
+That's all: a game needs no setup files of its own. `vuk on`:
+
+- installs `vukery-<folder>.service`, which runs `uv run vuk us` with
+  `VUK_ENV=production` in the game folder, as you, once the display is up. It
+  keeps the screen from blanking, and starts the game again three seconds
+  after it stops;
+- installs udev rules (`99-vukery.rules`) so ModemManager doesn't probe the
+  FAST boards' serial ports at boot;
+- adds you to the `dialout` group for the serial ports, if you aren't in it
+  (it counts from the next login);
+- logs you in to the desktop at boot, on Xorg, with no screen blanking:
+  - **Xubuntu (lightdm):** with no mouse cursor either
+    (`/etc/lightdm/lightdm.conf.d/50-vukery.conf`);
+  - **Ubuntu (GDM):** sets auto-login and turns Wayland off in
+    `/etc/gdm3/custom.conf`, keeping your file as `custom.conf.vukery-backup`
+    (`vuk off --remove` puts it back). The service also turns off GNOME's
+    idle blanking and lock screen;
+  - with another login manager, it says to turn on auto-login in its
+    settings.
+
+Then reboot once to see it all come up by itself.
+
+```console
+vuk on --status      # is it running?
+journalctl -u vukery-combat -f   # follow its output
+vuk off              # stop it; it starts again at the next boot
+vuk off --remove     # take it all away (your group membership stays)
+vuk on --print       # show the files vuk on writes, install nothing
+```
+
+Run `vuk on` again after changing the game: it rewrites the files and
+restarts the service. `vuk us` stops cleanly on SIGTERM, which is how systemd
+stops it. Only one `vuk us` can run the hardware at a time: a second one says
+which process has it.
