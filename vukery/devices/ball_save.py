@@ -24,8 +24,19 @@ from vukery.core.yaml_values import names
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
 
-SETTINGS = {"active_time", "hurry_up_time", "grace_period", "auto_launch", "balls_to_save", "only_last_ball",
-            "eject_delay", "enable_events", "disable_events", "timer_start_events", "debug"}
+SETTINGS = {
+    "active_time",
+    "hurry_up_time",
+    "grace_period",
+    "auto_launch",
+    "balls_to_save",
+    "only_last_ball",
+    "eject_delay",
+    "enable_events",
+    "disable_events",
+    "timer_start_events",
+    "debug",
+}
 LATER = {"source_playfield", "ball_locks", "early_ball_save_events", "delayed_eject_events"}
 
 
@@ -68,13 +79,22 @@ class BallSaveConfig:
             only_last_ball=bool(data.get("only_last_ball", False)),
             eject_delay=_ms_or_seconds(data.get("eject_delay", 0), f"{where}: eject_delay"),
             enable_events=names(data.get("enable_events"), f"{where}: enable_events"),
-            disable_events=(names(data.get("disable_events"), f"{where}: disable_events")
-                            if "disable_events" in data else cls.disable_events),
-            timer_start_events=names(data.get("timer_start_events"), f"{where}: timer_start_events"),
+            disable_events=(
+                names(data.get("disable_events"), f"{where}: disable_events")
+                if "disable_events" in data
+                else cls.disable_events
+            ),
+            timer_start_events=names(
+                data.get("timer_start_events"),
+                f"{where}: timer_start_events",
+            ),
         )
         if both := sorted(set(config.timer_start_events) & set(config.enable_events)):
-            raise ConfigError(f"{where}: {', '.join(both)} is in both enable_events and timer_start_events; "
-                              "the timer can't start on the event that enables it: leave it out of timer_start_events")
+            raise ConfigError(
+                f"{where}: {', '.join(both)} is in both enable_events and timer_start_events; "
+                "the timer can't start on the event that enables it: "
+                "leave it out of timer_start_events"
+            )
         return config
 
 
@@ -117,8 +137,16 @@ class BallSave(Logs):
         self.enabled = True
         self.state = "enabled"
         self.saves_remaining = self.config.balls_to_save
-        self.debug_log("Enabling: %s s, %s ball(s)", self.config.active_time, self.config.balls_to_save)
-        self._drain_handler = self.machine.events.add_handler("ball_drain", self._ball_drained, priority=1000)
+        self.debug_log(
+            "Enabling: %s s, %s ball(s)",
+            self.config.active_time,
+            self.config.balls_to_save,
+        )
+        self._drain_handler = self.machine.events.add_handler(
+            "ball_drain",
+            self._ball_drained,
+            priority=1000,
+        )
         if self.config.active_time > 0 and not self.config.timer_start_events:
             self.timer_start()
         self.machine.events.post(f"ball_save_{self.name}_enabled")
@@ -143,9 +171,11 @@ class BallSave(Logs):
         active = self.config.active_time
         if active > 0:
             later = self.machine.clock.call_later
-            self._timers = [later(active + self.config.grace_period, self.disable),
-                            later(active, self._grace_period),
-                            later(max(active - self.config.hurry_up_time, 0), self._hurry_up)]
+            self._timers = [
+                later(active + self.config.grace_period, self.disable),
+                later(active, self._grace_period),
+                later(max(active - self.config.hurry_up_time, 0), self._hurry_up),
+            ]
 
     def _hurry_up(self) -> None:
         self.state = "hurry_up"
@@ -176,7 +206,11 @@ class BallSave(Logs):
         if saving <= 0:
             return {}
         self.info_log("Saving %s ball(s)", saving)
-        self.machine.events.post(f"ball_save_{self.name}_saving_ball", balls=saving, early_save=False)
+        self.machine.events.post(
+            f"ball_save_{self.name}_saving_ball",
+            balls=saving,
+            early_save=False,
+        )
         if self.config.eject_delay > 0:
             self.machine.clock.call_later(self.config.eject_delay, self._serve, saving)
         else:

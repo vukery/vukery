@@ -53,59 +53,80 @@ ACTIVE_BACKGROUND = "00c000"   # a switch test slot while its switch is active
 
 @scene
 def maintenance_menu() -> Scene:
-    return Scene(Text("MAINTENANCE", y=0.85, size=0.1, color="ffcc00"),
-                 Text("{maintenance.item}", y=0.5, size=0.15),
-                 Text("{maintenance.position}", y=0.2, size=0.07),
-                 Text("{maintenance.message}", y=0.08, size=0.06, color="00c000"))
+    return Scene(
+        Text("MAINTENANCE", y=0.85, size=0.1, color="ffcc00"),
+        Text("{maintenance.item}", y=0.5, size=0.15),
+        Text("{maintenance.position}", y=0.2, size=0.07),
+        Text("{maintenance.message}", y=0.08, size=0.06, color="00c000"),
+    )
 
 
 @scene
 def maintenance_switches() -> Scene:
-    def cell(i: int) -> Scene:   # a bordered slot: green with black text while its switch is active
+    def cell(i: int) -> Scene:
+        """A bordered slot: green with black text while its switch is active."""
         slot = f"maintenance.switch_{i + 1}"
-        inside = Scene(Text(f"{{{slot}}}", size=0.45, color=f"{{{slot}_color}}"),
-                       background=f"{{{slot}_background}}").placed(width=0.96, height=0.84)
-        return Scene(inside, background="808080").placed(x=0.25 + 0.5 * (i // 5), y=0.78 - 0.155 * (i % 5),
-                                                          width=0.48, height=0.145)
+        name = Text(f"{{{slot}}}", size=0.45, color=f"{{{slot}_color}}")
+        inside = Scene(name, background=f"{{{slot}_background}}").placed(width=0.96, height=0.84)
+        border = Scene(inside, background="808080")
 
-    return Scene(Text("SWITCH TEST", y=0.94, size=0.07, color="ffcc00"), *(cell(i) for i in range(GRID)),
-                 Text("{maintenance.more}", y=0.05, size=0.05))
+        column, row = i // 5, i % 5
+        return border.placed(
+            x=0.25 + 0.5 * column,
+            y=0.78 - 0.155 * row,
+            width=0.48,
+            height=0.145,
+        )
+
+    return Scene(
+        Text("SWITCH TEST", y=0.94, size=0.07, color="ffcc00"),
+        *(cell(i) for i in range(GRID)),
+        Text("{maintenance.more}", y=0.05, size=0.05),
+    )
 
 
 @scene
 def maintenance_lamps() -> Scene:
-    return Scene(Text("LAMP TEST", y=0.85, size=0.1, color="ffcc00"),
-                 Text("{maintenance.name}", y=0.5, size=0.15),
-                 Text("{maintenance.position}", y=0.2, size=0.07))
+    return Scene(
+        Text("LAMP TEST", y=0.85, size=0.1, color="ffcc00"),
+        Text("{maintenance.name}", y=0.5, size=0.15),
+        Text("{maintenance.position}", y=0.2, size=0.07),
+    )
 
 
 @scene
 def maintenance_coils() -> Scene:
-    return Scene(Text("COIL TEST", y=0.85, size=0.1, color="ffcc00"),
-                 Text("{maintenance.name}", y=0.5, size=0.15),
-                 Text("{maintenance.position}  START PULSES", y=0.2, size=0.07))
+    return Scene(
+        Text("COIL TEST", y=0.85, size=0.1, color="ffcc00"),
+        Text("{maintenance.name}", y=0.5, size=0.15),
+        Text("{maintenance.position}  START PULSES", y=0.2, size=0.07),
+    )
 
 
 @scene
 def maintenance_settings() -> Scene:
-    return Scene(Text("SETTINGS", y=0.85, size=0.1, color="ffcc00"),
-                 Text("{maintenance.name}", y=0.6, size=0.1),
-                 Text("{maintenance.value}", y=0.4, size=0.13, color="{maintenance.value_color}"),
-                 Text("{maintenance.position}", y=0.15, size=0.07))
+    return Scene(
+        Text("SETTINGS", y=0.85, size=0.1, color="ffcc00"),
+        Text("{maintenance.name}", y=0.6, size=0.1),
+        Text("{maintenance.value}", y=0.4, size=0.13, color="{maintenance.value_color}"),
+        Text("{maintenance.position}", y=0.15, size=0.07),
+    )
 
 
 @scene
 def maintenance_audits() -> Scene:
-    return Scene(Text("AUDITS", y=0.85, size=0.1, color="ffcc00"),
-                 Text("{maintenance.name}", y=0.6, size=0.1),
-                 Text("{maintenance.value}", y=0.4, size=0.13),
-                 Text("{maintenance.position}", y=0.15, size=0.07))
+    return Scene(
+        Text("AUDITS", y=0.85, size=0.1, color="ffcc00"),
+        Text("{maintenance.name}", y=0.6, size=0.1),
+        Text("{maintenance.value}", y=0.4, size=0.13),
+        Text("{maintenance.position}", y=0.15, size=0.07),
+    )
 
 
 @dataclass(frozen=True)
 class MenuItem:
-    """A game's own menu item: picking it runs ``action(mode)``. What it returns (a short text) shows
-    under the menu for a moment (``DONE`` if it returns nothing)."""
+    """A game's own menu item: picking it runs ``action(mode)``. What it returns (a short text)
+    shows under the menu for a moment (``DONE`` if it returns nothing)."""
 
     label: str
     action: Callable[[Any], str | None]
@@ -130,7 +151,8 @@ class Maintenance(BuiltInMode, built_in=True):
         settings: SceneFunction = maintenance_settings
         audits: SceneFunction = maintenance_audits
 
-    lamp_test_seconds: ClassVar[float] = 1.0   # how long each light stays on when the lamp test runs by itself
+    # how long each light stays on when the lamp test runs by itself
+    lamp_test_seconds: ClassVar[float] = 1.0
     message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
     items: ClassVar[tuple[MenuItem, ...]] = ()     # the game's own menu items, after vukery's
     look: ClassVar[Look] = Look()
@@ -141,7 +163,8 @@ class Maintenance(BuiltInMode, built_in=True):
         self.inside = False
         self.page = "menu"                 # menu, switches, lamps, coils, settings or audits
         self.index = {"menu": 0, "lamps": 0, "coils": 0, "settings": 0, "audits": 0}
-        self.editing: Any = None           # the value being chosen for a setting (None: not editing)
+        # the value being chosen for a setting (None: not editing)
+        self.editing: Any = None
         self._confirming = False           # start pressed once on RESET AUDITS
         self.running = False               # the lamp test, by itself
         self._handlers: list[Any] = []
@@ -157,9 +180,13 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def menu(self) -> list[tuple[str, str | MenuItem]]:
         """The menu: each item's label, and its page or the game's item."""
-        pages: list[tuple[str, str | MenuItem]] = [("SWITCH TEST", "switches"), ("LAMP TEST", "lamps"),
-                                               ("COIL TEST", "coils"), ("SETTINGS", "settings"),
-                                               ("AUDITS", "audits")]
+        pages: list[tuple[str, str | MenuItem]] = [
+            ("SWITCH TEST", "switches"),
+            ("LAMP TEST", "lamps"),
+            ("COIL TEST", "coils"),
+            ("SETTINGS", "settings"),
+            ("AUDITS", "audits"),
+        ]
         return [*pages, *((item.label, item) for item in self.items)]
 
     # --- in and out (the door below starts it)
@@ -167,20 +194,26 @@ class Maintenance(BuiltInMode, built_in=True):
     def mode_start(self, **_: Any) -> None:
         self.info_log("Entering maintenance")
         self.inside = True
-        self.machine.ball_search.block()   # no searching (and pulsing coils) while someone works on it
+        # no searching (and pulsing coils) while someone works on it
+        self.machine.ball_search.block()
         events = self.machine.events
         self._handlers = [
             events.add_handler("sw_start", self._start_pressed),
-            *(events.add_handler(f"sw_{side}_flipper_active", self._flipper_down, side=side)
-              for side in ("left", "right")),
-            *(events.add_handler(f"sw_{side}_flipper_inactive", self._flipper_up, side=side)
-              for side in ("left", "right")),
+            *(
+                events.add_handler(f"sw_{side}_flipper_active", self._flipper_down, side=side)
+                for side in ("left", "right")
+            ),
+            *(
+                events.add_handler(f"sw_{side}_flipper_inactive", self._flipper_up, side=side)
+                for side in ("left", "right")
+            ),
             events.add_handler("sw_service_enter", self._service, button="enter"),
             events.add_handler("sw_service_up", self._service, button="up"),
             events.add_handler("sw_service_down", self._service, button="down"),
             events.add_handler("sw_service_esc", self._service, button="esc"),
         ]
-        self._pressed, self._chord = set(), set()   # the buttons held to get in don't count when let go
+        # the buttons held to get in don't count when let go
+        self._pressed, self._chord = set(), set()
         self.post("service_mode_entered")
         self._go("menu")
 
@@ -282,16 +315,19 @@ class Maintenance(BuiltInMode, built_in=True):
                 else:
                     self.cancel_delay("lamp_test")
                 self._refresh()
-            case "coils" if (coils := self._things("coils")):
+            case "coils" if coils := self._things("coils"):
                 self._fire(coils[self.index["coils"]])
             case _:
                 pass
 
     def _fire(self, name: str) -> None:
-        """Pulse a coil. A ball device's eject coil, with a ball in the device, ejects it through the device
-        instead, so the ball is expected where it goes (otherwise the device thinks it lost a ball, and the
-        playfield gains one that isn't there)."""
-        device = next((d for d in self.machine.ball_devices.values() if d.config.eject_coil == name), None)
+        """Pulse a coil. A ball device's eject coil, with a ball in the device, ejects it through
+        the device instead, so the ball is expected where it goes (otherwise the device thinks it
+        lost a ball, and the playfield gains one that isn't there)."""
+        device = next(
+            (d for d in self.machine.ball_devices.values() if d.config.eject_coil == name),
+            None,
+        )
         if device is not None and device.available > 0:
             self.info_log("Coil test: %s ejects a ball", device.name)
             device.eject(1, device.targets[0] if device.targets else None)
@@ -330,9 +366,13 @@ class Maintenance(BuiltInMode, built_in=True):
         match page:
             case "lamps":
                 return list(self.machine.lights)
-            case "coils":   # not a flipper's hold coil: a hold winding isn't made to be pulsed on its own
-                holds = {flipper.hold_coil.name for flipper in self.machine.flippers.values()
-                         if flipper.hold_coil is not None}
+            # not a flipper's hold coil: a hold winding isn't made to be pulsed on its own
+            case "coils":
+                holds = {
+                    flipper.hold_coil.name
+                    for flipper in self.machine.flippers.values()
+                    if flipper.hold_coil is not None
+                }
                 return [name for name in self.machine.coils if name not in holds]
             case _:
                 return []
@@ -358,7 +398,10 @@ class Maintenance(BuiltInMode, built_in=True):
         match self.page:
             case "menu":
                 menu = self.menu()
-                self.publish(item=menu[self.index["menu"]][0], position=f"{self.index['menu'] + 1}/{len(menu)}")
+                self.publish(
+                    item=menu[self.index["menu"]][0],
+                    position=f"{self.index['menu'] + 1}/{len(menu)}",
+                )
             case "settings" | "audits" as page:
                 self._publish_entry(page)
             case "switches":
@@ -389,7 +432,9 @@ class Maintenance(BuiltInMode, built_in=True):
         match page:
             case "settings":
                 settings = self.machine.settings
-                return [(s.label.upper(), settings.label(s.name).upper()) for s in settings.entries()]
+                return [
+                    (s.label.upper(), settings.label(s.name).upper()) for s in settings.entries()
+                ]
             case "audits":
                 return self._audits()
             case _:
@@ -399,13 +444,21 @@ class Maintenance(BuiltInMode, built_in=True):
         auditor = self.machine.auditor
         if not auditor.configured:
             return [("NO AUDITS", "ADD AN AUDITOR SECTION")]
-        lines = [(event.upper(), f"{int(count):,}") for event, count in auditor.audits.get("events", {}).items()]
+        lines = [
+            (event.upper(), f"{int(count):,}")
+            for event, count in auditor.audits.get("events", {}).items()
+        ]
         for name, entry in auditor.audits.get("player", {}).items():
             top = entry.get("top") or [0]
-            lines += [(f"{name.upper()} BEST", f"{int(top[0]):,}"),
-                      (f"{name.upper()} AVERAGE", f"{int(entry.get('average', 0)):,}"),
-                      (f"{name.upper()} PLAYERS", f"{int(entry.get('total', 0)):,}")]
-        lines += [(f"{switch.upper()} MISSING", f"{games} GAMES") for switch, games in auditor.missing_switches()]
+            lines += [
+                (f"{name.upper()} BEST", f"{int(top[0]):,}"),
+                (f"{name.upper()} AVERAGE", f"{int(entry.get('average', 0)):,}"),
+                (f"{name.upper()} PLAYERS", f"{int(entry.get('total', 0)):,}"),
+            ]
+        lines += [
+            (f"{switch.upper()} MISSING", f"{games} GAMES")
+            for switch, games in auditor.missing_switches()
+        ]
         return [*lines, (RESET_AUDITS, "")]
 
     def _publish_entry(self, page: str) -> None:
@@ -421,17 +474,27 @@ class Maintenance(BuiltInMode, built_in=True):
             color, hint = "ffcc00", "  START SAVES"
         elif name == RESET_AUDITS:
             value = "START AGAIN TO RESET" if self._confirming else "START RESETS"
-        self.publish(name=name, value=value, value_color=color, position=f"{index + 1}/{len(entries)}{hint}")
+        self.publish(
+            name=name,
+            value=value,
+            value_color=color,
+            position=f"{index + 1}/{len(entries)}{hint}",
+        )
 
     def _light_up(self, name: str) -> None:
         for light_name, light in self.machine.lights.items():
-            light.color(WHITE if light_name == name else "000000", priority=self.priority, key=LIGHTS_KEY)
+            light.color(
+                WHITE if light_name == name else "000000",
+                priority=self.priority,
+                key=LIGHTS_KEY,
+            )
 
     # --- the switch test
 
     def switch_changed(self, name: str, state: int) -> None:
-        """The door saw a switch change. A switch hit for the first time takes the next empty slot; with
-        none left, the slot of the inactive switch hit longest ago (the trough's stay, active)."""
+        """The door saw a switch change. A switch hit for the first time takes the next empty
+        slot; with none left, the slot of the inactive switch hit longest ago (the trough's stay,
+        active)."""
         if not (self.inside and self.page == "switches"):
             return
         if state:
@@ -444,17 +507,28 @@ class Maintenance(BuiltInMode, built_in=True):
         if None in self._slots:
             self._slots[self._slots.index(None)] = name
             return
-        idle = [i for i, slot in enumerate(self._slots) if slot is not None and not self.machine.switches[slot].state]
+        idle = [
+            i
+            for i, slot in enumerate(self._slots)
+            if slot is not None and not self.machine.switches[slot].state
+        ]
         if idle:   # all ten taken: the oldest one that's open now makes room
             self._slots[min(idle, key=lambda i: self._hit.get(self._slots[i] or "", 0))] = name
 
     def _start_switch_test(self) -> None:
-        """The slots start with the switches that are active now (balls in the trough), oldest first,
-        but not the buttons held to get here (start picked it); those take a slot once they're hit."""
+        """The slots start with the switches that are active now (balls in the trough), oldest
+        first, but not the buttons held to get here (start picked it); those take a slot once
+        they're hit."""
         self._slots = [None] * GRID
         self._hit = {}
-        buttons = {s.name for tag in ("start", "left_flipper", "right_flipper") for s in self.machine.switches.tagged(tag)}
-        for name in [n for n in (self.door.active if self.door is not None else []) if n not in buttons]:
+        buttons = {
+            s.name
+            for tag in ("start", "left_flipper", "right_flipper")
+            for s in self.machine.switches.tagged(tag)
+        }
+        for name in [
+            n for n in (self.door.active if self.door is not None else []) if n not in buttons
+        ]:
             self._hit[name] = next(self._hits)
             self._place(name)
 
@@ -462,17 +536,22 @@ class Maintenance(BuiltInMode, built_in=True):
         values: dict[str, Any] = {}
         for i, name in enumerate(self._slots, start=1):
             active = name is not None and bool(self.machine.switches[name].state)
-            values |= {f"switch_{i}": name or "",
-                       f"switch_{i}_background": ACTIVE_BACKGROUND if active else "000000",
-                       f"switch_{i}_color": "000000" if active else "ffffff"}
-        hidden = [n for n, s in self.machine.switches.switches.items() if s.state and n not in self._slots]
+            values |= {
+                f"switch_{i}": name or "",
+                f"switch_{i}_background": ACTIVE_BACKGROUND if active else "000000",
+                f"switch_{i}_color": "000000" if active else "ffffff",
+            }
+        hidden = [
+            n for n, s in self.machine.switches.switches.items() if s.state and n not in self._slots
+        ]
         values["more"] = f"+{len(hidden)} MORE ACTIVE" if hidden else ""
         self.publish(**values)
 
 
 class MaintenanceDoor:
-    """The way in, always listening while maintenance is on: the combo, the service enter button, and
-    no game starting while someone's getting in or it's in use. It also keeps the switch test's list."""
+    """The way in, always listening while maintenance is on: the combo, the service enter button,
+    and no game starting while someone's getting in or it's in use. It also keeps the switch
+    test's list."""
 
     def __init__(self, machine: Any, mode: Maintenance, hold: float) -> None:
         self.machine, self.mode, self.hold = machine, mode, hold
@@ -520,7 +599,9 @@ class MaintenanceDoor:
             self.mode.start()
 
     def _power_on(self, **_: Any) -> None:
-        self.active = [name for name, switch in self.machine.switches.switches.items() if switch.state]
+        self.active = [
+            name for name, switch in self.machine.switches.switches.items() if switch.state
+        ]
 
     def _switch_changed(self, name: str, state: int) -> None:
         if name in self.active:

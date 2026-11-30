@@ -125,23 +125,40 @@ class SimulatedPlatform(Logs):
 
     # --- configuration
 
-    def configure_switch(self, number: str, config: SwitchConfig, platform_settings: dict[str, Any] | None = None
-                         ) -> SimSwitch:
+    def configure_switch(
+        self,
+        number: str,
+        config: SwitchConfig,
+        platform_settings: dict[str, Any] | None = None,
+    ) -> SimSwitch:
         switch = SimSwitch(len(self.switches), number, config)
         self.switches[number] = switch
         return switch
 
-    def configure_driver(self, config: DriverConfig, number: str, platform_settings: dict[str, Any] | None = None
-                         ) -> SimDriver:
+    def configure_driver(
+        self,
+        config: DriverConfig,
+        number: str,
+        platform_settings: dict[str, Any] | None = None,
+    ) -> SimDriver:
         driver = SimDriver(self, len(self.drivers), number, config)
         self.drivers[number] = driver
         return driver
 
-    def parse_light_number_to_channels(self, number: str, subtype: str | None = None) -> list[dict[str, str]]:
+    def parse_light_number_to_channels(
+        self,
+        number: str,
+        subtype: str | None = None,
+    ) -> list[dict[str, str]]:
         return [{"number": f"{number}-{i}"} for i in range(3)]
 
-    def configure_light(self, number: str, subtype: str | None = None, config: Any = None,
-                        platform_settings: dict[str, Any] | None = None) -> SimLight:
+    def configure_light(
+        self,
+        number: str,
+        subtype: str | None = None,
+        config: Any = None,
+        platform_settings: dict[str, Any] | None = None,
+    ) -> SimLight:
         light = SimLight(number, self.host)
         self.lights[number] = light
         return light
@@ -151,22 +168,45 @@ class SimulatedPlatform(Logs):
     def set_pulse_on_hit_rule(self, enable_switch: SwitchSettings, coil: DriverSettings) -> None:
         self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = "pulse_on_hit"
 
-    def set_pulse_on_hit_and_enable_and_release_rule(self, enable_switch: SwitchSettings,
-                                                     coil: DriverSettings) -> None:
-        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = "pulse_on_hit_and_enable_and_release"
+    def set_pulse_on_hit_and_enable_and_release_rule(
+        self,
+        enable_switch: SwitchSettings,
+        coil: DriverSettings,
+    ) -> None:
+        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = (
+            "pulse_on_hit_and_enable_and_release"
+        )
 
-    def set_pulse_on_hit_and_release_rule(self, enable_switch: SwitchSettings, coil: DriverSettings) -> None:
-        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = "pulse_on_hit_and_release"
+    def set_pulse_on_hit_and_release_rule(
+        self,
+        enable_switch: SwitchSettings,
+        coil: DriverSettings,
+    ) -> None:
+        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = (
+            "pulse_on_hit_and_release"
+        )
 
-    def set_pulse_on_hit_and_release_and_disable_rule(self, enable_switch: SwitchSettings, eos_switch: SwitchSettings,
-                                                      coil: DriverSettings, repulse_settings: Any = None) -> None:
-        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = "pulse_on_hit_and_release_and_disable"
+    def set_pulse_on_hit_and_release_and_disable_rule(
+        self,
+        enable_switch: SwitchSettings,
+        eos_switch: SwitchSettings,
+        coil: DriverSettings,
+        repulse_settings: Any = None,
+    ) -> None:
+        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = (
+            "pulse_on_hit_and_release_and_disable"
+        )
 
-    def set_pulse_on_hit_and_enable_and_release_and_disable_rule(self, enable_switch: SwitchSettings,
-                                                                 eos_switch: SwitchSettings, coil: DriverSettings,
-                                                                 repulse_settings: Any = None) -> None:
-        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = \
+    def set_pulse_on_hit_and_enable_and_release_and_disable_rule(
+        self,
+        enable_switch: SwitchSettings,
+        eos_switch: SwitchSettings,
+        coil: DriverSettings,
+        repulse_settings: Any = None,
+    ) -> None:
+        self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = (
             "pulse_on_hit_and_enable_and_release_and_disable"
+        )
 
     def clear_hw_rule(self, switch: SwitchSettings, coil: DriverSettings) -> None:
         self.rules.pop((switch.hw_switch.number, coil.hw_driver.number), None)

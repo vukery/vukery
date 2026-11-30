@@ -1,4 +1,5 @@
-"""Replay (an optional built-in mode): earning a replay by score, what it awards, and auto-adjusting."""
+"""Replay (an optional built-in mode): earning a replay by score, what it awards, and
+auto-adjusting."""
 
 import pytest
 
@@ -13,7 +14,10 @@ def _with_replay(config):
 
 
 def _rig(tmp_path, files=None, data_dir=None):
-    return GameRig(basic_machine(tmp_path, edit=_with_replay, files=files, example="display"), data_dir=data_dir)
+    return GameRig(
+        basic_machine(tmp_path, edit=_with_replay, files=files, example="display"),
+        data_dir=data_dir,
+    )
 
 
 @pytest.fixture
@@ -65,7 +69,8 @@ def describe_replay():
         expect(game).not_to_have_posted("replay_awarded")
         _score(game, 1_000_000)
         expect(game.last_posted("replay_awarded")).to_equal(
-            {"player_num": 1, "level": 1, "score": 1_000_000, "award": "extra_ball"})
+            {"player_num": 1, "level": 1, "score": 1_000_000, "award": "extra_ball"}
+        )
 
     def it_awards_each_level_once_a_game(game):
         game.start_game()
@@ -112,7 +117,8 @@ def describe_replay():
                 expect(rig.last_posted("replay_awarded")["level"]).to_equal(1)
                 _score(rig, 1_000_000)
                 expect(rig.last_posted("replay_awarded")).to_equal(
-                    {"player_num": 1, "level": 2, "score": 1_000_000, "award": "extra_ball"})
+                    {"player_num": 1, "level": 2, "score": 1_000_000, "award": "extra_ball"}
+                )
                 _score(rig, 1_600_000)
                 expect(rig).to_have_posted("replay_awarded", times=2)
             finally:
@@ -141,7 +147,8 @@ def describe_replay():
             try:
                 _play(rig, 1_000_000, 10)                   # one replay in 2 players: 50%, over 10%
                 expect(rig.last_posted("replay_score_adjusted")).to_equal(
-                    {"score": 1_100_000, "prev_score": 1_000_000})
+                    {"score": 1_100_000, "prev_score": 1_000_000}
+                )
                 expect(rig.mode("replay").replay_at).to_equal(1_100_000)
                 expect(rig.display.values["replay"]["score"]).to_equal(1_100_000)
             finally:
@@ -189,9 +196,14 @@ def describe_replay():
     def describe_customizing():
         def it_refuses_a_replay_score_of_0(tmp_path):
             with pytest.raises(ConfigError, match="replay_score"):
-                _rig(tmp_path, files={"modes/replay/mode.py": """
+                _rig(
+                    tmp_path,
+                    files={
+                        "modes/replay/mode.py": """
                     from vukery.modes import Replay
 
                     class NoReplay(Replay):
                         replay_score = 0
-                """})
+                """
+                    },
+                )

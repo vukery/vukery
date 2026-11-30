@@ -87,7 +87,8 @@ class _Duck:
 class Mixer:
     tracks: dict[str, dict[str, Any]]
     now: Callable[[], float]
-    length: Callable[[str], float | None] = lambda _sound: None   # a sound's length in seconds, if known
+    # a sound's length in seconds, if known
+    length: Callable[[str], float | None] = lambda _sound: None
     playing: list[Playing] = field(default_factory=list[Playing])
     queued: list[Playing] = field(default_factory=list[Playing])
     _ducks: dict[int, _Duck] = field(default_factory=dict[int, _Duck])
@@ -109,14 +110,28 @@ class Mixer:
     def play(self, message: dict[str, Any]) -> None:
         now = self.now()
         self._order += 1
-        sound = Playing(int(message["id"]), str(message["sound"]), str(message["track"]), float(message["volume"]),
-                        int(message.get("priority", 0)), int(message.get("loops", 0)),
-                        float(message.get("start_at", 0.0)), self.length(str(message["sound"])),
-                        message.get("ducking"), message.get("max_queue_time"), now, order=self._order,
-                        elapsed=float(message.get("elapsed", 0.0)), name=str(message.get("name", message["sound"])))
+        sound = Playing(
+            int(message["id"]),
+            str(message["sound"]),
+            str(message["track"]),
+            float(message["volume"]),
+            int(message.get("priority", 0)),
+            int(message.get("loops", 0)),
+            float(message.get("start_at", 0.0)),
+            self.length(str(message["sound"])),
+            message.get("ducking"),
+            message.get("max_queue_time"),
+            now,
+            order=self._order,
+            elapsed=float(message.get("elapsed", 0.0)),
+            name=str(message.get("name", message["sound"])),
+        )
         self.update()
         if (limit := message.get("simultaneous_limit")) is not None:
-            copies = sorted((p for p in self.playing if p.sound == sound.sound), key=lambda p: p.order)
+            copies = sorted(
+                (p for p in self.playing if p.sound == sound.sound),
+                key=lambda p: p.order,
+            )
             if len(copies) >= int(limit):
                 match message.get("stealing_method", "oldest"):
                     case "skip":
@@ -160,13 +175,16 @@ class Mixer:
                 sound.loops = 0
                 sound.ends_at = min(sound.ends_at, end)
                 if sound.id in self._ducks and sound.ducking:
-                    self._ducks[sound.id].release_at = min(self._ducks[sound.id].release_at,
-                                                           end - float(sound.ducking.get("release_point", 0)))
+                    self._ducks[sound.id].release_at = min(
+                        self._ducks[sound.id].release_at,
+                        end - float(sound.ducking.get("release_point", 0)),
+                    )
 
     # --- reading
 
     def position(self, sound: Playing) -> float:
-        """Seconds into the file a playing sound is now (where to start a player that joins late)."""
+        """Seconds into the file a playing sound is now (where to start a player that joins
+        late)."""
         if sound.started_at is None:
             return 0.0
         elapsed = self.now() - sound.started_at
@@ -175,12 +193,16 @@ class Mixer:
         return (elapsed - sound.first_pass) % sound.length
 
     def update(self) -> None:
-        """Let sounds that are done end, drop queued sounds that waited too long, and start the next ones."""
+        """Let sounds that are done end, drop queued sounds that waited too long, and start the
+        next ones."""
         now = self.now()
         for sound in [p for p in self.playing if now >= p.ends_at]:
             self._end(sound, now)
-        self.queued = [q for q in self.queued
-                       if q.max_queue_time is None or now - q.queued_at <= float(q.max_queue_time)]
+        self.queued = [
+            q
+            for q in self.queued
+            if q.max_queue_time is None or now - q.queued_at <= float(q.max_queue_time)
+        ]
         for track in {q.track for q in self.queued}:
             while len([p for p in self.playing if p.track == track]) < self._limit(track):
                 waiting = [q for q in self.queued if q.track == track]
@@ -215,9 +237,14 @@ class Mixer:
         if sound.ducking:
             duck = sound.ducking
             release_at = sound.ends_at - float(duck.get("release_point", 0))
-            self._ducks[sound.id] = _Duck(str(duck["target"]), float(duck.get("attenuation", 1.0)),
-                                          float(duck.get("attack", 0.01)), started, float(duck.get("release", 0.01)),
-                                          release_at)
+            self._ducks[sound.id] = _Duck(
+                str(duck["target"]),
+                float(duck.get("attenuation", 1.0)),
+                float(duck.get("attack", 0.01)),
+                started,
+                float(duck.get("release", 0.01)),
+                release_at,
+            )
 
     def _end(self, sound: Playing, now: float) -> None:
         if sound in self.playing:

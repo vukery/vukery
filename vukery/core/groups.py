@@ -7,7 +7,12 @@ Both are declared on a mode, like its ``scoring``::
     class Lanes(Mode):
         start_on = "ball_started"
 
-        lanes = Bank("lanes", "l_lanes", rotate_left_on="s_left_flipper", rotate_right_on="s_right_flipper")
+        lanes = Bank(
+            "lanes",
+            "l_lanes",
+            rotate_left_on="s_left_flipper",
+            rotate_right_on="s_right_flipper",
+        )
         bonus_x = Ladder("l_bonus_x")
 
         @on.event("lanes_complete")
@@ -79,7 +84,8 @@ def _switches(mode: Mode, names: Names, where: str) -> list[str]:
 
 
 class Part[R: Running]:
-    """Something declared on a mode that runs with it: one per mode instance (``mode.<attribute>``)."""
+    """Something declared on a mode that runs with it: one per mode instance
+    (``mode.<attribute>``)."""
 
     name: str = ""
 
@@ -114,7 +120,9 @@ class Running:
         self._handlers: list[Handler] = []
 
     def _on(self, event: str, callback: Any) -> None:
-        self._handlers.append(self.mode.events.add_handler(event, callback, priority=self.mode.priority))
+        self._handlers.append(
+            self.mode.events.add_handler(event, callback, priority=self.mode.priority)
+        )
 
     def start(self) -> None:
         self._on("player_turn_started", self._turn)
@@ -140,12 +148,23 @@ class Running:
 
 
 class Bank(Part["RunningBank"]):
-    def __init__(self, switches: Names, lights: Names, *, color: Any = "white", in_order: bool = False,
-                 rotate_left_on: Names = (), rotate_right_on: Names = (), reset_on_complete: bool = True,
-                 persist: bool = True, name: str = ""):
-        """``switches``: a switch group or names; ``lights``: a light group or names, as many, in the
-        same order. ``rotate_left_on`` / ``rotate_right_on``: switches or events that shift what's lit
-        (lane change). ``name``: its events and player variable (default: the attribute's name)."""
+    def __init__(
+        self,
+        switches: Names,
+        lights: Names,
+        *,
+        color: Any = "white",
+        in_order: bool = False,
+        rotate_left_on: Names = (),
+        rotate_right_on: Names = (),
+        reset_on_complete: bool = True,
+        persist: bool = True,
+        name: str = "",
+    ):
+        """``switches``: a switch group or names; ``lights``: a light group or names, as many, in
+        the same order. ``rotate_left_on`` / ``rotate_right_on``: switches or events that shift
+        what's lit (lane change). ``name``: its events and player variable (default: the
+        attribute's name)."""
         self.switches, self.lights, self.color = switches, lights, color
         self.in_order, self.reset_on_complete, self.persist = in_order, reset_on_complete, persist
         self.rotate_left_on, self.rotate_right_on = rotate_left_on, rotate_right_on
@@ -163,8 +182,10 @@ class RunningBank(Running):
         self.switches = _switches(mode, bank.switches, where)
         self.lights = _lights(mode, bank.lights, where)
         if len(self.switches) != len(self.lights):
-            raise ConfigError(f"{where}: {len(self.switches)} switches and {len(self.lights)} lights: "
-                              "a bank needs one light for each switch")
+            raise ConfigError(
+                f"{where}: {len(self.switches)} switches and {len(self.lights)} lights: "
+                "a bank needs one light for each switch"
+            )
         self.lit = [False] * len(self.lights)
 
     def __repr__(self) -> str:
@@ -253,7 +274,14 @@ class RunningBank(Running):
 
 
 class Ladder(Part["RunningLadder"]):
-    def __init__(self, lights: Names, *, color: Any = "white", persist: bool = True, name: str = ""):
+    def __init__(
+        self,
+        lights: Names,
+        *,
+        color: Any = "white",
+        persist: bool = True,
+        name: str = "",
+    ):
         """``lights``: a light group or names, bottom step first."""
         self.lights, self.color, self.persist = lights, color, persist
         self.name = name

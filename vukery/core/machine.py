@@ -68,14 +68,22 @@ from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
 
 BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, Game)   # always loaded
-OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {mode.name: mode for mode in (Bonus, HighScore, Match, Replay, Tilt)}   # when listed in modes:
+# when listed in modes:
+OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {
+    mode.name: mode for mode in (Bonus, HighScore, Match, Replay, Tilt)
+}
 
 
 class Machine(Logs):
     """A pinball machine, real or simulated."""
 
-    def __init__(self, config: GameConfig, clock: Clock | None = None, hardware: bool = False,
-                 dashboard: bool = False):
+    def __init__(
+        self,
+        config: GameConfig,
+        clock: Clock | None = None,
+        hardware: bool = False,
+        dashboard: bool = False,
+    ):
         self.config = config
         self.environment = config.environment
         self.production = config.environment == "production"
@@ -107,33 +115,63 @@ class Machine(Logs):
         self.ball_search = BallSearch(playfield_config, self)
         self.playfield = Playfield(self, playfield_config.default_source_device)
         self.keyboard: dict[str, keyboard.Key] = {}
-        self.data_dir = config.game_dir / "data"   # what the machine keeps (high scores…); specs use a temp folder
+        # what the machine keeps (high scores…); specs use a temp folder
+        self.data_dir = config.game_dir / "data"
         self._calls: dict[str, Any] = {}
-        self.random = MachineRandom()   # the one source of chance for game code (specs fix it: game.random)
+        # the one source of chance for game code (specs fix it: game.random)
+        self.random = MachineRandom()
         try:
-            self.variables = MachineVariables(self.events, self.clock, config.section("machine_vars"),
-                                              lambda: self.data_dir)
+            self.variables = MachineVariables(
+                self.events,
+                self.clock,
+                config.section("machine_vars"),
+                lambda: self.data_dir,
+            )
             self.settings = Settings(self.variables, config.section("settings"))
-            self.auditor = Auditor(self, config.section("auditor") if "auditor" in config.data else None)
+            self.auditor = Auditor(
+                self,
+                config.section("auditor") if "auditor" in config.data else None,
+            )
             self.platform = self._create_platform(hardware)
-            displays = {name: DisplayConfig.from_yaml(name, entry or {})
-                        for name, entry in config.section("displays").items()}
+            displays = {
+                name: DisplayConfig.from_yaml(name, entry or {})
+                for name, entry in config.section("displays").items()
+            }
             port = int(config.section("media").get("port", protocol.DEFAULT_PORT))
-            self.sounds = Sounds.load(config.game_dir, config.section("sound_system"), config.section("sounds"),
-                                      config.section("sound_pools"))
-            # A media server runs when there's something to show or play: displays, sounds, or vuk me.
+            self.sounds = Sounds.load(
+                config.game_dir,
+                config.section("sound_system"),
+                config.section("sounds"),
+                config.section("sound_pools"),
+            )
+            # A media server runs when there's something to show or play: displays, sounds, or vuk
+            # me.
             font = config.section("media").get("font")
-            self.media: MediaServer | None = (MediaServer(self, displays, port, None if font is None else str(font))
-                                              if displays or dashboard or self.sounds.sounds else None)
+            self.media: MediaServer | None = (
+                MediaServer(self, displays, port, None if font is None else str(font))
+                if displays or dashboard or self.sounds.sounds
+                else None
+            )
         except BaseException:
             if clock is None:  # the loop is ours: don't leave it (and its sockets) open
                 self.loop.close()
             raise
 
     @classmethod
-    def from_folder(cls, game_dir: Path, env: str | None = None, clock: Clock | None = None,
-                    hardware: bool = False, dashboard: bool = False) -> Machine:
-        return cls(load_game_config(game_dir, env), clock=clock, hardware=hardware, dashboard=dashboard)
+    def from_folder(
+        cls,
+        game_dir: Path,
+        env: str | None = None,
+        clock: Clock | None = None,
+        hardware: bool = False,
+        dashboard: bool = False,
+    ) -> Machine:
+        return cls(
+            load_game_config(game_dir, env),
+            clock=clock,
+            hardware=hardware,
+            dashboard=dashboard,
+        )
 
     # --- platform
 
@@ -143,15 +181,20 @@ class Machine(Logs):
             case "development" | "test", _:
                 return SimulatedPlatform(self, simulate_balls=name == "development")
             case "fast", "test":
-                raise ConfigError("The test environment never uses real hardware (hardware: platform: fast)")
+                raise ConfigError(
+                    "The test environment never uses real hardware (hardware: platform: fast)"
+                )
             case "fast", "development" if not hardware:
                 raise ConfigError("Real hardware in development needs --hardware")
             case "fast", _:
                 from vukery.platforms.fast.config import FastConfig
                 from vukery.platforms.fast.fast import FastHardwarePlatform
+
                 return FastHardwarePlatform(self, FastConfig.from_yaml(self.config.section("fast")))
             case other, _:
-                raise ConfigError(f"hardware: platform: {other!r} isn't supported (development, test or fast)")
+                raise ConfigError(
+                    f"hardware: platform: {other!r} isn't supported (development, test or fast)"
+                )
 
     def media_controllers(self) -> list[str]:
         """The displays that need a media controller: one per display in ``displays:``, or none.
@@ -202,54 +245,85 @@ class Machine(Logs):
         for name, entry in config.section("switches").items():
             self.switches.add(SwitchConfig.from_yaml(name, entry or {}), self.platform)
         for name, entry in config.section("coils").items():
-            self.coils[name] = Coil(CoilConfig.from_yaml(name, entry or {}), self.platform,
-                                    self.platform.features["max_pulse"])
+            self.coils[name] = Coil(
+                CoilConfig.from_yaml(name, entry or {}),
+                self.platform,
+                self.platform.features["max_pulse"],
+            )
         for name, entry in config.section("lights").items():
-            self.lights[name] = Light(LightConfig.from_yaml(name, entry or {}), self.platform, self.lights, self.now)
+            self.lights[name] = Light(
+                LightConfig.from_yaml(name, entry or {}),
+                self.platform,
+                self.lights,
+                self.now,
+            )
         for name, members in config.section("light_groups").items():
             self.light_groups[name] = LightGroup.from_yaml(name, members, self.lights)
         for name, members in config.section("switch_groups").items():
             self.switch_groups[name] = SwitchGroup.from_yaml(name, members, self.switches.switches)
         for name, entry in config.section("ball_devices").items():
-            self.ball_devices[name] = BallDevice(BallDeviceConfig.from_yaml(name, entry or {}), self)
+            self.ball_devices[name] = BallDevice(
+                BallDeviceConfig.from_yaml(name, entry or {}),
+                self,
+            )
         for device in self.ball_devices.values():
             for target in device.config.eject_targets:
                 if target != "playfield" and target not in self.ball_devices:
-                    raise ConfigError(f"ball_devices: {device.name}: eject_targets: no ball device named "
-                                      f"{target!r} (or use playfield)")
+                    raise ConfigError(
+                        f"ball_devices: {device.name}: eject_targets: no ball device named "
+                        f"{target!r} (or use playfield)"
+                    )
                 if target in self.ball_devices:
                     self.ball_devices[target].sources.append(device)
             if any(tag in device.config.tags for tag in ("trough", "drain")):
-                self.events.add_handler(f"balldevice_{device.name}_ball_enter", self._ball_drained, priority=20)
+                self.events.add_handler(
+                    f"balldevice_{device.name}_ball_enter",
+                    self._ball_drained,
+                    priority=20,
+                )
         for name, entry in config.section("flippers").items():
             self.flippers[name] = Flipper.from_yaml(name, entry or {}, self)
         for name, entry in config.section("autofire_coils").items():
             self.autofire_coils[name] = AutofireCoil.from_yaml(name, entry or {}, self)
-        self.keyboard = keyboard.load(config.section("keyboard"), set(self.switches.switches))  # vuk me's keys
+        # vuk me's keys
+        self.keyboard = keyboard.load(config.section("keyboard"), set(self.switches.switches))
         for name, entry in config.section("ball_saves").items():
             self.ball_saves[name] = BallSave(BallSaveConfig.from_yaml(name, entry or {}), self)
         for name, entry in config.section("ball_holds").items():
-            self.ball_holds[name] = BallHold(BallHoldConfig.from_yaml(name, entry or {}, self.ball_devices), self)
+            self.ball_holds[name] = BallHold(
+                BallHoldConfig.from_yaml(name, entry or {}, self.ball_devices),
+                self,
+            )
         for name, entry in config.section("multiballs").items():
-            self.multiballs[name] = Multiball(MultiballConfig.from_yaml(name, entry or {}, self.ball_devices), self)
+            self.multiballs[name] = Multiball(
+                MultiballConfig.from_yaml(name, entry or {}, self.ball_devices),
+                self,
+            )
         for name, entry in config.section("drop_targets").items():
-            self.drop_targets[name] = DropTarget(DropTargetConfig.from_yaml(name, entry or {}), self)
+            self.drop_targets[name] = DropTarget(
+                DropTargetConfig.from_yaml(name, entry or {}),
+                self,
+            )
         for name, entry in config.section("drop_target_banks").items():
-            self.drop_target_banks[name] = DropTargetBank(DropTargetBankConfig.from_yaml(name, entry or {}), self)
+            self.drop_target_banks[name] = DropTargetBank(
+                DropTargetBankConfig.from_yaml(name, entry or {}),
+                self,
+            )
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
         self.events.add_handler("mode_attract_started", self._search_for_missing_balls)
 
     def fill_troughs(self) -> None:
-        """Simulated: every ball starts in the trough, like MPF's smart_virtual platform. The devices
-        count them as where the machine started, not as balls that just drained."""
+        """Simulated: every ball starts in the trough, like MPF's smart_virtual platform. The
+        devices count them as where the machine started, not as balls that just drained."""
         for device in self.ball_devices.values():
             if "trough" not in device.config.tags:
                 continue
             for name in device.config.ball_switches:
                 if not self.switches[name].state:
                     self.set_switch(name, 1)
-        for switch in self.switches.switches.values():   # as they've been since power-on: counts are steady
+        # as they've been since power-on: counts are steady
+        for switch in self.switches.switches.values():
             switch.last_change = self.clock.now() - POWERED_ON_SECONDS
         for device in self.ball_devices.values():
             device.baseline()
@@ -260,28 +334,39 @@ class Machine(Logs):
             self.events.post_relay("ball_drain", balls=unclaimed_balls, device=device)
 
     def _load_modes(self) -> None:
-        """vukery's core modes, the optional built-in ones listed in ``modes:``, and every mode in the
-        game's ``modes/`` folder. A folder named for a built-in mode customizes it (or, if optional,
-        replaces it)."""
+        """vukery's core modes, the optional built-in ones listed in ``modes:``, and every mode
+        in the game's ``modes/`` folder. A folder named for a built-in mode customizes it (or, if
+        optional, replaces it)."""
         game_dir = self.config.game_dir
         folders = game_modes(game_dir)
         listed = self.config.modes
         check_listed_modes(listed, folders)
         package = modes_package(game_dir)
         mine = {name: load_mode(game_dir, name, package) for name in folders}
-        maintenance = mine.pop(Maintenance.name, None)   # modes/maintenance/ customizes it, when it's on
+        # modes/maintenance/ customizes it, when it's on
+        maintenance = mine.pop(Maintenance.name, None)
         for built_in in BUILT_IN_MODES:
-            mode_class = resolve(built_in, mine.pop(built_in.name)) if built_in.name in mine else built_in
+            mode_class = (
+                resolve(built_in, mine.pop(built_in.name)) if built_in.name in mine else built_in
+            )
             self.modes.add(mode_class(self))
         for name in listed:
-            self.modes.add(resolve(OPTIONAL_MODES[name], mine.pop(name, OPTIONAL_MODES[name]))(self))
+            self.modes.add(
+                resolve(OPTIONAL_MODES[name], mine.pop(name, OPTIONAL_MODES[name]))(self)
+            )
         for mode_class in mine.values():
             self.modes.add(mode_class(self))
         if self.maintenance_enabled:
-            mode = (resolve(Maintenance, maintenance) if maintenance is not None else Maintenance)(self)
+            mode = (resolve(Maintenance, maintenance) if maintenance is not None else Maintenance)(
+                self
+            )
             assert isinstance(mode, Maintenance)
             self.modes.add(mode)
-            MaintenanceDoor(self, mode, seconds(self.config.section("maintenance").get("hold", 2), "maintenance: hold"))
+            MaintenanceDoor(
+                self,
+                mode,
+                seconds(self.config.section("maintenance").get("hold", 2), "maintenance: hold"),
+            )
 
     def stop(self, reason: str = "") -> None:
         if self.is_shutting_down:
@@ -310,7 +395,8 @@ class Machine(Logs):
         return None
 
     def _set_up_ball_search(self) -> None:
-        """The devices that take part, and what counts as the ball moving (the playfield counts the balls)."""
+        """The devices that take part, and what counts as the ball moving (the playfield counts
+        the balls)."""
         search = self.ball_search
         for device in self.ball_devices.values():
             if device.coil is not None and device.config.ball_search_order:
@@ -318,14 +404,20 @@ class Machine(Logs):
         for autofire in self.autofire_coils.values():
             if autofire.ball_search_order:
                 search.register(autofire.ball_search_order, autofire.ball_search, autofire.name)
-                self.events.add_handler(f"{autofire.switch.name}_active", self._autofire_hit(autofire))
+                self.events.add_handler(
+                    f"{autofire.switch.name}_active",
+                    self._autofire_hit(autofire),
+                )
         self.events.add_handler("sw_playfield_active", self._playfield_active)
 
     def _autofire_hit(self, autofire: AutofireCoil) -> Callable[..., None]:
-        """An autofire coil's switch is playfield activity, unless ball search just pulsed the coil (MPF)."""
+        """An autofire coil's switch is playfield activity, unless ball search just pulsed the
+        coil (MPF)."""
+
         def hit(**_: Any) -> None:
             if autofire.hit_by_ball():
                 self.playfield.switch_hit()
+
         return hit
 
     def _playfield_active(self, **_: Any) -> None:
@@ -334,63 +426,88 @@ class Machine(Logs):
     @property
     def maintenance_enabled(self) -> bool:
         """``maintenance: enabled``: by default on in production and test, off in development."""
-        return bool(self.config.section("maintenance").get("enabled", self.environment != "development"))
+        return bool(
+            self.config.section("maintenance").get("enabled", self.environment != "development")
+        )
 
     @property
     def balls_installed(self) -> int:
-        """How many balls the machine has: ``machine: balls_installed``, or as many as its home devices hold."""
+        """How many balls the machine has: ``machine: balls_installed``, or as many as its home
+        devices hold."""
         installed = self.config.section("machine").get("balls_installed")
         if installed is not None:
             return int(installed)
         return sum(d.capacity for d in self._home())
 
     def _home(self) -> list[BallDevice]:
-        return [d for d in self.ball_devices.values() if "home" in d.config.tags or "trough" in d.config.tags]
+        return [
+            d
+            for d in self.ball_devices.values()
+            if "home" in d.config.tags or "trough" in d.config.tags
+        ]
 
     def _balls_home_check(self, **_: Any) -> bool:
         home = self._home()
         at_home = sum(d.balls for d in home)
-        found = sum(d.balls for d in self.ball_devices.values())   # home or not: a held ball can be collected
+        # home or not: a held ball can be collected
+        found = sum(d.balls for d in self.ball_devices.values())
         least = int(self.config.section("machine").get("min_balls", 1))
         if found < least:   # MPF: too many balls missing to play; look for them
-            self.warning_log("Not starting a game: %s ball(s) found, and machine: min_balls is %s", found, least)
+            self.warning_log(
+                "Not starting a game: %s ball(s) found, and machine: min_balls is %s",
+                found,
+                least,
+            )
             self.ball_search.enable()
             self.ball_search.start()
             return False
         if at_home >= self.balls_installed:
             self._all_balls_home()
             return True
-        known = self.balls_installed - self.ball_search.lost_balls   # less any ball search gave up on
+        # less any ball search gave up on
+        known = self.balls_installed - self.ball_search.lost_balls
         if at_home >= known:
             return True
-        self.warning_log("Not starting a game: not every ball is home (%s)",
-                         ", ".join(f"{d.name} {d.balls}/{d.capacity}" for d in home))
+        self.warning_log(
+            "Not starting a game: not every ball is home (%s)",
+            ", ".join(f"{d.name} {d.balls}/{d.capacity}" for d in home),
+        )
         self._collect_balls(home)
         return False
 
     def _all_balls_home(self) -> None:
-        """Every ball is home, so none is on the playfield or lost, whatever the counts say: a ball moved
-        without an eject (a coil fired by hand, say) can leave one there that isn't. Ball search, if it's
-        looking for it, stops; and a drain in the game isn't mistaken for a lost ball turning up."""
+        """Every ball is home, so none is on the playfield or lost, whatever the counts say: a
+        ball moved without an eject (a coil fired by hand, say) can leave one there that isn't.
+        Ball search, if it's looking for it, stops; and a drain in the game isn't mistaken for a
+        lost ball turning up."""
         if self.playfield.balls or self.ball_search.lost_balls:
-            self.info_log("Every ball is home: %s on the playfield and %s lost were miscounted",
-                          self.playfield.balls, self.ball_search.lost_balls)
+            self.info_log(
+                "Every ball is home: %s on the playfield and %s lost were miscounted",
+                self.playfield.balls,
+                self.ball_search.lost_balls,
+            )
         self.ball_search.lost_balls = 0
         self.playfield.available = 0
         self.playfield.balls = 0
 
     def _search_for_missing_balls(self, **_: Any) -> None:
-        """Attract: with ``machine: balls_installed``, look for balls the devices don't account for (MPF's)."""
+        """Attract: with ``machine: balls_installed``, look for balls the devices don't account
+        for (MPF's)."""
         if "balls_installed" not in self.config.section("machine"):
             return
         found = sum(d.balls for d in self.ball_devices.values())
         if 0 < found < self.balls_installed - self.ball_search.lost_balls:
-            self.info_log("%s of %s balls found: searching for the rest", found, self.balls_installed)
+            self.info_log(
+                "%s of %s balls found: searching for the rest",
+                found,
+                self.balls_installed,
+            )
             self.ball_search.enable()
             self.ball_search.start()
 
     def _collect_balls(self, home: list[BallDevice]) -> None:
-        """MPF's collect_balls: devices holding balls away from home send them on (a drain to the trough)."""
+        """MPF's collect_balls: devices holding balls away from home send them on (a drain to the
+        trough)."""
         trough = self.trough()
         for device in self.ball_devices.values():
             if device in home or device.available <= 0 or device.config.mechanical_eject:
@@ -403,7 +520,9 @@ class Machine(Logs):
     def set_switch(self, name: str, state: int) -> None:
         """Change a switch as the hardware would. Only on the simulated platforms."""
         if not isinstance(self.platform, SimulatedPlatform):
-            raise ConfigError("Switches can only be set by code on the development and test platforms")
+            raise ConfigError(
+                "Switches can only be set by code on the development and test platforms"
+            )
         self.platform.set_switch(self.switches[name].config.number, state)
 
     # --- PlatformHost
@@ -433,14 +552,17 @@ class Machine(Logs):
             while True:
                 await self.clock.sleep(seconds)
                 callback()
+
         return self.create_task(repeat())
 
     async def open_serial(self, port: str, baud: int) -> Any:
         from vukery.platforms.serial_port import open_serial
+
         return await open_serial(port, baud)
 
     def list_serial_ports(self) -> list[SerialPortInfo]:
         from vukery.platforms.serial_port import list_serial_ports
+
         return list_serial_ports()
 
 
@@ -458,16 +580,26 @@ def check_mode_folders(game_dir: Path) -> None:
     modes = game_dir / "modes"
     if not modes.is_dir():
         return
-    missing = sorted(folder.name for folder in modes.iterdir()
-                     if folder.is_dir() and folder.name not in NOT_MODES and not folder.name.startswith(".")
-                     and not (folder / "mode.py").is_file() and not _only_caches(folder))
+    missing = sorted(
+        folder.name
+        for folder in modes.iterdir()
+        if folder.is_dir()
+        and folder.name not in NOT_MODES
+        and not folder.name.startswith(".")
+        and not (folder / "mode.py").is_file()
+        and not _only_caches(folder)
+    )
     for name in missing:  # named the old way: say exactly what to rename
         if (modes / name / f"{name}.py").is_file():
-            raise ConfigError(f"modes: {name}: a mode's main file is mode.py: rename "
-                              f"{modes / name / f'{name}.py'} to {modes / name / 'mode.py'}")
+            raise ConfigError(
+                f"modes: {name}: a mode's main file is mode.py: rename "
+                f"{modes / name / f'{name}.py'} to {modes / name / 'mode.py'}"
+            )
     if missing:
-        raise ConfigError("every folder in modes/ is a mode, with its class in mode.py. No mode.py in: "
-                          + ", ".join(f"modes/{name}/" for name in missing))
+        raise ConfigError(
+            "every folder in modes/ is a mode, with its class in mode.py. No mode.py in: "
+            + ", ".join(f"modes/{name}/" for name in missing)
+        )
 
 
 def game_modes(game_dir: Path) -> list[str]:
@@ -476,9 +608,14 @@ def game_modes(game_dir: Path) -> list[str]:
     modes = game_dir / "modes"
     if not modes.is_dir():
         return []
-    return sorted(folder.name for folder in modes.iterdir()
-                  if folder.is_dir() and folder.name not in NOT_MODES and not folder.name.startswith(".")
-                  and not _only_caches(folder))
+    return sorted(
+        folder.name
+        for folder in modes.iterdir()
+        if folder.is_dir()
+        and folder.name not in NOT_MODES
+        and not folder.name.startswith(".")
+        and not _only_caches(folder)
+    )
 
 
 def check_listed_modes(listed: list[str], folders: list[str]) -> None:
@@ -491,21 +628,31 @@ def check_listed_modes(listed: list[str], folders: list[str]) -> None:
             case _ if name in OPTIONAL_MODES:
                 pass
             case "maintenance":
-                raise ConfigError("modes: maintenance is turned on and off with maintenance: enabled, "
-                                  "so leave it out of modes:")
+                raise ConfigError(
+                    "modes: maintenance is turned on and off with maintenance: enabled, "
+                    "so leave it out of modes:"
+                )
             case _ if name in core:
-                raise ConfigError(f"modes: {name} always runs, so leave it out of modes: (it lists only the "
-                                  f"optional built-in modes: {optional})")
+                raise ConfigError(
+                    f"modes: {name} always runs, so leave it out of modes: (it lists only the "
+                    f"optional built-in modes: {optional})"
+                )
             case _ if name in folders:
-                raise ConfigError(f"modes: {name} is found in modes/{name}/ on its own, so leave it out of "
-                                  f"modes: (it lists only the optional built-in modes: {optional})")
+                raise ConfigError(
+                    f"modes: {name} is found in modes/{name}/ on its own, so leave it out of "
+                    f"modes: (it lists only the optional built-in modes: {optional})"
+                )
             case _:
-                raise ConfigError(f"modes: {name} isn't one of vukery's optional built-in modes ({optional}). "
-                                  "The game's own modes are the folders in modes/, each with a mode.py")
+                raise ConfigError(
+                    f"modes: {name} isn't one of vukery's optional built-in modes ({optional}). "
+                    "The game's own modes are the folders in modes/, each with a mode.py"
+                )
     for name in folders:
         if name in OPTIONAL_MODES and name not in listed:
-            raise ConfigError(f"modes/{name}/ changes vukery's {name} mode, which runs only when listed: "
-                              f"add {name} to modes:")
+            raise ConfigError(
+                f"modes/{name}/ changes vukery's {name} mode, which runs only when listed: "
+                f"add {name} to modes:"
+            )
 
 
 def _only_caches(folder: Path) -> bool:
@@ -539,17 +686,26 @@ def load_mode(game_dir: Path, name: str, package: str | None = None) -> type[Mod
     if not path.is_file():
         for old in (game_dir / "modes" / name / f"{name}.py", game_dir / "modes" / f"{name}.py"):
             if old.is_file():
-                raise ConfigError(f"modes: {name}: a mode's main file is mode.py: rename {old} to {path}")
+                raise ConfigError(
+                    f"modes: {name}: a mode's main file is mode.py: rename {old} to {path}"
+                )
         raise ConfigError(f"modes: {name}: no {path}")
     module_name = f"{package}.{name}.mode"
     module = importlib.import_module(module_name)
-    found = [obj for obj in vars(module).values()
-             if isinstance(obj, type) and issubclass(obj, Mode) and obj.__module__ == module.__name__]
+    found = [
+        obj
+        for obj in vars(module).values()
+        if isinstance(obj, type) and issubclass(obj, Mode) and obj.__module__ == module.__name__
+    ]
     match [cls for cls in found if cls.name == name], found:
         case [mode_class], _:
             return mode_class
         case [], [mode_class]:
-            raise ConfigError(f"modes: {name}: {path} defines {mode_class.__name__}, whose mode name is "
-                              f"{mode_class.name!r}. Rename the class or set name = {name!r}.")
+            raise ConfigError(
+                f"modes: {name}: {path} defines {mode_class.__name__}, whose mode name is "
+                f"{mode_class.name!r}. Rename the class or set name = {name!r}."
+            )
         case _:
-            raise ConfigError(f"modes: {name}: expected one Mode subclass named for the mode in {path}")
+            raise ConfigError(
+                f"modes: {name}: expected one Mode subclass named for the mode in {path}"
+            )

@@ -27,7 +27,11 @@ def make_rig(id_response: str | None = None) -> FastRig:
     net = MockFastNetNano(None)
     if id_response:
         net.autorespond_commands["ID:"] = id_response
-    return FastRig("nano.yaml", boards={"com6": net, "com5": MockFastRgb(None)}, expected={"com6": STARTUP})
+    return FastRig(
+        "nano.yaml",
+        boards={"com6": net, "com5": MockFastRgb(None)},
+        expected={"com6": STARTUP},
+    )
 
 
 @pytest.fixture
@@ -43,11 +47,20 @@ def describe_fast_nano():
         def it_sends_exactly_the_startup_commands_mpf_expects(rig):  # MPF: setUp
             expect(rig.unsent("com6")).to_equal({})
 
-        def it_clears_a_rule_left_on_the_board_from_before():   # a vukery spec: a restart, or an old config
+        # a vukery spec: a restart, or an old config
+        def it_clears_a_rule_left_on_the_board_from_before():
             net = MockFastNetNano(None)
-            stale = STARTUP | {"DN:2F": "DN:2F,81,05,10,0A,FF,00,00,00",          # the board still pops a coil
-                               "DN:2F,00,00,00,00,00,00,00,00": "DN:P"}           # vukery turns it off
-            rig = FastRig("nano.yaml", boards={"com6": net, "com5": MockFastRgb(None)}, expected={"com6": stale})
+            # the board still pops a coil
+            stale = STARTUP | {
+                "DN:2F": "DN:2F,81,05,10,0A,FF,00,00,00",
+                               # vukery turns it off
+                "DN:2F,00,00,00,00,00,00,00,00": "DN:P",
+            }
+            rig = FastRig(
+                "nano.yaml",
+                boards={"com6": net, "com5": MockFastRgb(None)},
+                expected={"com6": stale},
+            )
             rig.start()
             try:
                 expect(rig.unsent("com6")).to_equal({})
@@ -56,24 +69,28 @@ def describe_fast_nano():
 
         def it_finds_the_io_boards(rig):  # MPF: setUp
             boards = rig.platform.io_boards
-            expect([(b.switch_count, b.driver_count) for b in boards.values()]).to_equal([
-                (32, 8), (8, 4), (16, 16), (16, 16)])
+            expect([(b.switch_count, b.driver_count) for b in boards.values()]).to_equal(
+                [(32, 8), (8, 4), (16, 16), (16, 16)]
+            )
 
         def it_reports_boards_and_firmware(rig):  # MPF: test_coils (hardware scan)
-            expect(rig.platform.get_info_string()).to_equal('NET: FP-CPU-002-2 v01.05\n'
-                'RGB: FP-CPU-002-2 v01.00\n'
-                '\n'
-                'I/O Boards:\n'
-                'Board 0 - Model: FP-I/O-3208, Firmware: 01.05, Switches: 32, Drivers: 8\n'
-                'Board 1 - Model: FP-I/O-0804, Firmware: 01.05, Switches: 8, Drivers: 4\n'
-                'Board 2 - Model: FP-I/O-1616, Firmware: 01.05, Switches: 16, Drivers: 16\n'
-                'Board 3 - Model: FP-I/O-1616, Firmware: 01.05, Switches: 16, Drivers: 16\n')
+            expect(rig.platform.get_info_string()).to_equal(
+                "NET: FP-CPU-002-2 v01.05\n"
+                "RGB: FP-CPU-002-2 v01.00\n"
+                "\n"
+                "I/O Boards:\n"
+                "Board 0 - Model: FP-I/O-3208, Firmware: 01.05, Switches: 32, Drivers: 8\n"
+                "Board 1 - Model: FP-I/O-0804, Firmware: 01.05, Switches: 8, Drivers: 4\n"
+                "Board 2 - Model: FP-I/O-1616, Firmware: 01.05, Switches: 16, Drivers: 16\n"
+                "Board 3 - Model: FP-I/O-1616, Firmware: 01.05, Switches: 16, Drivers: 16\n"
+            )
 
         def it_reads_switch_states_from_the_switch_dump(rig):
             # The SA: dump has switch 0x1A active. s_test_nc is NC, so it reads as inactive.
             expect(rig.host.switch_states["s_test_nc"]).to_equal(0)
 
-        def it_takes_the_led_ports_answers_to_its_buffer_clearing_in_stride():   # seen on COMBAT's Nano
+        # seen on COMBAT's Nano
+        def it_takes_the_led_ports_answers_to_its_buffer_clearing_in_stride():
             import logging
 
             class RealRgb(MockFastRgb):
@@ -81,7 +98,8 @@ def describe_fast_nano():
 
                 def write(self, msg):
                     if not msg.strip(b"\r"):                     # nothing but empty lines
-                        self.queue.extend(["XX:N"] * msg.count(b"\r"))   # the mock adds the line end
+                        # the mock adds the line end
+                        self.queue.extend(["XX:N"] * msg.count(b"\r"))
                     return super().write(msg)
 
             class Heard(logging.Handler):
@@ -98,13 +116,17 @@ def describe_fast_nano():
             vukery_log.addHandler(heard)
             level = vukery_log.level
             vukery_log.setLevel(logging.DEBUG)
-            rig = FastRig("nano.yaml", boards={"com6": MockFastNetNano(None), "com5": RealRgb(None)},
-                          expected={"com6": STARTUP})
+            rig = FastRig(
+                "nano.yaml",
+                boards={"com6": MockFastNetNano(None), "com5": RealRgb(None)},
+                expected={"com6": STARTUP},
+            )
             try:
                 rig.start()
                 rig.settle(0.1)
                 rgb = rig.platform.serial_connections["rgb"]
-                expect(rgb.expected_xx).to_equal(0)                  # all four answers came, and were expected
+                # all four answers came, and were expected
+                expect(rgb.expected_xx).to_equal(0)
                 expect(heard.levels).not_to_contain("WARNING")
                 rgb._process_xx("N")                                 # any other XX:N still warns
                 expect(heard.levels[-1]).to_equal("WARNING")
@@ -234,41 +256,61 @@ def describe_fast_nano():
             rig.expect("com6", {"DN:20,01,01,18,0B,FF,01,00,00": "DN:P"})  # the flipper rule
             rig.platform.set_pulse_on_hit_and_enable_and_release_rule(*rule)
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"DN:20,09,01,18,0A,FF,01,00,00": "DN:P",   # a manual flip under the rule...
-                                "DN:20,01,01,18,0B,FF,01,00,00": "DN:P"})  # ...then the rule comes back
+            # a manual flip under the rule...
+            rig.expect(
+                "com6",
+                {
+                    "DN:20,09,01,18,0A,FF,01,00,00": "DN:P",
+                                # ...then the rule comes back
+                    "DN:20,01,01,18,0B,FF,01,00,00": "DN:P",
+                },
+            )
             main.pulse()
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"TN:20,01": "TN:P"})                        # the rule's own pulse: no reconfigure
+            # the rule's own pulse: no reconfigure
+            rig.expect("com6", {"TN:20,01": "TN:P"})
             main.pulse(11)
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"TN:20,03": "TN:P"})                        # enable with the rule's pulse
+            # enable with the rule's pulse
+            rig.expect("com6", {"TN:20,03": "TN:P"})
             main.enable(pulse_ms=11)
             expect(rig.sent("com6")).to_be_true()
             rig.expect("com6", {"TN:20,02": "TN:P"})
             main.disable()
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"DN:20,C1,01,18,0A,FF,01,00,00": "DN:P"})  # enable with a different pulse
+            # enable with a different pulse
+            rig.expect("com6", {"DN:20,C1,01,18,0A,FF,01,00,00": "DN:P"})
             main.enable()
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"DN:20,01,01,18,0B,FF,01,00,00": "DN:P"})  # disabling restores the rule
+            # disabling restores the rule
+            rig.expect("com6", {"DN:20,01,01,18,0B,FF,01,00,00": "DN:P"})
             main.disable()
             expect(rig.sent("com6")).to_be_true()
 
             rig.expect("com6", {"TN:20,02": "TN:P"})                        # the rule off
             rig.platform.clear_hw_rule(*rule)
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"DN:20,89,01,18,0A,FF,01,00,00": "DN:P"})  # a manual flip, reconfigured
+            # a manual flip, reconfigured
+            rig.expect("com6", {"DN:20,89,01,18,0A,FF,01,00,00": "DN:P"})
             main.pulse()
             expect(rig.sent("com6")).to_be_true()
-            rig.expect("com6", {"TN:20,01": "TN:P"})                        # and again, from the cached config
+            # and again, from the cached config
+            rig.expect("com6", {"TN:20,01": "TN:P"})
             main.pulse()
             expect(rig.sent("com6")).to_be_true()
 
         def it_drives_a_dual_wound_flipper(rig):  # MPF: test_flipper_two_coils
             main = rig.flipper_rule("c_flipper_main", "s_flipper", hold=False)
             hold = rig.flipper_rule("c_flipper_hold", "s_flipper")
-            rig.expect("com6", {"DN:20,01,01,18,0A,FF,00,00,00": "DN:P",   # main: pulse, cancel on release
-                                "DN:21,01,01,18,0A,FF,01,00,00": "DN:P"})  # hold: pulse, hold, release
+            # main: pulse, cancel on release
+            rig.expect(
+                "com6",
+                {
+                    "DN:20,01,01,18,0A,FF,00,00,00": "DN:P",
+                                # hold: pulse, hold, release
+                    "DN:21,01,01,18,0A,FF,01,00,00": "DN:P",
+                },
+            )
             rig.platform.set_pulse_on_hit_and_release_rule(*main)
             rig.platform.set_pulse_on_hit_and_enable_and_release_rule(*hold)
             expect(rig.sent("com6")).to_be_true()
@@ -277,46 +319,71 @@ def describe_fast_nano():
             rig.platform.clear_hw_rule(*hold)
             expect(rig.sent("com6")).to_be_true()
 
-        def it_cuts_a_dual_wound_flippers_main_coil_at_eos(rig):  # MPF: test_flipper_two_coils_with_eos (Neuron)
+        # MPF: test_flipper_two_coils_with_eos (Neuron)
+        def it_cuts_a_dual_wound_flippers_main_coil_at_eos(rig):
             from vukery.platforms.interfaces import RepulseSettings, SwitchSettings
 
             main = rig.flipper_rule("c_flipper_main", "s_flipper", hold=False)
             hold = rig.flipper_rule("c_flipper_hold", "s_flipper")
             eos_switch, invert = rig.switches["s_flipper_eos"]
             eos = SwitchSettings(hw_switch=eos_switch, invert=invert, debounce=False)
-            # main: pulse, cut off by EOS (0x02). pwm2_power is 01 here because this config's main coil has
-            # default_hold_power 0.125, which MPF's FAST code sends too (its Neuron test's coil has none: 00)
-            rig.expect("com6", {"DN:20,01,01,75,02,0A,00,01,00": "DN:P",
-                                "DN:21,01,01,18,0A,FF,01,00,00": "DN:P"})  # hold: pulse, hold, release
+            # main: pulse, cut off by EOS (0x02). pwm2_power is 01 here because this config's main
+            # coil has
+            # default_hold_power 0.125, which MPF's FAST code sends too (its Neuron test's coil has
+            # none: 00)
+            rig.expect(
+                "com6",
+                {
+                    "DN:20,01,01,75,02,0A,00,01,00": "DN:P",
+                                # hold: pulse, hold, release
+                    "DN:21,01,01,18,0A,FF,01,00,00": "DN:P",
+                },
+            )
             rig.platform.set_pulse_on_hit_and_release_and_disable_rule(
-                main[0], eos, main[1], RepulseSettings(enable_repulse=False, debounce_ms=500))
+                main[0],
+                eos,
+                main[1],
+                RepulseSettings(enable_repulse=False, debounce_ms=500),
+            )
             rig.platform.set_pulse_on_hit_and_enable_and_release_rule(*hold)
             expect(rig.sent("com6")).to_be_true()
 
     def describe_numbers():  # what a typo in a machine's wiring config gets you
         def _switch(rig, number):
-            return rig.platform.configure_switch(number, SwitchConfig(name="s_typo", invert=False, debounce="auto"))
+            return rig.platform.configure_switch(
+                number,
+                SwitchConfig(name="s_typo", invert=False, debounce="auto"),
+            )
 
         def _coil(rig, number):
-            return Coil(CoilConfig.from_yaml("c_typo", {"number": number}), rig.platform,
-                        rig.platform.features["max_pulse"])
+            return Coil(
+                CoilConfig.from_yaml("c_typo", {"number": number}),
+                rig.platform,
+                rig.platform.features["max_pulse"],
+            )
 
         def it_numbers_switches_by_board_and_position(rig):
             expect(_switch(rig, "1616_2-3").number).to_equal(_switch(rig, "1616_2-3").number)
 
-        @pytest.mark.parametrize(("number", "message"), [
-            ("3208-40", "only has switches 0-31"),
-            ("nope-1", "Board nope does not exist"),
-            ("7F", "Could not parse switch number s_typo/7F"),
-        ])
+        @pytest.mark.parametrize(
+            ("number", "message"),
+            [
+                ("3208-40", "only has switches 0-31"),
+                ("nope-1", "Board nope does not exist"),
+                ("7F", "Could not parse switch number s_typo/7F"),
+            ],
+        )
         def it_explains_a_switch_that_doesnt_exist(rig, number, message):
             with pytest.raises(ConfigError, match=message):
                 _switch(rig, number)
 
-        @pytest.mark.parametrize(("number", "message"), [
-            ("3208-40", "only has drivers 0-7"),
-            ("nope-1", "I/O Board nope does not exist"),
-        ])
+        @pytest.mark.parametrize(
+            ("number", "message"),
+            [
+                ("3208-40", "only has drivers 0-7"),
+                ("nope-1", "I/O Board nope does not exist"),
+            ],
+        )
         def it_explains_a_driver_that_doesnt_exist(rig, number, message):
             with pytest.raises(ConfigError, match=message):
                 _coil(rig, number)
@@ -392,6 +459,7 @@ def describe_fast_nano():
                 def numbers(name):
                     drivers = rig.lights[name].hw_drivers
                     return [drivers[color][0].number for color in ("red", "green", "blue", "white")]
+
                 expect(numbers("test_rgbw1")).to_equal(["21-0", "21-1", "21-2", "22-0"])
                 expect(numbers("test_rgbw2")).to_equal(["22-1", "22-2", "23-0", "23-1"])
                 expect(numbers("test_rgbw3")).to_equal(["23-2", "24-0", "24-1", "24-2"])
@@ -426,10 +494,19 @@ NANO_PORTS = [SerialPortInfo(f"/dev/ttyUSB{i}", *NANO_USB) for i in range(4)]
 
 def describe_port_auto_detection():  # COMBAT's config uses port: auto for net and rgb
     def _rig(serial_ports):
-        boards = {"/dev/ttyUSB0": SilentBoard(None), "/dev/ttyUSB1": MockFastNetNano(None),
-                  "/dev/ttyUSB2": MockFastRgb(None), "/dev/ttyUSB3": SilentBoard(None)}
-        return FastRig("nano.yaml", boards=boards, expected={"/dev/ttyUSB1": STARTUP},
-                       serial_ports=serial_ports, auto_ports=True)
+        boards = {
+            "/dev/ttyUSB0": SilentBoard(None),
+            "/dev/ttyUSB1": MockFastNetNano(None),
+            "/dev/ttyUSB2": MockFastRgb(None),
+            "/dev/ttyUSB3": SilentBoard(None),
+        }
+        return FastRig(
+            "nano.yaml",
+            boards=boards,
+            expected={"/dev/ttyUSB1": STARTUP},
+            serial_ports=serial_ports,
+            auto_ports=True,
+        )
 
     def it_finds_the_net_and_rgb_ports_of_a_nano():
         rig = _rig(NANO_PORTS)

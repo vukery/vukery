@@ -26,8 +26,19 @@ from vukery.core.errors import ConfigError
 from vukery.core.yaml_values import mapping
 
 MODIFIERS = ("ctrl", "shift", "alt")
-ALIASES = {"slash": "/", "spacebar": "space", "return": "enter", "esc": "escape", "minus": "-", "equal": "=",
-           "period": ".", "comma": ",", "semicolon": ";", "apostrophe": "'", "backslash": "\\"}
+ALIASES = {
+    "slash": "/",
+    "spacebar": "space",
+    "return": "enter",
+    "esc": "escape",
+    "minus": "-",
+    "equal": "=",
+    "period": ".",
+    "comma": ",",
+    "semicolon": ";",
+    "apostrophe": "'",
+    "backslash": "\\",
+}
 SETTINGS = {"switch", "toggle", "invert", "event", "params"}
 SECTION_SETTINGS = {"debug"}   # MPF's keyboard: debug: true; vukery logs keys at debug level anyway
 
@@ -42,7 +53,9 @@ class Key:
     params: dict[str, Any] = field(default_factory=dict[str, Any])
 
     def to_data(self) -> dict[str, Any]:
-        data: dict[str, Any] = {"switch": self.switch} if self.switch else {"event": self.event, "params": self.params}
+        data: dict[str, Any] = (
+            {"switch": self.switch} if self.switch else {"event": self.event, "params": self.params}
+        )
         if self.toggle:
             data["toggle"] = True
         if self.invert:
@@ -58,7 +71,9 @@ def key_name(text: Any) -> str:
     *modifiers, key = parts
     for modifier in modifiers:
         if modifier not in MODIFIERS:
-            raise ConfigError(f"keyboard: {text}: {modifier!r} isn't a modifier ({', '.join(MODIFIERS)})")
+            raise ConfigError(
+                f"keyboard: {text}: {modifier!r} isn't a modifier ({', '.join(MODIFIERS)})"
+            )
     if not key:
         raise ConfigError(f"keyboard: {text!r} has no key")
     key = ALIASES.get(key, key)
@@ -88,7 +103,12 @@ def load(section: dict[str, Any], switches: set[str]) -> dict[str, Key]:
                 pass
         if name in keys:
             raise ConfigError(f"{where}: the same key as another entry ({name})")
-        keys[name] = Key(name, None if switch is None else str(switch), bool(data.get("toggle", False)),
-                         bool(data.get("invert", False)), None if event is None else str(event),
-                         mapping(data.get("params"), f"{where}: params"))
+        keys[name] = Key(
+            name,
+            None if switch is None else str(switch),
+            bool(data.get("toggle", False)),
+            bool(data.get("invert", False)),
+            None if event is None else str(event),
+            mapping(data.get("params"), f"{where}: params"),
+        )
     return keys

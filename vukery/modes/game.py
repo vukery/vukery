@@ -40,7 +40,8 @@ class Game(BuiltInMode, built_in=True):
         self._player: Player | None = None
         self.balls_in_play = 0
         self.ending = False
-        self.tilted = False        # this ball is tilted (the tilt mode sets and clears it), as MPF's
+        # this ball is tilted (the tilt mode sets and clears it), as MPF's
+        self.tilted = False
         self.slam_tilted = False   # slam tilted: no extra balls, and the game ends after this ball
         self._ball_over: asyncio.Event | None = None
         self._task: asyncio.Task[None] | None = None
@@ -100,7 +101,11 @@ class Game(BuiltInMode, built_in=True):
                 await self._run_ball(extra_ball=True)
             await self._end_turn()
             player = self._current()
-            if self.slam_tilted or player.ball >= self.balls_per_game and player.number == len(self.players):
+            if (
+                self.slam_tilted
+                or player.ball >= self.balls_per_game
+                and player.number == len(self.players)
+            ):
                 self.ending = True
             else:
                 self._player = self.players[player.number % len(self.players)]
@@ -126,12 +131,17 @@ class Game(BuiltInMode, built_in=True):
         events, player = self.machine.events, self._current()
         if not extra_ball:
             player.ball += 1
-        info: dict[str, Any] = {"ball": player.ball, "player": player.number, "is_extra_ball": extra_ball}
+        info: dict[str, Any] = {
+            "ball": player.ball,
+            "player": player.number,
+            "is_extra_ball": extra_ball,
+        }
         await events.post_async("ball_will_start", **info)
         await events.post_queue_async("ball_starting", **info)
         ball_over = self._ball_over_event()
         ball_over.clear()
-        if self.machine.trough() is not None:   # MPF: the ball waits in the plunger lane for the player
+        # MPF: the ball waits in the plunger lane for the player
+        if self.machine.trough() is not None:
             self.machine.playfield.add_ball(player_controlled=True)
             self.balls_in_play = 1
         await events.post_async("ball_started", **info)
@@ -143,12 +153,14 @@ class Game(BuiltInMode, built_in=True):
         await ball_over.wait()
 
         await events.post_async("ball_will_end")
-        await events.post_queue_async("ball_ending")   # the ball's modes stop in here (ModeController)
+        # the ball's modes stop in here (ModeController)
+        await events.post_queue_async("ball_ending")
         await events.post_async("ball_ended")
 
     # --- reacting to the playfield
 
-    @on.event("ball_drain", priority=-1000)  # after anything (like a ball save) that changes `balls`
+    # after anything (like a ball save) that changes `balls`
+    @on.event("ball_drain", priority=-1000)
     def ball_drained(self, balls: int = 0, **_: Any) -> None:
         if balls <= 0 or self.balls_in_play <= 0:
             return
@@ -157,7 +169,8 @@ class Game(BuiltInMode, built_in=True):
             self.end_ball()
 
     def end_game(self) -> None:
-        """End the game after this ball, ending the ball now (e.g. when ball search gives up on the last ball)."""
+        """End the game after this ball, ending the ball now (e.g. when ball search gives up on
+        the last ball)."""
         self.ending = True
         self.end_ball()
 

@@ -19,4 +19,7 @@ def on_events(machine: Machine, events: tuple[tuple[str, float], ...], action: C
             else:
                 action()
         return run
-    return [machine.events.add_handler(event, handler(delay), priority=priority) for event, delay in events]
+    return [
+        machine.events.add_handler(event, handler(delay), priority=priority)
+        for event, delay in events
+    ]

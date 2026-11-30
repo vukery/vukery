@@ -163,7 +163,8 @@ def describe_the_switch_test():
             game.switch("s_extra_7")
             slots = _slots(game)
             expect(slots[:3]).to_equal(TROUGH)                      # still active: they stay
-            expect(slots[3]).to_equal("s_extra_7")                  # in the place of the oldest open one
+            # in the place of the oldest open one
+            expect(slots[3]).to_equal("s_extra_7")
             game.switch("s_extra_8")
             expect(_slots(game)[4]).to_equal("s_extra_8")
         finally:
@@ -202,7 +203,8 @@ def describe_the_lamp_test():
         game.advance(1)
         expect(game.screen()[1]).to_equal("l_two")
         game.advance(1)
-        expect(game.screen()[1:]).to_equal(["l_three", "3/3"])            # once through, then it stops
+        # once through, then it stops
+        expect(game.screen()[1:]).to_equal(["l_three", "3/3"])
         game.advance(1)
         expect(game.screen()[1]).to_equal("l_three")
 
@@ -253,7 +255,10 @@ def describe_free_play():
 
 
 def describe_its_default():
-    @pytest.mark.parametrize(("env", "on"), [("production", True), ("test", True), ("development", False)])
+    @pytest.mark.parametrize(
+        ("env", "on"),
+        [("production", True), ("test", True), ("development", False)],
+    )
     def it_is_on_in_production_and_test_and_off_in_development(tmp_path, env, on):
         from vukery.core.config import load_game_config
         from vukery.core.machine import Machine
@@ -261,7 +266,8 @@ def describe_its_default():
         folder = basic_machine(tmp_path)
         machine = Machine(load_game_config(folder, "test"))
         try:
-            machine.environment = env   # only the default's choice is under test: no hardware is opened
+            # only the default's choice is under test: no hardware is opened
+            machine.environment = env
             expect(machine.maintenance_enabled).to_equal(on)
         finally:
             machine.loop.close()
@@ -296,7 +302,8 @@ def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejec
         game.advance(2)
 
     def it_doesnt_search_for_balls_while_its_open(tmp_path):
-        game = _machine(tmp_path, plunger_lane=False)       # the ball goes straight to the playfield
+        # the ball goes straight to the playfield
+        game = _machine(tmp_path, plunger_lane=False)
         try:
             _eject_from_the_trough(game)
             game.advance(60)
@@ -363,6 +370,7 @@ def describe_the_settings_page():
         def edit(config):
             _lights(config)
             config["modes"] = ["match", "replay"]
+
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
             _enter(game)
@@ -377,7 +385,11 @@ def describe_the_settings_page():
 
 def _with_auditor(config):
     _lights(config)
-    config["auditor"] = {"events": ["ball_started"], "player": ["score"], "missing_switch_min_games": 1}
+    config["auditor"] = {
+        "events": ["ball_started"],
+        "player": ["score"],
+        "missing_switch_min_games": 1,
+    }
 
 
 def describe_the_audits_page():
@@ -399,8 +411,14 @@ def describe_the_audits_page():
             while lines[-1][0] != "RESET AUDITS":           # step through to the last line
                 game.switch("s_right_flipper")
                 lines.append(tuple(game.screen()[1:3]))
-            expect(lines[:4]).to_equal([("BALL_STARTED", "3"), ("SCORE BEST", "3,000"),
-                                        ("SCORE AVERAGE", "3,000"), ("SCORE PLAYERS", "1")])
+            expect(lines[:4]).to_equal(
+                [
+                    ("BALL_STARTED", "3"),
+                    ("SCORE BEST", "3,000"),
+                    ("SCORE AVERAGE", "3,000"),
+                    ("SCORE PLAYERS", "1"),
+                ]
+            )
             expect(lines).to_contain(("S_LEFT_SLING MISSING", "1 GAMES"))
             expect(lines[-1]).to_equal(("RESET AUDITS", "START RESETS"))
         finally:
@@ -441,8 +459,14 @@ def describe_a_games_own_items():
     """
 
     def it_adds_them_after_vukerys_and_runs_them(tmp_path):
-        game = GameRig(basic_machine(tmp_path, example="display", edit=_lights,
-                                     files={"modes/maintenance/mode.py": ITEMS}))
+        game = GameRig(
+            basic_machine(
+                tmp_path,
+                example="display",
+                edit=_lights,
+                files={"modes/maintenance/mode.py": ITEMS},
+            )
+        )
         try:
             _enter(game)
             _pick(game, 5)

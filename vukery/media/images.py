@@ -13,11 +13,15 @@ from vukery.core.assets import IMAGE_FILES
 from vukery.core.errors import ConfigError
 
 PNG = b"\x89PNG\r\n\x1a\n"
-JPEG_FRAMES = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})  # SOFn
+# SOFn
+JPEG_FRAMES = frozenset(
+    {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+)
 
 
 def size(path: Path) -> tuple[int, int] | None:
-    """An image file's width and height in pixels, or None if it isn't a PNG or JPEG vukery can read."""
+    """An image file's width and height in pixels, or None if it isn't a PNG or JPEG vukery can
+    read."""
     try:
         data = path.read_bytes()
     except OSError:
@@ -59,8 +63,11 @@ def machine_images(game_dir: Path) -> dict[str, Path]:
     folder = game_dir / "assets" / "images"
     if not folder.is_dir():
         return {}
-    return {path.stem: path for path in sorted(folder.iterdir())
-            if path.is_file() and path.suffix.lower() in IMAGE_FILES}
+    return {
+        path.stem: path
+        for path in sorted(folder.iterdir())
+        if path.is_file() and path.suffix.lower() in IMAGE_FILES
+    }
 
 
 def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
@@ -78,7 +85,11 @@ def check(game_dir: Path, wanted: set[str], where: str) -> None:
     files = machine_images(game_dir)
     for name in sorted(wanted - set(readable)):
         if name in files:
-            raise ConfigError(f"{where} shows image {name!r}, but assets/images/{files[name].name} isn't an image "
-                              "vukery can read (use a .png or .jpg file)")
-        raise ConfigError(f"{where} shows image {name!r}, which isn't in assets/images/ (an image is a .png or "
-                          ".jpg there, named without its extension)")
+            raise ConfigError(
+                f"{where} shows image {name!r}, but assets/images/{files[name].name} "
+                "isn't an image vukery can read (use a .png or .jpg file)"
+            )
+        raise ConfigError(
+            f"{where} shows image {name!r}, which isn't in assets/images/ (an image is a .png or "
+            ".jpg there, named without its extension)"
+        )

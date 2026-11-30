@@ -46,7 +46,13 @@ class LightGroup:
     def __repr__(self) -> str:
         return f"<LightGroup {self.name}: {', '.join(light.name for light in self.lights)}>"
 
-    def color(self, color: Any, fade_ms: int | None = None, priority: int = 0, key: str | None = None) -> None:
+    def color(
+        self,
+        color: Any,
+        fade_ms: int | None = None,
+        priority: int = 0,
+        key: str | None = None,
+    ) -> None:
         for light in self.lights:
             light.color(color, fade_ms, priority, key)
 

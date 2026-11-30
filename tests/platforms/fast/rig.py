@@ -32,16 +32,23 @@ MPF_FAST = Path(__file__).parents[2] / "mpf_ported" / "fast"
 
 
 def mpf_expected_commands(test_file: str, attribute: str = "net_cpu") -> dict[str, str]:
-    """The ``expected_commands`` dict that an MPF FAST test sets up in ``create_expected_commands``."""
+    """The ``expected_commands`` dict that an MPF FAST test sets up in
+    ``create_expected_commands``."""
     tree = ast.parse((MPF_FAST / test_file).read_text())
     for node in ast.walk(tree):
         match node:
             case ast.FunctionDef(name="create_expected_commands", body=body):
                 for statement in body:
                     match statement:
-                        case ast.Assign(targets=[ast.Attribute(value=ast.Attribute(attr=attr),
-                                                               attr="expected_commands")], value=value) \
-                                if attr == attribute:
+                        case ast.Assign(
+                            targets=[
+                                ast.Attribute(
+                                    value=ast.Attribute(attr=attr),
+                                    attr="expected_commands",
+                                )
+                            ],
+                            value=value,
+                        ) if attr == attribute:
                             return ast.literal_eval(value)
                         case _:
                             pass
@@ -93,8 +100,12 @@ class _Repeating:
 class FakeHost:
     """The ``PlatformHost`` for tests: records switch changes and stop requests."""
 
-    def __init__(self, loop: asyncio.AbstractEventLoop, boards: dict[str, mock_fast.MockFastSerial],
-                 serial_ports: list[SerialPortInfo] | None = None):
+    def __init__(
+        self,
+        loop: asyncio.AbstractEventLoop,
+        boards: dict[str, mock_fast.MockFastSerial],
+        serial_ports: list[SerialPortInfo] | None = None,
+    ):
         self.loop = loop
         self.boards = boards
         self.serial_ports = serial_ports or []
@@ -119,6 +130,7 @@ class FakeHost:
             while True:
                 await asyncio.sleep(seconds)
                 callback()
+
         return _Repeating(self.loop.create_task(repeat()))
 
     def call_later(self, name: str, ms: int, callback: Callable[[], object]) -> None:
@@ -156,17 +168,24 @@ class FakeHost:
 class FastRig:
     """Boots the FAST platform from an MPF test config against mock boards."""
 
-    def __init__(self, config_file: str, boards: dict[str, mock_fast.MockFastSerial],
-                 expected: dict[str, dict[str, str]], serial_ports: list[SerialPortInfo] | None = None,
-                 auto_ports: bool = False):
+    def __init__(
+        self,
+        config_file: str,
+        boards: dict[str, mock_fast.MockFastSerial],
+        expected: dict[str, dict[str, str]],
+        serial_ports: list[SerialPortInfo] | None = None,
+        auto_ports: bool = False,
+    ):
         self.loop = asyncio.new_event_loop()
         self.config = mpf_config(config_file)
         self.boards = boards
         for port, commands in expected.items():
             boards[port].expected_commands = dict(commands)
         self.host = FakeHost(self.loop, boards, serial_ports)
-        fast = {name: dict(section) if isinstance(section, dict) else section
-                for name, section in self.config["fast"].items()}
+        fast = {
+            name: dict(section) if isinstance(section, dict) else section
+            for name, section in self.config["fast"].items()
+        }
         if auto_ports:
             for section in ("net", "rgb"):
                 fast[section]["port"] = "auto"
@@ -184,7 +203,8 @@ class FastRig:
         self.run(asyncio.sleep(seconds))
 
     def start(self) -> None:
-        """Boot the platform. If startup fails, everything is cleaned up before the error propagates."""
+        """Boot the platform. If startup fails, everything is cleaned up before the error
+        propagates."""
         try:
             self._start()
         except BaseException:
@@ -198,16 +218,24 @@ class FastRig:
             hw = self.platform.configure_switch(
                 str(entry["number"]),
                 SwitchConfig(name=name, invert=invert, debounce=entry.get("debounce", "auto")),
-                entry.get("platform_settings"))
+                entry.get("platform_settings"),
+            )
             self.switches[name] = (hw, invert)
             self.host.add_switch(name, hw.number, invert)
         for name, entry in (self.config.get("coils") or {}).items():
-            self.coils[name] = Coil(CoilConfig.from_yaml(name, entry), self.platform,
-                                    self.platform.features["max_pulse"])
+            self.coils[name] = Coil(
+                CoilConfig.from_yaml(name, entry),
+                self.platform,
+                self.platform.features["max_pulse"],
+            )
         if "rgb" in self.platform.serial_connections:
             for name, entry in (self.config.get("lights") or {}).items():
-                self.lights[name] = Light(LightConfig.from_yaml(name, entry), self.platform,
-                                          self.lights, self.host.now)
+                self.lights[name] = Light(
+                    LightConfig.from_yaml(name, entry),
+                    self.platform,
+                    self.lights,
+                    self.host.now,
+                )
         self.run(self.platform.soft_reset())
         self.platform.start()
         self.settle()
@@ -231,7 +259,11 @@ class FastRig:
         coil = self.coils[entry["coil"]]
         hw_switch, invert = self.switches[entry["switch"]]
         reverse = bool(entry.get("reverse_switch", False))
-        switch_settings = SwitchSettings(hw_switch=hw_switch, invert=invert ^ reverse, debounce=False)
+        switch_settings = SwitchSettings(
+            hw_switch=hw_switch,
+            invert=invert ^ reverse,
+            debounce=False,
+        )
         driver_settings = DriverSettings(
             hw_driver=coil.hw_driver,
             pulse_settings=PulseSettings(power=coil.pulse_power(), duration=coil.pulse_ms()),
@@ -248,17 +280,29 @@ class FastRig:
 
     # --- flippers (MPF: flippers:), enough to set their hardware rules
 
-    def flipper_rule(self, coil: str, switch: str, pulse_ms: int | None = None,
-                     hold: bool = True) -> tuple[SwitchSettings, DriverSettings]:
-        """The settings a flipper gives the platform for one of its coils (flippers don't recycle)."""
+    def flipper_rule(
+        self,
+        coil: str,
+        switch: str,
+        pulse_ms: int | None = None,
+        hold: bool = True,
+    ) -> tuple[SwitchSettings, DriverSettings]:
+        """The settings a flipper gives the platform for one of its coils (flippers don't
+        recycle)."""
         device = self.coils[coil]
         hw_switch, invert = self.switches[switch]
-        return (SwitchSettings(hw_switch=hw_switch, invert=invert, debounce=False),
-                DriverSettings(hw_driver=device.hw_driver,
-                               pulse_settings=PulseSettings(power=device.pulse_power(),
-                                                            duration=device.pulse_ms(pulse_ms)),
-                               hold_settings=HoldSettings(power=device.hold_power()) if hold else None,
-                               recycle=False))
+        return (
+            SwitchSettings(hw_switch=hw_switch, invert=invert, debounce=False),
+            DriverSettings(
+                hw_driver=device.hw_driver,
+                pulse_settings=PulseSettings(
+                    power=device.pulse_power(),
+                    duration=device.pulse_ms(pulse_ms),
+                ),
+                hold_settings=HoldSettings(power=device.hold_power()) if hold else None,
+                recycle=False,
+            ),
+        )
 
     def expect(self, port: str, commands: dict[str, str]) -> None:
         """The commands the next step must send (and the answers), checked by ``sent``."""

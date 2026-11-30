@@ -42,8 +42,11 @@ class CoilConfig:
         unknown = sorted(set(data) - known)
         if unknown:
             raise ConfigError(f"coils: {name}: unknown setting(s): {', '.join(unknown)}")
-        values: dict[str, Any] = {key: str(value) if key == "number" else value for key, value in data.items()}
-        return cls(name=name, **values)  # numbers are strings, as with switches and lights: 1 means "1"
+        values: dict[str, Any] = {
+            key: str(value) if key == "number" else value for key, value in data.items()
+        }
+        # numbers are strings, as with switches and lights: 1 means "1"
+        return cls(name=name, **values)
 
 
 def _power(value: float, what: str, coil: str) -> float:
@@ -63,7 +66,11 @@ class Coil:
         self.platform_max_pulse_ms = max_pulse_ms
         self.pulses = 0        # how many times the engine has pulsed it (for vuk me)
         self.enabled = False   # held on by the engine
-        self.hw_driver = platform.configure_driver(self.driver_config(), config.number, config.platform_settings)
+        self.hw_driver = platform.configure_driver(
+            self.driver_config(),
+            config.number,
+            config.platform_settings,
+        )
 
     # --- resolved settings (MPF's get_and_verify_* rules, with real range checks)
 
@@ -82,11 +89,17 @@ class Coil:
 
     def pulse_power(self, pulse_power: float | None = None) -> float:
         if pulse_power is None:
-            pulse_power = self.config.default_pulse_power if self.config.default_pulse_power is not None else 1.0
+            pulse_power = (
+                self.config.default_pulse_power
+                if self.config.default_pulse_power is not None
+                else 1.0
+            )
         power = _power(pulse_power, "pulse power", self.name)
         if power > self.config.max_pulse_power:
-            raise CoilLimitError(f"Coil {self.name}: pulse power {power} is above max_pulse_power "
-                                 f"{self.config.max_pulse_power}")
+            raise CoilLimitError(
+                f"Coil {self.name}: pulse power {power} is above max_pulse_power "
+                f"{self.config.max_pulse_power}"
+            )
         return power
 
     def max_hold_power(self) -> float:
@@ -114,14 +127,18 @@ class Coil:
                 pass
         power = _power(hold_power, "hold power", self.name)
         if power > self.max_hold_power():
-            raise CoilLimitError(f"Coil {self.name}: hold power {power} is above its limit {self.max_hold_power()}")
+            raise CoilLimitError(
+                f"Coil {self.name}: hold power {power} is above its limit {self.max_hold_power()}"
+            )
         return power
 
     def timed_enable_ms(self, timed_enable_ms: int | None = None) -> int:
         if timed_enable_ms is None:
             timed_enable_ms = self.config.default_timed_enable_ms or DEFAULT_TIMED_ENABLE_MS
         if timed_enable_ms < 0:
-            raise CoilLimitError(f"Coil {self.name}: timed enable of {timed_enable_ms}ms is negative")
+            raise CoilLimitError(
+                f"Coil {self.name}: timed enable of {timed_enable_ms}ms is negative"
+            )
         return timed_enable_ms
 
     def driver_config(self) -> DriverConfig:
@@ -148,20 +165,38 @@ class Coil:
         self.hw_driver.pulse(PulseSettings(power=power, duration=ms))
         self.pulses += 1
 
-    def enable(self, pulse_ms: int | None = None, pulse_power: float | None = None,
-               hold_power: float | None = None) -> None:
-        ms, power, hold = self.pulse_ms(pulse_ms), self.pulse_power(pulse_power), self.hold_power(hold_power)
+    def enable(
+        self,
+        pulse_ms: int | None = None,
+        pulse_power: float | None = None,
+        hold_power: float | None = None,
+    ) -> None:
+        ms, power, hold = (
+            self.pulse_ms(pulse_ms),
+            self.pulse_power(pulse_power),
+            self.hold_power(hold_power),
+        )
         if hold == 0.0:
-            raise CoilLimitError(f"Coil {self.name} can't be enabled: it has no hold power "
-                                 "(set default_hold_power, max_hold_power or allow_enable)")
+            raise CoilLimitError(
+                f"Coil {self.name} can't be enabled: it has no hold power "
+                "(set default_hold_power, max_hold_power or allow_enable)"
+            )
         self.hw_driver.enable(PulseSettings(power=power, duration=ms), HoldSettings(power=hold))
         self.enabled = True
 
-    def timed_enable(self, timed_enable_ms: int | None = None, hold_power: float | None = None,
-                     pulse_ms: int | None = None, pulse_power: float | None = None) -> None:
+    def timed_enable(
+        self,
+        timed_enable_ms: int | None = None,
+        hold_power: float | None = None,
+        pulse_ms: int | None = None,
+        pulse_power: float | None = None,
+    ) -> None:
         self.hw_driver.timed_enable(
             PulseSettings(power=self.pulse_power(pulse_power), duration=self.pulse_ms(pulse_ms)),
-            HoldSettings(power=self.hold_power(hold_power), duration=self.timed_enable_ms(timed_enable_ms)),
+            HoldSettings(
+                power=self.hold_power(hold_power),
+                duration=self.timed_enable_ms(timed_enable_ms),
+            ),
         )
         self.pulses += 1
 

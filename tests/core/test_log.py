@@ -10,7 +10,9 @@ from vukery.core.errors import ConfigError
 from vukery.core.log import LoggingConfig, Logs, get_logger, setup_logging
 from vukery.testing import expect
 
-MPF_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} : (DEBUG|INFO|WARNING|ERROR) : [\w.]+ : .+$")
+MPF_LINE = re.compile(
+    r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} : (DEBUG|INFO|WARNING|ERROR) : [\w.]+ : .+$"
+)
 
 
 def config(text: str = "") -> LoggingConfig:
@@ -51,8 +53,12 @@ def describe_logging():
 
     def describe_turning_components_on_and_off():
         def it_turns_on_a_whole_area(log_file):
-            setup_logging(config("level: info\ncomponents: {fast: debug}"), "development", log_file.dir,
-                          console=False)
+            setup_logging(
+                config("level: info\ncomponents: {fast: debug}"),
+                "development",
+                log_file.dir,
+                console=False,
+            )
             get_logger("fast.net").debug("net detail")
             get_logger("fast.switch").debug("switch detail")
             get_logger("game").debug("game detail")
@@ -62,8 +68,12 @@ def describe_logging():
             expect(text).not_to_contain("game detail")
 
         def it_silences_one_component_inside_an_area(log_file):
-            setup_logging(config("components: {fast: debug, fast.rgb: off}"), "development", log_file.dir,
-                          console=False)
+            setup_logging(
+                config("components: {fast: debug, fast.rgb: off}"),
+                "development",
+                log_file.dir,
+                console=False,
+            )
             get_logger("fast.rgb").error("rgb error")
             get_logger("fast.net").debug("net detail")
             text = log_file()
@@ -72,12 +82,22 @@ def describe_logging():
 
         def it_accepts_a_bare_yaml_off(log_file):
             # YAML reads `fast: off` as False
-            setup_logging(config("components:\n  fast: off"), "development", log_file.dir, console=False)
+            setup_logging(
+                config("components:\n  fast: off"),
+                "development",
+                log_file.dir,
+                console=False,
+            )
             get_logger("fast.net").error("hidden")
             expect(log_file()).not_to_contain("hidden")
 
         def it_resets_components_removed_from_config(log_file):
-            setup_logging(config("components: {fast: off}"), "development", log_file.dir, console=False)
+            setup_logging(
+                config("components: {fast: off}"),
+                "development",
+                log_file.dir,
+                console=False,
+            )
             setup_logging(config(), "development", log_file.dir, console=False)
             get_logger("fast.net").info("back on")
             expect(log_file()).to_contain("back on")
@@ -108,7 +128,9 @@ def describe_logging():
 
     def describe_vuk_log():
         def it_overrides_every_setting_with_one_level():
-            cfg = config("level: warning\nconsole: error\nfile: info\ncomponents: {fast: off, events: debug}")
+            cfg = config(
+                "level: warning\nconsole: error\nfile: info\ncomponents: {fast: off, events: debug}"
+            )
             cfg = cfg.with_vuk_log("debug")
             expect((cfg.level, cfg.console, cfg.file)).to_equal((logging.DEBUG,) * 3)
             expect(cfg.components).to_equal({})

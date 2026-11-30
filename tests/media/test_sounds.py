@@ -17,13 +17,30 @@ def _sound_config(config):
                                          "sfx": {"volume": 0.6, "simultaneous_sounds": 6},
                                          "voice": {"volume": 0.8, "simultaneous_sounds": 1}}}
     config["sounds"] = {
-        "base_bgm": {"file": "music.ogg", "track": "music", "volume": 0.7, "loops": -1, "priority": 100,
-                     "mode_end_action": "stop"},
-        "callout": {"track": "voice", "volume": 0.9, "max_queue_time": "500ms",
-                    "ducking": {"target": "music", "attenuation": "-6db", "release_point": "1s", "release": 6}},
+        "base_bgm": {
+            "file": "music.ogg",
+            "track": "music",
+            "volume": 0.7,
+            "loops": -1,
+            "priority": 100,
+            "mode_end_action": "stop",
+        },
+        "callout": {
+            "track": "voice",
+            "volume": 0.9,
+            "max_queue_time": "500ms",
+            "ducking": {
+                "target": "music",
+                "attenuation": "-6db",
+                "release_point": "1s",
+                "release": 6,
+            },
+        },
     }
-    config["sound_pools"] = {"pings": {"type": "random", "sounds": ["ping_1|3", "ping_2"]},
-                             "in_turn": {"type": "sequence", "sounds": "ping_1, ping_2"}}
+    config["sound_pools"] = {
+        "pings": {"type": "random", "sounds": ["ping_1|3", "ping_2"]},
+        "in_turn": {"type": "sequence", "sounds": "ping_1, ping_2"},
+    }
 
 
 @pytest.fixture
@@ -47,37 +64,54 @@ def _sent(game, action):
 def describe_sounds():
     def it_makes_every_file_in_assets_sounds_a_sound(game):
         expect(sorted(game.machine.sounds.sounds)).to_equal(
-            ["base_bgm", "boom", "callout", "music", "ping_1", "ping_2"])
+            ["base_bgm", "boom", "callout", "music", "ping_1", "ping_2"]
+        )
 
     def it_tells_media_controllers_the_tracks_and_files(game):
         welcome = game.messages[0]
-        expect(welcome["tracks"]["sfx"]).to_equal({"name": "sfx", "volume": 0.6, "simultaneous_sounds": 6,
-                                                   "preload": False})
+        expect(welcome["tracks"]["sfx"]).to_equal(
+            {"name": "sfx", "volume": 0.6, "simultaneous_sounds": 6, "preload": False}
+        )
         expect(welcome["sounds"]["base_bgm"]["file"]).to_contain("music.ogg")
 
     def it_tells_a_media_controller_that_connects_late_whats_playing(game):
         _base(game).play_sound("base_bgm")
         game.advance(3)
         playing = game.machine.media.welcome()["playing"]
-        expect([(p["sound"], round(p["elapsed"], 3)) for p in playing]).to_equal([("base_bgm", 3.0)])
+        expect([(p["sound"], round(p["elapsed"], 3)) for p in playing]).to_equal(
+            [("base_bgm", 3.0)]
+        )
 
     def it_forgets_what_a_mode_played_when_it_stops(game):
         _base(game).play_sound("base_bgm")
         game.drain()
-        expect([p["sound"] for p in game.machine.media.welcome()["playing"]]).not_to_contain("base_bgm")
+        expect([p["sound"] for p in game.machine.media.welcome()["playing"]]).not_to_contain(
+            "base_bgm"
+        )
 
     def it_plays_a_sound_with_its_settings(game):
         _base(game).play_sound("base_bgm", start_at=50)
         played = game.display.played[-1]
-        expect({k: played[k] for k in ("sound", "track", "volume", "loops", "priority", "start_at")}).to_equal(
-            {"sound": "base_bgm", "track": "music", "volume": 0.7, "loops": -1, "priority": 100, "start_at": 50})
+        expect(
+            {k: played[k] for k in ("sound", "track", "volume", "loops", "priority", "start_at")}
+        ).to_equal(
+            {
+                "sound": "base_bgm",
+                "track": "music",
+                "volume": 0.7,
+                "loops": -1,
+                "priority": 100,
+                "start_at": 50,
+            }
+        )
         expect(game).to_have_played("base_bgm", times=1)
 
     def it_takes_mpfs_sound_player_options(game):
         _base(game).play_sound("boom", volume=0.2, loops=2, priority=5, max_queue_time=0)
         played = game.display.played[-1]
-        expect((played["volume"], played["loops"], played["priority"], played["max_queue_time"])).to_equal(
-            (0.2, 2, 5, 0))
+        expect(
+            (played["volume"], played["loops"], played["priority"], played["max_queue_time"])
+        ).to_equal((0.2, 2, 5, 0))
 
     def it_reads_decibels_and_ducking(game):
         played = game.machine.sounds.sounds["callout"]
@@ -88,8 +122,11 @@ def describe_sounds():
     def it_sends_mpfs_simultaneous_limit_only_when_a_sound_has_one(game):
         _base(game).play_sound("boom")
         expect(game.display.played[-1]).not_to_contain("simultaneous_limit")
-        game.machine.sounds.sounds["boom"] = replace(game.machine.sounds.sounds["boom"], simultaneous_limit=2,
-                                                     stealing_method="skip")
+        game.machine.sounds.sounds["boom"] = replace(
+            game.machine.sounds.sounds["boom"],
+            simultaneous_limit=2,
+            stealing_method="skip",
+        )
         _base(game).play_sound("boom")
         played = game.display.played[-1]
         expect((played["simultaneous_limit"], played["stealing_method"])).to_equal((2, "skip"))
@@ -145,23 +182,49 @@ def describe_sounds():
 
 
 def describe_sound_config():
-    @pytest.mark.parametrize(("edit", "message"), [
-        (lambda c: c["sounds"].update(boom={"fade_in": 1}), "not supported yet: fade_in"),
-        (lambda c: c["sounds"].update(nope={"track": "sfx"}), "no file named nope"),
-        (lambda c: c["sounds"].update(boom={"file": "missing.ogg"}), "no file 'missing.ogg'"),
-        (lambda c: c["sounds"].update(boom={"track": "drums"}), "no track named 'drums'"),
-        (lambda c: c["sounds"].update(boom={"volume": 2}), "from 0.0 to 1.0"),
-        (lambda c: c["sounds"].update(boom={"volume": "loud"}), "isn't a volume"),
-        (lambda c: c["sounds"].update(boom={"mode_end_action": "fade"}), "stop or stop_looping"),
-        (lambda c: c["sounds"].update(boom={"simultaneous_limit": 0}), "simultaneous_limit must be 1 or more"),
-        (lambda c: c["sounds"].update(boom={"stealing_method": "random"}), "stealing_method is oldest, newest, skip"),
-        (lambda c: c["sounds"].update(boom={"ducking": {"target": "drums"}}), "target must be a track"),
-        (lambda c: c["sound_pools"].update(bad={"sounds": ["nope"]}), "no sound named 'nope'"),
-        (lambda c: c["sound_pools"].update(bad={"type": "random_force_all", "sounds": ["boom"]}), "isn't supported"),
-        (lambda c: c["sound_pools"].update(bad={"sounds": []}), "list its sounds"),
-        (lambda c: c["sound_system"]["tracks"]["sfx"].update(events_when_played="x"), "not supported yet"),
-        (lambda c: c["sound_system"]["tracks"]["sfx"].update(simultaneous_sounds=0), "1 or more"),
-    ])
+    @pytest.mark.parametrize(
+        ("edit", "message"),
+        [
+            (lambda c: c["sounds"].update(boom={"fade_in": 1}), "not supported yet: fade_in"),
+            (lambda c: c["sounds"].update(nope={"track": "sfx"}), "no file named nope"),
+            (lambda c: c["sounds"].update(boom={"file": "missing.ogg"}), "no file 'missing.ogg'"),
+            (lambda c: c["sounds"].update(boom={"track": "drums"}), "no track named 'drums'"),
+            (lambda c: c["sounds"].update(boom={"volume": 2}), "from 0.0 to 1.0"),
+            (lambda c: c["sounds"].update(boom={"volume": "loud"}), "isn't a volume"),
+            (
+                lambda c: c["sounds"].update(boom={"mode_end_action": "fade"}),
+                "stop or stop_looping",
+            ),
+            (
+                lambda c: c["sounds"].update(boom={"simultaneous_limit": 0}),
+                "simultaneous_limit must be 1 or more",
+            ),
+            (
+                lambda c: c["sounds"].update(boom={"stealing_method": "random"}),
+                "stealing_method is oldest, newest, skip",
+            ),
+            (
+                lambda c: c["sounds"].update(boom={"ducking": {"target": "drums"}}),
+                "target must be a track",
+            ),
+            (lambda c: c["sound_pools"].update(bad={"sounds": ["nope"]}), "no sound named 'nope'"),
+            (
+                lambda c: c["sound_pools"].update(
+                    bad={"type": "random_force_all", "sounds": ["boom"]}
+                ),
+                "isn't supported",
+            ),
+            (lambda c: c["sound_pools"].update(bad={"sounds": []}), "list its sounds"),
+            (
+                lambda c: c["sound_system"]["tracks"]["sfx"].update(events_when_played="x"),
+                "not supported yet",
+            ),
+            (
+                lambda c: c["sound_system"]["tracks"]["sfx"].update(simultaneous_sounds=0),
+                "1 or more",
+            ),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, edit, message):
         def change(config):
             _sound_config(config)

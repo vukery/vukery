@@ -58,11 +58,36 @@ if TYPE_CHECKING:
     from vukery.devices.coil import Coil
 
 TimedEvents = tuple[tuple[str, float], ...]
-TARGET_SETTINGS = frozenset({"switch", "reset_coil", "knockdown_coil", "reset_events", "knockdown_events",
-                             "enable_keep_up_events", "disable_keep_up_events", "ball_search_order",
-                             "max_reset_attempts", "ignore_switch_ms", "playfield", "debug"})
-BANK_SETTINGS = frozenset({"drop_targets", "reset_coil", "reset_coils", "reset_events", "reset_on_complete",
-                           "ball_search_order", "max_reset_attempts", "ignore_switch_ms", "playfield", "debug"})
+TARGET_SETTINGS = frozenset(
+    {
+        "switch",
+        "reset_coil",
+        "knockdown_coil",
+        "reset_events",
+        "knockdown_events",
+        "enable_keep_up_events",
+        "disable_keep_up_events",
+        "ball_search_order",
+        "max_reset_attempts",
+        "ignore_switch_ms",
+        "playfield",
+        "debug",
+    }
+)
+BANK_SETTINGS = frozenset(
+    {
+        "drop_targets",
+        "reset_coil",
+        "reset_coils",
+        "reset_events",
+        "reset_on_complete",
+        "ball_search_order",
+        "max_reset_attempts",
+        "ignore_switch_ms",
+        "playfield",
+        "debug",
+    }
+)
 LATER = frozenset({"reset_coil_max_wait_ms", "knockdown_coil_max_wait_ms"})   # MPF's coil queueing
 RESET_EVENTS: TimedEvents = (("ball_starting", 0.0), ("machine_reset_phase_3", 0.0))
 BALL_SEARCH_STEP = 0.1   # MPF: the second coil, 100ms after the first
@@ -115,16 +140,23 @@ class DropTargetConfig:
         _check(data, where, TARGET_SETTINGS)
         if not data.get("switch"):
             raise ConfigError(f"{where}: needs a switch")
-        return cls(name=name, switch=str(data["switch"]),
-                   reset_coil=data.get("reset_coil"), knockdown_coil=data.get("knockdown_coil"),
-                   reset_events=_timed(data, "reset_events", where, RESET_EVENTS),
-                   knockdown_events=_timed(data, "knockdown_events", where),
-                   enable_keep_up_events=_timed(data, "enable_keep_up_events", where),
-                   disable_keep_up_events=_timed(data, "disable_keep_up_events", where),
-                   ball_search_order=int(data.get("ball_search_order", 100)),
-                   max_reset_attempts=_attempts(data),
-                   ignore_switch_ms=ms_time(data.get("ignore_switch_ms", 500), f"{where}: ignore_switch_ms"),
-                   debug=bool(data.get("debug", False)))
+        return cls(
+            name=name,
+            switch=str(data["switch"]),
+            reset_coil=data.get("reset_coil"),
+            knockdown_coil=data.get("knockdown_coil"),
+            reset_events=_timed(data, "reset_events", where, RESET_EVENTS),
+            knockdown_events=_timed(data, "knockdown_events", where),
+            enable_keep_up_events=_timed(data, "enable_keep_up_events", where),
+            disable_keep_up_events=_timed(data, "disable_keep_up_events", where),
+            ball_search_order=int(data.get("ball_search_order", 100)),
+            max_reset_attempts=_attempts(data),
+            ignore_switch_ms=ms_time(
+                data.get("ignore_switch_ms", 500),
+                f"{where}: ignore_switch_ms",
+            ),
+            debug=bool(data.get("debug", False)),
+        )
 
 
 @dataclass(frozen=True)
@@ -146,16 +178,27 @@ class DropTargetBankConfig:
         targets = names(data.get("drop_targets"), f"{where}: drop_targets")
         if not targets:
             raise ConfigError(f"{where}: needs drop_targets")
-        coils = names(data.get("reset_coil"), f"{where}: reset_coil") + names(data.get("reset_coils"),
-                                                                              f"{where}: reset_coils")
+        coils = names(data.get("reset_coil"), f"{where}: reset_coil") + names(
+            data.get("reset_coils"),
+            f"{where}: reset_coils",
+        )
         complete = data.get("reset_on_complete")
-        return cls(name=name, drop_targets=targets, reset_coils=tuple(dict.fromkeys(coils)),
-                   reset_events=_timed(data, "reset_events", where, RESET_EVENTS),
-                   reset_on_complete=None if complete is None else ms_time(complete, f"{where}: reset_on_complete"),
-                   ball_search_order=int(data.get("ball_search_order", 100)),
-                   max_reset_attempts=_attempts(data),
-                   ignore_switch_ms=ms_time(data.get("ignore_switch_ms", 500), f"{where}: ignore_switch_ms"),
-                   debug=bool(data.get("debug", False)))
+        return cls(
+            name=name,
+            drop_targets=targets,
+            reset_coils=tuple(dict.fromkeys(coils)),
+            reset_events=_timed(data, "reset_events", where, RESET_EVENTS),
+            reset_on_complete=None
+            if complete is None
+            else ms_time(complete, f"{where}: reset_on_complete"),
+            ball_search_order=int(data.get("ball_search_order", 100)),
+            max_reset_attempts=_attempts(data),
+            ignore_switch_ms=ms_time(
+                data.get("ignore_switch_ms", 500),
+                f"{where}: ignore_switch_ms",
+            ),
+            debug=bool(data.get("debug", False)),
+        )
 
 
 class DropTarget(Logs):
@@ -167,13 +210,16 @@ class DropTarget(Logs):
         where = f"drop_targets: {self.name}"
         self.switch = machine.switches[config.switch]
         if "playfield_active" in self.switch.config.tags:
-            raise ConfigError(f"{where}: switch {config.switch} is tagged playfield_active; the drop target "
-                              "counts its own changes as playfield activity, so take that tag off")
+            raise ConfigError(
+                f"{where}: switch {config.switch} is tagged playfield_active; the drop target "
+                "counts its own changes as playfield activity, so take that tag off"
+            )
         self.reset_coil = _coil(machine, config.reset_coil, f"{where}: reset_coil")
         self.knockdown_coil = _coil(machine, config.knockdown_coil, f"{where}: knockdown_coil")
         self.banks: list[DropTargetBank] = []
         self.complete = bool(self.switch.state)
-        self._muted: set[object] = set()   # who's ignoring the switch: this target, or a bank resetting it
+        # who's ignoring the switch: this target, or a bank resetting it
+        self._muted: set[object] = set()
         self._ignoring: Timer | None = None
         events = machine.events
         for state in ("active", "inactive"):
@@ -215,11 +261,16 @@ class DropTarget(Logs):
             bank.member_target_change(reconcile)
 
     def _ignore_switch(self, attempt: int | None = None) -> None:
-        """Ignore the switch for ``ignore_switch_ms`` (it bounces as the coil fires), then read it."""
+        """Ignore the switch for ``ignore_switch_ms`` (it bounces as the coil fires), then read
+        it."""
         self.mute(self)
         if self._ignoring is not None:
             self._ignoring.cancel()
-        self._ignoring = self.machine.clock.call_later(self.config.ignore_switch_ms, self._restore, attempt)
+        self._ignoring = self.machine.clock.call_later(
+            self.config.ignore_switch_ms,
+            self._restore,
+            attempt,
+        )
 
     def _restore(self, attempt: int | None) -> None:
         self._ignoring = None
@@ -323,7 +374,9 @@ class DropTargetBank(Logs):
         if missing := [name for name in config.drop_targets if name not in machine.drop_targets]:
             raise ConfigError(f"{where}: drop_targets: no drop target named {', '.join(missing)}")
         self.drop_targets = [machine.drop_targets[name] for name in config.drop_targets]
-        self.reset_coils = [coil for name in config.reset_coils if (coil := _coil(machine, name, where))]
+        self.reset_coils = [
+            coil for name in config.reset_coils if (coil := _coil(machine, name, where))
+        ]
         self.state = BankState.UNKNOWN
         self.complete = False
         self.down = 0
@@ -333,8 +386,11 @@ class DropTargetBank(Logs):
         for target in self.drop_targets:
             target.banks.append(self)
         self._count()
-        self.state = BankState.DOWN if self.down == len(self.drop_targets) else (
-            BankState.UP if not self.down else BankState.MIXED)
+        self.state = (
+            BankState.DOWN
+            if self.down == len(self.drop_targets)
+            else (BankState.UP if not self.down else BankState.MIXED)
+        )
         self.complete = self.state is BankState.DOWN
         on_events(machine, config.reset_events, self.reset)
         if config.ball_search_order and self.reset_coils:
@@ -350,7 +406,12 @@ class DropTargetBank(Logs):
     def member_target_change(self, reconcile: bool = False) -> None:
         """A target went up or down. While reconciling (a reset's still settling), only count."""
         self._count()
-        self.debug_log("Up: %s, down: %s%s", self.up, self.down, " (reconciling)" if reconcile else "")
+        self.debug_log(
+            "Up: %s, down: %s%s",
+            self.up,
+            self.down,
+            " (reconciling)" if reconcile else "",
+        )
         if reconcile:
             return
         if self.down == len(self.drop_targets):
@@ -366,7 +427,10 @@ class DropTargetBank(Logs):
         self.state, self.complete = BankState.DOWN, True
         self.debug_log("All down")
         if self.config.reset_on_complete is not None:
-            self._resetting_on_complete = self.machine.clock.call_later(self.config.reset_on_complete, self.reset)
+            self._resetting_on_complete = self.machine.clock.call_later(
+                self.config.reset_on_complete,
+                self.reset,
+            )
         self.machine.events.post(f"drop_target_bank_{self.name}_down")
 
     def _bank_up(self) -> None:
@@ -378,7 +442,11 @@ class DropTargetBank(Logs):
 
     def _bank_mixed(self) -> None:
         previous, self.state, self.complete = self.state, BankState.MIXED, False
-        self.machine.events.post(f"drop_target_bank_{self.name}_mixed", prev_value=previous, down=self.down)
+        self.machine.events.post(
+            f"drop_target_bank_{self.name}_mixed",
+            prev_value=previous,
+            down=self.down,
+        )
 
     # --- resetting
 
@@ -404,7 +472,11 @@ class DropTargetBank(Logs):
             attempt = 1
         if self._restoring is not None:
             self._restoring.cancel()
-        self._restoring = self.machine.clock.call_later(self.config.ignore_switch_ms, self._restore, attempt)
+        self._restoring = self.machine.clock.call_later(
+            self.config.ignore_switch_ms,
+            self._restore,
+            attempt,
+        )
         return bool(coils)
 
     def _restore(self, attempt: int | None) -> None:

@@ -55,7 +55,8 @@ def describe_starting():
             rig.advance(0.6)
             rig.post("start_mb")
             rig.advance(0.1)
-            expect(rig.machine.coils["c_lock"].pulses).to_equal(1)   # the locked ball, not a new one
+            # the locked ball, not a new one
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
             expect(rig.machine.trough().balls).to_equal(2)
         finally:
             rig.stop()
@@ -95,7 +96,11 @@ def describe_shoot_again():
         expect(game.game.player.ball).to_equal(1)          # the ball goes on
 
     def it_posts_hurry_up_and_grace_period(tmp_path):
-        rig = _rig(tmp_path, _devices, _multiballs(shoot_again="10s", hurry_up_time="2s", grace_period="1s"))
+        rig = _rig(
+            tmp_path,
+            _devices,
+            _multiballs(shoot_again="10s", hurry_up_time="2s", grace_period="1s"),
+        )
         try:
             rig.start_game()
             rig.post("start_mb")
@@ -110,13 +115,18 @@ def describe_shoot_again():
             rig.stop()
 
     def it_ends_shoot_again_early_on_its_stop_events(tmp_path):
-        rig = _rig(tmp_path, _devices, _multiballs(stop_events="stop_mb", hurry_up_time="2s", grace_period="1s"))
+        rig = _rig(
+            tmp_path,
+            _devices,
+            _multiballs(stop_events="stop_mb", hurry_up_time="2s", grace_period="1s"),
+        )
         try:
             rig.start_game()
             rig.post("start_mb")
             rig.post("stop_mb")
             expect(rig).to_have_posted("multiball_mb_shoot_again_ended")
-            expect(rig).to_have_posted("multiball_mb_hurry_up")      # what was still to come is posted now
+            # what was still to come is posted now
+            expect(rig).to_have_posted("multiball_mb_hurry_up")
             expect(rig).to_have_posted("multiball_mb_grace_period")
         finally:
             rig.stop()
@@ -132,15 +142,18 @@ def describe_shoot_again():
 
 
 def describe_multiball_config():
-    @pytest.mark.parametrize(("settings", "message"), [
-        ({}, "needs a ball_count"),
-        ({"ball_count": 1}, "at least 2"),
-        ({"ball_count": 0, "ball_count_type": "add"}, "at least 1"),
-        ({"ball_count": 2, "ball_count_type": "more"}, "total or add"),
-        ({"ball_count": 2, "ball_locks": "bd_nope"}, "no ball device named bd_nope"),
-        ({"ball_count": 2, "add_a_ball_events": "x"}, "not supported yet"),
-        ({"ball_count": 2, "colour": "red"}, "unknown setting"),
-    ])
+    @pytest.mark.parametrize(
+        ("settings", "message"),
+        [
+            ({}, "needs a ball_count"),
+            ({"ball_count": 1}, "at least 2"),
+            ({"ball_count": 0, "ball_count_type": "add"}, "at least 1"),
+            ({"ball_count": 2, "ball_count_type": "more"}, "total or add"),
+            ({"ball_count": 2, "ball_locks": "bd_nope"}, "no ball device named bd_nope"),
+            ({"ball_count": 2, "add_a_ball_events": "x"}, "not supported yet"),
+            ({"ball_count": 2, "colour": "red"}, "unknown setting"),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, settings, message):
         def edit(config):
             _devices(config)

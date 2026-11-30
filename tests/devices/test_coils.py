@@ -11,9 +11,13 @@ from vukery.testing import GameRig, expect
 @pytest.fixture
 def rig(tmp_path):
     def edit(config):
-        config["coils"]["c_limited"] = {"number": "9", "default_pulse_ms": 20, "default_pulse_power": 0.5,
-                                        "max_pulse_power": 0.5,
-                                        "max_hold_power": 0.25}
+        config["coils"]["c_limited"] = {
+            "number": "9",
+            "default_pulse_ms": 20,
+            "default_pulse_power": 0.5,
+            "max_pulse_power": 0.5,
+            "max_hold_power": 0.25,
+        }
 
     game = GameRig(basic_machine(tmp_path, edit=edit))
     yield game
@@ -32,7 +36,8 @@ def describe_coil_limits():
 
     def it_refuses_a_default_pulse_power_above_the_max(tmp_path):  # checked as the machine starts
         def edit(config):
-            config["coils"]["c_limited"] = {"number": "9", "max_pulse_power": 0.5}  # default power is 1.0
+            # default power is 1.0
+            config["coils"]["c_limited"] = {"number": "9", "max_pulse_power": 0.5}
 
         with pytest.raises(CoilLimitError, match="above max_pulse_power"):
             GameRig(basic_machine(tmp_path, edit=edit))
@@ -61,4 +66,6 @@ def describe_coil_limits():
     def it_timed_enables_within_its_limits(rig):
         coil = rig.machine.coils["c_limited"]
         coil.timed_enable(timed_enable_ms=500, hold_power=0.2)
-        expect((coil.pulses, coil.hw_driver.enabled.power, coil.hw_driver.enabled.duration)).to_equal((1, 0.2, 500))
+        expect(
+            (coil.pulses, coil.hw_driver.enabled.power, coil.hw_driver.enabled.duration)
+        ).to_equal((1, 0.2, 500))

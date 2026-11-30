@@ -52,7 +52,8 @@ class Rect:
 
 
 def playfield_width(width: float, height: float) -> float:
-    """The playfield pane: as wide as a 1:2 playfield at full height needs, up to a third of the window."""
+    """The playfield pane: as wide as a 1:2 playfield at full height needs, up to a third of the
+    window."""
     needed = (height - MARGIN - TITLE_BAR - 8) / 2 + MARGIN + 8
     return min(needed, width * MAX_PLAYFIELD_PERCENT / 100)
 
@@ -102,12 +103,20 @@ def edges(width: float, height: float, arrangement: Arrangement = DEFAULT) -> li
     for i, (_, percent) in enumerate(arrangement.stack[:-1], start=1):
         top += percent
         y = height * (1 - top / 100)
-        result.append(Edge(f"y{i}", False, Rect(x1 + reach, y - reach, x2 - x1 - 2 * reach, 2 * reach)))
+        result.append(
+            Edge(f"y{i}", False, Rect(x1 + reach, y - reach, x2 - x1 - 2 * reach, 2 * reach))
+        )
     result.append(Edge("x1", True, Rect(x1 - reach, 0, 2 * reach, height)))
     return result
 
 
-def edge_at(width: float, height: float, arrangement: Arrangement, px: float, py: float) -> Edge | None:
+def edge_at(
+    width: float,
+    height: float,
+    arrangement: Arrangement,
+    px: float,
+    py: float,
+) -> Edge | None:
     return next((e for e in edges(width, height, arrangement) if e.grab.contains(px, py)), None)
 
 
@@ -145,8 +154,11 @@ def game_lines_needed(layout: dict[str, Any]) -> int:
 
 
 def device_lines_needed(layout: dict[str, Any]) -> int:
-    count = (len(layout.get("ball_devices", [])) + len(layout.get("flippers", []))
-             + len(layout.get("autofire_coils", [])))
+    count = (
+        len(layout.get("ball_devices", []))
+        + len(layout.get("flippers", []))
+        + len(layout.get("autofire_coils", []))
+    )
     return max(halves(count), 1)
 
 
@@ -168,13 +180,18 @@ def list_rows(layout: dict[str, Any], line_height: float = 30) -> tuple[list[Lis
 
     title("Game")
     text("game", game_lines_needed(layout))
-    for name, kind, key in (("Switches", "switch", "switches"), ("Lights", "light", "lights"),
-                            ("Coils", "coil", "coils")):
+    for name, kind, key in (
+        ("Switches", "switch", "switches"),
+        ("Lights", "light", "lights"),
+        ("Coils", "coil", "coils"),
+    ):
         title(name)
         items = layout.get(key, [])
         per_column = halves(len(items))
         for i, item in enumerate(items):
-            rows.append(ListRow(kind, item["name"], top + (i % per_column) * ROW, ROW, i // per_column))
+            rows.append(
+                ListRow(kind, item["name"], top + (i % per_column) * ROW, ROW, i // per_column)
+            )
         top += per_column * ROW + SECTION_GAP
     title("Devices")
     text("devices", device_lines_needed(layout))
@@ -201,7 +218,8 @@ FLIPPER_UP = 0.35       # radians above level, while the coil is on
 
 
 def flipper_spots(layout: dict[str, Any]) -> dict[str, tuple[float, float, float]]:
-    """Each flipper's pivot (fractions of the playfield) and which way it points (+1 right, -1 left).
+    """Each flipper's pivot (fractions of the playfield) and which way it points (+1 right, -1
+    left).
 
     The pivots match the flippers drawn in ``vukery/assets/playfield.jpg``.
     """

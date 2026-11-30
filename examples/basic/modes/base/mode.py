@@ -21,6 +21,10 @@ class Base(Mode):
     def count_target(self):
         # Player variables are plain attributes, kept per player across balls.
         self.player.targets = self.player.get("targets", 0) + 1
+
         # An ordinary handler, not scoring: Frenzy's scoring block doesn't stop it.
-        if self.player.targets % TARGETS_FOR_FRENZY == 0 and not self.machine.modes["frenzy"].active:
+        every_third = self.player.targets % TARGETS_FOR_FRENZY == 0
+        frenzy_running = self.machine.modes["frenzy"].active
+
+        if every_third and not frenzy_running:
             self.post("frenzy_lit")  # any mode can start on this event (Frenzy does)

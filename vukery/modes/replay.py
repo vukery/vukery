@@ -41,15 +41,24 @@ from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
 
-REPLAY_AUTO = Setting("replay_auto", "Replay auto percentage", 510,
-                      {0: "Off", 5: "5%", 10: "10%", 15: "15%", 20: "20%", 25: "25%"}, 10, "replay_auto")
-SCORE, GAMES, EARNED = "replay_score", "replay_games", "replay_games_earned"   # its machine variables
+REPLAY_AUTO = Setting(
+    "replay_auto",
+    "Replay auto percentage",
+    510,
+    {0: "Off", 5: "5%", 10: "10%", 15: "15%", 20: "20%", 25: "25%"},
+    10,
+    "replay_auto",
+)
+# its machine variables
+SCORE, GAMES, EARNED = "replay_score", "replay_games", "replay_games_earned"
 
 
 @scene
 def replay() -> Scene:
+    earned = Text("REPLAY", y=0.6, size=0.25, color="ffcc00")
+
     return Scene(
-        Text("REPLAY", y=0.6, size=0.25, color="ffcc00").blinks(every=0.2),
+        earned.blinks(every=0.2),
         Text("PLAYER {replay.player}", y=0.3, size=0.1),
     )
 
@@ -123,7 +132,13 @@ class Replay(BuiltInMode, built_in=True):
         game = self.machine.game
         if free_play and game is not None:
             game.players[player_num - 1].extra_balls += 1
-        self.post("replay_awarded", player_num=player_num, level=level, score=self.replay_at * level, award=award)
+        self.post(
+            "replay_awarded",
+            player_num=player_num,
+            level=level,
+            score=self.replay_at * level,
+            award=award,
+        )
         self.publish(player=player_num, level=level)
         if self.look.sound:
             self.play_sound(self.look.sound)

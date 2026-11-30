@@ -1,4 +1,5 @@
-"""High score (an optional built-in mode, MPF's high_score): initials, the tables, and customizing it."""
+"""High score (an optional built-in mode, MPF's high_score): initials, the tables, and
+customizing it."""
 
 import pytest
 import yaml
@@ -35,7 +36,8 @@ def _play(game, points_in_thousands, players=1):
 
 
 def _enter(game, initials):
-    """Pick each letter with the right flipper (it stays where the last one was taken), take it with start."""
+    """Pick each letter with the right flipper (it stays where the last one was taken), take it
+    with start."""
     at = "A"
     for letter in initials:
         if steps := (ord(letter) - ord(at)) % 27:
@@ -87,7 +89,8 @@ def describe_high_score():
         game.advance(4)
         saved = yaml.safe_load((game.machine.data_dir / "high_scores.yaml").read_text())
         expect([name for name, _ in saved["score"]]).to_equal(["VUK", "ZOE", "ERY", "PIN", "BAL"])
-        expect((tmp_path / "machine" / "data").exists()).to_be_false()   # specs never write into the machine
+        # specs never write into the machine
+        expect((tmp_path / "machine" / "data").exists()).to_be_false()
         again = GameRig(tmp_path / "machine", data_dir=game.machine.data_dir)
         try:
             expect(again.display.values["high_score"]["score2_name"]).to_equal("ZOE")
@@ -112,7 +115,8 @@ def describe_high_score():
     def it_publishes_the_tables_for_scenes(game):
         values = game.display.values["high_score"]
         expect((values["score1_name"], values["score1_value"], values["score1_label"])).to_equal(
-            ("VUK", 50_000, "GRAND CHAMPION"))
+            ("VUK", 50_000, "GRAND CHAMPION")
+        )
 
 
 def describe_initials():
@@ -136,7 +140,10 @@ def describe_initials():
 
 def describe_customizing_it():
     def it_takes_a_games_categories_labels_timing_and_look(tmp_path):
-        rig = _rig(tmp_path, files={"modes/high_score/mode.py": """
+        rig = _rig(
+            tmp_path,
+            files={
+                "modes/high_score/mode.py": """
             from vukery.media.scenes import Scene, Text, scene
             from vukery.modes import HighScore
 
@@ -151,7 +158,9 @@ def describe_customizing_it():
                 defaults = {"score": [("ZAC", 3_000), ("CAR", 2_000)]}
                 enter_initials_seconds = 45
                 look = HighScore.Look(enter_initials=initials_please)
-        """})
+        """
+            },
+        )
         try:
             _play(rig, [4])
             expect(rig.screen()).to_equal(["MARINAIO 1"])
@@ -161,23 +170,33 @@ def describe_customizing_it():
 
     def it_refuses_to_override_how_it_works(tmp_path):
         with pytest.raises(ConfigError, match="can't change: mode_start"):
-            _rig(tmp_path, files={"modes/high_score/mode.py": """
+            _rig(
+                tmp_path,
+                files={
+                    "modes/high_score/mode.py": """
                 from vukery.modes import HighScore
 
 
                 class Mine(HighScore):
                     def mode_start(self, **_):
                         pass
-            """})
+            """
+                },
+            )
 
     def it_runs_a_games_own_high_score_instead(tmp_path):
-        rig = _rig(tmp_path, files={"modes/high_score/mode.py": """
+        rig = _rig(
+            tmp_path,
+            files={
+                "modes/high_score/mode.py": """
             from vukery import Mode
 
 
             class HighScore(Mode):   # not vukery's: replaces it
                 game_mode = False
-        """})
+        """
+            },
+        )
         try:
             expect(type(rig.mode("high_score")).__module__).to_contain("vukery_modes_")
         finally:
@@ -185,11 +204,16 @@ def describe_customizing_it():
 
     def it_checks_the_tables_it_is_given(tmp_path):
         with pytest.raises(ConfigError, match="more entries than labels"):
-            _rig(tmp_path, files={"modes/high_score/mode.py": """
+            _rig(
+                tmp_path,
+                files={
+                    "modes/high_score/mode.py": """
                 from vukery.modes import HighScore
 
 
                 class Mine(HighScore):
                     categories = {"score": ["BEST"]}
                     defaults = {"score": [("A", 2), ("B", 1)]}
-            """})
+            """
+                },
+            )

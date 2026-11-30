@@ -12,7 +12,10 @@ import pytest
 from vukery.mc import decode
 from vukery.testing import expect
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="the ffmpeg command isn't installed")
+needs_ffmpeg = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None,
+    reason="the ffmpeg command isn't installed",
+)
 
 
 @pytest.fixture
@@ -23,11 +26,17 @@ def tone(tmp_path):
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(22050)
-        w.writeframes(b"".join(struct.pack("<h", int(16000 * math.sin(2 * math.pi * 440 * i / 22050)))
-                               for i in range(44100)))
+        w.writeframes(
+            b"".join(
+                struct.pack("<h", int(16000 * math.sin(2 * math.pi * 440 * i / 22050)))
+                for i in range(44100)
+            )
+        )
     if shutil.which("ffmpeg"):
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-c:a", "flac", str(tmp_path / "tone.flac")],
-                       check=True)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(path), "-c:a", "flac", str(tmp_path / "tone.flac")],
+            check=True,
+        )
     return tmp_path
 
 
@@ -54,7 +63,9 @@ def describe_decoding():
     def it_makes_a_source_any_number_of_players_can_play(tone):
         source = decode.memory_source(str(tone / "tone.flac"))
         expect(source.duration).to_be_close_to(2.0, within=0.05)
-        expect(_peak(source.get_queue_source().get_audio_data(50_000).data)).to_be_greater_than(10_000)
+        expect(_peak(source.get_queue_source().get_audio_data(50_000).data)).to_be_greater_than(
+            10_000
+        )
 
     @needs_ffmpeg
     def it_streams_a_long_file_from_where_its_told(tone):
@@ -63,7 +74,8 @@ def describe_decoding():
             source.seek(1.5)
             first = source.get_audio_data(400_000)
             expect(first.timestamp).to_equal(1.5)
-            expect(len(first.data) / decode.BYTES_PER_SECOND).to_be_close_to(0.5, within=0.05)  # what's left
+            # what's left
+            expect(len(first.data) / decode.BYTES_PER_SECOND).to_be_close_to(0.5, within=0.05)
             expect(source.get_audio_data(400_000)).to_be_none()
         finally:
             source.delete()

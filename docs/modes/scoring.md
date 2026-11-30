@@ -21,7 +21,7 @@ class Base(Mode):
         "ramp_made": 2500,                                   # any event
         "s_spinner": lambda mode: 10 * mode.player.lanes,    # computed when it's hit
         "s_hole": Score(5000, block=True),                   # blocks lower modes (see below)
-        "s_lane": Award(lanes=1),                            # another player variable, not the score
+        "s_lane": Award(lanes=1),                            # another player variable
         "s_bumper": (Score(1000, block=True), Award(mb_score=1000)),   # several at once
     }
 ```

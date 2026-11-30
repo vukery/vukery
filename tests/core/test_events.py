@@ -149,9 +149,18 @@ def describe_events():
     def describe_blocking():
         def it_stops_lower_priority_blockable_handlers(events, loop):
             seen = []
-            events.add_handler("s_pop_active", lambda: (seen.append("mode"), BLOCK)[1], priority=200,
-                               facility="score")
-            events.add_handler("s_pop_active", lambda: seen.append("base"), priority=100, facility="score")
+            events.add_handler(
+                "s_pop_active",
+                lambda: (seen.append("mode"), BLOCK)[1],
+                priority=200,
+                facility="score",
+            )
+            events.add_handler(
+                "s_pop_active",
+                lambda: seen.append("base"),
+                priority=100,
+                facility="score",
+            )
             events.post("s_pop_active")
             settle(loop)
             expect(seen).to_equal(["mode"])
@@ -166,10 +175,24 @@ def describe_events():
 
         def it_stops_only_the_named_facility(events, loop):
             seen = []
-            events.add_handler("s_pop_active", lambda: Block("score"), priority=200, facility="score")
-            events.add_handler("s_pop_active", lambda: seen.append("base score"), priority=100, facility="score")
-            events.add_handler("s_pop_active", lambda: seen.append("base sound"), priority=100,
-                               facility="handlers")
+            events.add_handler(
+                "s_pop_active",
+                lambda: Block("score"),
+                priority=200,
+                facility="score",
+            )
+            events.add_handler(
+                "s_pop_active",
+                lambda: seen.append("base score"),
+                priority=100,
+                facility="score",
+            )
+            events.add_handler(
+                "s_pop_active",
+                lambda: seen.append("base sound"),
+                priority=100,
+                facility="handlers",
+            )
             events.post("s_pop_active")
             settle(loop)
             expect(seen).to_equal(["base sound"])
@@ -177,7 +200,12 @@ def describe_events():
         def it_doesnt_stop_handlers_at_the_same_priority(events, loop):
             seen = []
             events.add_handler("e", lambda: BLOCK, priority=100, facility="score")
-            events.add_handler("e", lambda: seen.append("same priority"), priority=100, facility="score")
+            events.add_handler(
+                "e",
+                lambda: seen.append("same priority"),
+                priority=100,
+                facility="score",
+            )
             events.post("e")
             settle(loop)
             expect(seen).to_equal(["same priority"])

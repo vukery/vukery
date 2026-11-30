@@ -83,8 +83,8 @@ Draw = DrawText | DrawRect | DrawImage
 
 def image_box(actor: dict[str, Any], region: tuple[float, float], pixels: tuple[float, float],
               aspect: float) -> tuple[float, float]:
-    """An image's width and height in display fractions, inside a region (``width``, ``height`` of the
-    display), given the image's size in pixels and the display's aspect (its width / height).
+    """An image's width and height in display fractions, inside a region (``width``, ``height`` of
+    the display), given the image's size in pixels and the display's aspect (its width / height).
 
     Neither size given: as big as fits, in proportion. One: the other follows. Both: stretched."""
     width, height = region
@@ -157,21 +157,27 @@ def longest_exit(data: dict[str, Any]) -> float:
 class MediaState:
     def __init__(self, now: Callable[[], float] = time.monotonic, audio: bool = False) -> None:
         self.now = now
-        self.audio = audio   # this media controller plays sound: keep its sound messages for the mixer
+        # this media controller plays sound: keep its sound messages for the mixer
+        self.audio = audio
         self.tracks: dict[str, dict[str, Any]] = {}
         self.sound_files: dict[str, dict[str, Any]] = {}
-        self.played: deque[dict[str, Any]] = deque(maxlen=1000)   # the sounds the engine played, latest last
-        self.sound_messages: deque[dict[str, Any]] = deque()     # for the mixer, until it takes them
+        # the sounds the engine played, latest last
+        self.played: deque[dict[str, Any]] = deque(maxlen=1000)
+        # for the mixer, until it takes them
+        self.sound_messages: deque[dict[str, Any]] = deque()
         self.displays: dict[str, dict[str, Any]] = {}
         self.scenes: dict[str, dict[str, Any]] = {}
         self.font: str | None = None                   # media: font:
         self.fonts: dict[str, dict[str, Any]] = {}     # assets/fonts/: name -> file and family
-        self.images: dict[str, dict[str, Any]] = {}    # assets/images/: name -> file, width and height
+        # assets/images/: name -> file, width and height
+        self.images: dict[str, dict[str, Any]] = {}
         self._aspect = 800 / 480                       # the display being drawn: its width / height
         self.showing: dict[str, str | None] = {}
         self.shown_at: dict[str, float] = {}
-        self.settled: set[str] = set()   # displays whose scene was already up when we connected: no entrances
-        self.leaving: dict[str, tuple[str, float, float, bool]] = {}   # display -> (scene, left, shown, settled)
+        # displays whose scene was already up when we connected: no entrances
+        self.settled: set[str] = set()
+        # display -> (scene, left, shown, settled)
+        self.leaving: dict[str, tuple[str, float, float, bool]] = {}
         self.players: dict[int, dict[str, Any]] = {}
         self.values: dict[str, dict[str, Any]] = {}   # what modes published: {high_score.initials}
         self.current: int | None = None
@@ -190,20 +196,32 @@ class MediaState:
                 self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
                 self.shown_at = dict.fromkeys(self.showing, self.now())
                 self.settled = set(self.showing)  # already in place: no entrances
-                self.players = {int(k): mapping(v) for k, v in mapping(message.get("players")).items()}
+                players = mapping(message.get("players"))
+                self.players = {int(k): mapping(v) for k, v in players.items()}
                 self.current = message.get("player")
-                self.values = {str(k): dict(mapping(v)) for k, v in mapping(message.get("values")).items()}
+                self.values = {
+                    str(k): dict(mapping(v)) for k, v in mapping(message.get("values")).items()
+                }
                 self.tracks = mapping(message.get("tracks"))
                 self.sound_files = mapping(message.get("sounds"))
-                if self.audio:   # start over with what's playing now (connected late, or the engine restarted)
+                # start over with what's playing now (connected late, or the engine restarted)
+                if self.audio:
                     self.sound_messages.clear()
                     self.sound_messages.extend(message.get("playing") or [])
                 self.connected = True
             case {"type": "show", "display": str() as display, "scene": scene}:
                 previous = self.showing.get(display)
-                if previous and previous != scene and longest_exit(self.scenes.get(previous, {})) > 0:
-                    self.leaving[display] = (previous, self.now(), self.shown_at.get(display, self.now()),
-                                             display in self.settled)
+                if (
+                    previous
+                    and previous != scene
+                    and longest_exit(self.scenes.get(previous, {})) > 0
+                ):
+                    self.leaving[display] = (
+                        previous,
+                        self.now(),
+                        self.shown_at.get(display, self.now()),
+                        display in self.settled,
+                    )
                 self.showing[display] = scene
                 self.shown_at[display] = self.now()
                 self.settled.discard(display)
@@ -232,43 +250,67 @@ class MediaState:
         return self._color(scene.get("background"), None) or "000000" if scene else "000000"
 
     def _color(self, value: Any, default: str | None) -> str | None:
-        """A color as drawn: hex, or a published value (``{maintenance.background}``) that holds one.
-        A value that isn't a color (yet) gives ``default``."""
+        """A color as drawn: hex, or a published value (``{maintenance.background}``) that holds
+        one. A value that isn't a color (yet) gives ``default``."""
         if value is None:
             return default
         text = str(value)
         if text.startswith("{"):
-            text = _FORMATTER.format(text, **self._modes(), player=self._player(), players=self._players())
+            text = _FORMATTER.format(
+                text,
+                **self._modes(),
+                player=self._player(),
+                players=self._players(),
+            )
         text = text.lstrip("#").lower()
         return text if len(text) == 6 and all(c in "0123456789abcdef" for c in text) else default
 
     def draws(self, display: str, now: float | None = None) -> list[Draw]:
-        """Everything to draw on ``display`` now, in order: the scene, then any actors still exiting."""
+        """Everything to draw on ``display`` now, in order: the scene, then any actors still
+        exiting."""
         now = self.now() if now is None else now
         result: list[Draw] = []
         size = mapping(self.displays.get(display))
         self._aspect = float(size.get("width", 800)) / float(size.get("height", 480) or 480)
         scene = self.scenes.get(self.showing.get(display) or "")
         if scene:
-            self._flatten(scene, _Clock(now - self.shown_at.get(display, now), None, display not in self.settled),
-                          (0.5, 0.5, 1.0, 1.0), 1.0, result, self.font, top=True)
+            self._flatten(
+                scene,
+                _Clock(now - self.shown_at.get(display, now), None, display not in self.settled),
+                (0.5, 0.5, 1.0, 1.0),
+                1.0,
+                result,
+                self.font,
+                top=True,
+            )
         if display in self.leaving:
             name, left_at, shown_at, settled = self.leaving[display]
             gone = self.scenes.get(name, {})
             if now - left_at >= longest_exit(gone):
                 del self.leaving[display]
             else:
-                self._flatten(gone, _Clock(now - shown_at, now - left_at, not settled), (0.5, 0.5, 1.0, 1.0), 1.0,
-                              result, self.font, top=True)
+                self._flatten(
+                    gone,
+                    _Clock(now - shown_at, now - left_at, not settled),
+                    (0.5, 0.5, 1.0, 1.0),
+                    1.0,
+                    result,
+                    self.font,
+                    top=True,
+                )
         return result
 
     def texts(self, display: str) -> list[DrawText]:
         """The texts you could see on ``display`` now (what ``GameRig.screen()`` reads)."""
-        return [item for item in self.draws(display) if isinstance(item, DrawText) and item.opacity > 0]
+        return [
+            item for item in self.draws(display) if isinstance(item, DrawText) and item.opacity > 0
+        ]
 
     def pictures(self, display: str) -> list[DrawImage]:
         """The images you could see on ``display`` now (what ``GameRig.images()`` reads)."""
-        return [item for item in self.draws(display) if isinstance(item, DrawImage) and item.opacity > 0]
+        return [
+            item for item in self.draws(display) if isinstance(item, DrawImage) and item.opacity > 0
+        ]
 
     def _modes(self) -> dict[str, SimpleNamespace]:
         """What each mode published, by mode name: ``{high_score.initials}``."""
@@ -276,13 +318,24 @@ class MediaState:
 
     def _players(self) -> dict[int, SimpleNamespace]:
         """Every player's variables, by number: ``{players[2].score}``."""
-        return {number: SimpleNamespace(**variables, number=number) for number, variables in self.players.items()}
+        return {
+            number: SimpleNamespace(**variables, number=number)
+            for number, variables in self.players.items()
+        }
 
     def _player(self) -> SimpleNamespace:
         return SimpleNamespace(**self.players.get(self.current or 0, {}), number=self.current or "")
 
-    def _flatten(self, scene: dict[str, Any], clock: _Clock, region: tuple[float, float, float, float],
-                 opacity: float, out: list[Draw], font: str | None = None, top: bool = False) -> None:
+    def _flatten(
+        self,
+        scene: dict[str, Any],
+        clock: _Clock,
+        region: tuple[float, float, float, float],
+        opacity: float,
+        out: list[Draw],
+        font: str | None = None,
+        top: bool = False,
+    ) -> None:
         """Place a scene's actors in ``region`` (center x, center y, width, height of the display).
 
         ``font``: the one around it (the scene it's in, or media: font:), for texts that name none.
@@ -293,9 +346,13 @@ class MediaState:
         cx, cy, width, height = region
         font = scene.get("font") or font
         if not top and (background := self._color(scene.get("background"), None)):
-            out.append(DrawRect(cx - width / 2, cy - height / 2, width, height, background, opacity))
+            out.append(
+                DrawRect(cx - width / 2, cy - height / 2, width, height, background, opacity)
+            )
         for actor in scene.get("actors", []):
-            entrance = float(actor["enter"]["seconds"]) if "enter" in actor and clock.entering else 0.0
+            entrance = (
+                float(actor["enter"]["seconds"]) if "enter" in actor and clock.entering else 0.0
+            )
             t = clock.since_shown - entrance     # moves and blinks start once it has entered
             ax, ay = _moved(actor, t)
             seen = opacity * _opacity(actor, t)
@@ -307,7 +364,8 @@ class MediaState:
                         continue
                     far = OFFSTAGE[actor["exit"]["side"]]
                     dx, dy = far[0] * _ease_in(p), far[1] * _ease_in(p)
-                    inner_clock = _Clock(clock.since_shown, None, clock.entering)  # everything inside moves with it
+                    # everything inside moves with it
+                    inner_clock = _Clock(clock.since_shown, None, clock.entering)
                 elif actor.get("type") != "scene":
                     continue
             elif entrance:
@@ -320,19 +378,36 @@ class MediaState:
             y = cy + (ay - 0.5) * height + dy
             match actor.get("type"):
                 case "text":
-                    text = _FORMATTER.format(str(actor["text"]), **self._modes(), player=self._player(),
-                                             players=self._players())
-                    out.append(DrawText(text, x, y, float(actor.get("size", 0.1)) * height,
-                                        self._color(actor.get("color"), "ffffff") or "ffffff",
-                                        str(actor.get("anchor", "center")), seen,
-                                        actor.get("font") or font))
+                    text = _FORMATTER.format(
+                        str(actor["text"]),
+                        **self._modes(),
+                        player=self._player(),
+                        players=self._players(),
+                    )
+                    out.append(
+                        DrawText(
+                            text,
+                            x,
+                            y,
+                            float(actor.get("size", 0.1)) * height,
+                            self._color(actor.get("color"), "ffffff") or "ffffff",
+                            str(actor.get("anchor", "center")),
+                            seen,
+                            actor.get("font") or font,
+                        )
+                    )
                 case "image":
                     known = mapping(self.images.get(str(actor.get("image"))))
                     pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
                     w, h = image_box(actor, (width, height), pixels, self._aspect)
                     out.append(DrawImage(str(actor["image"]), x, y, w, h, seen))
                 case "scene":
-                    inner = (x, y, float(actor.get("width", 1.0)) * width, float(actor.get("height", 1.0)) * height)
+                    inner = (
+                        x,
+                        y,
+                        float(actor.get("width", 1.0)) * width,
+                        float(actor.get("height", 1.0)) * height,
+                    )
                     self._flatten(actor, inner_clock, inner, seen, out, font)
                 case _:
                     pass

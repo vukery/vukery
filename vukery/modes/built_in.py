@@ -26,10 +26,23 @@ from typing import Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.modes import Mode
 
-ALWAYS_ALLOWED = {"__module__", "__qualname__", "__doc__", "__annotations__", "__firstlineno__",
-                  "__static_attributes__", "__dict__", "__weakref__", "__annotate_func__", "__annotate__",
-                  "__classdictcell__", "__orig_bases__", "__parameters__", "name",
-                  "font"}   # any mode's scenes can change font
+ALWAYS_ALLOWED = {
+    "__module__",
+    "__qualname__",
+    "__doc__",
+    "__annotations__",
+    "__firstlineno__",
+    "__static_attributes__",
+    "__dict__",
+    "__weakref__",
+    "__annotate_func__",
+    "__annotate__",
+    "__classdictcell__",
+    "__orig_bases__",
+    "__parameters__",
+    "name",
+    "font",
+}  # any mode's scenes can change font
 
 
 class BuiltInMode(Mode):
@@ -47,9 +60,13 @@ class BuiltInMode(Mode):
         base = cls.built_in_class
         cls.name = base.name   # a customization is still the built-in mode, by its name
         super().__init_subclass__(**kwargs)
-        refused = sorted(attribute for attribute, value in cls.__dict__.items()
-                         if attribute not in ALWAYS_ALLOWED and attribute not in base.customizable
-                         and (_overrides(cls, attribute) or getattr(value, "_vukery_hooks", None)))
+        refused = sorted(
+            attribute
+            for attribute, value in cls.__dict__.items()
+            if attribute not in ALWAYS_ALLOWED
+            and attribute not in base.customizable
+            and (_overrides(cls, attribute) or getattr(value, "_vukery_hooks", None))
+        )
         if refused:
             raise ConfigError(_refusal(cls, base, refused))
 
@@ -60,10 +77,18 @@ def _overrides(cls: type, attribute: str) -> bool:
 
 def _refusal(cls: type, base: type[BuiltInMode], refused: list[str]) -> str:
     can = ", ".join(sorted(base.customizable)) or "nothing yet"
-    message = (f"{cls.__name__} customizes vukery's {base.name} mode, which can change only: {can}. "
-               f"It can't change: {', '.join(refused)}. For more, react to the mode's events in a mode of your own")
+    message = (
+        f"{cls.__name__} customizes vukery's {base.name} mode, which can change only: {can}. "
+        f"It can't change: {', '.join(refused)}. "
+        "For more, react to the mode's events in a mode of your own"
+    )
+
     if base.optional:
-        message += f", or replace it: a mode named {base.name} that isn't a subclass of {base.__name__} runs instead"
+        message += (
+            f", or replace it: a mode named {base.name} that isn't a subclass of "
+            f"{base.__name__} runs instead"
+        )
+
     return message + "."
 
 
@@ -73,6 +98,8 @@ def resolve(built_in: type[BuiltInMode], game_class: type[Mode]) -> type[Mode]:
         return game_class   # customized
     if built_in.optional:
         return game_class   # replaced
-    raise ConfigError(f"modes: {built_in.name} is vukery's {built_in.__name__}, which a game can't replace. "
-                      f"Customize it with a subclass of vukery.modes.{built_in.__name__} "
-                      f"(it can change: {', '.join(sorted(built_in.customizable)) or 'nothing yet'}).")
+    raise ConfigError(
+        f"modes: {built_in.name} is vukery's {built_in.__name__}, which a game can't replace. "
+        f"Customize it with a subclass of vukery.modes.{built_in.__name__} "
+        f"(it can change: {', '.join(sorted(built_in.customizable)) or 'nothing yet'})."
+    )

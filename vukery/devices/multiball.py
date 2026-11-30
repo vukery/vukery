@@ -1,4 +1,5 @@
-"""Multiballs (MPF: ``multiballs:``): put more balls in play, and give drained ones back for a while.
+"""Multiballs (MPF: ``multiballs:``): put more balls in play, and give drained ones back for a
+while.
 
 As MPF's multiball device. ``start()`` (or a ``start_events`` event), while
 it's enabled, puts balls in play: up to ``ball_count`` in all
@@ -41,11 +42,34 @@ if TYPE_CHECKING:
     from vukery.devices.ball_device import BallDevice
 
 TimedEvents = tuple[tuple[str, float], ...]
-SETTINGS = frozenset({"ball_count", "ball_count_type", "shoot_again", "hurry_up_time", "grace_period", "ball_locks",
-                      "enable_events", "disable_events", "reset_events", "start_events", "stop_events", "debug"})
-LATER = frozenset({"replace_balls_in_play", "source_playfield", "restart_grace_period", "add_a_ball_events",
-                   "add_a_ball_shoot_again", "add_a_ball_hurry_up_time", "add_a_ball_grace_period",
-                   "start_or_add_a_ball_events"})
+SETTINGS = frozenset(
+    {
+        "ball_count",
+        "ball_count_type",
+        "shoot_again",
+        "hurry_up_time",
+        "grace_period",
+        "ball_locks",
+        "enable_events",
+        "disable_events",
+        "reset_events",
+        "start_events",
+        "stop_events",
+        "debug",
+    }
+)
+LATER = frozenset(
+    {
+        "replace_balls_in_play",
+        "source_playfield",
+        "restart_grace_period",
+        "add_a_ball_events",
+        "add_a_ball_shoot_again",
+        "add_a_ball_hurry_up_time",
+        "add_a_ball_grace_period",
+        "start_or_add_a_ball_events",
+    }
+)
 COUNT_TYPES = ("total", "add")
 
 
@@ -65,7 +89,12 @@ class MultiballConfig:
     stop_events: TimedEvents = ()
 
     @classmethod
-    def from_yaml(cls, name: str, data: dict[str, Any], devices: dict[str, BallDevice]) -> MultiballConfig:
+    def from_yaml(
+        cls,
+        name: str,
+        data: dict[str, Any],
+        devices: dict[str, BallDevice],
+    ) -> MultiballConfig:
         where = f"multiballs: {name}"
         if later := sorted(set(data) & LATER):
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
@@ -87,14 +116,20 @@ class MultiballConfig:
         def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
             return timed_events(data[key], f"{where}: {key}") if key in data else default
 
-        return cls(name=name, ball_count=count, ball_count_type=kind,
-                   shoot_again=ms_time(data.get("shoot_again", "10s"), f"{where}: shoot_again"),
-                   hurry_up_time=ms_time(data.get("hurry_up_time", 0), f"{where}: hurry_up_time"),
-                   grace_period=ms_time(data.get("grace_period", 0), f"{where}: grace_period"),
-                   ball_locks=locks, enable_events=timed("enable_events", cls.enable_events),
-                   disable_events=timed("disable_events", cls.disable_events),
-                   reset_events=timed("reset_events", cls.reset_events),
-                   start_events=timed("start_events"), stop_events=timed("stop_events"))
+        return cls(
+            name=name,
+            ball_count=count,
+            ball_count_type=kind,
+            shoot_again=ms_time(data.get("shoot_again", "10s"), f"{where}: shoot_again"),
+            hurry_up_time=ms_time(data.get("hurry_up_time", 0), f"{where}: hurry_up_time"),
+            grace_period=ms_time(data.get("grace_period", 0), f"{where}: grace_period"),
+            ball_locks=locks,
+            enable_events=timed("enable_events", cls.enable_events),
+            disable_events=timed("disable_events", cls.disable_events),
+            reset_events=timed("reset_events", cls.reset_events),
+            start_events=timed("start_events"),
+            stop_events=timed("stop_events"),
+        )
 
 
 class Multiball(Logs):
@@ -149,7 +184,11 @@ class Multiball(Logs):
             self.balls_added_live = count
             game.balls_in_play += count
             self.balls_live_target = game.balls_in_play
-        self.info_log("Starting with %s balls (%s more)", self.balls_live_target, self.balls_added_live)
+        self.info_log(
+            "Starting with %s balls (%s more)",
+            self.balls_live_target,
+            self.balls_added_live,
+        )
         added = 0
         for lock in (self.machine.ball_devices[name] for name in self.config.ball_locks):
             balls = max(min(lock.available, self.balls_added_live - added), 0)
@@ -161,14 +200,22 @@ class Multiball(Logs):
         if self.config.shoot_again <= 0:
             self.stop()
         else:
-            self._shoot_again_handler = self.machine.events.add_handler("ball_drain", self._give_back, priority=1000)
+            self._shoot_again_handler = self.machine.events.add_handler(
+                "ball_drain",
+                self._give_back,
+                priority=1000,
+            )
             self._start_timers()
         self.machine.events.post(f"multiball_{self.name}_started", balls=self.balls_live_target)
 
     def _start_timers(self) -> None:
         self.machine.events.post(f"ball_save_{self.name}_timer_start")
         later = self.machine.clock.call_later
-        shoot_again, grace, hurry = self.config.shoot_again, self.config.grace_period, self.config.hurry_up_time
+        shoot_again, grace, hurry = (
+            self.config.shoot_again,
+            self.config.grace_period,
+            self.config.hurry_up_time,
+        )
         self._timers["stop"] = later(shoot_again + grace, self.stop)
         if grace > 0:
             self._timers["grace_period"] = later(shoot_again, self._grace_period)
@@ -218,7 +265,11 @@ class Multiball(Logs):
         self.machine.events.post(f"multiball_{self.name}_shoot_again_ended")
         if self._count_handler is None and self.balls_live_target > 0:
             # after the game counts the drain (its handler runs at -1000)
-            self._count_handler = self.machine.events.add_handler("ball_drain", self._ball_lost, priority=-1001)
+            self._count_handler = self.machine.events.add_handler(
+                "ball_drain",
+                self._ball_lost,
+                priority=-1001,
+            )
 
     def _ball_lost(self, balls: int = 0, **_: Any) -> None:
         if balls <= 0:

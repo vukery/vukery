@@ -1,4 +1,5 @@
-"""Ball holds (MPF: ``ball_holds:``): keep balls that land in ball devices, and let them go on events.
+"""Ball holds (MPF: ``ball_holds:``): keep balls that land in ball devices, and let them go on
+events.
 
 As MPF's ball hold device. While it's enabled, a ball coming into one of
 its ``hold_devices`` is held (claimed from ``balldevice_<name>_ball_enter``,
@@ -45,11 +46,27 @@ if TYPE_CHECKING:
     from vukery.devices.ball_device import BallDevice
 
 TimedEvents = tuple[tuple[str, float], ...]
-SETTINGS = frozenset({"balls_to_hold", "hold_devices", "enable_events", "disable_events", "priority", "reset_events",
-                      "release_one_events", "release_all_events", "release_one_if_full_events", "debug"})
+SETTINGS = frozenset(
+    {
+        "balls_to_hold",
+        "hold_devices",
+        "enable_events",
+        "disable_events",
+        "priority",
+        "reset_events",
+        "release_one_events",
+        "release_all_events",
+        "release_one_if_full_events",
+        "debug",
+    }
+)
 LATER = frozenset({"source_playfield"})
-RESET_EVENTS: TimedEvents = (("machine_reset_phase_3", 0.0), ("ball_starting", 0.0), ("ball_will_end", 0.0),
-                             ("service_mode_entered", 0.0))
+RESET_EVENTS: TimedEvents = (
+    ("machine_reset_phase_3", 0.0),
+    ("ball_starting", 0.0),
+    ("ball_will_end", 0.0),
+    ("service_mode_entered", 0.0),
+)
 
 
 @dataclass(frozen=True)
@@ -66,7 +83,12 @@ class BallHoldConfig:
     priority: int = 0
 
     @classmethod
-    def from_yaml(cls, name: str, data: dict[str, Any], devices: dict[str, BallDevice]) -> BallHoldConfig:
+    def from_yaml(
+        cls,
+        name: str,
+        data: dict[str, Any],
+        devices: dict[str, BallDevice],
+    ) -> BallHoldConfig:
         where = f"ball_holds: {name}"
         if later := sorted(set(data) & LATER):
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
@@ -82,14 +104,20 @@ class BallHoldConfig:
         def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
             return timed_events(data[key], f"{where}: {key}") if key in data else default
 
-        return cls(name=name, hold_devices=holds,
-                   balls_to_hold=int(balls) if balls is not None else sum(devices[d].capacity for d in holds),
-                   enable_events=timed("enable_events", cls.enable_events),
-                   disable_events=timed("disable_events", cls.disable_events),
-                   reset_events=timed("reset_events", RESET_EVENTS),
-                   release_one_events=timed("release_one_events"), release_all_events=timed("release_all_events"),
-                   release_one_if_full_events=timed("release_one_if_full_events"),
-                   priority=int(data.get("priority", 0)))
+        return cls(
+            name=name,
+            hold_devices=holds,
+            balls_to_hold=int(balls)
+            if balls is not None
+            else sum(devices[d].capacity for d in holds),
+            enable_events=timed("enable_events", cls.enable_events),
+            disable_events=timed("disable_events", cls.disable_events),
+            reset_events=timed("reset_events", RESET_EVENTS),
+            release_one_events=timed("release_one_events"),
+            release_all_events=timed("release_all_events"),
+            release_one_if_full_events=timed("release_one_if_full_events"),
+            priority=int(data.get("priority", 0)),
+        )
 
 
 class BallHold(Logs):
@@ -126,10 +154,17 @@ class BallHold(Logs):
         events = self.machine.events
         for device in self.devices:
             self._handlers += [
-                events.add_handler(f"balldevice_{device.name}_ball_enter", self._hold, priority=self.config.priority,
-                                   hold_device=device),
-                events.add_handler(f"balldevice_{device.name}_ball_missing", self._lost,
-                                   priority=self.config.priority),
+                events.add_handler(
+                    f"balldevice_{device.name}_ball_enter",
+                    self._hold,
+                    priority=self.config.priority,
+                    hold_device=device,
+                ),
+                events.add_handler(
+                    f"balldevice_{device.name}_ball_missing",
+                    self._lost,
+                    priority=self.config.priority,
+                ),
             ]
 
     def disable(self) -> None:
@@ -157,8 +192,11 @@ class BallHold(Logs):
         self.balls_held += held
         self._queue.append((hold_device, held))
         self.info_log("Holding %s ball(s) in %s (%s held)", held, hold_device.name, self.balls_held)
-        self.machine.events.post(f"ball_hold_{self.name}_held_ball", balls_held=held,
-                                 total_balls_held=self.balls_held)
+        self.machine.events.post(
+            f"ball_hold_{self.name}_held_ball",
+            balls_held=held,
+            total_balls_held=self.balls_held,
+        )
         if self.is_full():
             self.machine.events.post(f"ball_hold_{self.name}_full", balls=self.balls_held)
         return {"unclaimed_balls": unclaimed_balls - held}
@@ -184,7 +222,8 @@ class BallHold(Logs):
         released = 0
         while self._queue and released < balls:
             device, held = self._queue.pop()
-            count = min(held, device.balls)          # MPF: a ball the device no longer has is forgotten
+            # MPF: a ball the device no longer has is forgotten
+            count = min(held, device.balls)
             wanted = balls - released
             if count > wanted:
                 self._queue.append((device, held - wanted))
@@ -195,7 +234,10 @@ class BallHold(Logs):
         if released:
             self.balls_held -= released
             self.info_log("Released %s ball(s)", released)
-            self.machine.events.post(f"ball_hold_{self.name}_balls_released", balls_released=released)
+            self.machine.events.post(
+                f"ball_hold_{self.name}_balls_released",
+                balls_released=released,
+            )
         return released
 
     # --- resetting
@@ -207,8 +249,10 @@ class BallHold(Logs):
         self._queue.clear()
         if released and not self._draining:
             events = self.machine.events
-            self._draining = [events.add_handler("ball_drain", self._released_drained, priority=10000),
-                              events.add_handler("ball_ending", self._hold_ball_ending, priority=10000)]
+            self._draining = [
+                events.add_handler("ball_drain", self._released_drained, priority=10000),
+                events.add_handler("ball_ending", self._hold_ball_ending, priority=10000),
+            ]
         self._released += released
 
     def _released_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:

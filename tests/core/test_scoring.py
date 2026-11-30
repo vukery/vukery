@@ -125,7 +125,8 @@ def describe_scoring_tables():
         expect(game.player.lanes).to_equal(3)
         expect(game.player.score).to_equal(0)
 
-    def it_changes_several_variables_with_a_tuple(game):   # MPF: variable_player with several variables
+    # MPF: variable_player with several variables
+    def it_changes_several_variables_with_a_tuple(game):
         game.post("combo_made")
         expect((game.player.score, game.player.combos)).to_equal((100, 1))
 

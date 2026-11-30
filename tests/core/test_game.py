@@ -18,9 +18,12 @@ def game(tmp_path):
 
 def describe_the_game():
     def describe_player_variables():
-        def it_starts_each_player_with_the_configured_values(game):  # MPF: player_vars: initial_value:
+        # MPF: player_vars: initial_value:
+        def it_starts_each_player_with_the_configured_values(game):
             game.start_game()
-            expect((game.player.lanes, game.player.bonus_x, game.player.nickname)).to_equal((2, 0, "ACE"))
+            expect((game.player.lanes, game.player.bonus_x, game.player.nickname)).to_equal(
+                (2, 0, "ACE")
+            )
 
     def describe_extra_balls():
         def it_plays_an_extra_ball_before_the_next_ball(game):

@@ -42,14 +42,23 @@ def describe_mode_files():
                 return targets % 3 == 0
         """)
         code = (base / "mode.py").read_text()
-        code = code.replace("from vukery import Mode, on\n", "from vukery import Mode, on\n\nfrom .rules import frenzy_due\n"
-                            "from .scoring import SCORING\n")
-        code = code.replace('''    scoring = {
+        code = code.replace(
+            "from vukery import Mode, on\n",
+            "from vukery import Mode, on\n\nfrom .rules import frenzy_due\n"
+            "from .scoring import SCORING\n",
+        )
+        code = code.replace(
+            """    scoring = {
         "s_target": 1000,
         "s_left_sling": 10,
         "s_right_sling": 10,
-    }''', "    scoring = SCORING")
-        code = code.replace("self.player.targets % TARGETS_FOR_FRENZY == 0", "frenzy_due(self.player.targets)")
+    }""",
+            "    scoring = SCORING",
+        )
+        code = code.replace(
+            "self.player.targets % TARGETS_FOR_FRENZY == 0",
+            "frenzy_due(self.player.targets)",
+        )
         (base / "mode.py").write_text(code)
         expect(code).to_contain("from .scoring import SCORING")
         expect(code).to_contain("frenzy_due(self.player.targets)")

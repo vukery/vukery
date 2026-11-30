@@ -34,7 +34,11 @@ DEFAULT_DISABLE = ("ball_will_end", "service_mode_entered")
 
 def _ms(value: Any, where: str) -> int:
     """MPF's ms settings: a number is milliseconds; "500ms" or "0.5s" also work."""
-    return int(value) if isinstance(value, int | float) and not isinstance(value, bool) else round(seconds(value, where) * 1000)
+    return (
+        int(value)
+        if isinstance(value, int | float) and not isinstance(value, bool)
+        else round(seconds(value, where) * 1000)
+    )
 
 
 def _events(value: Any, default: tuple[str, ...]) -> tuple[str, ...]:
@@ -74,8 +78,11 @@ class _Rule(Logs):
         self.disable()
 
     def _settings(self) -> tuple[SwitchSettings, DriverSettings]:
-        switch = SwitchSettings(hw_switch=self.switch.hw, invert=self.switch.invert ^ self.config.reverse_switch,
-                                debounce=False)
+        switch = SwitchSettings(
+            hw_switch=self.switch.hw,
+            invert=self.switch.invert ^ self.config.reverse_switch,
+            debounce=False,
+        )
         return switch, self._driver_settings()
 
     def _driver_settings(self) -> DriverSettings:
@@ -94,25 +101,38 @@ class AutofireCoil(_Rule):
     """Fires its coil whenever its switch closes (slingshots, pop bumpers)."""
 
     kind = "autofire"
-    SETTINGS = frozenset({"coil", "switch", "reverse_switch", "enable_events", "disable_events", "ball_search_order"})
+    SETTINGS = frozenset(
+        {"coil", "switch", "reverse_switch", "enable_events", "disable_events", "ball_search_order"}
+    )
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any], machine: Machine) -> AutofireCoil:
         unsupported = sorted(set(data) - cls.SETTINGS)
         if unsupported:
-            raise ConfigError(f"autofire_coils: {name}: not supported yet: {', '.join(unsupported)}")
-        autofire = cls(RuleConfig(name=name, coil=data["coil"], switch=data["switch"],
-                                  reverse_switch=bool(data.get("reverse_switch", False)),
-                                  enable_events=_events(data.get("enable_events"), DEFAULT_ENABLE),
-                                  disable_events=_events(data.get("disable_events"), DEFAULT_DISABLE)), machine)
-        autofire.ball_search_order = int(data.get("ball_search_order", 100))   # MPF's default; 0: left out
+            raise ConfigError(
+                f"autofire_coils: {name}: not supported yet: {', '.join(unsupported)}"
+            )
+        autofire = cls(
+            RuleConfig(
+                name=name,
+                coil=data["coil"],
+                switch=data["switch"],
+                reverse_switch=bool(data.get("reverse_switch", False)),
+                enable_events=_events(data.get("enable_events"), DEFAULT_ENABLE),
+                disable_events=_events(data.get("disable_events"), DEFAULT_DISABLE),
+            ),
+            machine,
+        )
+        # MPF's default; 0: left out
+        autofire.ball_search_order = int(data.get("ball_search_order", 100))
         return autofire
 
     ball_search_order = 100
     _searched_until = 0.0
 
     def ball_search(self, phase: int, iteration: int) -> bool:
-        """Pulse the coil; a hit on its switch in the next 200 ms is the pulse, not the ball (as MPF's)."""
+        """Pulse the coil; a hit on its switch in the next 200 ms is the pulse, not the ball (as
+        MPF's)."""
         self._searched_until = self.machine.clock.now() + 0.2
         self.coil.pulse()
         return True
@@ -122,9 +142,15 @@ class AutofireCoil(_Rule):
         return self.machine.clock.now() >= self._searched_until
 
     def _driver_settings(self) -> DriverSettings:
-        return DriverSettings(hw_driver=self.coil.hw_driver,
-                              pulse_settings=PulseSettings(power=self.coil.pulse_power(), duration=self.coil.pulse_ms()),
-                              hold_settings=None, recycle=True)
+        return DriverSettings(
+            hw_driver=self.coil.hw_driver,
+            pulse_settings=PulseSettings(
+                power=self.coil.pulse_power(),
+                duration=self.coil.pulse_ms(),
+            ),
+            hold_settings=None,
+            recycle=True,
+        )
 
     def enable(self) -> None:
         if not self.enabled:
@@ -139,7 +165,7 @@ class Flipper(_Rule):
     |---|---|---|
     | single-wound | pulse, then hold, until the button opens | |
     | dual-wound | pulse until the button opens | pulse, then hold, until the button opens |
-    | dual-wound, ``use_eos`` | pulse until the button opens or EOS closes | pulse, then hold, until it opens |
+    | dual-wound, ``use_eos`` | pulse until the button opens or EOS closes | pulse, then hold |
     | single-wound, ``use_eos`` | pulse, then hold; EOS closing cuts it to hold | |
 
     ``repulse_on_eos_open`` (with ``eos_active_ms_before_repulse``) pulses the
@@ -148,13 +174,31 @@ class Flipper(_Rule):
     """
 
     kind = "flipper"
-    SETTINGS = frozenset({"main_coil", "hold_coil", "activation_switch", "eos_switch", "use_eos", "repulse_on_eos_open",
-                          "eos_active_ms_before_repulse", "enable_events", "disable_events", "label"})
+    SETTINGS = frozenset(
+        {
+            "main_coil",
+            "hold_coil",
+            "activation_switch",
+            "eos_switch",
+            "use_eos",
+            "repulse_on_eos_open",
+            "eos_active_ms_before_repulse",
+            "enable_events",
+            "disable_events",
+            "label",
+        }
+    )
 
-    def __init__(self, config: RuleConfig, machine: Machine, hold_coil: str | None = None,
-                 eos_switch: str | None = None, use_eos: bool = False,
-                 repulse: RepulseSettings = NO_REPULSE,
-                 label: str | None = None):
+    def __init__(
+        self,
+        config: RuleConfig,
+        machine: Machine,
+        hold_coil: str | None = None,
+        eos_switch: str | None = None,
+        use_eos: bool = False,
+        repulse: RepulseSettings = NO_REPULSE,
+        label: str | None = None,
+    ):
         super().__init__(config, machine)
         self.hold_coil = machine.coils[hold_coil] if hold_coil else None
         self.eos_switch = machine.switches[eos_switch] if eos_switch else None
@@ -163,8 +207,10 @@ class Flipper(_Rule):
         self.label = label or config.name
         holder = self.hold_coil or self.coil
         if self.hold_coil is not None and not self.hold_coil.hold_power():
-            raise ConfigError(f"flippers: {config.name}: hold_coil {self.hold_coil.name} can't be held on: give it "
-                              "default_hold_power, max_hold_power or allow_enable: true")
+            raise ConfigError(
+                f"flippers: {config.name}: hold_coil {self.hold_coil.name} can't be held on: "
+                "give it default_hold_power, max_hold_power or allow_enable: true"
+            )
         self._holder = holder
 
     @classmethod
@@ -175,14 +221,28 @@ class Flipper(_Rule):
         use_eos = bool(data.get("use_eos", False))
         if use_eos and not data.get("eos_switch"):
             raise ConfigError(f"flippers: {name}: use_eos needs an eos_switch")
-        repulse = RepulseSettings(enable_repulse=bool(data.get("repulse_on_eos_open", False)),
-                                  debounce_ms=_ms(data.get("eos_active_ms_before_repulse", 500),
-                                                  f"flippers: {name}: eos_active_ms_before_repulse"))
-        return cls(RuleConfig(name=name, coil=data["main_coil"], switch=data["activation_switch"],
-                              enable_events=_events(data.get("enable_events"), DEFAULT_ENABLE),
-                              disable_events=_events(data.get("disable_events"), DEFAULT_DISABLE)), machine,
-                   hold_coil=data.get("hold_coil"), eos_switch=data.get("eos_switch"), use_eos=use_eos,
-                   repulse=repulse, label=data.get("label"))
+        repulse = RepulseSettings(
+            enable_repulse=bool(data.get("repulse_on_eos_open", False)),
+            debounce_ms=_ms(
+                data.get("eos_active_ms_before_repulse", 500),
+                f"flippers: {name}: eos_active_ms_before_repulse",
+            ),
+        )
+        return cls(
+            RuleConfig(
+                name=name,
+                coil=data["main_coil"],
+                switch=data["activation_switch"],
+                enable_events=_events(data.get("enable_events"), DEFAULT_ENABLE),
+                disable_events=_events(data.get("disable_events"), DEFAULT_DISABLE),
+            ),
+            machine,
+            hold_coil=data.get("hold_coil"),
+            eos_switch=data.get("eos_switch"),
+            use_eos=use_eos,
+            repulse=repulse,
+            label=data.get("label"),
+        )
 
     @property
     def dual_wound(self) -> bool:
@@ -193,9 +253,12 @@ class Flipper(_Rule):
 
     def _driver(self, coil: Coil, hold: bool) -> DriverSettings:
         power = coil.hold_power() if hold else None
-        return DriverSettings(hw_driver=coil.hw_driver,
-                              pulse_settings=PulseSettings(power=coil.pulse_power(), duration=coil.pulse_ms()),
-                              hold_settings=HoldSettings(power=power) if power else None, recycle=False)
+        return DriverSettings(
+            hw_driver=coil.hw_driver,
+            pulse_settings=PulseSettings(power=coil.pulse_power(), duration=coil.pulse_ms()),
+            hold_settings=HoldSettings(power=power) if power else None,
+            recycle=False,
+        )
 
     def _driver_settings(self) -> DriverSettings:
         return self._driver(self.coil, hold=not self.dual_wound)
@@ -211,20 +274,38 @@ class Flipper(_Rule):
         match self.dual_wound, self.use_eos:
             case True, True:
                 platform.set_pulse_on_hit_and_release_and_disable_rule(
-                    button, self._switch(self.eos_switch), self._driver(self.coil, hold=False), self.repulse)
+                    button,
+                    self._switch(self.eos_switch),
+                    self._driver(self.coil, hold=False),
+                    self.repulse,
+                )
             case True, False:
-                platform.set_pulse_on_hit_and_release_rule(button, self._driver(self.coil, hold=False))
+                platform.set_pulse_on_hit_and_release_rule(
+                    button,
+                    self._driver(self.coil, hold=False),
+                )
             case False, True:
                 platform.set_pulse_on_hit_and_enable_and_release_and_disable_rule(
-                    button, self._switch(self.eos_switch), self._driver(self.coil, hold=True), self.repulse)
+                    button,
+                    self._switch(self.eos_switch),
+                    self._driver(self.coil, hold=True),
+                    self.repulse,
+                )
             case _:
-                platform.set_pulse_on_hit_and_enable_and_release_rule(button, self._driver(self.coil, hold=True))
+                platform.set_pulse_on_hit_and_enable_and_release_rule(
+                    button,
+                    self._driver(self.coil, hold=True),
+                )
         if self.hold_coil is not None:
-            platform.set_pulse_on_hit_and_enable_and_release_rule(button, self._driver(self.hold_coil, hold=True))
+            platform.set_pulse_on_hit_and_enable_and_release_rule(
+                button,
+                self._driver(self.hold_coil, hold=True),
+            )
         self.enabled = True
 
     def disable(self) -> None:
-        """Clear every rule it set, as MPF's does: the button's and EOS's on the main coil, the button's on the hold coil."""
+        """Clear every rule it set, as MPF's does: the button's and EOS's on the main coil, the
+        button's on the hold coil."""
         if not self.enabled:
             return
         platform = self.machine.platform
@@ -233,15 +314,23 @@ class Flipper(_Rule):
         if self.use_eos and self.eos_switch is not None:
             platform.clear_hw_rule(self._switch(self.eos_switch), main)
         if self.hold_coil is not None:
-            platform.clear_hw_rule(self._switch(self.switch), self._driver(self.hold_coil, hold=True))
+            platform.clear_hw_rule(
+                self._switch(self.switch),
+                self._driver(self.hold_coil, hold=True),
+            )
         self.enabled = False
 
     def driven(self) -> set[str]:
-        """The coils its rules hold on right now (for vuk me): the hold coil while the button is down,
-        and the main coil until EOS closes."""
+        """The coils its rules hold on right now (for vuk me): the hold coil while the button is
+        down, and the main coil until EOS closes."""
         if not (self.enabled and self.switch.state):
             return set()
         on: set[str] = {self.hold_coil.name} if self.hold_coil is not None else set()
-        if not (self.use_eos and self.eos_switch is not None and self.eos_switch.state and self.dual_wound):
+        if not (
+            self.use_eos
+            and self.eos_switch is not None
+            and self.eos_switch.state
+            and self.dual_wound
+        ):
             on.add(self.coil.name)
         return on

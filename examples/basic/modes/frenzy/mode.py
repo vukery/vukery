@@ -13,7 +13,8 @@ FRENZY_SECONDS = 10
 
 
 class Frenzy(Mode):
-    priority = 200              # above Base (100), so Frenzy's scoring runs first and can block Base's
+    # above Base (100): Frenzy's scoring runs first, and can block Base's
+    priority = 200
     start_on = "frenzy_lit"     # Base posts this on every third target
 
     scoring = {
@@ -29,6 +30,7 @@ class Frenzy(Mode):
         # Stop after 10 seconds. Delays are cancelled automatically if the mode stops
         # first (e.g. the ball drains, since stop_on_ball_end is True by default).
         self.delay("over", FRENZY_SECONDS, self.stop)
+
         self.machine.lights["l_frenzy"].on()  # lights come from config: lights:
 
     def mode_stop(self, **_):   # called as the mode stops, for any reason

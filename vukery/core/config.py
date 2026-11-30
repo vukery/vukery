@@ -26,35 +26,77 @@ ENVIRONMENTS = ("development", "test", "production")
 DEFAULT_ENVIRONMENT = "development"
 
 SUPPORTED_SECTIONS = {
-    "hardware", "fast", "switches", "coils", "lights", "ball_devices", "flippers", "autofire_coils",
-    "game", "modes", "player_vars", "logging", "displays", "media", "dashboard", "light_groups", "switch_groups",
-    "sound_system", "sounds", "sound_pools", "keyboard", "ball_saves", "playfields", "ball_holds", "multiballs",
-    "drop_targets", "drop_target_banks", "machine_vars", "settings", "auditor", "machine", "maintenance",
+    "hardware",
+    "fast",
+    "switches",
+    "coils",
+    "lights",
+    "ball_devices",
+    "flippers",
+    "autofire_coils",
+    "game",
+    "modes",
+    "player_vars",
+    "logging",
+    "displays",
+    "media",
+    "dashboard",
+    "light_groups",
+    "switch_groups",
+    "sound_system",
+    "sounds",
+    "sound_pools",
+    "keyboard",
+    "ball_saves",
+    "playfields",
+    "ball_holds",
+    "multiballs",
+    "drop_targets",
+    "drop_target_banks",
+    "machine_vars",
+    "settings",
+    "auditor",
+    "machine",
+    "maintenance",
 }
 
 # Where each section goes, by convention: config/<file>. Any file loads (every config/*.yaml is
 # merged), so it's never enforced; `vuk it --organize` moves sections where they belong.
 CONFIG_FILES: dict[str, tuple[str, str]] = {
     # file: (what's in it, its sections in order)
-    "machine.yaml": ("the machine as a whole: its optional modes, balls, maintenance, settings and audits",
-                     "modes machine maintenance settings machine_vars auditor logging"),
+    "machine.yaml": (
+        "the machine as a whole: its optional modes, balls, maintenance, settings and audits",
+        "modes machine maintenance settings machine_vars auditor logging",
+    ),
     "switches.yaml": ("switches and switch groups", "switches switch_groups"),
     "lights.yaml": ("lights and light groups", "lights light_groups"),
-    "coils.yaml": ("coils, and the hardware rules that fire them: flippers and autofire coils",
-                   "coils flippers autofire_coils"),
-    "playfield.yaml": ("the playfield and what balls go through: ball devices and drop targets",
-                       "playfields ball_devices drop_targets drop_target_banks"),
-    "game.yaml": ("the game: balls, players, ball saves, ball holds and multiballs",
-                  "game player_vars ball_saves ball_holds multiballs"),
-    "media.yaml": ("what draws and plays: the media controller, displays and the sound system",
-                   "media displays sound_system"),
+    "coils.yaml": (
+        "coils, and the hardware rules that fire them: flippers and autofire coils",
+        "coils flippers autofire_coils",
+    ),
+    "playfield.yaml": (
+        "the playfield and what balls go through: ball devices and drop targets",
+        "playfields ball_devices drop_targets drop_target_banks",
+    ),
+    "game.yaml": (
+        "the game: balls, players, ball saves, ball holds and multiballs",
+        "game player_vars ball_saves ball_holds multiballs",
+    ),
+    "media.yaml": (
+        "what draws and plays: the media controller, displays and the sound system",
+        "media displays sound_system",
+    ),
     "sounds.yaml": ("sounds and sound pools", "sounds sound_pools"),
-    "hardware.yaml": ("the hardware platform and its boards (or in environments/production.yaml)",
-                      "hardware fast"),
+    "hardware.yaml": (
+        "the hardware platform and its boards (or in environments/production.yaml)",
+        "hardware fast",
+    ),
     "keyboard.yaml": ("vuk me's keys", "keyboard"),
     "dashboard.yaml": ("vuk me's layout (vuk me writes this file)", "dashboard"),
 }
-CONFIG_FILE = {section: file for file, (_, sections) in CONFIG_FILES.items() for section in sections.split()}
+CONFIG_FILE = {
+    section: file for file, (_, sections) in CONFIG_FILES.items() for section in sections.split()
+}
 
 # The settings of the sections read here and there (the others check their own, by their device).
 HARDWARE_SETTINGS = frozenset({"platform"})
@@ -62,13 +104,27 @@ GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})
 MACHINE_SETTINGS = frozenset({"balls_installed", "min_balls"})
 MAINTENANCE_SETTINGS = frozenset({"enabled", "hold"})
 MEDIA_SETTINGS = frozenset({"port", "font"})
-PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})   # value_type: MPF's; the value keeps its own type
+# value_type: MPF's; the value keeps its own type
+PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})
 
 # MPF sections that hold game logic. In vukery that's Python, in a mode.
 GAME_LOGIC_SECTIONS = {
-    "variable_player", "event_player", "queue_event_player", "queue_relay_player", "random_event_player",
-    "show_player", "light_player", "coil_player", "slide_player", "widget_player", "sound_player",
-    "track_player", "segment_display_player", "blinkenlight_player", "score_queue_player", "custom_code",
+    "variable_player",
+    "event_player",
+    "queue_event_player",
+    "queue_relay_player",
+    "random_event_player",
+    "show_player",
+    "light_player",
+    "coil_player",
+    "slide_player",
+    "widget_player",
+    "sound_player",
+    "track_player",
+    "segment_display_player",
+    "blinkenlight_player",
+    "score_queue_player",
+    "custom_code",
 }
 
 
@@ -116,8 +172,10 @@ class GameConfig:
         configured: Any = self.section("hardware").get("platform")
         match configured, self.environment:
             case None, "production":
-                raise ConfigError("production needs hardware: platform: (e.g. fast) in "
-                                  "config/environments/production.yaml")
+                raise ConfigError(
+                    "production needs hardware: platform: (e.g. fast) in "
+                    "config/environments/production.yaml"
+                )
             case None, env:
                 return env
             case str() as name, _:
@@ -159,7 +217,8 @@ def load_game_config(game_dir: Path, env: str | None = None) -> GameConfig:
     if logic:
         raise ConfigError(
             f"{', '.join(logic)}: that's game logic, which vukery writes in Python, in a mode. "
-            "See the Modes page of the docs.")
+            "See the Modes page of the docs."
+        )
     unknown = sorted(set(data) - SUPPORTED_SECTIONS)
     if unknown:
         raise ConfigError(f"Config sections vukery doesn't support (yet): {', '.join(unknown)}")
@@ -168,8 +227,13 @@ def load_game_config(game_dir: Path, env: str | None = None) -> GameConfig:
 
 
 def _check_settings(data: dict[str, Any]) -> None:
-    for section, settings in (("hardware", HARDWARE_SETTINGS), ("game", GAME_SETTINGS), ("media", MEDIA_SETTINGS),
-                              ("machine", MACHINE_SETTINGS), ("maintenance", MAINTENANCE_SETTINGS)):
+    for section, settings in (
+        ("hardware", HARDWARE_SETTINGS),
+        ("game", GAME_SETTINGS),
+        ("media", MEDIA_SETTINGS),
+        ("machine", MACHINE_SETTINGS),
+        ("maintenance", MAINTENANCE_SETTINGS),
+    ):
         if unknown := sorted(set(mapping(data.get(section), section)) - settings):
             raise ConfigError(f"{section}: unknown setting(s): {', '.join(unknown)}")
     for name, spec in mapping(data.get("player_vars"), "player_vars").items():

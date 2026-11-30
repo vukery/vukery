@@ -17,7 +17,8 @@ from vukery.mc.mixer import Mixer
 from vukery.mc.state import MediaState
 
 log = get_logger("mc.audio")
-STREAM_BYTES = 1_000_000   # files bigger than this (music) stream from disk; smaller ones are decoded once
+# files bigger than this (music) stream from disk; smaller ones are decoded once
+STREAM_BYTES = 1_000_000
 
 
 class Audio:
@@ -65,7 +66,8 @@ class Audio:
             return None
         player = pyglet.media.Player()
         player.queue(source)
-        player.loop = sound.loops != 0      # the mixer decides when a looping sound has played enough
+        # the mixer decides when a looping sound has played enough
+        player.loop = sound.loops != 0
         assert self.mixer is not None
         if position := self.mixer.position(sound):   # start_at, or further if we joined late
             player.seek(position)
@@ -77,8 +79,10 @@ class Audio:
         """Load the sounds on tracks with ``preload`` now, so their first play isn't late."""
         try:
             for sound, entry in self.state.sound_files.items():
-                if self.state.tracks.get(str(entry.get("track")), {}).get("preload") \
-                        and Path(str(entry["file"])).stat().st_size <= STREAM_BYTES:   # music streams anyway
+                if (
+                    self.state.tracks.get(str(entry.get("track")), {}).get("preload")
+                    and Path(str(entry["file"])).stat().st_size <= STREAM_BYTES
+                ):  # music streams anyway
                     self._source(sound)
                     self._length(sound)
         except Exception:
@@ -96,13 +100,17 @@ class Audio:
 
         file = self._file(sound)
         try:
-            if Path(file).stat().st_size > STREAM_BYTES:   # a streaming source plays once: open one each time
+            # a streaming source plays once: open one each time
+            if Path(file).stat().st_size > STREAM_BYTES:
                 if decode.uses_ffmpeg(file):
                     return decode.pipe_source(file, self._length(sound))
                 return pyglet.media.load(file)
             if sound not in self._static:
-                self._static[sound] = (decode.memory_source(file) if decode.uses_ffmpeg(file)
-                                       else pyglet.media.load(file, streaming=False))
+                self._static[sound] = (
+                    decode.memory_source(file)
+                    if decode.uses_ffmpeg(file)
+                    else pyglet.media.load(file, streaming=False)
+                )
             return self._static[sound]
         except (OSError, decode.SoundDecodeError) as e:
             log.warning("Can't play %s: %s", sound, e)
@@ -122,7 +130,7 @@ class Audio:
 
                 try:
                     self._lengths[sound] = pyglet.media.load(file).duration
-                except (OSError, MediaException):
+                except OSError, MediaException:
                     self._lengths[sound] = None
             if self._lengths[sound] is None:
                 log.warning("Can't tell how long %s is; it plays until it's stopped", sound)

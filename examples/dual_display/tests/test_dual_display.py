@@ -30,7 +30,8 @@ def describe_dual_display():
             expect(game.screen("main")).to_equal(["vukery"])
 
         def it_shows_press_start_on_the_apron(game):
-            expect(game.scene("apron")).to_equal("press_start")  # pass a display name for the others
+            # pass a display name for the others
+            expect(game.scene("apron")).to_equal("press_start")
             expect(game.screen("apron")).to_equal(["PRESS START"])
 
     def describe_during_a_game():

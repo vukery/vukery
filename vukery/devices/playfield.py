@@ -1,4 +1,5 @@
-"""The playfield (MPF: ``playfields: playfield:``): the balls on it, and the balls on their way to it.
+"""The playfield (MPF: ``playfields: playfield:``): the balls on it, and the balls on their way to
+it.
 
 As MPF's playfield device:
 
@@ -32,7 +33,12 @@ NAME = "playfield"
 class Incoming:
     """A ball on its way from a device to a target, confirmed when it gets there."""
 
-    def __init__(self, source: BallDevice, target: BallDevice | Playfield, loop: asyncio.AbstractEventLoop):
+    def __init__(
+        self,
+        source: BallDevice,
+        target: BallDevice | Playfield,
+        loop: asyncio.AbstractEventLoop,
+    ):
         self.source = source
         self.target = target
         self.confirmed: asyncio.Future[bool] = loop.create_future()
@@ -62,7 +68,8 @@ class Playfield(Logs):
         self.machine = machine
         self.configure_logging("devices.playfield")
         self._balls = 0
-        self.available = 0                  # balls on it, or on their way, not promised elsewhere (MPF)
+        # balls on it, or on their way, not promised elsewhere (MPF)
+        self.available = 0
         self.incoming: list[Incoming] = []
         self._default_source_name = default_source_device
 
@@ -123,7 +130,8 @@ class Playfield(Logs):
             self.incoming[0].arrived()
 
     def switch_hit(self) -> None:
-        """A playfield switch: a ball's here. While it thought it had none, that confirms an eject."""
+        """A playfield switch: a ball's here. While it thought it had none, that confirms an
+        eject."""
         if self._balls <= 0:
             self.ball_arrived()
         self.machine.ball_search.playfield_active()
@@ -135,27 +143,42 @@ class Playfield(Logs):
         devices = self.machine.ball_devices
         if self._default_source_name is not None:
             if self._default_source_name not in devices:
-                raise ConfigError(f"playfields: playfield: default_source_device: no ball device named "
-                                  f"{self._default_source_name!r}")
+                raise ConfigError(
+                    f"playfields: playfield: default_source_device: no ball device named "
+                    f"{self._default_source_name!r}"
+                )
             return devices[self._default_source_name]
         trough = self.machine.trough()
         path = trough.path_to(self) if trough is not None else None
         if not path:
-            raise ConfigError("No way to serve a ball to the playfield: give a trough (tags: trough) "
-                              "eject_targets that lead there, or set playfields: playfield: default_source_device")
+            raise ConfigError(
+                "No way to serve a ball to the playfield: give a trough (tags: trough) "
+                "eject_targets that lead there, or set playfields: playfield: default_source_device"
+            )
         source = path[-2]
         assert not isinstance(source, Playfield)
         return source
 
-    def add_ball(self, balls: int = 1, source_device: BallDevice | None = None,
-                 player_controlled: bool = False) -> bool:
+    def add_ball(
+        self,
+        balls: int = 1,
+        source_device: BallDevice | None = None,
+        player_controlled: bool = False,
+    ) -> bool:
         """Serve balls to the playfield (MPF's ``add_ball``). A player-controlled ball waits in a
         plunger lane (``mechanical_eject``) for the player to shoot it."""
         if balls <= 0:
             return False
         source = source_device or self.source_device()
-        self.debug_log("Adding %s ball(s) from %s%s", balls, source.name,
-                       " (player-controlled)" if player_controlled else "")
+        self.debug_log(
+            "Adding %s ball(s) from %s%s",
+            balls,
+            source.name,
+            " (player-controlled)" if player_controlled else "",
+        )
         for _ in range(balls):
-            source.setup_eject(self, player_controlled=player_controlled and source.config.mechanical_eject)
+            source.setup_eject(
+                self,
+                player_controlled=player_controlled and source.config.mechanical_eject,
+            )
         return True

@@ -13,14 +13,22 @@ def _rig(tmp_path, lights):
         config["lights"] = lights
         config.pop("dashboard", None)
 
-    return GameRig(basic_machine(tmp_path, edit=edit, files={"config/dashboard.yaml": "dashboard: {}\n",
-                                                             "modes/frenzy/mode.py": '''
+    return GameRig(
+        basic_machine(
+            tmp_path,
+            edit=edit,
+            files={
+                "config/dashboard.yaml": "dashboard: {}\n",
+                "modes/frenzy/mode.py": """
         from vukery import Mode
 
 
         class Frenzy(Mode):
             start_on = "never"
-    '''}))
+    """,
+            },
+        )
+    )
 
 
 def _channel(rig, number):
@@ -38,8 +46,10 @@ def describe_lights():
             expect(parse_color("Red")).to_equal((255, 0, 0))
             expect(parse_color("off")).to_equal((0, 0, 0))
 
-        @pytest.mark.parametrize(("value", "message"), [("ff88zz", "Not a color"), ((300, 0, 0), "0-255"),
-                                                        ("orangeish", "Not a color")])
+        @pytest.mark.parametrize(
+            ("value", "message"),
+            [("ff88zz", "Not a color"), ((300, 0, 0), "0-255"), ("orangeish", "Not a color")],
+        )
         def it_explains_a_bad_color(value, message):
             with pytest.raises(ConfigError, match=message):
                 parse_color(value)
@@ -49,13 +59,17 @@ def describe_lights():
             rig = _rig(tmp_path, {"l_x": {"number": "7", "type": "grb"}})
             try:
                 rig.machine.lights["l_x"].color("ff0000")  # red
-                expect((_channel(rig, "7-0"), _channel(rig, "7-1"), _channel(rig, "7-2"))).to_equal((0.0, 1.0, 0.0))
+                expect((_channel(rig, "7-0"), _channel(rig, "7-1"), _channel(rig, "7-2"))).to_equal(
+                    (0.0, 1.0, 0.0)
+                )
             finally:
                 rig.stop()
 
         def it_continues_a_light_from_the_previous_one(tmp_path):
-            rig = _rig(tmp_path, {"l_a": {"number": "1", "type": "rgb"},
-                                  "l_b": {"previous": "l_a", "type": "rgb"}})
+            rig = _rig(
+                tmp_path,
+                {"l_a": {"number": "1", "type": "rgb"}, "l_b": {"previous": "l_a", "type": "rgb"}},
+            )
             try:
                 rig.machine.lights["l_b"].color("0000ff")
                 expect(_channel(rig, "2-2")).to_equal(1.0)  # l_a is 1-0..1-2, so l_b starts at 2-0
@@ -71,15 +85,21 @@ def describe_lights():
             finally:
                 rig.stop()
 
-        @pytest.mark.parametrize(("lights", "message"), [
-            ({"l_x": {"previous": "l_x", "type": "rgb"}}, "can't refer to itself"),
-            ({"l_x": {"previous": "l_later", "type": "rgb"}}, "must be defined first"),
-            ({"l_x": {"number": "1", "type": "rgbw"}}, "doesn't match its 3 channels"),
-            ({"l_x": {"number": "1", "type": "rgx"}}, "invalid letter 'x'"),
-            ({"l_x": {"start_channel": "1-0"}}, "need a type"),
-            ({"l_x": {"type": "rgb"}}, "needs a number"),
-            ({"l_x": {"number": "1", "channels": {"red": {"number": "2-0"}}}}, "both number and channels"),
-        ])
+        @pytest.mark.parametrize(
+            ("lights", "message"),
+            [
+                ({"l_x": {"previous": "l_x", "type": "rgb"}}, "can't refer to itself"),
+                ({"l_x": {"previous": "l_later", "type": "rgb"}}, "must be defined first"),
+                ({"l_x": {"number": "1", "type": "rgbw"}}, "doesn't match its 3 channels"),
+                ({"l_x": {"number": "1", "type": "rgx"}}, "invalid letter 'x'"),
+                ({"l_x": {"start_channel": "1-0"}}, "need a type"),
+                ({"l_x": {"type": "rgb"}}, "needs a number"),
+                (
+                    {"l_x": {"number": "1", "channels": {"red": {"number": "2-0"}}}},
+                    "both number and channels",
+                ),
+            ],
+        )
         def it_explains_a_light_it_cant_map(tmp_path, lights, message):
             with pytest.raises(ConfigError, match=message):
                 _rig(tmp_path, lights)

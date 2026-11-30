@@ -76,8 +76,10 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("fast", "net", "io_loop", EACH): set(fast_config.IO_BOARD_SETTINGS),
     ("fast", "rgb"): set(fast_config.RGB_SETTINGS),
 }
-LISTS = {"modes", "light_groups", "switch_groups"}   # sections that are lists, with no settings of their own
-SECTION_SETTINGS = {("keyboard",): set(keyboard.SECTION_SETTINGS)}   # a section's own settings beside its entries
+# sections that are lists, with no settings of their own
+LISTS = {"modes", "light_groups", "switch_groups"}
+# a section's own settings beside its entries
+SECTION_SETTINGS = {("keyboard",): set(keyboard.SECTION_SETTINGS)}
 
 # Settings with a fixed set of values → those values, each named in the reference.
 CHOICES: dict[str, tuple[str, ...]] = {
@@ -131,7 +133,8 @@ def describe_the_reference_config():
     def describe_completeness():
         def it_shows_every_section_vukery_supports(merged):
             listed = {path[0] for path in SETTINGS} | LISTS
-            expect(sorted(core_config.SUPPORTED_SECTIONS - listed)).to_equal([])   # new? list it in SETTINGS
+            # new? list it in SETTINGS
+            expect(sorted(core_config.SUPPORTED_SECTIONS - listed)).to_equal([])
             expect(sorted(core_config.SUPPORTED_SECTIONS - set(merged))).to_equal([])
 
         @pytest.mark.parametrize("path", list(SETTINGS), ids=lambda path: ": ".join(path))
@@ -160,5 +163,7 @@ def describe_the_reference_config():
 
         def it_parses_the_production_hardware(merged):
             fast = fast_config.FastConfig.from_yaml(merged["fast"])
-            expect(fast.net is not None and fast.net.board_names_in_order()).to_equal(["io3208", "io0804"])
+            boards = fast.net.board_names_in_order() if fast.net is not None else []
+
+            expect(boards).to_equal(["io3208", "io0804"])
             expect(core_config.load_game_config(GAME, env="production").platform).to_equal("fast")

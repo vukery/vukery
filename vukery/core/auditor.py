@@ -1,4 +1,5 @@
-"""The auditor (MPF: ``auditor:``): what a machine on location has been doing, kept in ``data/audits.yaml``.
+"""The auditor (MPF: ``auditor:``): what a machine on location has been doing, kept in
+``data/audits.yaml``.
 
 With an ``auditor:`` section, it counts during games (between its
 ``enable_events`` and ``disable_events``, by default ``game_starting`` and
@@ -35,22 +36,36 @@ if TYPE_CHECKING:
 
 log = get_logger("auditor")
 
-SETTINGS = frozenset({"enable_events", "disable_events", "save_events", "audit", "autosave", "autosave_events",
-                      "events", "player", "missing_switch_min_games", "num_player_top_records",
-                      "reset_audit_events"})
+SETTINGS = frozenset(
+    {
+        "enable_events",
+        "disable_events",
+        "save_events",
+        "audit",
+        "autosave",
+        "autosave_events",
+        "events",
+        "player",
+        "missing_switch_min_games",
+        "num_player_top_records",
+        "reset_audit_events",
+    }
+)
 LATER = {"audit_shots": "vukery has no shots yet"}
 CATEGORIES = ("switches", "events", "player")
 
 
 def missing_switches(audits: dict[str, Any], least: int) -> list[tuple[str, int]]:
-    """From saved audits: the switches that haven't closed in ``least`` games or more, most first."""
+    """From saved audits: the switches that haven't closed in ``least`` games or more, most
+    first."""
     games: dict[str, Any] = mapping(audits.get("missing_switches"), "missing_switches")
     found = [(str(name), int(count)) for name, count in games.items() if int(count) >= least]
     return sorted(found, key=lambda item: (-item[1], item[0]))
 
 
 class Auditor:
-    """``machine.auditor``. Without an ``auditor:`` section it keeps nothing, and ``audit()`` does nothing."""
+    """``machine.auditor``. Without an ``auditor:`` section it keeps nothing, and ``audit()``
+    does nothing."""
 
     def __init__(self, machine: Machine, config: dict[str, Any] | None) -> None:
         self.machine = machine
@@ -63,13 +78,25 @@ class Auditor:
             raise ConfigError(f"auditor: unknown setting(s): {', '.join(unknown)}")
         self.audit_kinds = list(names(data.get("audit"), "auditor: audit")) or list(CATEGORIES)
         if wrong := [kind for kind in self.audit_kinds if kind not in CATEGORIES]:
-            raise ConfigError(f"auditor: audit: {', '.join(wrong)}: it keeps {', '.join(CATEGORIES)}"
-                              + (" (vukery has no shots yet)" if "shots" in wrong else ""))
-        self.enable_events = list(names(data.get("enable_events", "game_starting"), "auditor: enable_events"))
-        self.disable_events = list(names(data.get("disable_events", "game_ended"), "auditor: disable_events"))
-        self.save_events = list(names(data.get("save_events", "ball_ended"), "auditor: save_events"))
-        self.reset_events = list(names(data.get("reset_audit_events", "auditor_reset, factory_reset"),
-                                       "auditor: reset_audit_events"))
+            raise ConfigError(
+                f"auditor: audit: {', '.join(wrong)}: it keeps {', '.join(CATEGORIES)}"
+                + (" (vukery has no shots yet)" if "shots" in wrong else "")
+            )
+        self.enable_events = list(
+            names(data.get("enable_events", "game_starting"), "auditor: enable_events")
+        )
+        self.disable_events = list(
+            names(data.get("disable_events", "game_ended"), "auditor: disable_events")
+        )
+        self.save_events = list(
+            names(data.get("save_events", "ball_ended"), "auditor: save_events")
+        )
+        self.reset_events = list(
+            names(
+                data.get("reset_audit_events", "auditor_reset, factory_reset"),
+                "auditor: reset_audit_events",
+            )
+        )
         self.events = list(names(data.get("events"), "auditor: events"))
         self.player_vars = list(names(data.get("player"), "auditor: player"))
         self.autosave = bool(data.get("autosave", True))
@@ -80,8 +107,12 @@ class Auditor:
         self.audits: dict[str, dict[str, Any]] = {}
         self._handlers: list[Handler] = []
         self._switches: set[str] = set()
-        self._saver = Saver(machine.clock, lambda: self.file, "vukery's audits (vuk what audits prints them)",
-                            lambda: self.audits)
+        self._saver = Saver(
+            machine.clock,
+            lambda: self.file,
+            "vukery's audits (vuk what audits prints them)",
+            lambda: self.audits,
+        )
 
     @property
     def file(self) -> Path:
@@ -93,8 +124,10 @@ class Auditor:
         """Load what was kept, and listen for its events (after the switches and settings exist)."""
         if not self.configured:
             return
-        self.audits = {category: dict(mapping(entries, f"{self.file}: {category}"))
-                       for category, entries in read_yaml(self.file).items()}
+        self.audits = {
+            category: dict(mapping(entries, f"{self.file}: {category}"))
+            for category, entries in read_yaml(self.file).items()
+        }
         self._defaults()
         events = self.machine.events
         for event in self.reset_events:
@@ -109,9 +142,12 @@ class Auditor:
             self.audits.setdefault(category, {})
         settings = self.machine.settings
         free_play = settings.get("free_play") if "free_play" in settings else True
-        self._switches = {switch.name for switch in self.machine.switches.switches.values()
-                          if "no_audit" not in switch.config.tags
-                          and not ("no_audit_free" in switch.config.tags and free_play)}
+        self._switches = {
+            switch.name
+            for switch in self.machine.switches.switches.values()
+            if "no_audit" not in switch.config.tags
+            and not ("no_audit_free" in switch.config.tags and free_play)
+        }
         if "switches" in self.audit_kinds:
             for name in sorted(self._switches):
                 self.audits["switches"].setdefault(name, 0)
@@ -131,7 +167,9 @@ class Auditor:
         events = self.machine.events
         if "events" in self.audit_kinds:
             for event in self.events:
-                self._handlers.append(events.add_handler(event, self._event, priority=2, audited=event))
+                self._handlers.append(
+                    events.add_handler(event, self._event, priority=2, audited=event)
+                )
         if "switches" in self.audit_kinds:
             for name in self._switches:   # one more game each has gone without closing
                 missing = self.audits["missing_switches"]
@@ -154,7 +192,8 @@ class Auditor:
         self._changed(force=True)
 
     def audit(self, category: str, name: str, value: Any = None) -> None:
-        """Count ``name`` in ``category`` once more (or set it to ``value``), while the auditor is on."""
+        """Count ``name`` in ``category`` once more (or set it to ``value``), while the auditor
+        is on."""
         if not (self.configured and self.enabled):
             return
         entries = self.audits.setdefault(category, {})
@@ -174,8 +213,12 @@ class Auditor:
         self._saver.now()
 
     def missing_switches(self, min_games: int | None = None) -> list[tuple[str, int]]:
-        """Switches that haven't closed in ``min_games`` games or more (``missing_switch_min_games``)."""
-        return missing_switches(self.audits, self.missing_switch_min_games if min_games is None else min_games)
+        """Switches that haven't closed in ``min_games`` games or more
+        (``missing_switch_min_games``)."""
+        return missing_switches(
+            self.audits,
+            self.missing_switch_min_games if min_games is None else min_games,
+        )
 
     def save(self) -> None:
         """Write what's waiting to be written (when the machine stops)."""
@@ -202,8 +245,10 @@ class Auditor:
                 if name not in player.vars:
                     continue
                 value = player.vars[name]
-                entry["top"] = sorted([*entry["top"], value], reverse=True)[:self.top_records]
-                entry["average"] = int((entry["total"] * entry["average"] + value) / (entry["total"] + 1))
+                entry["top"] = sorted([*entry["top"], value], reverse=True)[: self.top_records]
+                entry["average"] = int(
+                    (entry["total"] * entry["average"] + value) / (entry["total"] + 1)
+                )
                 entry["total"] += 1
         self._changed()
 

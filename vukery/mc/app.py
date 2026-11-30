@@ -29,7 +29,8 @@ def _alpha(opacity: float) -> int:
 
 
 class FontBook:
-    """What pyglet draws a text with: a font name turned into a family it has, or None (pyglet's default).
+    """What pyglet draws a text with: a font name turned into a family it has, or None (pyglet's
+    default).
 
     A name is a machine's own font (``assets/fonts/``, added to pyglet the first time it's
     used) or a system font. One that's neither falls back to ``media: font:``, then the
@@ -65,7 +66,10 @@ class FontBook:
         elif self._have_font(name):
             return name
         else:
-            log.warning("Font %r isn't in assets/fonts/ or on this computer (vuk what fonts lists them)", name)
+            log.warning(
+                "Font %r isn't in assets/fonts/ or on this computer (vuk what fonts lists them)",
+                name,
+            )
         return self.family(state, state.font) if state.font and state.font != name else None
 
 
@@ -96,7 +100,8 @@ class ImageBook:
         except Exception as e:  # noqa: BLE001  pyglet's decoders raise their own errors
             log.warning("Image %r (%s) didn't load: %s", name, known["file"], e)
             return None
-        picture.anchor_x, picture.anchor_y = picture.width // 2, picture.height // 2   # placed by its center
+        # placed by its center
+        picture.anchor_x, picture.anchor_y = picture.width // 2, picture.height // 2
         return picture
 
 
@@ -106,41 +111,74 @@ def pixel_ratio(window: Any) -> float:
     return window.get_framebuffer_size()[0] / window.width if window.width else 1.0
 
 
-def draw_scene(state: MediaState, display: str, x: float, y: float, width: float, height: float,
-               pixel_ratio: float = 1.0, fonts: FontBook | None = None, images: ImageBook | None = None) -> None:
+def draw_scene(
+    state: MediaState,
+    display: str,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    pixel_ratio: float = 1.0,
+    fonts: FontBook | None = None,
+    images: ImageBook | None = None,
+) -> None:
     """Draw ``display``'s scene into a rect, in window units: nested scenes' backgrounds and
     every text, with entrances, exits, moves and blinks where they are now.
 
-    Nothing is drawn outside the rect, as on a real display: an actor moving off the
-    edge is cut off there. ``pixel_ratio`` is framebuffer pixels per window unit
-    (``pixel_ratio(window)``), since clipping works in framebuffer pixels. The display windows use the whole
-    window; the vuk me dashboard draws into a pane per display. ``fonts`` and ``images`` keep the
-    fonts and pictures they found between frames.
-    """
+    Nothing is drawn outside the rect, as on a real display: an actor moving off the edge is cut
+    off there. ``pixel_ratio`` is framebuffer pixels per window unit (``pixel_ratio(window)``),
+    since clipping works in framebuffer pixels. The display windows use the whole window; the vuk
+    me dashboard draws into a pane per display. ``fonts`` and ``images`` keep the fonts and
+    pictures they found between frames."""
     from pyglet import gl
 
     gl.glEnable(gl.GL_SCISSOR_TEST)
-    gl.glScissor(int(x * pixel_ratio), int(y * pixel_ratio), round(width * pixel_ratio), round(height * pixel_ratio))
+    gl.glScissor(
+        int(x * pixel_ratio),
+        int(y * pixel_ratio),
+        round(width * pixel_ratio),
+        round(height * pixel_ratio),
+    )
     try:
         _draw_scene(state, display, x, y, width, height, fonts or FontBook(), images or ImageBook())
     finally:
         gl.glDisable(gl.GL_SCISSOR_TEST)
 
 
-def _draw_scene(state: MediaState, display: str, x: float, y: float, width: float, height: float,
-                fonts: FontBook, images: ImageBook) -> None:
+def _draw_scene(
+    state: MediaState,
+    display: str,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    fonts: FontBook,
+    images: ImageBook,
+) -> None:
     import pyglet
 
     pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(state.background(display))).draw()
     if not state.connected:
-        pyglet.text.Label("waiting for the engine…", font_name=fonts.family(state, state.font), font_size=max(int(height * 0.04), 8), x=int(x + width / 2),
-                          y=int(y + height / 2), anchor_x="center", anchor_y="center").draw()
+        pyglet.text.Label(
+            "waiting for the engine…",
+            font_name=fonts.family(state, state.font),
+            font_size=max(int(height * 0.04), 8),
+            x=int(x + width / 2),
+            y=int(y + height / 2),
+            anchor_x="center",
+            anchor_y="center",
+        ).draw()
         return
     for item in state.draws(display):
         match item:
             case DrawRect():
-                pyglet.shapes.Rectangle(x + item.x * width, y + item.y * height, item.width * width,
-                                        item.height * height, color=(*_rgb(item.color), _alpha(item.opacity))).draw()
+                pyglet.shapes.Rectangle(
+                    x + item.x * width,
+                    y + item.y * height,
+                    item.width * width,
+                    item.height * height,
+                    color=(*_rgb(item.color), _alpha(item.opacity)),
+                ).draw()
             case DrawImage():
                 picture = images.image(state, item.image)
                 if picture is None:
@@ -152,15 +190,25 @@ def _draw_scene(state: MediaState, display: str, x: float, y: float, width: floa
                 sprite.draw()
                 sprite.delete()
             case DrawText():
-                pyglet.text.Label(item.text, font_name=fonts.family(state, item.font),
-                                  font_size=max(int(item.size * height * 0.75), 1),
-                                  x=int(x + item.x * width), y=int(y + item.y * height),
-                                  anchor_x=cast(Any, item.anchor), anchor_y="center",
-                                  color=(*_rgb(item.color), _alpha(item.opacity))).draw()
+                pyglet.text.Label(
+                    item.text,
+                    font_name=fonts.family(state, item.font),
+                    font_size=max(int(item.size * height * 0.75), 1),
+                    x=int(x + item.x * width),
+                    y=int(y + item.y * height),
+                    anchor_x=cast(Any, item.anchor),
+                    anchor_y="center",
+                    color=(*_rgb(item.color), _alpha(item.opacity)),
+                ).draw()
 
 
-def draw(window: Any, state: MediaState, display: str, fonts: FontBook | None = None,
-         images: ImageBook | None = None) -> None:
+def draw(
+    window: Any,
+    state: MediaState,
+    display: str,
+    fonts: FontBook | None = None,
+    images: ImageBook | None = None,
+) -> None:
     """Draw ``display``'s scene filling ``window``.
 
     pyglet's own resize handling sets the viewport and projection (including on
@@ -168,12 +216,28 @@ def draw(window: Any, state: MediaState, display: str, fonts: FontBook | None = 
     """
     window.switch_to()
     window.clear()
-    draw_scene(state, display, 0, 0, window.width, window.height, pixel_ratio(window), fonts, images)
+    draw_scene(
+        state,
+        display,
+        0,
+        0,
+        window.width,
+        window.height,
+        pixel_ratio(window),
+        fonts,
+        images,
+    )
 
 
-async def connect(state: MediaState, port: int, displays: list[str], audio: bool,
-                  dashboard: bool = False, link: dict[str, Any] | None = None,
-                  on_sound: Callable[[], None] | None = None) -> None:
+async def connect(
+    state: MediaState,
+    port: int,
+    displays: list[str],
+    audio: bool,
+    dashboard: bool = False,
+    link: dict[str, Any] | None = None,
+    on_sound: Callable[[], None] | None = None,
+) -> None:
     """Stay connected to the engine, reconnecting if it restarts.
 
     ``link["writer"]`` is the open connection while there is one (the dashboard
@@ -186,7 +250,12 @@ async def connect(state: MediaState, port: int, displays: list[str], audio: bool
         except OSError:
             await asyncio.sleep(0.5)
             continue
-        hello: dict[str, Any] = {"type": "hello", "version": protocol.VERSION, "displays": displays, "audio": audio}
+        hello: dict[str, Any] = {
+            "type": "hello",
+            "version": protocol.VERSION,
+            "displays": displays,
+            "audio": audio,
+        }
         if dashboard:
             hello["dashboard"] = True
         writer.write(protocol.encode(hello))
@@ -205,9 +274,15 @@ async def connect(state: MediaState, port: int, displays: list[str], audio: bool
         log.info("Disconnected from the engine")
 
 
-def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None = None,
-        windowed: bool = False, audio: bool = False) -> int:
-    """Open a full-screen window for each display (or just ``only``) and draw until the engine stops.
+def run(
+    port: int,
+    display_configs: dict[str, dict[str, Any]],
+    only: str | None = None,
+    windowed: bool = False,
+    audio: bool = False,
+) -> int:
+    """Open a full-screen window for each display (or just ``only``) and draw until the engine
+    stops.
 
     ``windowed`` opens them at their configured size instead (``--windowed``). ``audio``:
     this process plays the machine's sounds too (``vuk us`` picks one); with no displays,
@@ -227,13 +302,20 @@ def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None 
     for name in names:
         size = display_configs[name]
         if windowed:
-            window = pyglet.window.Window(int(size.get("width", 800)), int(size.get("height", 480)),
-                                          caption=f"vukery: {name}")
+            window = pyglet.window.Window(
+                int(size.get("width", 800)),
+                int(size.get("height", 480)),
+                caption=f"vukery: {name}",
+            )
         else:
             index = int(size.get("screen", list(display_configs).index(name)))
-            window = pyglet.window.Window(fullscreen=True, screen=screens[min(index, len(screens) - 1)],
-                                          caption=f"vukery: {name}")
-            window.set_mouse_visible(False)   # a machine's displays have no mouse cursor, whatever the desktop
+            window = pyglet.window.Window(
+                fullscreen=True,
+                screen=screens[min(index, len(screens) - 1)],
+                caption=f"vukery: {name}",
+            )
+            # a machine's displays have no mouse cursor, whatever the desktop
+            window.set_mouse_visible(False)
         windows[name] = window
 
     async def frames() -> None:
@@ -248,8 +330,15 @@ def run(port: int, display_configs: dict[str, dict[str, Any]], only: str | None 
             await asyncio.sleep(FRAME_SECONDS)
 
     async def main() -> None:
-        connection = asyncio.create_task(connect(state, port, names, audio=audio,
-                                                 on_sound=None if sound is None else sound.frame))
+        connection = asyncio.create_task(
+            connect(
+                state,
+                port,
+                names,
+                audio=audio,
+                on_sound=None if sound is None else sound.frame,
+            )
+        )
         try:
             await frames()
         finally:

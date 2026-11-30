@@ -10,9 +10,16 @@ from vukery.testing import GameRig, expect
 
 def _holds(config):
     config["ball_holds"] = {
-        "kicker_hold": {"hold_devices": "bd_kicker", "release_one_events": {"s_kicker_active": "1s"}},
-        "lock_hold": {"hold_devices": "bd_lock", "release_one_events": "release_one",
-                      "release_all_events": "release_all", "release_one_if_full_events": "release_if_full"},
+        "kicker_hold": {
+            "hold_devices": "bd_kicker",
+            "release_one_events": {"s_kicker_active": "1s"},
+        },
+        "lock_hold": {
+            "hold_devices": "bd_lock",
+            "release_one_events": "release_one",
+            "release_all_events": "release_all",
+            "release_one_if_full_events": "release_if_full",
+        },
     }
 
 
@@ -108,18 +115,25 @@ def describe_resetting():
         game.machine.ball_holds["lock_hold"].reset()
         game.advance(3)
         game.switch("s_target")
-        game.drain()                               # the released ball drains: it doesn't end the ball
+        # the released ball drains: it doesn't end the ball
+        game.drain()
         expect(game.game.player.ball).to_equal(1)
         expect(game.game.balls_in_play).to_equal(1)
 
 
 def describe_ball_hold_config():
-    @pytest.mark.parametrize(("holds", "message"), [
-        ({"h": {}}, "needs hold_devices"),
-        ({"h": {"hold_devices": "bd_nope"}}, "no ball device named bd_nope"),
-        ({"h": {"hold_devices": "bd_lock", "source_playfield": "playfield"}}, "not supported yet"),
-        ({"h": {"hold_devices": "bd_lock", "colour": "red"}}, "unknown setting"),
-    ])
+    @pytest.mark.parametrize(
+        ("holds", "message"),
+        [
+            ({"h": {}}, "needs hold_devices"),
+            ({"h": {"hold_devices": "bd_nope"}}, "no ball device named bd_nope"),
+            (
+                {"h": {"hold_devices": "bd_lock", "source_playfield": "playfield"}},
+                "not supported yet",
+            ),
+            ({"h": {"hold_devices": "bd_lock", "colour": "red"}}, "unknown setting"),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, holds, message):
         def edit(config):
             _devices(config)

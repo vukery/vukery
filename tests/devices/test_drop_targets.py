@@ -20,14 +20,30 @@ def _targets(config):
         "dt1": {"switch": "s_dt1"},
         "dt2": {"switch": "s_dt2"},
         "dt3": {"switch": "s_dt3"},
-        "dt4": {"switch": "s_dt4", "reset_coil": "c_dt4_reset", "knockdown_coil": "c_dt4_knockdown",
-                "reset_events": "ball_starting, reset_dt4", "knockdown_events": "knock_knock", "ignore_switch_ms": 100},
-        "dt5": {"switch": "s_dt5", "reset_coil": "c_dt5_reset", "max_reset_attempts": 3, "ignore_switch_ms": 100,
-                "enable_keep_up_events": "keep_up", "disable_keep_up_events": "no_more_keep_up"},
+        "dt4": {
+            "switch": "s_dt4",
+            "reset_coil": "c_dt4_reset",
+            "knockdown_coil": "c_dt4_knockdown",
+            "reset_events": "ball_starting, reset_dt4",
+            "knockdown_events": "knock_knock",
+            "ignore_switch_ms": 100,
+        },
+        "dt5": {
+            "switch": "s_dt5",
+            "reset_coil": "c_dt5_reset",
+            "max_reset_attempts": 3,
+            "ignore_switch_ms": 100,
+            "enable_keep_up_events": "keep_up",
+            "disable_keep_up_events": "no_more_keep_up",
+        },
     }
     config["drop_target_banks"] = {
-        "bank": {"drop_targets": "dt1, dt2, dt3", "reset_coil": "c_bank_reset", "ignore_switch_ms": "1s",
-                 "reset_events": {"drop_target_bank_bank_down": "1s", "reset_bank": 0}},
+        "bank": {
+            "drop_targets": "dt1, dt2, dt3",
+            "reset_coil": "c_bank_reset",
+            "ignore_switch_ms": "1s",
+            "reset_events": {"drop_target_bank_bank_down": "1s", "reset_bank": 0},
+        },
     }
 
 
@@ -74,6 +90,7 @@ def describe_a_drop_target():
         def tagged(config):
             _targets(config)
             config["switches"]["s_dt1"]["tags"] = "playfield_active"
+
         with pytest.raises(ConfigError, match="playfield_active"):
             _rig(tmp_path, tagged)
 
@@ -91,7 +108,8 @@ def describe_a_drop_target():
             game.start_game()
             expect(_pulses(game, "c_dt4_reset")).to_equal(1)
 
-        def it_tries_again_while_its_still_down(game):  # MPF: test_drop_target_reset_retry_max_attempts
+        # MPF: test_drop_target_reset_retry_max_attempts
+        def it_tries_again_while_its_still_down(game):
             _drop(game, "s_dt5")
             game.machine.drop_targets["dt5"].reset()
             expect(_pulses(game, "c_dt5_reset")).to_equal(1)
@@ -126,7 +144,8 @@ def describe_a_drop_target():
             _drop(game, "s_dt4")
             expect(game).not_to_have_posted("drop_target_dt4_down")
             game.advance(0.1)
-            expect(game).to_have_posted("drop_target_dt4_down", times=1)   # read again after ignore_switch_ms
+            # read again after ignore_switch_ms
+            expect(game).to_have_posted("drop_target_dt4_down", times=1)
 
         def it_misses_a_bounce_inside_the_window(game):
             _drop(game, "s_dt4")
@@ -165,7 +184,8 @@ def describe_a_drop_target_bank():
         game.post("reset_bank")
         expect(_pulses(game, "c_bank_reset")).to_equal(0)
 
-    def it_ignores_its_switches_until_the_reset_settles(game):  # MPF: test_drop_target_bank_ignore_ms
+    # MPF: test_drop_target_bank_ignore_ms
+    def it_ignores_its_switches_until_the_reset_settles(game):
         _drop(game, "s_dt1", "s_dt2")
         game.post("reset_bank")
         game.switch("s_dt1", "s_dt2", state="inactive")
@@ -173,13 +193,18 @@ def describe_a_drop_target_bank():
         expect(game).not_to_have_posted("drop_target_bank_bank_up")
         game.advance(0.5)
         expect(game).to_have_posted("drop_target_bank_bank_up", times=1)
-        expect(game).to_have_posted("drop_target_bank_bank_mixed", times=2)   # the two drops, not the reset
+        # the two drops, not the reset
+        expect(game).to_have_posted("drop_target_bank_bank_mixed", times=2)
 
     def it_pulses_each_coil_once(tmp_path):
         def shared(config):
             _targets(config)
-            config["drop_target_banks"]["bank"] = {"drop_targets": "dt4, dt5", "reset_coils": "c_bank_reset",
-                                                   "reset_events": "reset_bank"}
+            config["drop_target_banks"]["bank"] = {
+                "drop_targets": "dt4, dt5",
+                "reset_coils": "c_bank_reset",
+                "reset_events": "reset_bank",
+            }
+
         rig = _rig(tmp_path, shared)
         try:
             _drop(rig, "s_dt4")
@@ -193,7 +218,11 @@ def describe_a_drop_target_bank():
     def it_resets_on_complete(tmp_path):
         def on_complete(config):
             _targets(config)
-            config["drop_target_banks"]["bank"] |= {"reset_events": "reset_bank", "reset_on_complete": "2s"}
+            config["drop_target_banks"]["bank"] |= {
+                "reset_events": "reset_bank",
+                "reset_on_complete": "2s",
+            }
+
         rig = _rig(tmp_path, on_complete)
         try:
             _drop(rig, "s_dt1", "s_dt2", "s_dt3")
@@ -227,19 +256,29 @@ def describe_ball_search():
 
 
 def describe_config():
-    @pytest.mark.parametrize(("change", "message"), [
-        (lambda c: c["drop_targets"]["dt1"].pop("switch"), "needs a switch"),
-        (lambda c: c["drop_targets"]["dt1"].update(color="red"), "unknown setting"),
-        (lambda c: c["drop_targets"]["dt1"].update(reset_coil_max_wait_ms=100), "not supported yet"),
-        (lambda c: c["drop_targets"]["dt1"].update(reset_coil="c_nope"), "no coil named"),
-        (lambda c: c["drop_targets"]["dt1"].update(playfield="upper"), "one playfield"),
-        (lambda c: c["drop_target_banks"]["bank"].update(drop_targets="dt1, dt9"), "no drop target named dt9"),
-        (lambda c: c["drop_target_banks"]["bank"].pop("drop_targets"), "needs drop_targets"),
-    ])
+    @pytest.mark.parametrize(
+        ("change", "message"),
+        [
+            (lambda c: c["drop_targets"]["dt1"].pop("switch"), "needs a switch"),
+            (lambda c: c["drop_targets"]["dt1"].update(color="red"), "unknown setting"),
+            (
+                lambda c: c["drop_targets"]["dt1"].update(reset_coil_max_wait_ms=100),
+                "not supported yet",
+            ),
+            (lambda c: c["drop_targets"]["dt1"].update(reset_coil="c_nope"), "no coil named"),
+            (lambda c: c["drop_targets"]["dt1"].update(playfield="upper"), "one playfield"),
+            (
+                lambda c: c["drop_target_banks"]["bank"].update(drop_targets="dt1, dt9"),
+                "no drop target named dt9",
+            ),
+            (lambda c: c["drop_target_banks"]["bank"].pop("drop_targets"), "needs drop_targets"),
+        ],
+    )
     def it_refuses_what_it_cant_use(tmp_path, change, message):
         def broken(config):
             _targets(config)
             change(config)
+
         with pytest.raises(ConfigError, match=message):
             _rig(tmp_path, broken)
 

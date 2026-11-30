@@ -7,8 +7,12 @@ from vukery.core.errors import ConfigError
 from vukery.devices.ball_search import PlayfieldConfig
 from vukery.testing import GameRig, expect
 
-PLAYFIELD = {"enable_ball_search": True, "ball_search_timeout": "15s", "ball_search_interval": "250ms",
-             "ball_search_wait_after_iteration": "10s"}
+PLAYFIELD = {
+    "enable_ball_search": True,
+    "ball_search_timeout": "15s",
+    "ball_search_interval": "250ms",
+    "ball_search_wait_after_iteration": "10s",
+}
 
 
 def _machine(tmp_path, playfield=None, edit=None):
@@ -17,6 +21,7 @@ def _machine(tmp_path, playfield=None, edit=None):
         config["playfields"] = {"playfield": PLAYFIELD | (playfield or {})}
         if edit:
             edit(config)
+
     return GameRig(basic_machine(tmp_path, edit=change))
 
 
@@ -52,7 +57,8 @@ def describe_ball_search():
         expect(_pulses(game, "c_left_sling", "c_right_sling")).to_equal([1, 0])
         game.advance(0.25)
         expect(_pulses(game, "c_left_sling", "c_right_sling")).to_equal([1, 1])
-        expect(_pulses(game, "c_trough_eject")).to_equal([1])     # only the ball's serve: phase 1 skips a full trough
+        # only the ball's serve: phase 1 skips a full trough
+        expect(_pulses(game, "c_trough_eject")).to_equal([1])
 
     def it_stops_when_the_ball_moves(game):
         game.advance(15.1)
@@ -64,11 +70,13 @@ def describe_ball_search():
         game.advance(15.1)                                        # left sling pulsed just now
         game.switch("s_left_sling")
         expect(_search(game).started).to_be_true()
-        game.advance(1)                                           # (round two pulsed it again at 15.5 s)
+        # (round two pulsed it again at 15.5 s)
+        game.advance(1)
         game.switch("s_left_sling")                               # later: the ball
         expect(_search(game).started).to_be_false()
 
-    def it_goes_through_three_phases_then_gives_up_with_a_new_ball(game):  # MPF: test_ball_search_iterations...
+    # MPF: test_ball_search_iterations...
+    def it_goes_through_three_phases_then_gives_up_with_a_new_ball(game):
         game.advance(125)                                         # ten rounds, ten seconds apart
         for phase in (1, 2, 3):
             expect(game).to_have_posted(f"ball_search_phase_{phase}")
@@ -80,7 +88,8 @@ def describe_ball_search():
     def it_counts_a_lost_ball_that_turns_up_as_found_not_drained(game):
         game.advance(125)                                         # given up: a replacement's out
         expect(_search(game).lost_balls).to_equal(1)
-        game.drain()                                              # the lost ball drops into the trough
+        # the lost ball drops into the trough
+        game.drain()
         expect(_search(game).lost_balls).to_equal(0)
         expect(game.player.ball).to_equal(1)
 
@@ -90,7 +99,8 @@ def describe_ball_search():
 
         rig = _machine(tmp_path, edit=four_balls)
         try:
-            rig.machine.ball_search.lost_balls = 1                 # the trough's three are all it knows of
+            # the trough's three are all it knows of
+            rig.machine.ball_search.lost_balls = 1
             rig.machine.ball_search.started = True                # as if searching between games
             rig.switch("s_start")
             expect(rig.game).to_be_none()
@@ -103,7 +113,8 @@ def describe_ball_search():
         game.post("cancel_ball_search")
         expect(game).to_have_posted("ball_search_failed", times=1)
 
-    def it_is_blocked_while_a_flipper_cradles_the_ball(game):  # MPF: test_prevent_ball_search_with_flipper_cradle
+    # MPF: test_prevent_ball_search_with_flipper_cradle
+    def it_is_blocked_while_a_flipper_cradles_the_ball(game):
         game.post("flipper_cradle")
         game.advance(30)
         expect(_search(game).started).to_be_false()
@@ -113,7 +124,11 @@ def describe_ball_search():
 
     def it_takes_a_games_own_device(game):  # COMBAT's kickers: plain coils, not ball devices
         fired = []
-        game.machine.ball_search.register(1, lambda phase, iteration: fired.append(phase) or True, "kicker")
+        game.machine.ball_search.register(
+            1,
+            lambda phase, iteration: fired.append(phase) or True,
+            "kicker",
+        )
         game.advance(15.1)
         expect(fired).to_equal([1])
 
@@ -129,7 +144,8 @@ def describe_ball_search():
 
 def describe_giving_up():
     @pytest.mark.parametrize(("action", "ends_game"), [("end_game", True), ("end_ball", False)])
-    def it_does_the_failed_action(tmp_path, action, ends_game):  # MPF: test_give_up_with_end_ball / game_end
+    # MPF: test_give_up_with_end_ball / game_end
+    def it_does_the_failed_action(tmp_path, action, ends_game):
         rig = _machine(tmp_path, {"ball_search_failed_action": action})
         try:
             rig.start_game()
@@ -141,7 +157,8 @@ def describe_giving_up():
         finally:
             rig.stop()
 
-    def it_ends_the_game_when_no_ball_is_left_to_serve(tmp_path):  # MPF: test_give_up_with_no_more_balls
+    # MPF: test_give_up_with_no_more_balls
+    def it_ends_the_game_when_no_ball_is_left_to_serve(tmp_path):
         rig = _machine(tmp_path)
         try:
             rig.start_game()
@@ -158,7 +175,10 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
         def lane(config):
             config["switches"]["s_shooter_lane"] = {"number": "20"}
             config["ball_devices"]["bd_trough"]["eject_targets"] = "bd_shooter_lane"
-            config["ball_devices"]["bd_shooter_lane"] = {"ball_switches": "s_shooter_lane", "mechanical_eject": True}
+            config["ball_devices"]["bd_shooter_lane"] = {
+                "ball_switches": "s_shooter_lane",
+                "mechanical_eject": True,
+            }
 
         rig = _machine(tmp_path, edit=lane)
         try:
@@ -166,21 +186,27 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             rig.advance(60)
             expect(rig).not_to_have_posted("ball_search_started")
             rig.switch("s_shooter_lane", state="inactive")        # plunged
-            rig.advance(10)                                        # on the playfield: no switch, so the eject
-            expect(rig.machine.playfield.balls).to_equal(1)        # is confirmed by its timeout (MPF)
+            # on the playfield: no switch, so the eject
+            rig.advance(10)
+            # is confirmed by its timeout (MPF)
+            expect(rig.machine.playfield.balls).to_equal(1)
             rig.advance(15.1)
             expect(rig).to_have_posted("ball_search_started", times=1)
         finally:
             rig.stop()
 
 
-def describe_a_ball_counted_on_the_playfield_that_isnt_there():   # seen on COMBAT: a coil fired by hand
+# seen on COMBAT: a coil fired by hand
+def describe_a_ball_counted_on_the_playfield_that_isnt_there():
     def _phantom(tmp_path):
         def save(config):
-            config["ball_saves"] = {"default": {"active_time": "10s", "enable_events": "ball_started"}}
+            config["ball_saves"] = {
+                "default": {"active_time": "10s", "enable_events": "ball_started"}
+            }
 
         rig = _machine(tmp_path, edit=save)
-        rig.machine.playfield.add_missing(1)   # the books say a ball's out; every ball is in the trough
+        # the books say a ball's out; every ball is in the trough
+        rig.machine.playfield.add_missing(1)
         return rig
 
     def it_lets_a_game_start_and_stops_looking_for_it(tmp_path):
@@ -197,7 +223,8 @@ def describe_a_ball_counted_on_the_playfield_that_isnt_there():   # seen on COMB
     def it_doesnt_take_the_games_drain_for_it_turning_up(tmp_path):
         rig = _phantom(tmp_path)
         try:
-            rig.advance(120)                                      # the search gives up on it: "lost"
+            # the search gives up on it: "lost"
+            rig.advance(120)
             expect(_search(rig).lost_balls).to_equal(1)
             rig.start_game()
             rig.switch("s_target")
@@ -209,17 +236,28 @@ def describe_a_ball_counted_on_the_playfield_that_isnt_there():   # seen on COMB
 
 
 def describe_playfield_config():
-    @pytest.mark.parametrize(("section", "message"), [
-        ({"upper": {}}, "only one playfield"),
-        ({"playfield": {"ball_search_failed_action": "panic"}}, "new_ball, end_ball, end_game"),
-        ({"playfield": {"ball_search_timeout": "soon"}}, "isn't a time"),
-        ({"playfield": {"ball_search_bogus": 1}}, "not supported"),
-    ])
+    @pytest.mark.parametrize(
+        ("section", "message"),
+        [
+            ({"upper": {}}, "only one playfield"),
+            ({"playfield": {"ball_search_failed_action": "panic"}}, "new_ball, end_ball, end_game"),
+            ({"playfield": {"ball_search_timeout": "soon"}}, "isn't a time"),
+            ({"playfield": {"ball_search_bogus": 1}}, "not supported"),
+        ],
+    )
     def it_explains_a_mistake(section, message):
         with pytest.raises(ConfigError, match=message):
             PlayfieldConfig.from_yaml(section)
 
     def it_reads_mpfs_defaults_and_units():
-        config = PlayfieldConfig.from_yaml({"playfield": {"ball_search_interval": 250, "tags": "default"}})
-        expect((config.enable_ball_search, config.ball_search_interval, config.ball_search_timeout,
-                config.phase_searches)).to_equal((False, 0.25, 15.0, (3, 3, 4)))
+        config = PlayfieldConfig.from_yaml(
+            {"playfield": {"ball_search_interval": 250, "tags": "default"}}
+        )
+        expect(
+            (
+                config.enable_ball_search,
+                config.ball_search_interval,
+                config.ball_search_timeout,
+                config.phase_searches,
+            )
+        ).to_equal((False, 0.25, 15.0, (3, 3, 4)))

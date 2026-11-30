@@ -30,8 +30,10 @@ def create_machine(folder: Path) -> list[Path]:
     """Create a machine in ``folder`` (new or empty). Returns the files created, relative to it."""
     name = folder.name
     if not NAME.fullmatch(name):
-        raise ConfigError(f"{name!r} isn't a good machine name: use lowercase letters, digits, - and _, "
-                          "starting with a letter (e.g. combat, grand-prix)")
+        raise ConfigError(
+            f"{name!r} isn't a good machine name: use lowercase letters, digits, - and _, "
+            "starting with a letter (e.g. combat, grand-prix)"
+        )
     if folder.exists() and any(folder.iterdir()):
         raise ConfigError(f"{folder} already exists and isn't empty")
     values = {"{{name}}": name, "{{module}}": name.replace("-", "_"), "{{version}}": __version__}
@@ -57,7 +59,8 @@ def create_machine(folder: Path) -> list[Path]:
         created.append(keep)
     from vukery.organize import organize
 
-    organized = organize(folder)   # the template is one file: each section goes to its own, by convention
+    # the template is one file: each section goes to its own, by convention
+    organized = organize(folder)
     created += [Path("config") / file for file in organized.created]
     return sorted(set(created))
 
@@ -66,8 +69,8 @@ TOP_LEVEL = re.compile(r"[^\s#]")
 
 
 def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tuple[Path, list[Path]]:
-    """``vuk it --font NAME``: make ``font`` every text's font (``media: font:``, in the config file that
-    has ``media:``, or config/media.yaml by convention).
+    """``vuk it --font NAME``: make ``font`` every text's font (``media: font:``, in the config file
+    that has ``media:``, or config/media.yaml by convention).
 
     Only that line changes (or the section is added), so the file's comments and layout stay.
     The name must be one ``vuk what fonts`` lists. Returns the file changed, and the other config
@@ -79,15 +82,24 @@ def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tupl
 
     config = game_dir / "config"
     if not (config / "machine.yaml").is_file():
-        raise ConfigError(f"{game_dir.resolve()} isn't a machine folder (no config/machine.yaml): cd into one, "
-                          "or give it with -C DIR")
-    with_media = [file for file in sorted(config.glob("*.yaml"))
-                  if any(re.match(r"media:", line) for line in file.read_text().splitlines())]
+        raise ConfigError(
+            f"{game_dir.resolve()} isn't a machine folder (no config/machine.yaml): cd into one, "
+            "or give it with -C DIR"
+        )
+    with_media = [
+        file
+        for file in sorted(config.glob("*.yaml"))
+        if any(re.match(r"media:", line) for line in file.read_text().splitlines())
+    ]
     path = with_media[0] if with_media else config / CONFIG_FILE["media"]
     known = [*fonts.machine_fonts(game_dir), *(fonts.system_fonts() if system is None else system)]
     if font not in known:
         close = [name for name in known if name.casefold() == font.casefold()]
-        hint = f" Did you mean {close[0]!r}?" if close else " vuk what fonts lists the ones it can use."
+        hint = (
+            f" Did you mean {close[0]!r}?"
+            if close
+            else " vuk what fonts lists the ones it can use."
+        )
         raise ConfigError(f"{font!r} isn't in assets/fonts/ or on this computer.{hint}")
     try:
         bare = yaml.safe_load(f"font: {font}") == {"font": font}
@@ -100,8 +112,11 @@ def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tupl
     if _media(data).get("font") != font:
         raise ConfigError(f"couldn't set media: font: in {path}: edit it by hand")
     path.write_text(changed)
-    return path, [other for other in sorted(config.rglob("*.yaml"))
-                  if other != path and "font" in _media(yaml.safe_load(other.read_text()))]
+    return path, [
+        other
+        for other in sorted(config.rglob("*.yaml"))
+        if other != path and "font" in _media(yaml.safe_load(other.read_text()))
+    ]
 
 
 def _header_for(path: Path, game_dir: Path) -> str:
@@ -123,10 +138,22 @@ def _with_font(text: str, value: str) -> str:
     if start is None:
         if any(line.startswith("media:") for line in lines):
             raise ConfigError("media: is written on one line: edit it by hand")
-        return text + ("" if text.endswith("\n") or not text else "\n") + f"\nmedia:\n  font: {value}\n"
+        return (
+            text
+            + ("" if text.endswith("\n") or not text else "\n")
+            + f"\nmedia:\n  font: {value}\n"
+        )
     end = next((i for i in range(start + 1, len(lines)) if TOP_LEVEL.match(lines[i])), len(lines))
-    section = [i for i in range(start + 1, end) if lines[i].strip() and not lines[i].lstrip().startswith("#")]
-    indent = lines[section[0]][:len(lines[section[0]]) - len(lines[section[0]].lstrip())] if section else "  "
+    section = [
+        i
+        for i in range(start + 1, end)
+        if lines[i].strip() and not lines[i].lstrip().startswith("#")
+    ]
+    indent = (
+        lines[section[0]][: len(lines[section[0]]) - len(lines[section[0]].lstrip())]
+        if section
+        else "  "
+    )
     for i in section:
         if match := re.match(rf"{indent}font:\s*([^#\n]*?)(\s*#.*)?$", lines[i].rstrip("\n")):
             comment = match.group(2) or ""

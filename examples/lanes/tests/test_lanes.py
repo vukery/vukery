@@ -29,7 +29,9 @@ def describe_lanes():
         game.switch("s_lane_a")
         game.switch("s_lane_a")                    # already lit: still a hit
         expect(game.player.score).to_equal(200)
-        expect(game.last_posted("lanes_hit")).to_equal({"index": 0, "switch": "s_lane_a", "lit": False})
+        expect(game.last_posted("lanes_hit")).to_equal(
+            {"index": 0, "switch": "s_lane_a", "lit": False}
+        )
 
     def it_moves_the_lit_lanes_with_the_flipper_buttons(game):
         game.switch("s_lane_a")

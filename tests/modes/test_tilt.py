@@ -1,4 +1,5 @@
-"""Tilt (an optional built-in mode, MPF's tilt): warnings, a tilted ball, slam tilt, settling, the look.
+"""Tilt (an optional built-in mode, MPF's tilt): warnings, a tilted ball, slam tilt, settling, the
+look.
 
 The scenarios follow MPF's test_Tilt.py.
 """
@@ -73,7 +74,8 @@ def describe_tilt():
             _player(game).extra_balls = 1
             game.switch("s_tilt")
             game.drain()
-            expect(_player(game).ball).to_equal(1)                   # the extra ball, same ball number
+            # the extra ball, same ball number
+            expect(_player(game).ball).to_equal(1)
             expect(game).to_have_posted("ball_started", times=2)
 
         def it_ignores_a_tilt_between_games(game):
@@ -115,7 +117,8 @@ def describe_tilt():
             game.start_game()
             for _ in range(3):
                 game.switch("s_plumb_bob")
-                game.advance(1)                                      # third warning tilts at about 2 s
+                # third warning tilts at about 2 s
+                game.advance(1)
             game.drain()
             expect(game).not_to_have_posted("tilt_clear")            # 5 s from the last swing
             game.advance(5)
@@ -156,7 +159,8 @@ def describe_tilt():
 
 
 def describe_customizing_it():
-    def it_takes_a_games_settings_and_look(tmp_path):  # Grand Prix's screens and callouts, Futurama's tag
+    # Grand Prix's screens and callouts, Futurama's tag
+    def it_takes_a_games_settings_and_look(tmp_path):
         def edit(config):
             _with_tilt(config)
             config["switches"]["s_bob"] = {"number": "43", "tags": "tilt_bob"}

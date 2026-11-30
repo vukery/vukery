@@ -66,12 +66,17 @@ def describe_the_machine():
             """})
             rig = GameRig(folder)
             try:
-                expect(list(rig.machine.modes.modes)).to_equal(["attract", "game", "base", "frenzy", "jackpot", "maintenance"])
+                expect(list(rig.machine.modes.modes)).to_equal(
+                    ["attract", "game", "base", "frenzy", "jackpot", "maintenance"]
+                )
             finally:
                 rig.stop()
 
         def it_lists_only_optional_built_in_modes_in_modes(tmp_path):
-            with pytest.raises(ConfigError, match="modes: jackpot isn't one of vukery's optional built-in modes"):
+            with pytest.raises(
+                ConfigError,
+                match="modes: jackpot isn't one of vukery's optional built-in modes",
+            ):
                 GameRig(basic_machine(tmp_path, edit=lambda c: c["modes"].append("jackpot")))
             with pytest.raises(ConfigError, match="modes: base is found in modes/base/ on its own"):
                 GameRig(basic_machine(tmp_path / "2", edit=lambda c: c["modes"].append("base")))
@@ -79,15 +84,23 @@ def describe_the_machine():
                 GameRig(basic_machine(tmp_path / "3", edit=lambda c: c["modes"].append("game")))
 
         def it_needs_an_optional_built_in_mode_listed_to_change_it(tmp_path):
-            folder = basic_machine(tmp_path, files={"modes/tilt/mode.py": """
+            folder = basic_machine(
+                tmp_path,
+                files={
+                    "modes/tilt/mode.py": """
                 from vukery.modes import Tilt
 
 
                 class CombatTilt(Tilt):
                     pass
-            """})
-            with pytest.raises(ConfigError, match="modes/tilt/ changes vukery's tilt mode, which runs only when "
-                                                  "listed: add tilt to modes:"):
+            """
+                },
+            )
+            with pytest.raises(
+                ConfigError,
+                match="modes/tilt/ changes vukery's tilt mode, which runs only when "
+                "listed: add tilt to modes:",
+            ):
                 GameRig(folder)
 
         def it_describes_a_mode(tmp_path):

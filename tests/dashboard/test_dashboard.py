@@ -36,7 +36,8 @@ def describe_the_engine_side():
         layout = rig.dashboard.layout
         expect([s["name"] for s in layout["switches"]][:2]).to_equal(["s_start", "s_trough1"])
         expect([c["name"] for c in layout["coils"]]).to_equal(
-            ["c_trough_eject", "c_left_flipper", "c_right_flipper", "c_left_sling", "c_right_sling"])
+            ["c_trough_eject", "c_left_flipper", "c_right_flipper", "c_left_sling", "c_right_sling"]
+        )
         expect(layout["positions"]["playfield"]["l_frenzy"]).to_equal([0.5, 0.54])
         expect(layout["positions"]["backbox"]).to_equal({})
         expect(layout["modes"]).to_equal(["attract", "game", "base", "frenzy", "maintenance"])
@@ -89,13 +90,21 @@ def describe_artwork():  # assets/images/playfield.* and backbox.* in the machin
     def it_draws_the_machines_own_playfield_or_backbox(tmp_path):
         from tests.helpers import basic_machine
 
-        folder = basic_machine(tmp_path, files={"assets/images/playfield.png": "a picture",
-                                                "assets/images/backbox.JPG": "another"})
+        folder = basic_machine(
+            tmp_path,
+            files={
+                "assets/images/playfield.png": "a picture",
+                "assets/images/backbox.JPG": "another",
+            },
+        )
         mine = GameRig(folder, dashboard=True)
         try:
             artwork = mine.dashboard.layout["artwork"]
-            expect(artwork["playfield"]).to_equal({"file": str(folder / "assets/images/playfield.png"), "own": True})
-            expect(artwork["backbox"]["file"].lower()).to_contain("backbox.jpg")   # found whatever the case
+            expect(artwork["playfield"]).to_equal(
+                {"file": str(folder / "assets/images/playfield.png"), "own": True}
+            )
+            # found whatever the case
+            expect(artwork["backbox"]["file"].lower()).to_contain("backbox.jpg")
             expect(artwork["backbox"]["own"]).to_be_true()
         finally:
             mine.stop()
@@ -105,10 +114,12 @@ def describe_artwork():  # assets/images/playfield.* and backbox.* in the machin
 
         folder = basic_machine(tmp_path, files={"assets/images/playfield.png": "a picture"})
         monkeypatch.chdir(folder)
-        mine = GameRig(".", dashboard=True)   # vuk me in the machine folder (the dashboard may run elsewhere)
+        # vuk me in the machine folder (the dashboard may run elsewhere)
+        mine = GameRig(".", dashboard=True)
         try:
             expect(mine.dashboard.layout["artwork"]["playfield"]["file"]).to_equal(
-                str(folder.resolve() / "assets/images/playfield.png"))
+                str(folder.resolve() / "assets/images/playfield.png")
+            )
         finally:
             mine.stop()
 
@@ -128,7 +139,10 @@ def describe_what_the_dashboard_can_send():
         expect(rig.game is not None).to_equal(True)
 
     def it_ignores_switches_from_a_plain_media_controller(rig):
-        rig.machine.media.handle({"type": "switch", "name": "s_target", "state": 1}, from_dashboard=False)
+        rig.machine.media.handle(
+            {"type": "switch", "name": "s_target", "state": 1},
+            from_dashboard=False,
+        )
         rig.advance(0.1)
         expect(rig.switches("s_target")).to_be_inactive()
 
@@ -143,18 +157,27 @@ def describe_what_the_dashboard_can_send():
     def it_can_never_fire_a_coil(rig):
         rig.start_game()
         drivers = {name: list(coil.hw_driver.pulses) for name, coil in rig.machine.coils.items()}
-        for message in ({"type": "pulse", "coil": "c_left_sling"}, {"type": "coil", "name": "c_left_sling"},
-                        {"type": "enable", "name": "c_left_flipper"}, {"type": "switch", "name": "c_left_sling",
-                                                                        "state": 1}):
+        for message in (
+            {"type": "pulse", "coil": "c_left_sling"},
+            {"type": "coil", "name": "c_left_sling"},
+            {"type": "enable", "name": "c_left_flipper"},
+            {"type": "switch", "name": "c_left_sling", "state": 1},
+        ):
             _from_dashboard(rig, **message)
-        expect({name: list(c.hw_driver.pulses) for name, c in rig.machine.coils.items()}).to_equal(drivers)
+        expect({name: list(c.hw_driver.pulses) for name, c in rig.machine.coils.items()}).to_equal(
+            drivers
+        )
         expect(rig.machine.coils["c_left_flipper"].enabled).to_equal(False)
 
 
 def describe_the_dashboard_config():
     def it_takes_positions_from_zero_to_one():
-        config = DashboardConfig.from_yaml({"playfield": {"s_target": [0.5, 1]}, "backbox": {"l_x": [0, 0]}})
-        expect(config.positions).to_equal({"backbox": {"l_x": (0.0, 0.0)}, "playfield": {"s_target": (0.5, 1.0)}})
+        config = DashboardConfig.from_yaml(
+            {"playfield": {"s_target": [0.5, 1]}, "backbox": {"l_x": [0, 0]}}
+        )
+        expect(config.positions).to_equal(
+            {"backbox": {"l_x": (0.0, 0.0)}, "playfield": {"s_target": (0.5, 1.0)}}
+        )
 
     def it_rejects_positions_off_the_pane():
         with pytest.raises(ConfigError, match="from 0 to 1"):
@@ -162,7 +185,9 @@ def describe_the_dashboard_config():
 
     def it_rejects_a_switch_in_two_places():
         with pytest.raises(ConfigError, match="not both"):
-            DashboardConfig.from_yaml({"playfield": {"s_target": [0.5, 0.5]}, "backbox": {"s_target": [0.5, 0.5]}})
+            DashboardConfig.from_yaml(
+                {"playfield": {"s_target": [0.5, 0.5]}, "backbox": {"s_target": [0.5, 0.5]}}
+            )
 
     def it_rejects_names_that_arent_switches_or_lights(tmp_path):
         import shutil
@@ -170,7 +195,9 @@ def describe_the_dashboard_config():
         game = tmp_path / "game"
         shutil.copytree(EXAMPLES / "basic", game)
         config = game / "config" / "dashboard.yaml"
-        config.write_text(config.read_text().replace("s_target: [0.5, 0.62]", "s_targte: [0.5, 0.62]"))
+        config.write_text(
+            config.read_text().replace("s_target: [0.5, 0.62]", "s_targte: [0.5, 0.62]")
+        )
         with pytest.raises(ConfigError, match="no switch or light named s_targte"):
             GameRig(game)
 
@@ -182,7 +209,8 @@ def describe_the_dashboard_config():
 def describe_the_layout():
     def it_has_a_list_the_backbox_over_the_displays_and_the_playfield():
         panes = lay.panes(1280, 800, Arrangement.default(["main", "apron"]))
-        expect(round(panes["list"].w)).to_equal(504)                          # 40%, less the margins
+        # 40%, less the margins
+        expect(round(panes["list"].w)).to_equal(504)
         expect(round(panes["list"].h)).to_equal(792)                          # full height
         expect(panes["main"].x).to_equal(panes["backbox"].x)
         expect(panes["backbox"].y > panes["main"].y > panes["apron"].y).to_equal(True)
@@ -190,8 +218,11 @@ def describe_the_layout():
 
     def it_sizes_the_playfield_for_its_shape_and_gives_the_middle_column_the_rest():
         panes = lay.panes(1280, 800)
-        expect(round(lay.playfield_width(1280, 800))).to_equal(393)  # a 1:2 playfield at full height
-        expect(round(panes["backbox"].x + panes["backbox"].w + 8)).to_equal(round(panes["playfield"].x))
+        # a 1:2 playfield at full height
+        expect(round(lay.playfield_width(1280, 800))).to_equal(393)
+        expect(round(panes["backbox"].x + panes["backbox"].w + 8)).to_equal(
+            round(panes["playfield"].x)
+        )
 
     def it_keeps_the_playfield_to_a_third_of_the_window():
         expect(lay.playfield_width(1000, 1200)).to_equal(330.0)
@@ -202,17 +233,22 @@ def describe_the_layout():
 
     def it_lists_the_game_then_switches_lights_coils_and_devices(rig):
         rows, _ = lay.list_rows(rig.dashboard.layout)
-        expect([r.name for r in rows if r.kind == "title"]).to_equal(["Game", "Switches", "Lights", "Coils", "Devices"])
+        expect([r.name for r in rows if r.kind == "title"]).to_equal(
+            ["Game", "Switches", "Lights", "Coils", "Devices"]
+        )
 
     def it_puts_each_section_in_two_columns_the_left_one_first(rig):
         rows, _ = lay.list_rows(rig.dashboard.layout)
-        switches = [r for r in rows if r.kind == "switch"]  # 9 in examples/basic: 5 on the left, 4 on the right
+        # 9 in examples/basic: 5 on the left, 4 on the right
+        switches = [r for r in rows if r.kind == "switch"]
         expect([r.column for r in switches]).to_equal([0, 0, 0, 0, 0, 1, 1, 1, 1])
         expect(switches[5].top).to_equal(switches[0].top)
 
     def it_gives_every_row_a_fixed_height_so_text_never_shrinks(rig):
         rows, total = lay.list_rows(rig.dashboard.layout)
-        expect({r.height for r in rows if r.kind in ("switch", "light", "coil")}).to_equal({lay.ROW})
+        expect({r.height for r in rows if r.kind in ("switch", "light", "coil")}).to_equal(
+            {lay.ROW}
+        )
         expect(total > 0).to_equal(True)
 
     def describe_the_scrollbar():
@@ -244,15 +280,25 @@ def describe_the_game_pane():
 def describe_the_arrangement():
     def it_stores_the_lists_width_and_the_middle_columns_heights():
         panes = Arrangement.default(["dmd"]).to_panes()
-        expect(panes).to_equal({"list": {"width": 40.0}, "backbox": {"height": 55.0}, "dmd": {"height": 45.0}})
+        expect(panes).to_equal(
+            {"list": {"width": 40.0}, "backbox": {"height": 55.0}, "dmd": {"height": 45.0}}
+        )
 
     def it_reads_back_what_it_writes():
-        arrangement = Arrangement(x1=35.0, stack=(("backbox", 60.0), ("main", 25.0), ("apron", 15.0)))
-        expect(Arrangement.from_panes(arrangement.to_panes(), ["main", "apron"])).to_equal(arrangement)
+        arrangement = Arrangement(
+            x1=35.0,
+            stack=(("backbox", 60.0), ("main", 25.0), ("apron", 15.0)),
+        )
+        expect(Arrangement.from_panes(arrangement.to_panes(), ["main", "apron"])).to_equal(
+            arrangement
+        )
 
     def it_ignores_widths_it_works_out_itself():  # files from before the playfield sized itself
-        old = {"list": {"width": 40.0, "height": 100.0}, "backbox": {"width": 35.0, "height": 100.0},
-               "playfield": {"width": 25.0, "height": 100.0}}
+        old = {
+            "list": {"width": 40.0, "height": 100.0},
+            "backbox": {"width": 35.0, "height": 100.0},
+            "playfield": {"width": 25.0, "height": 100.0},
+        }
         expect(Arrangement.from_panes(old)).to_equal(Arrangement())
 
     def it_rejects_heights_that_dont_add_up():
@@ -292,7 +338,9 @@ def describe_config_dashboard_yaml():
         expect(path.read_text()).to_contain("    list:\n      width: 33.3\n")
 
     def it_is_where_the_examples_keep_their_dashboard(rig):
-        expect(rig.dashboard.layout["config_file"].endswith("examples/basic/config/dashboard.yaml")).to_equal(True)
+        expect(
+            rig.dashboard.layout["config_file"].endswith("examples/basic/config/dashboard.yaml")
+        ).to_equal(True)
         expect(rig.dashboard.layout["panes"]).to_equal(Arrangement().to_panes())
         expect(rig.dashboard.layout["arrangement_lock"]).to_equal(False)
 
@@ -308,12 +356,25 @@ def describe_the_dashboard_window():
         clock = {"now": 0.0}
         sent = []
         state = DashboardState()
-        state.apply({"type": "welcome", "displays": {}, "slides": {}, "showing": {}, "players": {}, "state": {},
-                     "dashboard": {"panes": Arrangement().to_panes(), "arrangement_lock": lock,
-                                   "config_file": str(tmp_path / "dashboard.yaml"), "switch_input": True,
-                                   "switches": [{"name": "s_target", "tags": []}],
-                                   "lights": [{"name": "l_frenzy"}],
-                                   "positions": positions or {"backbox": {}, "playfield": {}}}})
+        state.apply(
+            {
+                "type": "welcome",
+                "displays": {},
+                "slides": {},
+                "showing": {},
+                "players": {},
+                "state": {},
+                "dashboard": {
+                    "panes": Arrangement().to_panes(),
+                    "arrangement_lock": lock,
+                    "config_file": str(tmp_path / "dashboard.yaml"),
+                    "switch_input": True,
+                    "switches": [{"name": "s_target", "tags": []}],
+                    "lights": [{"name": "l_frenzy"}],
+                    "positions": positions or {"backbox": {}, "playfield": {}},
+                },
+            }
+        )
         view = DashboardView(_Window(), state, sent.append, now=lambda: clock["now"])
         return view, sent, clock
 
@@ -358,16 +419,24 @@ def describe_the_dashboard_window():
         expect(_saved(tmp_path)["playfield"]).to_equal({"s_target": [0.5, 0.25]})
 
     def it_moves_a_light_from_the_playfield_to_the_backbox(tmp_path):
-        view, _, _ = _view(tmp_path, positions={"backbox": {}, "playfield": {"l_frenzy": [0.5, 0.5]}})
+        view, _, _ = _view(
+            tmp_path,
+            positions={"backbox": {}, "playfield": {"l_frenzy": [0.5, 0.5]}},
+        )
         field, box = view.area("playfield"), view.area("backbox")
         view.press(*field.at(0.5, 0.5))
         view.drag_to(*box.at(0.1, 0.9))
         view.release(*box.at(0.1, 0.9))
         saved = _saved(tmp_path)
-        expect((saved.get("playfield"), saved["backbox"])).to_equal((None, {"l_frenzy": [0.1, 0.9]}))
+        expect((saved.get("playfield"), saved["backbox"])).to_equal(
+            (None, {"l_frenzy": [0.1, 0.9]})
+        )
 
     def it_takes_a_switch_off_when_dropped_on_the_list(tmp_path):
-        view, _, _ = _view(tmp_path, positions={"backbox": {}, "playfield": {"s_target": [0.5, 0.5]}})
+        view, _, _ = _view(
+            tmp_path,
+            positions={"backbox": {}, "playfield": {"s_target": [0.5, 0.5]}},
+        )
         view.press(*view.area("playfield").at(0.5, 0.5))
         view.drag_to(100, 400)
         view.release(100, 400)
