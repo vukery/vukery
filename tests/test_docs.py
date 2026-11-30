@@ -6,6 +6,7 @@ from typing import Any
 
 import yaml
 
+from scripts import docs_hooks
 from vukery.testing import expect
 
 ROOT = Path(__file__).parents[1]
@@ -49,6 +50,22 @@ def prose(text: str) -> str:
     """A page without its code blocks and inline code."""
     outside = text.split("```")[::2]
     return "\n".join(re.sub(r"`[^`]*`", "", part) for part in outside)
+
+
+def describe_the_docs_version():
+    def it_names_the_version_in_pyproject_everywhere_it_names_the_latest():
+        stale = [str(path.relative_to(DOCS)) for path in docs_hooks.pages()
+                 if docs_hooks.stamp(text := path.read_text(), pins=not docs_hooks.history(path)) != text]
+        expect(stale).to_equal([])   # run: uv run python scripts/docs_hooks.py
+
+    def it_stamps_markers_and_install_pins():
+        text = "**<!--version-->0.0.1<!--/version-->** `vukery@v0.0.1` github.com/vukery/vukery@v0.0.1"
+        expect(docs_hooks.stamp(text, "0.0.9")).to_equal(
+            "**<!--version-->0.0.9<!--/version-->** `vukery@v0.0.1` github.com/vukery/vukery@v0.0.9")
+
+    def it_leaves_the_changelogs_pins_alone():
+        expect(docs_hooks.stamp("github.com/vukery/vukery@v0.0.1", "0.0.9", pins=False)).to_equal(
+            "github.com/vukery/vukery@v0.0.1")
 
 
 def describe_the_docs_pages():

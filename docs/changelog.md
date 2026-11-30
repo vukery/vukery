@@ -4,7 +4,7 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-Check your version with `vuk --version`.
+The latest is **<!--version-->0.0.53<!--/version-->**. Check yours with `vuk --version`.
 
 ## 0.0.53 (2026-11-29)
 
@@ -198,7 +198,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   (Ubuntu), on Xorg, with GNOME's idle blanking and lock screen off.
   `vuk off --remove` takes it all away, and puts GDM's config back.
 - **No mouse cursor** over the full-screen displays `vuk us` opens, on any
-  desktop. See [Running a machine](tools/cli.md#running-a-machine).
+  desktop. See [Running a machine](running/index.md#from-boot-vuk-on).
 
 ## 0.0.36 (2026-11-28)
 
@@ -206,7 +206,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   (Linux): from boot, once the display is up, started again if it stops, the
   screen kept from blanking, and udev rules that keep ModemManager off the
   FAST boards. `--status`, `--print` and `--remove`. See
-  [Running a machine](tools/cli.md#running-a-machine).
+  [Running a machine](running/index.md#from-boot-vuk-on).
 - **Every command reads as "vuk ___":** `vuk health` is now `vuk what`, and the
   `vuk test` alias is gone (`vuk you` runs the specs). The planned commands are
   `vuk up` (a view of a running game), `vuk with` (a prompt in it),

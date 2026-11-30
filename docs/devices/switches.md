@@ -58,7 +58,7 @@ Ball devices have tags of their own (`trough`, `home`, `drain`): see
 ## Switch groups
 
 `switch_groups:` lists switches in order, so they act as one: see
-[Groups, banks and ladders](groups.md).
+[Groups, banks and ladders](../modes/groups.md).
 
 ## In specs
 

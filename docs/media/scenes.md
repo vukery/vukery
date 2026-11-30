@@ -1,4 +1,4 @@
-# Displays and scenes
+# Scenes
 
 !!! note "0.0.x"
     Scenes with text, images and nested scenes, entrances and exits, moves
@@ -6,49 +6,9 @@
     Sprite sheets, video and sound in scenes come later. The complete examples are
     [`examples/display` and `examples/dual_display`](../getting-started/examples.md).
 
-vukery's game engine decides what each display shows. A **media
-controller**, a separate process, only draws it. The default media
-controller uses [pyglet](https://pyglet.org).
-
-## Displays (YAML)
-
-```yaml
-displays:
-  main:
-    width: 800
-    height: 480
-```
-
-**The config decides whether there's a media controller.** With a
-`displays:` section, `vuk us` starts one full-screen media controller window
-per display. Without one, none is loaded. There's no command-line switch for
-it. To run a game without its display in one environment, leave
-`displays:` out of the config that environment uses.
-
-**Each display goes full screen on its own monitor**, in config order: the
-first display on the first monitor, and so on. To choose, give its monitor
-number (from 0):
-
-```yaml
-displays:
-  main:
-    width: 800
-    height: 480
-    screen: 1    # the second monitor
-```
-
-`width` and `height` give the display's shape; full screen, the scene fills
-the monitor.
-
-`vuk us` runs each display as its own process. To restart one, or to look
-at one at its configured size in a window, run it by hand:
-
-```console
-uv run python -m vukery.mc . --display main --windowed
-```
-
-[`vuk me`](../tools/dashboard.md) doesn't open these windows: its dashboard shows each
-display in a pane of its own.
+A scene is what a display shows: texts, images and other scenes, built in
+Python. Which displays a machine has, and the media controller that draws
+them, are in [Displays](displays.md).
 
 ## Scenes and actors (Python)
 
@@ -319,34 +279,10 @@ def it_shows_the_score(game):
 `game.scene()`, `game.screen()` and `game.images()` look at the first
 display. Pass a display name for another one.
 
-## The media protocol
-
-The engine and media controllers talk JSON messages over a local socket
-(port `5051`, or `media: port:` in the config). Anyone can write a media
-controller in any language. Messages it doesn't recognize must be ignored,
-so the protocol can grow. The protocol is version 2 (version 1 had slides).
-
-| Message | From | What it says |
-|---|---|---|
-| `hello` | the media controller | its `version`, the `displays` it draws, and whether it plays sound (`audio`) |
-| `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts and images by file, and the sounds still `playing` (to start them partway) |
-| `show` | the engine | the scene now on a display |
-| `player`, `turn` | the engine | a player's variables changed; whose turn it is (`null`: no game) |
-| `values` | the engine | a mode published values for scenes (`{<mode>.<key>}`) |
-| `sound` | the engine | `play` a sound (its file's name, track, volume, loops, priority, ducking, `simultaneous_limit`…, and an `id`), or `stop` / `stop_looping` one by `id` |
-| `bye` | the engine | it's stopping |
-
-The [`vuk me` dashboard](../tools/dashboard.md) is a media controller too: it says
-`"dashboard": true` in its hello and also gets the machine's layout and
-`state` messages, and it may send `switch` and `event` messages back (on the
-simulated platforms only). The message formats are in
-`vukery/media/protocol.py`.
-
 ## Coming from MPF
 
 | MPF | vukery |
 |---|---|
-| `displays:` | `displays:` (`width`, `height`, `screen`) |
 | `slides:` | a `@scene` function returning a `Scene` |
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
 | `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
@@ -359,4 +295,3 @@ simulated platforms only). The message formats are in
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |
 | widget `font_name:`, `widget_styles:` | `font=` on a text or scene, a mode's `font`, `media: font:` |
-| MPF-MC (Kivy) or GMC (Godot) | the pyglet media controller, over vukery's own protocol (no BCP) |
