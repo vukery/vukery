@@ -41,6 +41,7 @@ from vukery.core.modes import Mode
 from vukery.core.player import Player
 from vukery.core.switches import Switch
 from vukery.dashboard.state import DashboardState
+from vukery.devices.light import Light, parse_color
 from vukery.mc.state import MediaState
 
 __all__ = ["GameRig", "expect"]
@@ -198,6 +199,12 @@ class GameRig:
     def mode(self, name: str) -> Mode:
         return self.machine.modes[name]
 
+    def lights(self, name: str) -> Light:
+        """A light, for ``expect(game.lights("l_lane_a")).to_be_on()``."""
+        if name not in self.machine.lights:
+            raise ConfigError(f"There's no light named {name!r}")
+        return self.machine.lights[name]
+
     def switches(self, name: str) -> Switch:
         return self.machine.switches[name]
 
@@ -300,6 +307,22 @@ class Expectation:
         switch = self._switch()
         assert switch.state == 0, f"expected switch {switch.name} to be inactive"
 
+    def to_be_on(self) -> None:
+        """A light shows any color but black (MPF: assertLightOn), once its fade is done."""
+        light = self._light()
+        assert any(light.current_color()), f"expected light {light.name} to be on, but it's off"
+
+    def to_be_off(self) -> None:
+        light = self._light()
+        assert not any(light.current_color()), \
+            f"expected light {light.name} to be off, but it shows {light.current_color()}"
+
+    def to_have_color(self, color: Any) -> None:
+        """A light shows this color: a name, hex or (r, g, b) (MPF: assertLightColor)."""
+        light = self._light()
+        expected, shown = parse_color(color), light.current_color()
+        assert shown == expected, f"expected light {light.name} to show {expected}, but it shows {shown}"
+
     def to_have_posted(self, event: str, times: int | None = None) -> None:
         rig = self._rig()
         count = rig.times_posted(event)
@@ -331,6 +354,13 @@ class Expectation:
                 return mode
             case _:
                 raise TypeError(f"expected a mode, got {self.value!r}")
+
+    def _light(self) -> Light:
+        match self.value:
+            case Light() as light:
+                return light
+            case _:
+                raise TypeError(f"expected a light, got {self.value!r}")
 
     def _switch(self) -> Switch:
         match self.value:

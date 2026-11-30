@@ -27,7 +27,7 @@ DEFAULT_ENVIRONMENT = "development"
 
 SUPPORTED_SECTIONS = {
     "hardware", "fast", "switches", "coils", "lights", "ball_devices", "flippers", "autofire_coils",
-    "game", "modes", "player_vars", "logging", "displays", "media", "dashboard", "light_groups",
+    "game", "modes", "player_vars", "logging", "displays", "media", "dashboard", "light_groups", "switch_groups",
     "sound_system", "sounds", "sound_pools", "keyboard", "ball_saves", "playfields", "ball_holds", "multiballs",
     "drop_targets", "drop_target_banks", "machine_vars", "settings", "auditor", "machine", "maintenance",
 }

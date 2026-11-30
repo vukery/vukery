@@ -76,7 +76,7 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("fast", "net", "io_loop", EACH): set(fast_config.IO_BOARD_SETTINGS),
     ("fast", "rgb"): set(fast_config.RGB_SETTINGS),
 }
-LISTS = {"modes", "light_groups"}   # sections that are lists, with no settings of their own
+LISTS = {"modes", "light_groups", "switch_groups"}   # sections that are lists, with no settings of their own
 SECTION_SETTINGS = {("keyboard",): set(keyboard.SECTION_SETTINGS)}   # a section's own settings beside its entries
 
 # Settings with a fixed set of values → those values, each named in the reference.

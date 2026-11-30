@@ -17,6 +17,7 @@ cp -r vukery/examples/basic my_game
 | [`basic`](https://github.com/vukery/vukery/tree/main/examples/basic) | none | the game engine, modes, scoring tables, priority and blocking, tests |
 | [`display`](https://github.com/vukery/vukery/tree/main/examples/display) | one | scenes with live values, an image, an entrance and a blink; a sound |
 | [`dual_display`](https://github.com/vukery/vukery/tree/main/examples/dual_display) | two | a media controller per display, scenes per display, a move and a fade |
+| [`lanes`](https://github.com/vukery/vukery/tree/main/examples/lanes) | none | switch and light groups, a bank with lane change, a ladder, each kept per player |
 | [`reference`](https://github.com/vukery/vukery/tree/main/examples/reference) | one | every config setting vukery supports, with its default and choices: the [configuration reference](../machine/config-reference.md) |
 
 ## `examples/basic`
@@ -117,6 +118,33 @@ cd examples/dual_display
 uv run vuk me
 uv run vuk you
 ```
+
+## `examples/lanes`
+
+[Browse it on GitHub](https://github.com/vukery/vukery/tree/main/examples/lanes)
+
+Three rollover lanes at the top, each with a light, and a bonus multiplier
+ladder (2X to 5X):
+
+- rolling through a lane lights it, and the flipper buttons move the lit
+  lanes left and right (lane change);
+- all three lit scores 5000, starts them over, and lights the next bonus X;
+- each player keeps their own lanes and bonus X from ball to ball.
+
+Its 8 specs cover the bank, lane change, completing it, two players, the
+ladder and the switch group.
+
+```console
+cd examples/lanes
+uv run vuk me          # press a, b and c for the lanes, z and / for lane change
+uv run vuk you
+```
+
+| File | What's in it |
+|---|---|
+| [`config/machine.yaml`](https://github.com/vukery/vukery/blob/main/examples/lanes/config/machine.yaml) | `switch_groups:` and `light_groups:` |
+| [`modes/base/mode.py`](https://github.com/vukery/vukery/blob/main/examples/lanes/modes/base/mode.py) | a `Bank`, a `Ladder`, `@on.switch` on a group |
+| [`tests/test_lanes.py`](https://github.com/vukery/vukery/blob/main/examples/lanes/tests/test_lanes.py) | the specs, with the light matchers |
 
 ## `examples/reference`
 

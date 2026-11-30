@@ -122,6 +122,7 @@ play many picks and only need the same ones on every run.
 | `game.game` | The running game, or `None` |
 | `game.mode("base")` | A mode |
 | `game.switches("s_target")` | A switch |
+| `game.lights("l_lane_a")` | A light |
 | `game.scene()`, `game.screen()`, `game.images()` | The scene on a display, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
 | `game.machine` | Everything else |
@@ -133,6 +134,8 @@ play many picks and only need the same ones on every run.
 | `expect(value).to_equal(x)` | |
 | `expect(game.mode("base")).to_be_running()` / `.to_be_stopped()` | |
 | `expect(game.switches("s_hole")).to_be_active()` / `.to_be_inactive()` | |
+| `expect(game.lights("l_lane_a")).to_be_on()` / `.to_be_off()` | any color but black, once its fade is done |
+| `expect(game.lights("l_lane_a")).to_have_color("orange")` | a name, hex or `(r, g, b)` |
 | `expect(game).to_have_posted("ball_started")` | posted at least once |
 | `expect(game).to_have_posted("ball_started", times=2)` | exactly twice |
 | `expect(game).not_to_have_posted("game_ended")` | |
@@ -149,6 +152,7 @@ play many picks and only need the same ones on every run.
 | `start_game()` | `game.start_game()` |
 | `drain_one_ball()` | `game.drain()` |
 | `assertModeRunning("base")` | `expect(game.mode("base")).to_be_running()` |
+| `assertLightOn("l")`, `assertLightOff("l")`, `assertLightColor("l", c)` | `expect(game.lights("l")).to_be_on()`, `.to_be_off()`, `.to_have_color(c)` |
 | `assertPlayerVarEqual(1000, "score")` | `expect(game.player.score).to_equal(1000)` |
 | `assertEventCalled("x")` (with `mock_event`) | `expect(game).to_have_posted("x")` |
 | `patch("...random.randint")` | `game.random(...)` |

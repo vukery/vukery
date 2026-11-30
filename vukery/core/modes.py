@@ -22,6 +22,8 @@ The lifecycle and its events match MPF's:
 A mode's handlers run at the mode's priority plus their own, as in MPF.
 """
 
+import functools
+import inspect
 import random
 import re
 from collections.abc import Callable
@@ -30,6 +32,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
 from vukery.core.events import BLOCK, Block, Handler
+from vukery.core.groups import Part
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.media.scenes import SceneFunction, scene_name
@@ -122,6 +125,8 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self.configure_logging(f"modes.{self.name}")
+        for part in self._parts():
+            getattr(self, part)   # banks and ladders check their switches and lights as the mode loads
 
     def __repr__(self) -> str:
         state = "running" if self.active else "stopped"
@@ -268,6 +273,8 @@ class Mode(Logs):
         self.starting = False
         self.active = True
         self._add_hooks()
+        for part in self._parts():
+            getattr(self, part).start()
         self.info_log("Started (priority %s)", self.priority)
         self.events.post(f"mode_{self.name}_started", callback=lambda: self.mode_start(**kwargs))
 
@@ -284,6 +291,8 @@ class Mode(Logs):
         self._timed = []
         for name in list(self._delays):
             self.cancel_delay(name)
+        for part in self._parts():
+            getattr(self, part).stop()   # banks and ladders give their lights back too
         self.machine.shows.stop(self.name)  # a mode's shows stop with it, giving their lights back
         self.events.post_queue(f"mode_{self.name}_stopping", callback=lambda: self._stopped(kwargs))
 
@@ -343,6 +352,9 @@ class Mode(Logs):
                     case _Hook(kind="event", name=event):
                         self._event_handlers.append(
                             self.events.add_handler(event, method, priority=priority, facility="handlers"))
+                    case _Hook(kind="switch", name=group, hold=hold, state=state) \
+                            if group in self.machine.switch_groups:
+                        self._add_group_hook(method, group, priority, hold, state)
                     case _Hook(kind="switch", name=switch, hold=hold, state=state) if hold > 0:
                         self._timed.append(self.machine.switches.add_timed_handler(switch, method, hold, state))
                     case _Hook(kind="switch", name=switch, state=state):
@@ -352,6 +364,33 @@ class Mode(Logs):
                             f"{switch}_{suffix}", method, priority=priority, facility="handlers"))
                     case _:
                         pass
+
+
+    def _add_group_hook(self, method: Callable[..., Any], group: str, priority: int, hold: float,
+                        state: int) -> None:
+        """``@on.switch`` on a switch group: the method runs for each of its switches, told which
+        (``index``, ``switch``) if it takes them."""
+        takes = _takes(method)
+        for index, switch in enumerate(self.machine.switch_groups[group]):
+            told = {key: value for key, value in (("index", index), ("switch", switch.name)) if takes(key)}
+            if hold > 0:
+                self._timed.append(self.machine.switches.add_timed_handler(
+                    switch.name, functools.partial(method, **told), hold, state))
+            else:
+                suffix = "active" if state else "inactive"
+                self._switch_handlers.append(self.events.add_handler(
+                    f"{switch.name}_{suffix}", method, priority=priority, facility="handlers", **told))
+
+    @classmethod
+    def _parts(cls) -> list[str]:
+        """The banks and ladders declared on the mode (their attribute names)."""
+        return [name for name in dir(cls) if isinstance(inspect.getattr_static(cls, name, None), Part)]
+
+
+def _takes(method: Callable[..., Any]) -> Callable[[str], bool]:
+    parameters = inspect.signature(method).parameters
+    anything = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
+    return lambda name: anything or name in parameters
 
 
 def _start_events(mode: Mode) -> tuple[str, ...]:
