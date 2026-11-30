@@ -1,0 +1,135 @@
+"""Match: when a game ends, a number is drawn, and each player whose score ends in it matches.
+
+An optional built-in mode, as MPF's ``match``: list ``match`` in ``modes:``
+to use it. It starts on ``game_ending`` and holds it, so the game ends after
+it. With the high score mode too, the high scores come first, then the match
+(MPF's order).
+
+- **Each player's number** is the last two digits of their score.
+- **The match number:** each different player number has a
+  ``match_percentage`` chance of coming up (an operator setting the mode adds,
+  as MPF's: 0 Never, 2, 5, 10 (the default), 15, 30 or 50%). Otherwise it's a
+  number nobody has, a multiple of ``non_match_number_step`` (10: scores end
+  in 0).
+- **Events** (MPF's), queue events a show or a sound can hold:
+  ``match_has_match`` or ``match_no_match``, with ``winner_number``,
+  ``winners`` (how many players matched) and ``match_number0`` …
+  ``match_number<max_players - 1>`` (each player's number, or ``""``). The
+  ``match_number`` machine variable holds the drawn number.
+- **The look:** a scene for ``match_seconds`` (the mode stops once that has
+  passed and the event is released), and a sound if ``look`` names one.
+- A slam tilted game ends with no match.
+
+Awarding a credit for a match is the credits mode's (planned). On free play,
+a match is for show.
+
+A game customizes it with a subclass (``modes/match/mode.py``):
+``non_match_number_step``, ``match_seconds`` and ``look``.
+
+**Scenes** read ``{match.number}`` (two digits), ``{match.numbers}`` (every
+player's, two digits each) and ``{match.winners}``.
+
+Reference: MPF's match mode,
+https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/modes/match/code/match.py
+"""
+
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from vukery.core.errors import ConfigError
+from vukery.core.variables import Setting
+from vukery.media.scenes import Scene, SceneFunction, Text, scene
+from vukery.modes.built_in import BuiltInMode
+
+MATCH_PERCENTAGE = Setting("match_percentage", "Match percentage", 500,
+                           {0: "Never", 2: "2%", 5: "5%", 10: "10%", 15: "15%", 30: "30%", 50: "50%"}, 10,
+                           "match_percentage")
+
+
+@scene
+def match() -> Scene:
+    return Scene(
+        Text("MATCH", y=0.75, size=0.15, color="ffcc00"),
+        Text("{match.number}", y=0.45, size=0.25),
+        Text("{match.numbers}", y=0.15, size=0.1),
+    )
+
+
+class Match(BuiltInMode, built_in=True):
+    optional = True
+    customizable = frozenset({"non_match_number_step", "match_seconds", "look"})
+    priority = 400                     # below high score: it starts on game_ending once the high scores are done
+    start_on = "game_ending"
+    use_wait_queue = True              # the game ends after it, as in MPF
+    game_mode = False                  # it runs as the game ends
+    stop_on_ball_end = False
+
+    @dataclass(frozen=True)
+    class Look:
+        scene: SceneFunction | None = match
+        sound: str | None = None       # played as the number is drawn
+
+    non_match_number_step: ClassVar[int] = 10   # MPF's mode setting
+    match_seconds: ClassVar[float] = 3.0
+    look: ClassVar[Look] = Look()
+
+    def __init__(self, machine: Any):
+        super().__init__(machine)
+        if not 1 <= self.non_match_number_step <= 100:
+            raise ConfigError(f"{type(self).__name__}: non_match_number_step is 1 to 100, "
+                              f"not {self.non_match_number_step!r}")
+        machine.settings.add(MATCH_PERCENTAGE)
+        self._waiting: set[str] = set()
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        return (self.look.scene,) if self.look.scene is not None else ()
+
+    # --- drawing the number
+
+    def numbers(self) -> list[int]:
+        """Each player's number: their score's last two digits."""
+        game = self.machine.game
+        return [int(player.score) % 100 for player in game.players] if game is not None else []
+
+    def winner_number(self, numbers: list[int]) -> int:
+        """The match number: one of ``numbers`` (each different one has ``match_percentage`` chance), or
+        a multiple of ``non_match_number_step`` that none of them is."""
+        theirs = sorted(set(numbers))
+        percent = self.machine.settings.get(MATCH_PERCENTAGE.name)
+        if self.machine.random.chance(100 * (1 - (1 - percent / 100) ** len(theirs))):
+            return self.machine.random.choice(theirs)
+        others = sorted(set(range(0, 100, self.non_match_number_step)) - set(theirs)) \
+            or sorted(set(range(100)) - set(theirs))
+        return self.machine.random.choice(others)
+
+    # --- running
+
+    def mode_start(self, **_: Any) -> None:
+        game = self.machine.game
+        if game is None or not game.players or game.slam_tilted:
+            self.stop()
+            return
+        numbers = self.numbers()
+        number = self.winner_number(numbers)
+        winners = numbers.count(number)
+        self.machine.variables.set("match_number", number)
+        args: dict[str, Any] = {"winner_number": number, "winners": winners}
+        for i in range(max(game.max_players, len(numbers))):
+            args[f"match_number{i}"] = numbers[i] if i < len(numbers) else ""
+        self.publish(number=f"{number:02}", numbers="  ".join(f"{n:02}" for n in numbers), winners=winners)
+        if self.look.scene is not None:
+            self.show_scene(self.look.scene)
+        if self.look.sound:
+            self.play_sound(self.look.sound)
+        self._waiting = {"event", "time"}
+        self.events.post_queue("match_has_match" if winners else "match_no_match",
+                               callback=self._event_released, **args)
+        self.delay("match", self.match_seconds, lambda: self._done("time"))
+
+    def _event_released(self, **_: Any) -> None:
+        self._done("event")
+
+    def _done(self, what: str) -> None:
+        self._waiting.discard(what)
+        if not self._waiting and self.active:
+            self.stop()

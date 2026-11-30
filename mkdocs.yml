@@ -30,6 +30,8 @@ nav:
           - Bonus: modes/built-in/bonus.md
           - High score: modes/built-in/high-score.md
           - Maintenance: modes/built-in/maintenance.md
+          - Match: modes/built-in/match.md
+          - Replay: modes/built-in/replay.md
           - Tilt: modes/built-in/tilt.md
   - Shows, displays and sound:
       - Shows: media/shows.md

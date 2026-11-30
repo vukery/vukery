@@ -77,6 +77,7 @@ happens until the test does something.
 | `game.last_posted("bonus_total")` | The arguments an event was last posted with |
 | `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
+| `game.random(True, "l_lane_b")` | Fix what chance picks next ([below](#fixing-what-chance-picks)) |
 
 There's one method per action. "Hold a switch, then wait" is two calls:
 
@@ -84,6 +85,34 @@ There's one method per action. "Hold a switch, then wait" is two calls:
 game.switch("s_hole", state="active")
 game.advance(2)
 ```
+
+### Fixing what chance picks
+
+Game code picks with `self.machine.random`, the machine's one source of
+chance, never Python's `random` module. It's a `random.Random`, with one
+more method, `chance(percent)`:
+
+```python
+award = self.machine.random.choice(["points", "extra_ball", "light_lock"])
+if self.machine.random.chance(25):      # a 25% chance
+    ...
+```
+
+`game.random(...)` fixes the next picks, in order. Each value goes to one
+`chance` (`True` or `False`), `choice` (one of what it's offered), `randint`
+(an int in its range) or `random` (a float) call. Once they're used, picks are
+by chance again. A value the call can't return fails the spec at that call,
+saying which call it was:
+
+```python
+def it_awards_the_mystery(game):
+    game.random("extra_ball")
+    game.switch("s_mystery_hole")
+    expect(game.player.extra_balls).to_equal(1)
+```
+
+`game.random(seed=3)` starts the picks over from a seed instead, for specs that
+play many picks and only need the same ones on every run.
 
 ### What you can check
 
@@ -122,3 +151,4 @@ game.advance(2)
 | `assertModeRunning("base")` | `expect(game.mode("base")).to_be_running()` |
 | `assertPlayerVarEqual(1000, "score")` | `expect(game.player.score).to_equal(1000)` |
 | `assertEventCalled("x")` (with `mock_event`) | `expect(game).to_have_posted("x")` |
+| `patch("...random.randint")` | `game.random(...)` |

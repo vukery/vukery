@@ -17,7 +17,9 @@
 # --- modes ----------------------------------------------------------------
 
 modes:                            # vukery's optional built-in modes, which run only when listed:
-  - high_score                    # bonus, high_score, tilt (default: none)
+  - high_score                    # bonus, high_score, match, replay, tilt (default: none)
+  - match
+  - replay
   - tilt
                                   # The game's own modes need no entry: every folder in modes/ is
                                   # one (modes/vukery/ is for overrides). Attract and game always run.

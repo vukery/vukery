@@ -192,6 +192,10 @@ class Settings:
             self._settings[str(name)] = _setting(str(name), mapping(spec, f"settings: {name}"))
         self._settings.setdefault(FREE_PLAY.name, FREE_PLAY)   # vukery's, unless the game has its own
 
+    def add(self, setting: Setting) -> None:
+        """A setting a mode brings (MPF's ``add_setting``), unless ``settings:`` defines one of that name."""
+        self._settings.setdefault(setting.name, setting)
+
     def get(self, name: str) -> Any:
         """A setting's value: what the operator chose, or its default."""
         setting = self._setting(name)
