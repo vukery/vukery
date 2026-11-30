@@ -25,8 +25,19 @@ from vukery.platforms.interfaces import SwitchConfig as PlatformSwitchConfig
 log = get_logger("switches")
 
 
-SETTINGS = frozenset({"number", "type", "debounce", "tags", "events_when_activated", "events_when_deactivated",
-                      "platform_settings", "label"})   # a switch's settings in switches:
+SETTINGS = frozenset(
+    {
+        "number",
+        "type",
+        "debounce",
+        "tags",
+        "events_when_activated",
+        "events_when_deactivated",
+        "platform_settings",
+        "label",
+    }
+)  # a switch's settings in switches:
+
 
 @dataclass(frozen=True)
 class SwitchConfig:
@@ -106,8 +117,13 @@ class SwitchController:
             raise ConfigError(f"switches: {config.name} is defined twice")
         hw = platform.configure_switch(
             config.number,
-            PlatformSwitchConfig(name=config.name, invert=config.type == "NC", debounce=config.debounce),
-            config.platform_settings)
+            PlatformSwitchConfig(
+                name=config.name,
+                invert=config.type == "NC",
+                debounce=config.debounce,
+            ),
+            config.platform_settings,
+        )
         switch = Switch(config, hw)
         self.switches[config.name] = switch
         self._by_hw[(id(platform), hw.number)] = switch
@@ -171,11 +187,18 @@ class SwitchController:
             if state:
                 self.events.post(f"sw_{tag}")
             self.events.post(f"sw_{tag}_{suffix}")
-        for event in (switch.config.events_when_activated if state else switch.config.events_when_deactivated):
+        for event in (
+            switch.config.events_when_activated if state else switch.config.events_when_deactivated
+        ):
             self.events.post(event)
 
-    def add_timed_handler(self, name: str, callback: Callable[[], Any], seconds: float,
-                          state: int = 1) -> _TimedHandler:
+    def add_timed_handler(
+        self,
+        name: str,
+        callback: Callable[[], Any],
+        seconds: float,
+        state: int = 1,
+    ) -> _TimedHandler:
         """Call ``callback`` once the switch has been in ``state`` for ``seconds``."""
         self[name]
         timed = _TimedHandler(name, state, seconds, callback)

@@ -44,7 +44,9 @@ def describe_switches():
                 SwitchConfig.from_yaml("s_x", {"number": "1", "type": "maybe"})
 
         def it_reads_a_bare_no_as_normally_open():   # YAML turns an unquoted NO into false
-            expect(SwitchConfig.from_yaml("s_x", {"number": "1", "type": False}).type).to_equal("NO")
+            expect(SwitchConfig.from_yaml("s_x", {"number": "1", "type": False}).type).to_equal(
+                "NO"
+            )
 
         def it_takes_nc_in_any_case():
             expect(SwitchConfig.from_yaml("s_x", {"number": "1", "type": "nc"}).type).to_equal("NC")
@@ -84,7 +86,8 @@ def describe_switches():
             game.switch("s_target", state="active")
             game.drain()  # the ball ends with the target held; the next ball starts the mode again
             game.advance(3)
-            expect(game.player.held).to_equal(1)  # timed from when it was pressed, on the earlier ball
+            # timed from when it was pressed, on the earlier ball
+            expect(game.player.held).to_equal(1)
 
         def it_drops_the_handler_when_the_mode_stops(game):
             game.switch("s_target", state="active")

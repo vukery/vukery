@@ -59,7 +59,12 @@ from vukery import Bank, Mode
 class Base(Mode):
     start_on = "ball_started"
 
-    lanes = Bank("lanes", "l_lanes", rotate_left_on="s_left_flipper", rotate_right_on="s_right_flipper")
+    lanes = Bank(
+        "lanes",
+        "l_lanes",
+        rotate_left_on="s_left_flipper",
+        rotate_right_on="s_right_flipper",
+    )
 ```
 
 | Option | Default | |

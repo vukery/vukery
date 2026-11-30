@@ -55,16 +55,26 @@ class DashboardConfig:
             positions[place] = {}
             for name, value in mapping(data.get(place), f"dashboard: {place}").items():
                 match value:
-                    case [int() | float() as x, int() | float() as y] if 0 <= x <= 1 and 0 <= y <= 1:
+                    case [int() | float() as x, int() | float() as y] if (
+                        0 <= x <= 1 and 0 <= y <= 1
+                    ):
                         positions[place][str(name)] = (float(x), float(y))
                     case _:
-                        raise ConfigError(f"dashboard: {place}: {name}: use [x, y], each from 0 to 1, got {value!r}")
+                        raise ConfigError(
+                            f"dashboard: {place}: {name}: use [x, y], each from 0 to 1, "
+                            f"got {value!r}"
+                        )
         if both := sorted(set(positions["backbox"]) & set(positions["playfield"])):
-            raise ConfigError(f"dashboard: {', '.join(both)} can be in the backbox or on the playfield, not both")
+            raise ConfigError(
+                f"dashboard: {', '.join(both)} can be in the backbox or on the playfield, not both"
+            )
         lock = data.get("arrangement_lock", False)
         if not isinstance(lock, bool):
             raise ConfigError(f"dashboard: arrangement_lock: use true or false, got {lock!r}")
-        arrangement = Arrangement.from_panes(mapping(data.get("panes"), "dashboard: panes"), displays)
+        arrangement = Arrangement.from_panes(
+            mapping(data.get("panes"), "dashboard: panes"),
+            displays,
+        )
         return cls(positions, arrangement, lock)
 
 
@@ -85,28 +95,43 @@ def layout(machine: Machine) -> dict[str, Any]:
     """Everything that doesn't change while the machine runs."""
     settings = config(machine)
     return {
-        "switches": [{"name": s.name, "number": s.config.number, "tags": list(s.config.tags)}
-                     for s in machine.switches.switches.values()],
+        "switches": [
+            {"name": s.name, "number": s.config.number, "tags": list(s.config.tags)}
+            for s in machine.switches.switches.values()
+        ],
         "lights": [{"name": name} for name in machine.lights],
         "coils": [{"name": name} for name in machine.coils],
-        "ball_devices": [{"name": name, "switches": list(d.config.ball_switches)}
-                         for name, d in machine.ball_devices.items()],
-        "flippers": [{"name": name, "coil": (f.hold_coil or f.coil).name, "switch": f.switch.name}
-                     for name, f in machine.flippers.items()],
-        "autofire_coils": [{"name": name, "coil": a.coil.name, "switch": a.switch.name}
-                           for name, a in machine.autofire_coils.items()],
+        "ball_devices": [
+            {"name": name, "switches": list(d.config.ball_switches)}
+            for name, d in machine.ball_devices.items()
+        ],
+        "flippers": [
+            {"name": name, "coil": (f.hold_coil or f.coil).name, "switch": f.switch.name}
+            for name, f in machine.flippers.items()
+        ],
+        "autofire_coils": [
+            {"name": name, "coil": a.coil.name, "switch": a.switch.name}
+            for name, a in machine.autofire_coils.items()
+        ],
         "modes": list(machine.modes.modes),
         "max_players": int(machine.config.section("game").get("max_players", 4)),
-        "positions": {place: {name: list(xy) for name, xy in placed.items()}
-                      for place, placed in settings.positions.items()},
+        "positions": {
+            place: {name: list(xy) for name, xy in placed.items()}
+            for place, placed in settings.positions.items()
+        },
         "panes": settings.arrangement.to_panes(),
         "arrangement_lock": settings.arrangement_lock,
-        "config_file": str(machine.config.game_dir / "config" / "dashboard.yaml"),  # where vuk me saves the layout
+        # where vuk me saves the layout
+        "config_file": str(machine.config.game_dir / "config" / "dashboard.yaml"),
         "switch_input": machine.platform_is_simulated(),
-        "keyboard": {name: key.to_data() for name, key in machine.keyboard.items()},   # keys that press switches
+        # keys that press switches
+        "keyboard": {name: key.to_data() for name, key in machine.keyboard.items()},
         # the machine's assets/images/playfield.png and backbox.png, or vukery's own
-        "artwork": {name: {"file": str(path), "own": own}
-                    for name in ARTWORK for path, own in [artwork(machine.config.game_dir, name)]},
+        "artwork": {
+            name: {"file": str(path), "own": own}
+            for name in ARTWORK
+            for path, own in [artwork(machine.config.game_dir, name)]
+        },
     }
 
 
@@ -118,11 +143,15 @@ def snapshot(machine: Machine) -> dict[str, Any]:
     """The machine's state right now. The server sends it when it differs from the last one."""
     rules = [*machine.flippers.values(), *machine.autofire_coils.values()]
     driven = {r.coil.name for r in machine.autofire_coils.values() if r.enabled and r.switch.state}
-    driven |= {name for f in machine.flippers.values() for name in f.driven()}   # held on by a hardware rule
+    # held on by a hardware rule
+    driven |= {name for f in machine.flippers.values() for name in f.driven()}
     return {
         "switches": {name: s.state for name, s in machine.switches.switches.items()},
         "lights": {name: _hex(light.current_color()) for name, light in machine.lights.items()},
-        "coils": {name: {"pulses": c.pulses, "on": c.enabled or name in driven} for name, c in machine.coils.items()},
+        "coils": {
+            name: {"pulses": c.pulses, "on": c.enabled or name in driven}
+            for name, c in machine.coils.items()
+        },
         "rules": {r.name: r.enabled for r in rules},
         "ball_devices": {name: [d.balls, d.capacity] for name, d in machine.ball_devices.items()},
         "modes": [[m.name, m.priority] for m in machine.modes.running()],

@@ -33,7 +33,8 @@ class DisplayConfig:
     name: str
     width: int = 800
     height: int = 480
-    screen: int | None = None  # which monitor vuk us puts it on, full screen (default: the next one)
+    # which monitor vuk us puts it on, full screen (default: the next one)
+    screen: int | None = None
 
     SETTINGS: ClassVar[frozenset[str]] = frozenset({"width", "height", "screen"})
 
@@ -43,8 +44,12 @@ class DisplayConfig:
         if unknown:
             raise ConfigError(f"displays: {name}: not supported yet: {', '.join(unknown)}")
         screen = data.get("screen")
-        return cls(name=name, width=int(data.get("width", 800)), height=int(data.get("height", 480)),
-                   screen=None if screen is None else int(screen))
+        return cls(
+            name=name,
+            width=int(data.get("width", 800)),
+            height=int(data.get("height", 480)),
+            screen=None if screen is None else int(screen),
+        )
 
 
 @dataclass
@@ -84,13 +89,21 @@ class _Played:
 class MediaServer(Logs):
     """Tracks what each display shows and keeps media controllers up to date."""
 
-    def __init__(self, machine: Machine, displays: dict[str, DisplayConfig], port: int, font: str | None = None):
+    def __init__(
+        self,
+        machine: Machine,
+        displays: dict[str, DisplayConfig],
+        port: int,
+        font: str | None = None,
+    ):
         self.machine = machine
         self.displays = displays
         self.port = port
         self.font = font   # media: font: the default for every text
-        self.fonts = fonts.to_data(machine.config.game_dir)   # assets/fonts/: name -> file and family
-        self.images = images.to_data(machine.config.game_dir)   # assets/images/: name -> file and size
+        # assets/fonts/: name -> file and family
+        self.fonts = fonts.to_data(machine.config.game_dir)
+        # assets/images/: name -> file and size
+        self.images = images.to_data(machine.config.game_dir)
         self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
         self.showing: dict[str, str | None] = {name: None for name in displays}
         self._stack: list[_Shown] = []
@@ -100,12 +113,15 @@ class MediaServer(Logs):
         self._last_state: dict[str, Any] | None = None
         self._poller: Any = None
         self._server: asyncio.Server | None = None
-        self.values: dict[str, dict[str, Any]] = {}   # mode -> what it published for scenes: {mode.key}
+        # mode -> what it published for scenes: {mode.key}
+        self.values: dict[str, dict[str, Any]] = {}
         self.random = random.Random()   # picks from sound pools
         self._pool_turns: dict[str, int] = {}
         self._sound_ids = count(1)
-        self._sounds: dict[str, list[_Played]] = {}   # mode -> what it played that may still be going
-        self._delayed: dict[str, list[Any]] = {}                     # mode -> timers for delayed sounds
+        # mode -> what it played that may still be going
+        self._sounds: dict[str, list[_Played]] = {}
+        # mode -> timers for delayed sounds
+        self._delayed: dict[str, list[Any]] = {}
         self.configure_logging("media")
         machine.events.monitors.append(self._event_posted)
 
@@ -130,20 +146,30 @@ class MediaServer(Logs):
         if not self.displays:
             return  # running for the dashboard only, with no displays to show scenes on
         if scene not in self.scenes:
-            raise ConfigError(f"Mode {mode.name} shows scene {scene!r}, which isn't defined "
-                              "(list its function in the mode's scenes)")
+            raise ConfigError(
+                f"Mode {mode.name} shows scene {scene!r}, which isn't defined "
+                "(list its function in the mode's scenes)"
+            )
         display = display or self.default_display
         if display not in self.displays:
-            raise ConfigError(f"Mode {mode.name} shows scene {scene!r} on display {display!r}, "
-                              f"which isn't in displays: ({', '.join(self.displays)})")
+            raise ConfigError(
+                f"Mode {mode.name} shows scene {scene!r} on display {display!r}, "
+                f"which isn't in displays: ({', '.join(self.displays)})"
+            )
         self._stack = [s for s in self._stack if not (s.scene == scene and s.display == display)]
-        self._stack.append(_Shown(scene, display, mode.priority + priority, mode.name, next(self._order)))
+        self._stack.append(
+            _Shown(scene, display, mode.priority + priority, mode.name, next(self._order))
+        )
         self._update(display)
 
     def remove(self, mode: Mode, scene: str | None = None) -> None:
         """Remove one of a mode's scenes, or all of them."""
-        touched = {s.display for s in self._stack if s.mode == mode.name and scene in (None, s.scene)}
-        self._stack = [s for s in self._stack if not (s.mode == mode.name and scene in (None, s.scene))]
+        touched = {
+            s.display for s in self._stack if s.mode == mode.name and scene in (None, s.scene)
+        }
+        self._stack = [
+            s for s in self._stack if not (s.mode == mode.name and scene in (None, s.scene))
+        ]
         for display in touched:
             self._update(display)
 
@@ -157,7 +183,8 @@ class MediaServer(Logs):
     # --- values for scenes
 
     def publish(self, mode: Mode, values: dict[str, Any]) -> None:
-        """Values a mode publishes for scenes, as ``{<mode name>.<key>}``. They stay until changed."""
+        """Values a mode publishes for scenes, as ``{<mode name>.<key>}``. They stay until
+        changed."""
         mine = self.values.setdefault(mode.name, {})
         changed = {k: v for k, v in values.items() if _jsonable(v) and mine.get(k, _UNSET) != v}
         if changed:
@@ -166,21 +193,43 @@ class MediaServer(Logs):
 
     # --- sounds
 
-    def play_sound(self, mode: Mode, name: str, *, volume: float | None = None, loops: int | None = None,
-                   priority: int = 0, start_at: float = 0.0, delay: float = 0.0,
-                   max_queue_time: float | None = None) -> None:
-        sound = self.machine.sounds.resolve(name, self.random, self._pool_turns)   # explains a missing name now
-        message = {"type": "sound", "action": "play", "sound": sound.name, "name": name, "track": sound.track,
-                   "volume": sound.volume if volume is None else volume,
-                   "loops": sound.loops if loops is None else loops, "priority": sound.priority + priority,
-                   "start_at": start_at,
-                   "max_queue_time": sound.max_queue_time if max_queue_time is None else max_queue_time,
-                   "ducking": None if sound.ducking is None else asdict(sound.ducking)}
+    def play_sound(
+        self,
+        mode: Mode,
+        name: str,
+        *,
+        volume: float | None = None,
+        loops: int | None = None,
+        priority: int = 0,
+        start_at: float = 0.0,
+        delay: float = 0.0,
+        max_queue_time: float | None = None,
+    ) -> None:
+        # explains a missing name now
+        sound = self.machine.sounds.resolve(name, self.random, self._pool_turns)
+        message = {
+            "type": "sound",
+            "action": "play",
+            "sound": sound.name,
+            "name": name,
+            "track": sound.track,
+            "volume": sound.volume if volume is None else volume,
+            "loops": sound.loops if loops is None else loops,
+            "priority": sound.priority + priority,
+            "start_at": start_at,
+            "max_queue_time": sound.max_queue_time if max_queue_time is None else max_queue_time,
+            "ducking": None if sound.ducking is None else asdict(sound.ducking),
+        }
         if sound.simultaneous_limit is not None:
-            message |= {"simultaneous_limit": sound.simultaneous_limit, "stealing_method": sound.stealing_method}
+            message |= {
+                "simultaneous_limit": sound.simultaneous_limit,
+                "stealing_method": sound.stealing_method,
+            }
         if delay > 0:
             timers = self._delayed.setdefault(mode.name, [])
-            timers.append(self.machine.clock.call_later(delay, self._play, mode, name, sound, message))
+            timers.append(
+                self.machine.clock.call_later(delay, self._play, mode, name, sound, message)
+            )
         else:
             self._play(mode, name, sound, message)
 
@@ -188,7 +237,8 @@ class MediaServer(Logs):
         played = _Played(next(self._sound_ids), name, sound, message, self.machine.clock.now())
         mine = self._sounds.setdefault(mode.name, [])
         mine.append(played)
-        del mine[:-MAX_REMEMBERED]   # a mode that runs for hours plays thousands; the old ones are long over
+        # a mode that runs for hours plays thousands; the old ones are long over
+        del mine[:-MAX_REMEMBERED]
         self._send(played.message)
 
     def stop_sound(self, mode: Mode, name: str) -> None:
@@ -209,7 +259,9 @@ class MediaServer(Logs):
         """What modes played that may still be going, with how long ago (for a media controller that
         connects late: it starts them partway, and drops the ones that are over)."""
         now = self.machine.clock.now()
-        return [{**p.message, "elapsed": now - p.at} for mine in self._sounds.values() for p in mine]
+        return [
+            {**p.message, "elapsed": now - p.at} for mine in self._sounds.values() for p in mine
+        ]
 
     # --- game state for widgets
 
@@ -221,22 +273,39 @@ class MediaServer(Logs):
                 self._send({"type": "turn", "number": None})
             case "player_added", {"player": player, "number": int() as number}:
                 # a new player's starting values (score 0...) never "change", so send them all
-                self._send({"type": "player", "number": number,
-                            "vars": {k: v for k, v in player.vars.items() if _jsonable(v)}})
-            case str() as name, {"player_num": int() as number, "value": value} if name.startswith("player_"):
+                self._send(
+                    {
+                        "type": "player",
+                        "number": number,
+                        "vars": {k: v for k, v in player.vars.items() if _jsonable(v)},
+                    }
+                )
+            case str() as name, {"player_num": int() as number, "value": value} if name.startswith(
+                "player_"
+            ):
                 if _jsonable(value):
-                    self._send({"type": "player", "number": number, "vars": {name[len("player_"):]: value}})
+                    self._send(
+                        {
+                            "type": "player",
+                            "number": number,
+                            "vars": {name[len("player_") :]: value},
+                        }
+                    )
             case _:
                 pass
 
     def welcome(self) -> dict[str, Any]:
         game = self.machine.game
-        players = {str(p.number): {k: v for k, v in p.vars.items() if _jsonable(v)}
-                   for p in (game.players if game else [])}
+        players = {
+            str(p.number): {k: v for k, v in p.vars.items() if _jsonable(v)}
+            for p in (game.players if game else [])
+        }
         return {
             "type": "welcome",
             "version": protocol.VERSION,
-            "displays": {name: {"width": d.width, "height": d.height} for name, d in self.displays.items()},
+            "displays": {
+                name: {"width": d.width, "height": d.height} for name, d in self.displays.items()
+            },
             "scenes": dict(self.scenes),
             "font": self.font,
             "fonts": dict(self.fonts),
@@ -252,7 +321,8 @@ class MediaServer(Logs):
     # --- clients
 
     def attach(self, receive: Callable[[dict[str, Any]], None], dashboard: bool = False) -> None:
-        """Connect an in-process media controller or dashboard (tests). It gets the welcome right away."""
+        """Connect an in-process media controller or dashboard (tests). It gets the welcome right
+        away."""
         self._add_client(receive, dashboard)
 
     def _add_client(self, receive: Callable[[dict[str, Any]], None], is_dashboard: bool) -> None:
@@ -296,9 +366,14 @@ class MediaServer(Logs):
                 else:
                     self.info_log("Posting %s from the dashboard's keyboard", name)
                     self.machine.events.post(name, **mapping(message.get("params")))
-            case {"type": "switch", "name": str() as name, "state": 0 | 1 as state} if from_dashboard:
+            case {"type": "switch", "name": str() as name, "state": 0 | 1 as state} if (
+                from_dashboard
+            ):
                 if not self.machine.platform_is_simulated():
-                    self.warning_log("Ignoring switch %s from the dashboard: switches come from the hardware", name)
+                    self.warning_log(
+                        "Ignoring switch %s from the dashboard: switches come from the hardware",
+                        name,
+                    )
                 elif name not in self.machine.switches.switches:
                     self.warning_log("Ignoring switch %s from the dashboard: no such switch", name)
                 else:
@@ -325,8 +400,11 @@ class MediaServer(Logs):
                 writer.close()
                 return
             is_dashboard = hello.get("dashboard") is True
-            self.info_log("%s connected: displays %s", "Dashboard" if is_dashboard else "Media controller",
-                          hello.get("displays"))
+            self.info_log(
+                "%s connected: displays %s",
+                "Dashboard" if is_dashboard else "Media controller",
+                hello.get("displays"),
+            )
             self._add_client(receive, is_dashboard)
             while line := await reader.readline():
                 self.handle(protocol.decode(line), is_dashboard)

@@ -1,4 +1,5 @@
-"""Match (an optional built-in mode, MPF's match): the number drawn at the end of a game, and its events."""
+"""Match (an optional built-in mode, MPF's match): the number drawn at the end of a game, and its
+events."""
 
 import pytest
 
@@ -10,6 +11,7 @@ from vukery.testing import GameRig, expect
 def _with(*modes):
     def edit(config):
         config["modes"] = [*config["modes"], *modes]
+
     return edit
 
 
@@ -46,8 +48,15 @@ def describe_match():
         _end_game(game, 1337)
         expect(game).to_have_posted("match_has_match", times=1)
         expect(game.last_posted("match_has_match")).to_equal(
-            {"winner_number": 37, "winners": 1, "match_number0": 37, "match_number1": "",
-             "match_number2": "", "match_number3": ""})
+            {
+                "winner_number": 37,
+                "winners": 1,
+                "match_number0": 37,
+                "match_number1": "",
+                "match_number2": "",
+                "match_number3": "",
+            }
+        )
         expect(game.machine.variables.get("match_number")).to_equal(37)
 
     def it_draws_a_number_nobody_has_when_there_is_no_match(game):
@@ -77,7 +86,11 @@ def describe_match():
         expect(game.mode("match")).to_be_stopped()
 
     def it_waits_for_a_show_holding_its_event(tmp_path):
-        rig = _rig(tmp_path, "match", files={"modes/match_show/mode.py": """
+        rig = _rig(
+            tmp_path,
+            "match",
+            files={
+                "modes/match_show/mode.py": """
             from vukery.core.modes import Mode, on
 
             class MatchShow(Mode):
@@ -89,7 +102,9 @@ def describe_match():
                 def hold(self, queue, **_):
                     queue.wait()
                     self.delay("show", 5, queue.clear)
-        """})
+        """
+            },
+        )
         try:
             rig.random(False, 0)
             _end_game(rig, 1337)
@@ -149,13 +164,19 @@ def describe_match():
 
     def describe_customizing():
         def it_takes_its_settings_from_a_subclass(tmp_path):
-            rig = _rig(tmp_path, "match", files={"modes/match/mode.py": """
+            rig = _rig(
+                tmp_path,
+                "match",
+                files={
+                    "modes/match/mode.py": """
                 from vukery.modes import Match
 
                 class QuickMatch(Match):
                     match_seconds = 1
                     non_match_number_step = 1
-            """})
+            """
+                },
+            )
             try:
                 rig.random(False, 38)                       # any number but 37
                 _end_game(rig, 1337)
@@ -167,9 +188,15 @@ def describe_match():
 
         def it_refuses_a_step_out_of_range(tmp_path):
             with pytest.raises(ConfigError, match="non_match_number_step"):
-                _rig(tmp_path, "match", files={"modes/match/mode.py": """
+                _rig(
+                    tmp_path,
+                    "match",
+                    files={
+                        "modes/match/mode.py": """
                     from vukery.modes import Match
 
                     class BadMatch(Match):
                         non_match_number_step = 0
-                """})
+                """
+                    },
+                )

@@ -17,7 +17,7 @@
 
 ## Install the `vuk` command
 
-The latest version is **<!--version-->0.0.55<!--/version-->** ([what's new](../changelog.md)).
+The latest version is **<!--version-->0.0.56<!--/version-->** ([what's new](../changelog.md)).
 
 ```console
 uv tool install "vukery[mc] @ git+https://github.com/vukery/vukery"
@@ -28,7 +28,7 @@ That installs the latest from `main`. To install one version and stay on it,
 name its tag:
 
 ```console
-uv tool install "vukery[mc] @ git+https://github.com/vukery/vukery@v0.0.55"
+uv tool install "vukery[mc] @ git+https://github.com/vukery/vukery@v0.0.56"
 ```
 
 `vuk what` prints:
@@ -63,7 +63,7 @@ uv run vuk you     # run its specs
 | `modes/vukery/` | reserved for overrides of vukery itself |
 | `assets/` | `sounds/`, `images/`, `videos/` and `fonts/` |
 | `tests/` | specs for the whole game flow |
-| `pyproject.toml` | vukery, pinned to the version that made the machine |
+| `pyproject.toml` | vukery, pinned to the version that made the machine, and ruff: `uv run ruff check` checks the code's layout (lines of 100 at most) and its imports |
 
 From there, change `config/` to match your machine and add
 modes: each folder in `modes/` with a `mode.py` is one, with no config entry.

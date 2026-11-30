@@ -1,4 +1,5 @@
-"""Shows: lights, coils and events over time, as YAML files in the folder of the mode they belong to.
+"""Shows: lights, coils and events over time, as YAML files in the folder of the mode they belong
+to.
 
 ``modes/flash_score/bumper_flash.yaml`` is the show ``flash_score.bumper_flash``.
 Its own mode plays it as ``bumper_flash``; any other mode by the full name.
@@ -66,7 +67,8 @@ UNCHANGED = "-"
 
 
 def seconds(value: Any, where: str) -> float:
-    """``0.5``, ``"500ms"``, ``"0.5s"`` or ``"+0.5s"`` (the ``+`` is for relative times) as seconds."""
+    """``0.5``, ``"500ms"``, ``"0.5s"`` or ``"+0.5s"`` (the ``+`` is for relative times) as
+    seconds."""
     match value:
         case bool():
             raise ConfigError(f"{where}: expected a time, got {value!r}")
@@ -79,7 +81,9 @@ def seconds(value: Any, where: str) -> float:
                     return float(text[:-2]) / 1000
                 return float(text.removesuffix("s"))
             except ValueError:
-                raise ConfigError(f"{where}: {value!r} isn't a time (e.g. 0.5, 500ms or 0.5s)") from None
+                raise ConfigError(
+                    f"{where}: {value!r} isn't a time (e.g. 0.5, 500ms or 0.5s)"
+                ) from None
         case _:
             raise ConfigError(f"{where}: expected a time, got {value!r}")
 
@@ -110,7 +114,10 @@ def _replace(data: Any, tokens: Mapping[str, Any]) -> Any:
                 return tokens[whole.group(1)]  # a whole-value token keeps its type (e.g. a list)
             return TOKEN.sub(lambda m: str(tokens.get(m.group(1), m.group(0))), text)
         case dict():
-            return {_replace(k, tokens): _replace(v, tokens) for k, v in cast(dict[Any, Any], data).items()}
+            return {
+                _replace(k, tokens): _replace(v, tokens)
+                for k, v in cast(dict[Any, Any], data).items()
+            }
         case list():
             return [_replace(v, tokens) for v in cast(list[Any], data)]
         case _:
@@ -144,7 +151,9 @@ class Show:
         self.tokens = _tokens_in(data)
         self._cache: dict[str, tuple[Step, ...]] = {}
         if not isinstance(data, (list, dict)) or not data:
-            raise ConfigError(f"show {name}: expected frames (every, lights, colors, frames) or a list of steps")
+            raise ConfigError(
+                f"show {name}: expected frames (every, lights, colors, frames) or a list of steps"
+            )
 
     @classmethod
     def load(cls, name: str, path: Path) -> Show:
@@ -156,13 +165,18 @@ class Show:
     def steps(self, tokens: Mapping[str, Any] | None = None) -> tuple[Step, ...]:
         tokens = dict(tokens or {})
         if unknown := sorted(set(tokens) - self.tokens):
-            raise ConfigError(f"show {self.name}: no token named {', '.join(unknown)} "
-                              f"(its tokens: {', '.join(sorted(self.tokens)) or 'none'})")
+            raise ConfigError(
+                f"show {self.name}: no token named {', '.join(unknown)} "
+                f"(its tokens: {', '.join(sorted(self.tokens)) or 'none'})"
+            )
         cache_key = repr(sorted(tokens.items()))
         if cache_key not in self._cache:
             data = _replace(self.data, tokens)
-            self._cache[cache_key] = (self._frames(mapping(data)) if isinstance(data, dict)
-                                      else self._steps(cast(list[Any], data)))
+            self._cache[cache_key] = (
+                self._frames(mapping(data))
+                if isinstance(data, dict)
+                else self._steps(cast(list[Any], data))
+            )
         return self._cache[cache_key]
 
     # --- the frames form
@@ -170,17 +184,25 @@ class Show:
     def _frames(self, data: dict[str, Any]) -> tuple[Step, ...]:
         where = f"show {self.name}"
         if unknown := sorted(set(data) - FRAME_KEYS):
-            raise ConfigError(f"{where}: frames take every, lights, colors and frames, not {', '.join(unknown)}")
+            raise ConfigError(
+                f"{where}: frames take every, lights, colors and frames, not {', '.join(unknown)}"
+            )
         every = seconds(data.get("every", 0.1), f"{where}: every")
         columns = list(names(data.get("lights"), f"{where}: lights"))
         if not columns:
             raise ConfigError(f"{where}: lights: give the lights or light groups the columns are")
         colors = mapping(data.get("colors"), f"{where}: colors")
-        rows = [line.replace(" ", "") for line in str(data.get("frames") or "").splitlines() if line.strip()]
+        rows = [
+            line.replace(" ", "")
+            for line in str(data.get("frames") or "").splitlines()
+            if line.strip()
+        ]
         if not rows:
             raise ConfigError(f"{where}: frames: give at least one row")
-        return tuple(Step(every, self._row(row, n, colors), columns=tuple(columns), width=len(row))
-                     for n, row in enumerate(rows, start=1))
+        return tuple(
+            Step(every, self._row(row, n, colors), columns=tuple(columns), width=len(row))
+            for n, row in enumerate(rows, start=1)
+        )
 
     def _row(self, row: str, n: int, colors: dict[str, Any]) -> tuple[LightChange, ...]:
         """One frame. Columns are numbered here; a group stands for its lights, so the
@@ -195,7 +217,9 @@ class Show:
                 case letter if letter in colors:
                     changes.append(LightChange(column, colors[letter]))
                 case letter:
-                    raise ConfigError(f"show {self.name}: frame {n}: {letter!r} has no color in colors:")
+                    raise ConfigError(
+                        f"show {self.name}: frame {n}: {letter!r} has no color in colors:"
+                    )
         return tuple(changes)
 
     # --- MPF's steps form
@@ -210,7 +234,9 @@ class Show:
         for i, raw in enumerate(data):
             where = f"show {self.name}: step {i + 1}"
             if not isinstance(raw, dict):
-                raise ConfigError(f"{where}: a step is a mapping (time or duration, lights, coils, events)")
+                raise ConfigError(
+                    f"{where}: a step is a mapping (time or duration, lights, coils, events)"
+                )
             step = cast(dict[str, Any], raw)
             if later := sorted(set(step) & LATER):
                 raise ConfigError(f"{where}: {', '.join(later)} in shows isn't supported yet")
@@ -220,25 +246,36 @@ class Show:
             if duration is None:
                 break  # an empty last step only marks where the show ends (MPF)
             total = -1 if duration < 0 or total < 0 else total + duration
-            steps.append(Step(duration, self._lights(step.get("lights"), where), self._coils(step.get("coils"), where),
-                              names(step.get("events"), f"{where}: events")))
+            steps.append(
+                Step(
+                    duration,
+                    self._lights(step.get("lights"), where),
+                    self._coils(step.get("coils"), where),
+                    names(step.get("events"), f"{where}: events"),
+                )
+            )
         return tuple(steps)
 
     @staticmethod
     def _duration(data: list[Any], i: int, total: float, where: str) -> float | None:
-        """MPF's rules: a step lasts its ``duration``, or until the next step's ``time``, or 1 second."""
+        """MPF's rules: a step lasts its ``duration``, or until the next step's ``time``, or 1
+        second."""
         step = data[i]
         following = data[i + 1] if i + 1 < len(data) and isinstance(data[i + 1], dict) else None
         if "duration" in step:
             if following is not None and "time" in following:
-                raise ConfigError(f"{where}: has a duration, and the next step a time: use one or the other")
+                raise ConfigError(
+                    f"{where}: has a duration, and the next step a time: use one or the other"
+                )
             return seconds(step["duration"], f"{where}: duration")
         if following is not None and "time" in following:
             next_time = following["time"]
             if str(next_time).startswith("+"):
                 return seconds(next_time, where)
             if total < 0:
-                raise ConfigError(f"{where}: an absolute time can't follow a step that holds (duration -1)")
+                raise ConfigError(
+                    f"{where}: an absolute time can't follow a step that holds (duration -1)"
+                )
             return seconds(next_time, where) - total
         if following is None and set(step) == {"time"} and i > 0:
             return None
@@ -251,8 +288,15 @@ class Show:
             match setting:
                 case {"color": color, **rest}:
                     fade = rest.get("fade")
-                    changes.append(LightChange(target, color, None if fade is None
-                                               else round(seconds(fade, f"{where}: {target}: fade") * 1000)))
+                    changes.append(
+                        LightChange(
+                            target,
+                            color,
+                            None
+                            if fade is None
+                            else round(seconds(fade, f"{where}: {target}: fade") * 1000),
+                        )
+                    )
                 case True:
                     changes.append(LightChange(target, "on"))
                 case False | 0:
@@ -272,7 +316,9 @@ class Show:
                     action = str(mapping(setting).get("action", "pulse"))
                     action = {"on": "enable", "off": "disable"}.get(action, action)
                     if action not in ("pulse", "enable", "disable"):
-                        raise ConfigError(f"{where}: coils: {coil}: action is pulse, enable or disable")
+                        raise ConfigError(
+                            f"{where}: coils: {coil}: action is pulse, enable or disable"
+                        )
                     result.append((str(coil), action))
                 return tuple(result)
             case _:
@@ -284,9 +330,14 @@ BUILT_IN: dict[str, list[dict[str, Any]]] = {
     "on": [{"duration": -1, "lights": {"(lights)": "on"}}],
     "off": [{"duration": -1, "lights": {"(lights)": "off"}}],
     "led_color": [{"duration": -1, "lights": {"(lights)": "(color)"}}],
-    "flash": [{"duration": 1, "lights": {"(lights)": "on"}}, {"duration": 1, "lights": {"(lights)": "off"}}],
-    "flash_color": [{"duration": 1, "lights": {"(lights)": "(color)"}},
-                    {"duration": 1, "lights": {"(lights)": "off"}}],
+    "flash": [
+        {"duration": 1, "lights": {"(lights)": "on"}},
+        {"duration": 1, "lights": {"(lights)": "off"}},
+    ],
+    "flash_color": [
+        {"duration": 1, "lights": {"(lights)": "(color)"}},
+        {"duration": 1, "lights": {"(lights)": "off"}},
+    ],
 }
 
 
@@ -296,9 +347,19 @@ BUILT_IN: dict[str, list[dict[str, Any]]] = {
 class RunningShow:
     """A show that's playing (MPF: RunningShow)."""
 
-    def __init__(self, shows: Shows, show: Show, steps: tuple[Step, ...], key: str, priority: int, speed: float,
-                 loops: int, start_step: int, events: Mapping[str, tuple[str, ...]],
-                 on_stop: Callable[[RunningShow], None]):
+    def __init__(
+        self,
+        shows: Shows,
+        show: Show,
+        steps: tuple[Step, ...],
+        key: str,
+        priority: int,
+        speed: float,
+        loops: int,
+        start_step: int,
+        events: Mapping[str, tuple[str, ...]],
+        on_stop: Callable[[RunningShow], None],
+    ):
         self.shows, self.machine = shows, shows.machine
         self.show, self.steps, self.key = show, steps, key
         self.priority, self.speed, self.loops = priority, speed, loops
@@ -314,7 +375,9 @@ class RunningShow:
         self._run_next(self.events.get("played", ()))
 
     def __repr__(self) -> str:
-        return f"<RunningShow {self.show.name} step {(self.current_index or 0) + 1}/{len(self.steps)}>"
+        return (
+            f"<RunningShow {self.show.name} step {(self.current_index or 0) + 1}/{len(self.steps)}>"
+        )
 
     def stop(self) -> None:
         if self.stopped:
@@ -423,8 +486,11 @@ class Shows:
         for candidate in ((f"{mode}.{name}",) if mode and "." not in name else ()) + (name,):
             if candidate in self.shows:
                 return self.shows[candidate]
-        raise ConfigError(f"No show named {name!r}" + (f" in mode {mode} or anywhere else" if mode else "")
-                          + f" (shows: {', '.join(sorted(self.shows)) or 'none'})")
+        raise ConfigError(
+            f"No show named {name!r}"
+            + (f" in mode {mode} or anywhere else" if mode else "")
+            + f" (shows: {', '.join(sorted(self.shows)) or 'none'})"
+        )
 
     def lights_for(self, target: str) -> list[Any]:
         if target in self.machine.lights:
@@ -433,10 +499,22 @@ class Shows:
             return list(self.machine.light_groups[target])
         raise ConfigError(f"No light or light group named {target!r}")
 
-    def play(self, name: str, mode: Mode, *, priority: int = 0, speed: float = 1.0, loops: int = -1,
-             start_step: int = 1, show_tokens: Mapping[str, Any] | None = None, key: str | None = None,
-             events_when_played: tuple[str, ...] = (), events_when_stopped: tuple[str, ...] = (),
-             events_when_looped: tuple[str, ...] = (), events_when_completed: tuple[str, ...] = ()) -> RunningShow:
+    def play(
+        self,
+        name: str,
+        mode: Mode,
+        *,
+        priority: int = 0,
+        speed: float = 1.0,
+        loops: int = -1,
+        start_step: int = 1,
+        show_tokens: Mapping[str, Any] | None = None,
+        key: str | None = None,
+        events_when_played: tuple[str, ...] = (),
+        events_when_stopped: tuple[str, ...] = (),
+        events_when_looped: tuple[str, ...] = (),
+        events_when_completed: tuple[str, ...] = (),
+    ) -> RunningShow:
         show = self.find(name, mode.name)
         steps = self._expanded(show, show.steps(show_tokens))
         key = key or show.name
@@ -444,10 +522,22 @@ class Shows:
         if speed <= 0:
             raise ValueError(f"show {show.name}: speed must be above 0, got {speed}")
         running = RunningShow(
-            self, show, steps, key, mode.priority + priority, speed, loops, start_step,
-            {"played": events_when_played, "stopped": events_when_stopped, "looped": events_when_looped,
-             "completed": events_when_completed},
-            on_stop=lambda r: self._forget(mode.name, r))
+            self,
+            show,
+            steps,
+            key,
+            mode.priority + priority,
+            speed,
+            loops,
+            start_step,
+            {
+                "played": events_when_played,
+                "stopped": events_when_stopped,
+                "looped": events_when_looped,
+                "completed": events_when_completed,
+            },
+            on_stop=lambda r: self._forget(mode.name, r),
+        )
         if not running.stopped:
             self.playing[(mode.name, key)] = running
         return running
@@ -470,13 +560,23 @@ class Shows:
                 result.append(step)
                 continue
             lights = self._columns(show, step, n)
-            result.append(Step(step.duration, tuple(LightChange(lights[int(c.target)], c.color, c.fade_ms)
-                                                    for c in step.lights), step.coils, step.events))
+            result.append(
+                Step(
+                    step.duration,
+                    tuple(
+                        LightChange(lights[int(c.target)], c.color, c.fade_ms) for c in step.lights
+                    ),
+                    step.coils,
+                    step.events,
+                )
+            )
         return tuple(result)
 
     def _columns(self, show: Show, step: Step, n: int) -> list[str]:
         lights = [light.name for column in step.columns for light in self.lights_for(column)]
         if step.width != len(lights):
-            raise ConfigError(f"show {show.name}: frame {n} has {step.width} columns, but its lights are "
-                              f"{len(lights)} ({', '.join(lights)})")
+            raise ConfigError(
+                f"show {show.name}: frame {n} has {step.width} columns, but its lights are "
+                f"{len(lights)} ({', '.join(lights)})"
+            )
         return lights

@@ -51,7 +51,8 @@ class Entry:
     """One line of the bonus (MPF: one of ``bonus_entries``)."""
 
     event: str
-    score: Points                       # points per hit, or a function of the mode that returns the points
+    # points per hit, or a function of the mode that returns the points
+    score: Points
     player_variable: str | None = None  # MPF: player_score_entry; none: counted once
     label: str = ""                     # what the scene shows (default: the event)
     reset: bool = False                 # MPF: reset_player_score_entry
@@ -70,8 +71,19 @@ def bonus() -> Scene:
 
 class Bonus(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset({"entries", "display_seconds", "hurry_up_seconds", "hurry_up_event", "end_bonus_event",
-                              "keep_multiplier", "rounding_value", "rounding_direction", "look"})
+    customizable = frozenset(
+        {
+            "entries",
+            "display_seconds",
+            "hurry_up_seconds",
+            "hurry_up_event",
+            "end_bonus_event",
+            "keep_multiplier",
+            "rounding_value",
+            "rounding_direction",
+            "look",
+        }
+    )
     priority = 500                     # as MPF's
     start_on = "ball_ending"
     use_wait_queue = True              # the ball ends once the bonus is done
@@ -95,11 +107,15 @@ class Bonus(BuiltInMode, built_in=True):
     def __init__(self, machine: Any):
         super().__init__(machine)
         if not self.entries:
-            raise ConfigError(f"{type(self).__name__}: the bonus needs its entries: a subclass of vukery.modes.Bonus "
-                              "in modes/bonus/mode.py, with entries = (Entry(...), ...)")
+            raise ConfigError(
+                f"{type(self).__name__}: the bonus needs its entries: a subclass of "
+                "vukery.modes.Bonus in modes/bonus/mode.py, with entries = (Entry(...), ...)"
+            )
         if self.rounding_direction not in ("up", "down"):
-            raise ConfigError(f"{type(self).__name__}: rounding_direction is up or down, "
-                              f"not {self.rounding_direction!r}")
+            raise ConfigError(
+                f"{type(self).__name__}: rounding_direction is up or down, "
+                f"not {self.rounding_direction!r}"
+            )
         self._next: Callable[[], None] | None = None
         self._seconds = self.display_seconds
         self._total = 0
@@ -131,8 +147,14 @@ class Bonus(BuiltInMode, built_in=True):
         self._left = list(self.entries)
         self._seconds = self.display_seconds
         events = self.machine.events
-        self._handlers = [events.add_handler(event, handler) for event, handler in
-                          ((self.hurry_up_event, self.hurry_up), (self.end_bonus_event, self._end)) if event]
+        self._handlers = [
+            events.add_handler(event, handler)
+            for event, handler in (
+                (self.hurry_up_event, self.hurry_up),
+                (self.end_bonus_event, self._end),
+            )
+            if event
+        ]
         self.post("bonus_start")
         self.publish(label="", score=0, hits=0, total=0)
         if self.look.scene is not None:
@@ -167,14 +189,21 @@ class Bonus(BuiltInMode, built_in=True):
     def _next_entry(self) -> None:
         while self._left:
             entry = self._left.pop(0)
-            hits = int(self._player.get(entry.player_variable, 0) or 0) if entry.player_variable else 1
+            hits = (
+                int(self._player.get(entry.player_variable, 0) or 0) if entry.player_variable else 1
+            )
             points = entry.score(self) if callable(entry.score) else entry.score
             score = self._rounded(points * hits)
             if (score == 0 and entry.skip_if_zero) or (score < 0 and entry.skip_if_negative):
                 continue
             self._total += score
             self.post(entry.event, score=score, bonus_score=self._total, hits=hits)
-            self.publish(label=entry.label or entry.event, score=score, hits=hits, total=self._total)
+            self.publish(
+                label=entry.label or entry.event,
+                score=score,
+                hits=hits,
+                total=self._total,
+            )
             if entry.reset and entry.player_variable:
                 setattr(self._player, entry.player_variable, 0)
             self._then(self._next_entry)
@@ -184,7 +213,11 @@ class Bonus(BuiltInMode, built_in=True):
     def _rounded(self, score: int) -> int:
         if not self.rounding_value or not (remainder := score % self.rounding_value):
             return score
-        return score - remainder if self.rounding_direction == "down" else score + self.rounding_value - remainder
+        return (
+            score - remainder
+            if self.rounding_direction == "down"
+            else score + self.rounding_value - remainder
+        )
 
     def _multiplier(self) -> int:
         return int(self._player.get("bonus_multiplier", 1) or 1)
@@ -212,7 +245,8 @@ class Bonus(BuiltInMode, built_in=True):
             self._then(self._end)
 
     def _end(self, **_: Any) -> None:
-        keep: Any = type(self).keep_multiplier   # from the class: a function given here isn't a method
+        # from the class: a function given here isn't a method
+        keep: Any = type(self).keep_multiplier
         if not (keep(self) if callable(keep) else keep):
             self._player.bonus_multiplier = 1
         self.stop()

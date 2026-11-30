@@ -1,4 +1,5 @@
-"""Built-in modes: a game changes them only where they say it can, and replaces only the optional ones."""
+"""Built-in modes: a game changes them only where they say it can, and replaces only the optional
+ones."""
 
 from typing import ClassVar
 
@@ -50,13 +51,21 @@ def describe_customizing_a_built_in_mode():
         expect(Lucky._odds_tonight(None)).to_equal(3)
 
     def it_refuses_to_override_anything_else():
-        with pytest.raises(ConfigError, match=r"which can change only: look, odds, pays\. It can't change: mode_start"):
+        with pytest.raises(
+            ConfigError,
+            match=r"which can change only: look, odds, pays\. It can't change: mode_start",
+        ):
+
             class Rewired(Lottery):
                 def mode_start(self, **_):
                     pass
 
     def it_refuses_new_handlers_and_says_where_they_go():
-        with pytest.raises(ConfigError, match="react to the mode's events in a mode of your own, or replace it"):
+        with pytest.raises(
+            ConfigError,
+            match="react to the mode's events in a mode of your own, or replace it",
+        ):
+
             class Noisy(Lottery):
                 @on.switch("s_target")
                 def target(self):
@@ -64,6 +73,7 @@ def describe_customizing_a_built_in_mode():
 
     def it_refuses_to_change_a_core_modes_settings():
         with pytest.raises(ConfigError, match="It can't change: priority"):
+
             class EagerAttract(Attract):
                 priority = 50
 
@@ -85,17 +95,25 @@ def describe_replacing_a_built_in_mode():
         class MyAttract(Mode):
             name = "attract"
 
-        with pytest.raises(ConfigError, match="which a game can't replace. Customize it with a subclass"):
+        with pytest.raises(
+            ConfigError,
+            match="which a game can't replace. Customize it with a subclass",
+        ):
             resolve(Attract, MyAttract)
 
     def it_loads_a_games_customization_from_its_mode_folder(tmp_path):
-        folder = basic_machine(tmp_path, files={"modes/attract/mode.py": """
+        folder = basic_machine(
+            tmp_path,
+            files={
+                "modes/attract/mode.py": """
             from vukery.modes import Attract
 
 
             class QuietAttract(Attract):   # changes nothing yet: attract has nothing to customize
                 pass
-        """})
+        """
+            },
+        )
         rig = GameRig(folder)
         try:
             expect(type(rig.mode("attract")).__name__).to_equal("QuietAttract")
@@ -104,12 +122,20 @@ def describe_replacing_a_built_in_mode():
             rig.stop()
 
     def it_explains_a_games_attract_that_isnt_a_customization(tmp_path):
-        folder = basic_machine(tmp_path, files={"modes/attract/mode.py": """
+        folder = basic_machine(
+            tmp_path,
+            files={
+                "modes/attract/mode.py": """
             from vukery import Mode
 
 
             class Attract(Mode):
                 pass
-        """})
-        with pytest.raises(ConfigError, match="modes: attract is vukery's Attract, which a game can't replace"):
+        """
+            },
+        )
+        with pytest.raises(
+            ConfigError,
+            match="modes: attract is vukery's Attract, which a game can't replace",
+        ):
             GameRig(folder)

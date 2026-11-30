@@ -16,14 +16,28 @@ from vukery.testing import expect
 EXAMPLE = Path(__file__).parents[2] / "examples" / "display"
 
 
-MAINTENANCE_SCENES = {"maintenance_menu", "maintenance_switches", "maintenance_lamps", "maintenance_coils"}
+MAINTENANCE_SCENES = {
+    "maintenance_menu",
+    "maintenance_switches",
+    "maintenance_lamps",
+    "maintenance_coils",
+}
 
 
 def welcome(scene=None, **overrides):
-    shown = scene or Scene(Text("{player.score:,}"), Text("BALL {player.ball}"), Text("{player.missing}"))
-    message = {"type": "welcome", "displays": {"main": {"width": 800, "height": 480}},
-               "scenes": {"score": shown.to_data()}, "showing": {"main": "score"},
-               "player": 1, "players": {"1": {"score": 12340, "ball": 2}}}
+    shown = scene or Scene(
+        Text("{player.score:,}"),
+        Text("BALL {player.ball}"),
+        Text("{player.missing}"),
+    )
+    message = {
+        "type": "welcome",
+        "displays": {"main": {"width": 800, "height": 480}},
+        "scenes": {"score": shown.to_data()},
+        "showing": {"main": "score"},
+        "player": 1,
+        "players": {"1": {"score": 12340, "ball": 2}},
+    }
     return {**message, **overrides}
 
 
@@ -96,8 +110,11 @@ def describe_scenes():
         state = MediaState()
         state.apply(welcome(Scene(inner.placed(x=0.75, y=0.25, width=0.5, height=0.5))))
         rect, text = state.draws("main")
-        expect((rect.x, rect.y, rect.width, rect.height, rect.color)).to_equal((0.5, 0.0, 0.5, 0.5, "202060"))
-        expect((text.x, text.y, text.size)).to_equal((0.5, 0.5, 0.25))  # the inner scene's top-left corner
+        expect((rect.x, rect.y, rect.width, rect.height, rect.color)).to_equal(
+            (0.5, 0.0, 0.5, 0.5, "202060")
+        )
+        # the inner scene's top-left corner
+        expect((text.x, text.y, text.size)).to_equal((0.5, 0.5, 0.25))
 
     def it_slides_an_actor_in_when_the_scene_appears():
         clock = Clock()
@@ -117,7 +134,8 @@ def describe_scenes():
         state.apply(welcome(Scene(Text("BYE").exits("top", seconds=1), Text("STAYS"))))
         state.scenes["next"] = Scene(Text("NEXT")).to_data()
         state.apply({"type": "show", "display": "main", "scene": "next"})
-        expect(_texts(state)).to_equal([("NEXT", 0.5, 0.5), ("BYE", 0.5, 0.5)])  # "STAYS" has no exit: gone
+        # "STAYS" has no exit: gone
+        expect(_texts(state)).to_equal([("NEXT", 0.5, 0.5), ("BYE", 0.5, 0.5)])
         clock.time = 0.5
         expect(_texts(state)).to_equal([("NEXT", 0.5, 0.5), ("BYE", 0.5, 0.75)])
         clock.time = 1.0
@@ -173,12 +191,16 @@ def describe_animations():
             expect(_at(state, clock, 9)).to_equal([("A", 0.0, 0.5)])   # back where it started
 
         def it_goes_there_and_back_forever():
-            state, clock = _showing(Text("A", y=0.0).moves(y=1.0, seconds=1, repeat=True, back=True))
+            state, clock = _showing(
+                Text("A", y=0.0).moves(y=1.0, seconds=1, repeat=True, back=True)
+            )
             expect(_at(state, clock, 2.25)).to_equal([("A", 0.5, 0.25)])
             expect(_at(state, clock, 3.75)).to_equal([("A", 0.5, 0.25)])
 
         def it_starts_once_the_actor_has_entered():
-            state, clock = _showing(Text("A", x=0.0).enters("left", seconds=1).moves(x=1.0, seconds=1))
+            state, clock = _showing(
+                Text("A", x=0.0).enters("left", seconds=1).moves(x=1.0, seconds=1)
+            )
             expect(_at(state, clock, 1)).to_equal([("A", 0.0, 0.5)])
             expect(_at(state, clock, 1.5)).to_equal([("A", 0.5, 0.5)])
 
@@ -188,10 +210,13 @@ def describe_animations():
             expect(_at(state, clock, 0.5)).to_equal([("IN", 0.5, 0.5)])
 
         def it_keeps_moving_while_it_exits():
-            state, clock = _showing(Text("A", x=0.0).moves(x=1.0, seconds=2).exits("top", seconds=2))
+            state, clock = _showing(
+                Text("A", x=0.0).moves(x=1.0, seconds=2).exits("top", seconds=2)
+            )
             clock.time = 1
             state.apply({"type": "show", "display": "main", "scene": "score"})
-            expect(_at(state, clock, 2)).to_equal([("A", 1.0, 0.75)])  # moved all the way, a quarter exited
+            # moved all the way, a quarter exited
+            expect(_at(state, clock, 2)).to_equal([("A", 1.0, 0.75)])
 
     def describe_blinks():
         def it_is_on_then_off():
@@ -215,27 +240,35 @@ def describe_animations():
             expect(_at(state, clock, 0.25)).to_equal([])   # faded all the way out
 
         def it_blinks_everything_in_a_nested_scene():
-            group = Scene(Text("B").blinks(every=1, fade=True), background="202060").placed(width=0.5, height=0.5)
+            group = Scene(Text("B").blinks(every=1, fade=True), background="202060").placed(
+                width=0.5,
+                height=0.5,
+            )
             state, clock = _showing(group.blinks(every=1, fade=True))
             clock.time = 0.5
             rect, text = state.draws("main")
             expect(rect.opacity).to_be_close_to(0.5)
             expect(text.opacity).to_be_close_to(0.25)        # its own fade, times its scene's
-            expect(_at(state, clock, 1.5)).to_equal([("B", 0.5, 0.5)])  # pyglet draws it at 0.5 * 0.5
+            # pyglet draws it at 0.5 * 0.5
+            expect(_at(state, clock, 1.5)).to_equal([("B", 0.5, 0.5)])
 
     def it_animates_a_scene_already_showing_when_it_connects():
         clock = Clock()
         state = MediaState(now=clock)
         clock.time = 10
         state.apply(welcome(Scene(Text("A", x=0.0).enters("left").moves(x=1.0, seconds=2))))
-        expect(_at(state, clock, 11)).to_equal([("A", 0.5, 0.5)])   # from when it connected, no entrance
+        # from when it connected, no entrance
+        expect(_at(state, clock, 11)).to_equal([("A", 0.5, 0.5)])
 
-    @pytest.mark.parametrize(("make", "message"), [
-        (lambda: Text("A").moves(seconds=1), "needs an x or a y"),
-        (lambda: Text("A").moves(x=1, seconds=0), "A move takes some time"),
-        (lambda: Text("A").blinks(every=0), "A blink takes some time"),
-        (lambda: Text("A").blinks(times=0), "1 or more"),
-    ])
+    @pytest.mark.parametrize(
+        ("make", "message"),
+        [
+            (lambda: Text("A").moves(seconds=1), "needs an x or a y"),
+            (lambda: Text("A").moves(x=1, seconds=0), "A move takes some time"),
+            (lambda: Text("A").blinks(every=0), "A blink takes some time"),
+            (lambda: Text("A").blinks(times=0), "1 or more"),
+        ],
+    )
     def it_explains_a_mistake(make, message):
         with pytest.raises(ConfigError, match=message):
             make()
@@ -262,13 +295,16 @@ def describe_scene_functions():
         with pytest.raises(ConfigError, match="holds actors"):
             Scene("JACKPOT")
 
-    @pytest.mark.parametrize(("make", "message"), [
-        (lambda: Text("A").enters("up"), "not 'up'"),
-        (lambda: Text("A").exits("left", seconds=0), "takes some time"),
-        (lambda: Text("A", anchor="middle"), "left, center or right"),
-        (lambda: Scene(background="purple"), "Not a color"),
-        (lambda: Scene().placed(width=0), "width and height above 0"),
-    ])
+    @pytest.mark.parametrize(
+        ("make", "message"),
+        [
+            (lambda: Text("A").enters("up"), "not 'up'"),
+            (lambda: Text("A").exits("left", seconds=0), "takes some time"),
+            (lambda: Text("A", anchor="middle"), "left, center or right"),
+            (lambda: Scene(background="purple"), "Not a color"),
+            (lambda: Scene().placed(width=0), "width and height above 0"),
+        ],
+    )
     def it_explains_a_mistake(make, message):
         with pytest.raises(ConfigError, match=message):
             make()
@@ -285,8 +321,16 @@ def describe_media_server():
             await machine.start()
             port = machine.media._server.sockets[0].getsockname()[1]
             reader, writer = await asyncio.open_connection("127.0.0.1", port)
-            writer.write(protocol.encode({"type": "hello", "version": protocol.VERSION,
-                                          "displays": ["main"], "audio": False}))
+            writer.write(
+                protocol.encode(
+                    {
+                        "type": "hello",
+                        "version": protocol.VERSION,
+                        "displays": ["main"],
+                        "audio": False,
+                    }
+                )
+            )
             first = protocol.decode(await reader.readline())
             writer.close()
             return first
@@ -316,7 +360,9 @@ def describe_scene_mistakes():
     def it_refuses_a_scene_defined_twice(tmp_path):
         from vukery.testing import GameRig
 
-        folder = _display_machine(tmp_path, """
+        folder = _display_machine(
+            tmp_path,
+            """
             from vukery import Mode
             from vukery.media.scenes import Scene, scene
 
@@ -329,20 +375,24 @@ def describe_scene_mistakes():
             class Base(Mode):
                 start_on = "ball_started"
                 scenes = (start_screen,)
-        """)
+        """,
+        )
         with pytest.raises(ConfigError, match="'start_screen' is defined twice"):
             GameRig(folder)
 
     def it_explains_showing_a_scene_that_doesnt_exist_or_on_a_display_that_doesnt(tmp_path):
         from vukery.testing import GameRig
 
-        folder = _display_machine(tmp_path, """
+        folder = _display_machine(
+            tmp_path,
+            """
             from vukery import Mode
 
 
             class Base(Mode):
                 start_on = "ball_started"
-        """)
+        """,
+        )
         rig = GameRig(folder)
         try:
             base = rig.mode("base")
@@ -364,7 +414,11 @@ def describe_scene_mistakes():
             await machine.start()
             port = machine.media._server.sockets[0].getsockname()[1]
             reader, writer = await asyncio.open_connection("127.0.0.1", port)
-            writer.write(protocol.encode({"type": "hello", "version": 99, "displays": ["main"], "audio": False}))
+            writer.write(
+                protocol.encode(
+                    {"type": "hello", "version": 99, "displays": ["main"], "audio": False}
+                )
+            )
             answer = await reader.readline()
             writer.close()
             return answer

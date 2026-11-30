@@ -7,17 +7,37 @@ from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
-FREE_PLAY = {"label": "Free play", "sort": 100, "values": {0: "No", 1: "Yes"}, "key_type": "int", "default": 1}
+FREE_PLAY = {
+    "label": "Free play",
+    "sort": 100,
+    "values": {0: "No", 1: "Yes"},
+    "key_type": "int",
+    "default": 1,
+}
 
 
 def _config(config):
-    config["machine_vars"] = {"games_since_service": {"initial_value": 0}, "nickname": {"value_type": "str",
-                                                                                       "persist": False}}
-    config["settings"] = {"free_play": FREE_PLAY,
-                          "balls": {"label": "Balls", "sort": 10, "values": {"3": "3 balls", "5": "5 balls"},
-                                    "default": "3", "machine_var": "balls_per_game"}}
-    config["auditor"] = {"events": ["ball_started"], "player": ["score"], "num_player_top_records": 2}
-    config["switches"]["s_start"]["tags"] = "start, no_audit_free"   # a coin door switch would be one
+    config["machine_vars"] = {
+        "games_since_service": {"initial_value": 0},
+        "nickname": {"value_type": "str", "persist": False},
+    }
+    config["settings"] = {
+        "free_play": FREE_PLAY,
+        "balls": {
+            "label": "Balls",
+            "sort": 10,
+            "values": {"3": "3 balls", "5": "5 balls"},
+            "default": "3",
+            "machine_var": "balls_per_game",
+        },
+    }
+    config["auditor"] = {
+        "events": ["ball_started"],
+        "player": ["score"],
+        "num_player_top_records": 2,
+    }
+    # a coin door switch would be one
+    config["switches"]["s_start"]["tags"] = "start, no_audit_free"
 
 
 @pytest.fixture
@@ -54,18 +74,21 @@ def describe_machine_variables():
 
     def it_posts_mpfs_event_when_one_changes(game):
         game.machine.variables.set("games_since_service", 3)
-        expect(game.posted).to_contain(("machine_var_games_since_service",
-                                        {"value": 3, "prev_value": 0, "change": 3}))
+        expect(game.posted).to_contain(
+            ("machine_var_games_since_service", {"value": 3, "prev_value": 0, "change": 3})
+        )
 
     def it_keeps_the_persisted_ones_across_a_restart(folder, game):
         game.machine.variables.set("games_since_service", 7)
         game.machine.variables.set("nickname", "BOB")              # persist: false
-        game.machine.variables.set("last_winner", "AAA", persist=True)   # not configured, kept on purpose
+        # not configured, kept on purpose
+        game.machine.variables.set("last_winner", "AAA", persist=True)
         game.machine.variables.set("scratch", 1)                     # not configured: not kept
         again = _again(folder, game)
         try:
             expect(again.machine.variables.vars).to_equal(
-                {"games_since_service": 7, "nickname": "", "last_winner": "AAA"})
+                {"games_since_service": 7, "nickname": "", "last_winner": "AAA"}
+            )
         finally:
             again.stop()
 
@@ -104,13 +127,16 @@ def describe_settings():
     def it_lists_them_in_their_sort_order(game):
         expect([s.name for s in game.machine.settings.entries()]).to_equal(["balls", "free_play"])
 
-    @pytest.mark.parametrize(("setting", "message"), [
-        ({**FREE_PLAY, "colour": 1}, "unknown setting"),
-        ({"label": "x", "values": {0: "No"}, "default": 0}, "needs sort"),
-        ({**FREE_PLAY, "default": 2}, "default 2 isn't one of its values"),
-        ({**FREE_PLAY, "key_type": "bool"}, "key_type is int, float or str"),
-        ({**FREE_PLAY, "values": {"yes": "Yes"}, "default": "yes"}, "'yes' isn't a int"),
-    ])
+    @pytest.mark.parametrize(
+        ("setting", "message"),
+        [
+            ({**FREE_PLAY, "colour": 1}, "unknown setting"),
+            ({"label": "x", "values": {0: "No"}, "default": 0}, "needs sort"),
+            ({**FREE_PLAY, "default": 2}, "default 2 isn't one of its values"),
+            ({**FREE_PLAY, "key_type": "bool"}, "key_type is int, float or str"),
+            ({**FREE_PLAY, "values": {"yes": "Yes"}, "default": "yes"}, "'yes' isn't a int"),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, setting, message):
         def edit(config):
             config["settings"] = {"free_play": setting}
@@ -138,7 +164,9 @@ def describe_the_auditor():
         try:
             _play(again, 1)
             _play(again, 2)
-            expect(_audits(again)["player"]["score"]).to_equal({"top": [3000, 2000], "average": 2000, "total": 3})
+            expect(_audits(again)["player"]["score"]).to_equal(
+                {"top": [3000, 2000], "average": 2000, "total": 3}
+            )
         finally:
             again.stop()
 
@@ -172,11 +200,14 @@ def describe_the_auditor():
         finally:
             game.stop()
 
-    @pytest.mark.parametrize(("auditor", "message"), [
-        ({"audit": "shots"}, "vukery has no shots yet"),
-        ({"audit_shots": True}, "audit_shots isn't supported yet"),
-        ({"colour": 1}, "unknown setting"),
-    ])
+    @pytest.mark.parametrize(
+        ("auditor", "message"),
+        [
+            ({"audit": "shots"}, "vukery has no shots yet"),
+            ({"audit_shots": True}, "audit_shots isn't supported yet"),
+            ({"colour": 1}, "unknown setting"),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, auditor, message):
         def edit(config):
             config["auditor"] = auditor
@@ -193,7 +224,9 @@ def describe_vuk_what_audits():
             _play(game, 1)
         game.machine.auditor.save()
         (folder / "data").mkdir()
-        (folder / "data" / "audits.yaml").write_text((game.machine.data_dir / "audits.yaml").read_text())
+        (folder / "data" / "audits.yaml").write_text(
+            (game.machine.data_dir / "audits.yaml").read_text()
+        )
         expect(main(["-C", str(folder), "what", "audits"])).to_equal(0)
         out = capsys.readouterr().out
         expect(out).to_contain("      30  ball_started")   # 10 games of 3 balls

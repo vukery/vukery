@@ -20,7 +20,8 @@ def development(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def free_media_port(monkeypatch):
-    """Games started here listen on a free port, so a vuk me left open (port 5051) doesn't get in the way."""
+    """Games started here listen on a free port, so a vuk me left open (port 5051) doesn't get in
+    the way."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -46,7 +47,9 @@ def describe_vuk():
 
         import vukery
 
-        project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]
+        project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())[
+            "project"
+        ]
         expect(vukery.__version__).to_equal(project["version"])
         with pytest.raises(SystemExit):
             main(["--version"])
@@ -61,13 +64,24 @@ def describe_vuk():
         expect(main(["what"])).to_equal(0)
         expect(capsys.readouterr().out).to_contain("Python")
 
-    @pytest.mark.parametrize(("direct_url", "says"), [
-        ('{"url": "https://github.com/vukery/vukery", "vcs_info": {"vcs": "git", "commit_id": "62a2e29abc"}}',
-         "git https://github.com/vukery/vukery at 62a2e29"),
-        ('{"url": "file:///src/vukery", "dir_info": {"editable": true}}', "/src/vukery (editable"),
-        ('{"url": "file:///src/vukery", "dir_info": {}}', "/src/vukery"),
-        (None, "a package index"),
-    ])
+    @pytest.mark.parametrize(
+        ("direct_url", "says"),
+        [
+            (
+                (
+                    '{"url": "https://github.com/vukery/vukery", '
+                    '"vcs_info": {"vcs": "git", "commit_id": "62a2e29abc"}}'
+                ),
+                "git https://github.com/vukery/vukery at 62a2e29",
+            ),
+            (
+                '{"url": "file:///src/vukery", "dir_info": {"editable": true}}',
+                "/src/vukery (editable",
+            ),
+            ('{"url": "file:///src/vukery", "dir_info": {}}', "/src/vukery"),
+            (None, "a package index"),
+        ],
+    )
     def it_says_where_vukery_was_installed_from(monkeypatch, direct_url, says):
         import importlib.metadata
 
@@ -103,8 +117,11 @@ def describe_vuk_it_media_controllers():
         from vukery import cli
 
         started = []
-        monkeypatch.setattr(cli, "_start_media_controllers",
-                            lambda game_dir, displays, audio: started.extend(displays) or [])
+        monkeypatch.setattr(
+            cli,
+            "_start_media_controllers",
+            lambda game_dir, displays, audio: started.extend(displays) or [],
+        )
         read_end, write_end = os.pipe()  # vuk us reads switch names from stdin; send "quit"
         os.write(write_end, b"quit\n")
         os.close(write_end)
@@ -146,8 +163,11 @@ def describe_vuk_me():
                 return 0
 
         monkeypatch.setattr(cli.subprocess, "Popen", ClosedDashboard)
-        monkeypatch.setattr(cli, "_start_media_controllers",
-                            lambda game_dir, displays, audio: started["media_controllers"].extend(displays) or [])
+        monkeypatch.setattr(
+            cli,
+            "_start_media_controllers",
+            lambda game_dir, displays, audio: started["media_controllers"].extend(displays) or [],
+        )
         game = Path(__file__).parents[1] / "examples" / example
         expect(cli.main(["-C", str(game), "me", "--log-dir", str(tmp_path)])).to_equal(0)
         capsys.readouterr()
@@ -193,7 +213,8 @@ def describe_vuk_you():
     def it_always_uses_the_test_environment(tmp_path, capfd, monkeypatch):
         folder = _machine(tmp_path)
         (folder / "tests" / "test_env.py").write_text(
-            "import os\n\ndef test_env():\n    assert os.environ['VUK_ENV'] == 'test'\n")
+            "import os\n\ndef test_env():\n    assert os.environ['VUK_ENV'] == 'test'\n"
+        )
         monkeypatch.setenv("VUK_ENV", "production")
         expect(main(["-C", str(folder), "you", "-k", "test_env"])).to_equal(0)
 
@@ -214,9 +235,14 @@ def describe_vuk_you():
         (folder / "pyproject.toml").write_text("[tool.coverage.run]\nsource = ['lib']\n")
         (folder / "lib.py").write_text("def answer():\n    return 42\n")
         (folder / "tests").mkdir()
-        (folder / "tests" / "test_lib.py").write_text("from lib import answer\n\ndef test_it():\n    assert answer() == 42\n")
-        expect(main(["-C", str(folder), "you", "tests/test_lib.py", "-q", "-p", "no:spec"])).to_equal(0)
-        table = capfd.readouterr().out.split("coverage:")[-1]  # the coverage report, after the results
+        (folder / "tests" / "test_lib.py").write_text(
+            "from lib import answer\n\ndef test_it():\n    assert answer() == 42\n"
+        )
+        expect(
+            main(["-C", str(folder), "you", "tests/test_lib.py", "-q", "-p", "no:spec"])
+        ).to_equal(0)
+        # the coverage report, after the results
+        table = capfd.readouterr().out.split("coverage:")[-1]
         expect(table).to_contain("lib.py")
         expect(table).not_to_contain("tests/test_lib.py")
 
@@ -225,7 +251,9 @@ def describe_vuk_you():
         expect(capfd.readouterr().out).not_to_contain("TOTAL")
 
     def it_runs_a_python_projects_specs_too(tmp_path, capfd):  # like vukery's own
-        (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\ntestpaths = ['tests']\n")
+        (tmp_path / "pyproject.toml").write_text(
+            "[tool.pytest.ini_options]\ntestpaths = ['tests']\n"
+        )
         (tmp_path / "tests").mkdir()
         (tmp_path / "tests" / "test_it.py").write_text("def test_it():\n    assert True\n")
         expect(main(["-C", str(tmp_path), "you", "-q", "-p", "no:spec"])).to_equal(0)
@@ -233,7 +261,9 @@ def describe_vuk_you():
 
     def it_explains_a_folder_that_isnt_a_machine(tmp_path, capsys):
         expect(main(["-C", str(tmp_path), "you"])).to_equal(1)
-        expect(capsys.readouterr().err).to_contain("isn't a machine folder (no config/) or a Python project")
+        expect(capsys.readouterr().err).to_contain(
+            "isn't a machine folder (no config/) or a Python project"
+        )
 
 
 def describe_the_media_controller():
@@ -251,8 +281,12 @@ def describe_the_media_controller():
         commands = []
         monkeypatch.setattr(cli.subprocess, "Popen", lambda command: commands.append(command))
         cli._start_media_controllers(Path("game"), ["main", "apron"], audio=False)
-        expect([c[1:] for c in commands]).to_equal([["-m", "vukery.mc", "game", "--display", "main"],
-                                             ["-m", "vukery.mc", "game", "--display", "apron"]])
+        expect([c[1:] for c in commands]).to_equal(
+            [
+                ["-m", "vukery.mc", "game", "--display", "main"],
+                ["-m", "vukery.mc", "game", "--display", "apron"],
+            ]
+        )
 
     def it_has_the_first_display_play_the_sounds(monkeypatch):
         from pathlib import Path
@@ -260,16 +294,18 @@ def describe_the_media_controller():
         from vukery import cli
 
         commands = cli.media_controller_commands(Path("game"), ["main", "apron"], audio=True)
-        expect([c[3:] for c in commands]).to_equal([["game", "--display", "main", "--audio"],
-                                             ["game", "--display", "apron"]])
+        expect([c[3:] for c in commands]).to_equal(
+            [["game", "--display", "main", "--audio"], ["game", "--display", "apron"]]
+        )
 
     def it_starts_one_just_for_sound_without_displays(monkeypatch):
         from pathlib import Path
 
         from vukery import cli
 
-        expect([c[3:] for c in cli.media_controller_commands(Path("game"), [], audio=True)]).to_equal(
-            [["game", "--audio"]])
+        expect(
+            [c[3:] for c in cli.media_controller_commands(Path("game"), [], audio=True)]
+        ).to_equal([["game", "--audio"]])
         expect(cli.media_controller_commands(Path("game"), [], audio=False)).to_equal([])
 
     def it_explains_a_machine_without_displays(capsys):
@@ -285,7 +321,9 @@ def describe_the_media_controller():
 
         from vukery.mc.__main__ import main as mc
 
-        expect(mc([str(Path(__file__).parents[1] / "examples" / "display"), "--display", "apron"])).to_equal(1)
+        expect(
+            mc([str(Path(__file__).parents[1] / "examples" / "display"), "--display", "apron"])
+        ).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no display named 'apron'")
 
 
@@ -302,10 +340,23 @@ def describe_vuk_us_unattended():
 
         game = Path(__file__).parents[1] / "examples" / "basic"
         process = subprocess.Popen(
-            [sys.executable, "-c", "from vukery.cli import main; raise SystemExit(main())", "-C", str(game), "us",
-             "--log-dir", log_dir],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            env={**os.environ, "PYTHONUNBUFFERED": "1", "VUK_ENV": "development"}, **popen)
+            [
+                sys.executable,
+                "-c",
+                "from vukery.cli import main; raise SystemExit(main())",
+                "-C",
+                str(game),
+                "us",
+                "--log-dir",
+                log_dir,
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "VUK_ENV": "development"},
+            **popen,
+        )
         deadline = time.monotonic() + 30
         assert process.stdout is not None
         while time.monotonic() < deadline:
@@ -316,6 +367,7 @@ def describe_vuk_us_unattended():
 
     def _stopped(process):
         import subprocess
+
         try:
             out = process.communicate(timeout=15)[0]
         except subprocess.TimeoutExpired:
@@ -325,13 +377,19 @@ def describe_vuk_us_unattended():
 
     def it_stops_cleanly_on_sigterm(tmp_path):   # how systemd and kill stop it
         import signal
+
         process = _started(str(tmp_path))
         process.send_signal(signal.SIGTERM)
         expect(_stopped(process)[0]).to_equal(0)
 
     def it_stops_on_ctrl_c_even_when_a_script_started_it_in_the_background(tmp_path):
         import signal
-        process = _started(str(tmp_path), preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))   # as `cmd &` does
+
+        # as `cmd &` does
+        process = _started(
+            str(tmp_path),
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN),
+        )
         process.send_signal(signal.SIGINT)
         expect(_stopped(process)[0]).to_equal(0)
 
@@ -341,7 +399,10 @@ def describe_vuk_us_unattended():
 
         first = hardware_lock_or_explain("lock", str(tmp_path))
         try:
-            with pytest.raises(HardwareError, match=r"another vuk \(process \d+\) is already running"):
+            with pytest.raises(
+                HardwareError,
+                match=r"another vuk \(process \d+\) is already running",
+            ):
                 hardware_lock_or_explain("lock", str(tmp_path))
         finally:
             first.close()

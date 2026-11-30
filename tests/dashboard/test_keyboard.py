@@ -67,7 +67,9 @@ def describe_keys():
     def it_posts_an_event_with_its_params(game):
         game.keys.press(L, "ctrl+l")
         game.advance()
-        expect([kwargs for name, kwargs in game.posted if name == "light_all"]).to_equal([{"color": "ffffff"}])
+        expect([kwargs for name, kwargs in game.posted if name == "light_all"]).to_equal(
+            [{"color": "ffffff"}]
+        )
 
     def it_ignores_a_key_repeating_while_held(game):
         game.keys.press(L, "ctrl+l")
@@ -100,9 +102,12 @@ def describe_keys():
         expect(game).not_to_have_posted("light_all")
 
     def it_tells_the_dashboard_its_keys(game):
-        expect(game.dashboard.layout["keyboard"]["ctrl+l"]).to_equal({"event": "light_all",
-                                                                     "params": {"color": "ffffff"}})
-        expect(game.dashboard.layout["keyboard"]["1"]).to_equal({"switch": "s_trough1", "toggle": True})
+        expect(game.dashboard.layout["keyboard"]["ctrl+l"]).to_equal(
+            {"event": "light_all", "params": {"color": "ffffff"}}
+        )
+        expect(game.dashboard.layout["keyboard"]["1"]).to_equal(
+            {"switch": "s_trough1", "toggle": True}
+        )
 
 
 def describe_key_names():
@@ -114,19 +119,28 @@ def describe_key_names():
         expect(key_name(32, 0, lambda _symbol: "SPACE")).to_equal("space")
         expect(key_name(48, 0)).to_equal("0")
 
-    @pytest.mark.parametrize(("entries", "message"), [
-        ({"z": {"switch": "s_nope"}}, "no switch named 's_nope'"),
-        ({"z": {"event": "x", "switch": "s_start"}}, "not both"),
-        ({"z": {"toggle": True}}, "a switch or an event"),
-        ({"z": {"switch": "s_start", "mc_event": "x"}}, "not supported: mc_event"),
-        ({"hyper+z": {"switch": "s_start"}}, "isn't a modifier"),
-        ({"ctrl+z": {"switch": "s_start"}, "Ctrl+Z": {"event": "x"}}, "the same key"),
-    ])
+    @pytest.mark.parametrize(
+        ("entries", "message"),
+        [
+            ({"z": {"switch": "s_nope"}}, "no switch named 's_nope'"),
+            ({"z": {"event": "x", "switch": "s_start"}}, "not both"),
+            ({"z": {"toggle": True}}, "a switch or an event"),
+            ({"z": {"switch": "s_start", "mc_event": "x"}}, "not supported: mc_event"),
+            ({"hyper+z": {"switch": "s_start"}}, "isn't a modifier"),
+            ({"ctrl+z": {"switch": "s_start"}, "Ctrl+Z": {"event": "x"}}, "the same key"),
+        ],
+    )
     def it_explains_a_mistake(entries, message):
         with pytest.raises(ConfigError, match=message):
             load(entries, {"s_start"})
 
     def it_reads_mpfs_key_names():
-        keys = load({"slash": {"switch": "s_start"}, "shift+Ctrl+A": {"event": "x"}, "spacebar": {"event": "y"}},
-                    {"s_start"})
+        keys = load(
+            {
+                "slash": {"switch": "s_start"},
+                "shift+Ctrl+A": {"event": "x"},
+                "spacebar": {"event": "y"},
+            },
+            {"s_start"},
+        )
         expect(sorted(keys)).to_equal(["/", "ctrl+shift+a", "space"])

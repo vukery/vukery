@@ -149,13 +149,28 @@ class EventManager:
     def post(self, event: str, callback: Callable[..., Any] | None = None, **kwargs: Any) -> None:
         self._post(_Posted(event, "normal", callback, kwargs))
 
-    def post_boolean(self, event: str, callback: Callable[..., Any] | None = None, **kwargs: Any) -> None:
+    def post_boolean(
+        self,
+        event: str,
+        callback: Callable[..., Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
         self._post(_Posted(event, "boolean", callback, kwargs))
 
-    def post_relay(self, event: str, callback: Callable[..., Any] | None = None, **kwargs: Any) -> None:
+    def post_relay(
+        self,
+        event: str,
+        callback: Callable[..., Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
         self._post(_Posted(event, "relay", callback, kwargs))
 
-    def post_queue(self, event: str, callback: Callable[..., Any] | None = None, **kwargs: Any) -> None:
+    def post_queue(
+        self,
+        event: str,
+        callback: Callable[..., Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
         self._post(_Posted(event, "queue", callback, kwargs))
 
     async def post_async(self, event: str, **kwargs: Any) -> dict[str, Any]:
@@ -244,8 +259,9 @@ class EventManager:
         result: Any = None
         for handler in list(self.handlers.get(posted.event, [])):
             if handler.facility is not None and (
-                    handler.priority < blocked.get("all", handler.priority)
-                    or handler.priority < blocked.get(handler.facility, handler.priority)):
+                handler.priority < blocked.get("all", handler.priority)
+                or handler.priority < blocked.get(handler.facility, handler.priority)
+            ):
                 continue
             merged = {**kwargs, **handler.kwargs}
             try:
@@ -260,7 +276,10 @@ class EventManager:
                     kwargs.update(changes)
                     result = kwargs
                 case _, Block(facility=facility):
-                    blocked[facility] = max(blocked.get(facility, handler.priority), handler.priority)
+                    blocked[facility] = max(
+                        blocked.get(facility, handler.priority),
+                        handler.priority,
+                    )
                 case _:
                     pass
         return True if posted.kind == "boolean" else result

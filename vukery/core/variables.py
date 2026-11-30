@@ -38,13 +38,16 @@ if TYPE_CHECKING:
 log = get_logger("variables")
 
 MACHINE_VAR_SETTINGS = frozenset({"initial_value", "value_type", "persist"})
-SETTING_SETTINGS = frozenset({"label", "sort", "values", "key_type", "default", "machine_var", "settingType"})
+SETTING_SETTINGS = frozenset(
+    {"label", "sort", "values", "key_type", "default", "machine_var", "settingType"}
+)
 VALUE_TYPES = {"int": int, "float": float, "str": str}
 SAVE_SECONDS = 1.0
 
 
 def write_yaml(path: Path, header: str, data: Any) -> None:
-    """Write a data file whole, so a power cut leaves the old file or the new one, never half of one."""
+    """Write a data file whole, so a power cut leaves the old file or the new one, never half of
+    one."""
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     partial.write_text(f"# {header}\n" + yaml.safe_dump(data, sort_keys=False))
@@ -66,7 +69,13 @@ def read_yaml(path: Path) -> dict[str, Any]:
 class Saver:
     """Writes a data file soon after it changes, once for a burst of changes."""
 
-    def __init__(self, clock: Clock, path: Callable[[], Path], header: str, data: Callable[[], Any]) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        path: Callable[[], Path],
+        header: str,
+        data: Callable[[], Any],
+    ) -> None:
         self._clock, self._path, self._header, self._data = clock, path, header, data
         self._timer: Timer | None = None
 
@@ -94,24 +103,38 @@ class _Var:
 class MachineVariables:
     """``machine.variables``: the machine's own values, some kept across restarts."""
 
-    def __init__(self, events: EventManager, clock: Clock, config: dict[str, Any], data_dir: Callable[[], Path]):
+    def __init__(
+        self,
+        events: EventManager,
+        clock: Clock,
+        config: dict[str, Any],
+        data_dir: Callable[[], Path],
+    ):
         self._events = events
         self._vars: dict[str, _Var] = {}
         self._data_dir = data_dir
-        self._saver = Saver(clock, lambda: self.file, "vukery's machine variables (kept between restarts)",
-                            self._persisted)
+        self._saver = Saver(
+            clock,
+            lambda: self.file,
+            "vukery's machine variables (kept between restarts)",
+            self._persisted,
+        )
         for name, spec in config.items():
             entry = mapping(spec, f"machine_vars: {name}")
             if unknown := sorted(set(entry) - MACHINE_VAR_SETTINGS):
                 raise ConfigError(f"machine_vars: {name}: unknown setting(s): {', '.join(unknown)}")
             kind = str(entry.get("value_type", "int"))
             if kind not in VALUE_TYPES:
-                raise ConfigError(f"machine_vars: {name}: value_type is int, float or str, not {kind!r}")
+                raise ConfigError(
+                    f"machine_vars: {name}: value_type is int, float or str, not {kind!r}"
+                )
             value = entry.get("initial_value", 0 if kind != "str" else "")
             try:
                 value = VALUE_TYPES[kind](value)
-            except (TypeError, ValueError):
-                raise ConfigError(f"machine_vars: {name}: initial_value {value!r} isn't a {kind}") from None
+            except TypeError, ValueError:
+                raise ConfigError(
+                    f"machine_vars: {name}: initial_value {value!r} isn't a {kind}"
+                ) from None
             self._vars[str(name)] = _Var(value, bool(entry.get("persist", True)))
 
     @property
@@ -137,8 +160,9 @@ class MachineVariables:
         return {name: var.value for name, var in self._vars.items()}
 
     def set(self, name: str, value: Any, persist: bool | None = None) -> None:
-        """Set a variable, posting ``machine_var_<name>`` if it changed. ``persist`` keeps it across
-        restarts; a variable in ``machine_vars:`` keeps its own setting unless this says otherwise."""
+        """Set a variable, posting ``machine_var_<name>`` if it changed. ``persist`` keeps it
+        across restarts; a variable in ``machine_vars:`` keeps its own setting unless this says
+        otherwise."""
         var = self._vars.get(name)
         if var is None:
             var = self._vars[name] = _Var(None, bool(persist))
@@ -190,10 +214,12 @@ class Settings:
         self._settings: dict[str, Setting] = {}
         for name, spec in config.items():
             self._settings[str(name)] = _setting(str(name), mapping(spec, f"settings: {name}"))
-        self._settings.setdefault(FREE_PLAY.name, FREE_PLAY)   # vukery's, unless the game has its own
+        # vukery's, unless the game has its own
+        self._settings.setdefault(FREE_PLAY.name, FREE_PLAY)
 
     def add(self, setting: Setting) -> None:
-        """A setting a mode brings (MPF's ``add_setting``), unless ``settings:`` defines one of that name."""
+        """A setting a mode brings (MPF's ``add_setting``), unless ``settings:`` defines one of
+        that name."""
         self._settings.setdefault(setting.name, setting)
 
     def get(self, name: str) -> Any:
@@ -201,8 +227,12 @@ class Settings:
         setting = self._setting(name)
         value = self._variables.get(setting.machine_var, setting.default)
         if value not in setting.values:
-            log.warning("Setting %s holds %r, which isn't one of its values; using its default, %r",
-                        name, value, setting.default)
+            log.warning(
+                "Setting %s holds %r, which isn't one of its values; using its default, %r",
+                name,
+                value,
+                setting.default,
+            )
             return setting.default
         return value
 
@@ -213,20 +243,27 @@ class Settings:
     def set(self, name: str, value: Any) -> None:
         setting = self._setting(name)
         if value not in setting.values:
-            raise ConfigError(f"settings: {name}: {value!r} isn't one of its values "
-                              f"({', '.join(repr(v) for v in setting.values)})")
+            raise ConfigError(
+                f"settings: {name}: {value!r} isn't one of its values "
+                f"({', '.join(repr(v) for v in setting.values)})"
+            )
         self._variables.set(setting.machine_var, value, persist=True)
 
     def entries(self, setting_type: str = "standard") -> list[Setting]:
         """The settings of one type (MPF's ``settingType``), in their ``sort`` order."""
-        return sorted((s for s in self._settings.values() if s.setting_type == setting_type), key=lambda s: s.sort)
+        return sorted(
+            (s for s in self._settings.values() if s.setting_type == setting_type),
+            key=lambda s: s.sort,
+        )
 
     def __contains__(self, name: str) -> bool:
         return name in self._settings
 
     def _setting(self, name: str) -> Setting:
         if name not in self._settings:
-            raise ConfigError(f"No setting named {name!r} (settings: {', '.join(self._settings) or 'none'})")
+            raise ConfigError(
+                f"No setting named {name!r} (settings: {', '.join(self._settings) or 'none'})"
+            )
         return self._settings[name]
 
 
@@ -243,14 +280,24 @@ def _setting(name: str, data: dict[str, Any]) -> Setting:
     def key(value: Any) -> Any:
         try:
             return VALUE_TYPES[kind](value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             raise ConfigError(f"{where}: {value!r} isn't a {kind} (key_type: {kind})") from None
 
-    values = {key(value): str(label) for value, label in mapping(data["values"], f"{where}: values").items()}
+    values = {
+        key(value): str(label)
+        for value, label in mapping(data["values"], f"{where}: values").items()
+    }
     if not values:
         raise ConfigError(f"{where}: values: list its choices, value: label")
     default = key(data["default"])
     if default not in values:
         raise ConfigError(f"{where}: default {default!r} isn't one of its values")
-    return Setting(name, str(data["label"]), int(data["sort"]), values, default,
-                   str(data.get("machine_var") or name), str(data.get("settingType", "standard")))
+    return Setting(
+        name,
+        str(data["label"]),
+        int(data["sort"]),
+        values,
+        default,
+        str(data.get("machine_var") or name),
+        str(data.get("settingType", "standard")),
+    )

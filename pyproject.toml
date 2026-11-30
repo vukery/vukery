@@ -1,6 +1,6 @@
 [project]
 name = "vukery"
-version = "0.0.55"
+version = "0.0.56"
 description = "A very opinionated pinball framework based on the Mission Pinball Framework, built to be simple, lean and LLM-friendly."
 readme = "README.md"
 license = "MIT"
@@ -56,7 +56,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.ruff]
-line-length = 100
+line-length = 100   # the readable layout (CLAUDE.md): checked, by E501 below
 target-version = "py315"
 # Code copied from MPF (with scripts/import_mpf.py; vukery/_mpf/NOTICE lists it) stays close to
 # MPF's original until it's reworked, so its diffs against the import commit stay readable. It isn't
@@ -81,9 +81,14 @@ extend-exclude = [
     "vukery/platforms/fast/fast.py",
 ]
 
+[tool.ruff.lint]
+extend-select = ["E501"]   # lines of 100 at most
+
 [tool.ruff.lint.per-file-ignores]
 # Game modes declare `slides = {...}` on the class; asking game authors for ClassVar is noise
 "examples/**" = ["RUF012"]
+# the coverage badge's SVG, as shields.io draws it
+"scripts/coverage_badge.py" = ["E501"]
 
 [tool.pyright]
 include = ["vukery"]

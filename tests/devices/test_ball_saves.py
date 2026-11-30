@@ -9,10 +9,22 @@ from vukery.testing import GameRig, expect
 
 SAVES = {
     # COMBAT's: on when the ball starts, the clock starts when the ball is in play
-    "default": {"active_time": "10s", "hurry_up_time": "2s", "grace_period": "2s", "enable_events": "mode_base_started",
-                "timer_start_events": "sw_playfield_active", "auto_launch": False, "balls_to_save": 1},
+    "default": {
+        "active_time": "10s",
+        "hurry_up_time": "2s",
+        "grace_period": "2s",
+        "enable_events": "mode_base_started",
+        "timer_start_events": "sw_playfield_active",
+        "auto_launch": False,
+        "balls_to_save": 1,
+    },
     # Futurama's kind: two balls, enabled by a game event, the clock running at once
-    "pazuzu": {"active_time": "+50s", "hurry_up_time": "10s", "enable_events": "start_pazuzu", "balls_to_save": 2},
+    "pazuzu": {
+        "active_time": "+50s",
+        "hurry_up_time": "10s",
+        "enable_events": "start_pazuzu",
+        "balls_to_save": 2,
+    },
     "unlimited": {"active_time": 0, "enable_events": "start_unlimited", "balls_to_save": -1},
     "last_ball": {"active_time": "10s", "enable_events": "start_last_ball", "only_last_ball": True},
 }
@@ -22,6 +34,7 @@ def _edit(saves):
     def edit(config):
         config["switches"]["s_target"]["tags"] = "playfield_active"
         config["ball_saves"] = saves
+
     return edit
 
 
@@ -134,7 +147,8 @@ def describe_other_ball_saves():
 
     def it_saves_only_the_last_ball_in_play(rig):  # MPF: test_only_last (Grand Prix's ball_start)
         rig.post("start_last_ball")
-        rig.game.balls_in_play = 2                       # as in a multiball (this machine has one ball out)
+        # as in a multiball (this machine has one ball out)
+        rig.game.balls_in_play = 2
         rig.machine.events.post_relay("ball_drain", balls=1)
         rig.advance()
         expect(rig).not_to_have_posted("ball_save_last_ball_saving_ball")
@@ -150,8 +164,20 @@ def describe_other_ball_saves():
 
 def describe_ball_save_config():
     def it_waits_before_serving_with_eject_delay(tmp_path):  # MPF: test_eject_delay
-        rig = GameRig(basic_machine(tmp_path, edit=_edit({"slow": {"active_time": "10s", "eject_delay": "2s",
-                                                                    "enable_events": "mode_base_started"}})))
+        rig = GameRig(
+            basic_machine(
+                tmp_path,
+                edit=_edit(
+                    {
+                        "slow": {
+                            "active_time": "10s",
+                            "eject_delay": "2s",
+                            "enable_events": "mode_base_started",
+                        }
+                    }
+                ),
+            )
+        )
         try:
             rig.start_game()
             rig.drain()
@@ -161,15 +187,26 @@ def describe_ball_save_config():
         finally:
             rig.stop()
 
-    @pytest.mark.parametrize(("data", "message"), [
-        ({"enable_events": "x", "timer_start_events": "x"}, "both enable_events and timer_start_events"),
-        ({"ball_locks": "bd_lock"}, "not supported yet: ball_locks"),
-        ({"active_tim": "10s"}, "unknown setting"),
-        ({"active_time": "soon"}, "isn't a time"),
-    ])
+    @pytest.mark.parametrize(
+        ("data", "message"),
+        [
+            (
+                {"enable_events": "x", "timer_start_events": "x"},
+                "both enable_events and timer_start_events",
+            ),
+            ({"ball_locks": "bd_lock"}, "not supported yet: ball_locks"),
+            ({"active_tim": "10s"}, "unknown setting"),
+            ({"active_time": "soon"}, "isn't a time"),
+        ],
+    )
     def it_explains_a_mistake(data, message):
         with pytest.raises(ConfigError, match=message):
             BallSaveConfig.from_yaml("x", data)
 
     def it_reads_mpfs_ms_numbers():
-        expect(BallSaveConfig.from_yaml("x", {"hurry_up_time": 2000, "grace_period": "2s"}).hurry_up_time).to_equal(2.0)
+        expect(
+            BallSaveConfig.from_yaml(
+                "x",
+                {"hurry_up_time": 2000, "grace_period": "2s"},
+            ).hurry_up_time
+        ).to_equal(2.0)

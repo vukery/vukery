@@ -1,4 +1,5 @@
-"""``vuk me``'s keyboard: keys from the machine's ``keyboard:`` section press switches and post events.
+"""``vuk me``'s keyboard: keys from the machine's ``keyboard:`` section press switches and post
+events.
 
 ``KeyboardInput`` decides what a key does; the window only says which key
 went down or up (``key_name``). Keys only work on the simulated platforms,
@@ -25,7 +26,11 @@ def key_name(symbol: int, modifiers: int, symbol_string: Callable[[int], str] | 
             symbol_string = key.symbol_string
         base = symbol_string(symbol).lower().lstrip("_")
     base = ALIASES.get(base, base)
-    held = [name for name, bit in (("ctrl", MOD_CTRL), ("shift", MOD_SHIFT), ("alt", MOD_ALT)) if modifiers & bit]
+    held = [
+        name
+        for name, bit in (("ctrl", MOD_CTRL), ("shift", MOD_SHIFT), ("alt", MOD_ALT))
+        if modifiers & bit
+    ]
     return "+".join([*held, base])
 
 
@@ -33,7 +38,8 @@ class KeyboardInput:
     def __init__(self, state: DashboardState, send: Callable[[dict[str, Any]], None]) -> None:
         self.state = state
         self.send = send
-        self.held: dict[int, str] = {}   # key code -> the binding it pressed, so releasing it matches
+        # key code -> the binding it pressed, so releasing it matches
+        self.held: dict[int, str] = {}
         self._layout_version = -1
 
     @property
@@ -41,7 +47,8 @@ class KeyboardInput:
         return dict(self.state.layout.get("keyboard") or {})
 
     def sync(self) -> None:
-        """When a (new) layout arrives: inverted switches start active, until their key is pressed."""
+        """When a (new) layout arrives: inverted switches start active, until their key is
+        pressed."""
         if self.state.layout_version == self._layout_version:
             return
         self._layout_version = self.state.layout_version
@@ -62,7 +69,9 @@ class KeyboardInput:
                 self._switch(switch, 0 if key.get("invert") else 1)
             case {"event": str() as event}:
                 if self.state.layout.get("switch_input"):
-                    self.send({"type": "event", "name": event, "params": dict(key.get("params") or {})})
+                    self.send(
+                        {"type": "event", "name": event, "params": dict(key.get("params") or {})}
+                    )
             case _:
                 pass
 

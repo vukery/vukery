@@ -13,20 +13,35 @@ from vukery.testing import GameRig, expect
 def _plunger_lane(config):
     config["switches"]["s_shooter_lane"] = {"number": "20"}
     config["ball_devices"]["bd_trough"]["eject_targets"] = "bd_shooter_lane"
-    config["ball_devices"]["bd_shooter_lane"] = {"ball_switches": "s_shooter_lane", "mechanical_eject": True}
+    config["ball_devices"]["bd_shooter_lane"] = {
+        "ball_switches": "s_shooter_lane",
+        "mechanical_eject": True,
+    }
 
 
 def _devices(config):
     """A playfield switch, a kicker (entrance switch) and a two-ball lock."""
     switches, coils = config["switches"], config["coils"]
     switches["s_target"]["tags"] = "playfield_active"
-    switches |= {"s_kicker": {"number": "30"}, "s_lock1": {"number": "31"}, "s_lock2": {"number": "32"},
-                 "s_jam": {"number": "33"}}
+    switches |= {
+        "s_kicker": {"number": "30"},
+        "s_lock1": {"number": "31"},
+        "s_lock2": {"number": "32"},
+        "s_jam": {"number": "33"},
+    }
     coils |= {"c_kicker": {"number": "30"}, "c_lock": {"number": "31"}}
     config["ball_devices"] |= {
-        "bd_kicker": {"entrance_switch": "s_kicker", "ball_capacity": 1, "eject_coil": "c_kicker",
-                      "eject_timeouts": "1s"},
-        "bd_lock": {"ball_switches": "s_lock1, s_lock2", "eject_coil": "c_lock", "eject_timeouts": "2s"},
+        "bd_kicker": {
+            "entrance_switch": "s_kicker",
+            "ball_capacity": 1,
+            "eject_coil": "c_kicker",
+            "eject_timeouts": "1s",
+        },
+        "bd_lock": {
+            "ball_switches": "s_lock1, s_lock2",
+            "eject_coil": "c_lock",
+            "eject_timeouts": "2s",
+        },
     }
 
 
@@ -34,6 +49,7 @@ def _rig(tmp_path, *edits, simulate_balls=True):
     def edit(config):
         for change in edits:
             change(config)
+
     return GameRig(basic_machine(tmp_path, edit=edit), simulate_balls=simulate_balls)
 
 
@@ -69,7 +85,8 @@ def describe_a_plunger_lane():
         game.advance(0.3)
         expect(game.machine.trough().balls).to_equal(2)
         expect(_shooter_lane(game)).to_be_true()
-        expect(game).to_have_posted("balldevice_bd_trough_ball_eject_success")   # the lane counted it
+        # the lane counted it
+        expect(game).to_have_posted("balldevice_bd_trough_ball_eject_success")
 
     def it_isnt_a_drain(game):  # it has no drain tag
         game.start_game()
@@ -148,7 +165,10 @@ def describe_ejecting_to_the_playfield():
 
     def it_fires_the_jam_pulse_while_the_jam_switch_is_closed(tmp_path):
         def jam(config):
-            config["ball_devices"]["bd_trough"] |= {"jam_switch": "s_jam", "eject_coil_jam_pulse": "15ms"}
+            config["ball_devices"]["bd_trough"] |= {
+                "jam_switch": "s_jam",
+                "eject_coil_jam_pulse": "15ms",
+            }
 
         rig = _rig(tmp_path, _devices, jam, simulate_balls=False)
         try:
@@ -161,14 +181,18 @@ def describe_ejecting_to_the_playfield():
 
     def it_fires_the_retry_pulse_after_retries_before_increasing_pulse(tmp_path):
         def retry(config):
-            config["ball_devices"]["bd_trough"] |= {"eject_coil_retry_pulse": "40ms", "eject_timeouts": "2s",
-                                                    "retries_before_increasing_pulse": 2}
+            config["ball_devices"]["bd_trough"] |= {
+                "eject_coil_retry_pulse": "40ms",
+                "eject_timeouts": "2s",
+                "retries_before_increasing_pulse": 2,
+            }
 
         rig = _rig(tmp_path, _devices, retry, simulate_balls=False)
         try:
             rig.start_game()
             rig.advance(4.5)                              # a try every 2s
-            expect(_pulses(rig, "c_trough_eject")).to_equal([20, 20, 40])   # the coil's 20ms, then 40ms
+            # the coil's 20ms, then 40ms
+            expect(_pulses(rig, "c_trough_eject")).to_equal([20, 20, 40])
         finally:
             rig.stop()
 
@@ -182,7 +206,8 @@ def describe_a_drain():
         expect(devices).to_have_posted("ball_drain")
         expect(devices.machine.playfield.balls).to_equal(0)
 
-    def it_doesnt_post_ball_drain_for_a_ball_it_was_sent(game):   # an expected ball: a confirmed eject
+    # an expected ball: a confirmed eject
+    def it_doesnt_post_ball_drain_for_a_ball_it_was_sent(game):
         game.start_game()
         game.advance(1)
         expect(game).to_have_posted("balldevice_bd_shooter_lane_ball_enter")
@@ -201,7 +226,8 @@ def describe_a_kicker():   # MPF: test_BallDeviceSingle, entrance switch countin
         expect(devices).to_have_posted("balldevice_bd_kicker_ball_eject_success")
         expect(devices.machine.playfield.balls).to_equal(1)
 
-    def it_kicks_at_once_when_full_even_with_the_ball_on_its_switch(devices):   # a full count is certain
+    # a full count is certain
+    def it_kicks_at_once_when_full_even_with_the_ball_on_its_switch(devices):
         devices.start_game()
         devices.switch("s_kicker", state="active")
         expect(devices.machine.coils["c_kicker"].pulses).to_equal(1)
@@ -230,13 +256,17 @@ def describe_a_lock():
         devices.start_game()
         devices.switch("s_target")
         devices.switch("s_lock1", state="active")
-        devices.advance(0.6)                              # counted once still for entrance_count_delay
+        # counted once still for entrance_count_delay
+        devices.advance(0.6)
         expect(devices.machine.coils["c_lock"].pulses).to_equal(1)
 
     def it_says_when_a_ball_it_sent_never_arrives(tmp_path):   # MPF: ball_missing_timeouts
         def to_lock(config):
-            config["ball_devices"]["bd_trough"] |= {"eject_targets": "bd_lock", "eject_timeouts": "2s",
-                                                    "ball_missing_timeouts": "5s"}
+            config["ball_devices"]["bd_trough"] |= {
+                "eject_targets": "bd_lock",
+                "eject_timeouts": "2s",
+                "ball_missing_timeouts": "5s",
+            }
 
         rig = _rig(tmp_path, _devices, to_lock, simulate_balls=False)
         try:
@@ -270,28 +300,73 @@ def describe_eject_all_events():
 
 
 def describe_ball_device_config():
-    @pytest.mark.parametrize(("edit", "message"), [
-        (lambda c: c["ball_devices"]["bd_trough"].update(eject_targets="bd_nope"), "no ball device named 'bd_nope'"),
-        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target"}), "needs an eject_coil"),
-        (lambda c: c["ball_devices"].update(bd_lock={"eject_coil": "c_left_sling"}), "needs ball_switches"),
-        (lambda c: c["ball_devices"].update(bd_lock={"entrance_switch": "s_target", "eject_coil": "c_left_sling"}),
-         "needs a ball_capacity"),
-        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target", "entrance_switch": "s_target",
-                                                     "eject_coil": "c_left_sling"}), "not both"),
-        (lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target", "ball_capacity": 2,
-                                                     "eject_coil": "c_left_sling"}), "count the capacity"),
-        (lambda c: c["ball_devices"]["bd_trough"].update(eject_timeouts="300ms"), "longer than entrance_count_delay"),
-        (lambda c: c["ball_devices"]["bd_trough"].update(ball_missing_timeouts="5s"), "longer than every eject"),
-        (lambda c: c["ball_devices"]["bd_trough"].update(mechanical_eject=True), "one ball switch"),
-        (lambda c: c["ball_devices"]["bd_trough"].update(colour="red"), "not supported: colour"),
-    ])
+    @pytest.mark.parametrize(
+        ("edit", "message"),
+        [
+            (
+                lambda c: c["ball_devices"]["bd_trough"].update(eject_targets="bd_nope"),
+                "no ball device named 'bd_nope'",
+            ),
+            (
+                lambda c: c["ball_devices"].update(bd_lock={"ball_switches": "s_target"}),
+                "needs an eject_coil",
+            ),
+            (
+                lambda c: c["ball_devices"].update(bd_lock={"eject_coil": "c_left_sling"}),
+                "needs ball_switches",
+            ),
+            (
+                lambda c: c["ball_devices"].update(
+                    bd_lock={"entrance_switch": "s_target", "eject_coil": "c_left_sling"}
+                ),
+                "needs a ball_capacity",
+            ),
+            (
+                lambda c: c["ball_devices"].update(
+                    bd_lock={
+                        "ball_switches": "s_target",
+                        "entrance_switch": "s_target",
+                        "eject_coil": "c_left_sling",
+                    }
+                ),
+                "not both",
+            ),
+            (
+                lambda c: c["ball_devices"].update(
+                    bd_lock={
+                        "ball_switches": "s_target",
+                        "ball_capacity": 2,
+                        "eject_coil": "c_left_sling",
+                    }
+                ),
+                "count the capacity",
+            ),
+            (
+                lambda c: c["ball_devices"]["bd_trough"].update(eject_timeouts="300ms"),
+                "longer than entrance_count_delay",
+            ),
+            (
+                lambda c: c["ball_devices"]["bd_trough"].update(ball_missing_timeouts="5s"),
+                "longer than every eject",
+            ),
+            (
+                lambda c: c["ball_devices"]["bd_trough"].update(mechanical_eject=True),
+                "one ball switch",
+            ),
+            (
+                lambda c: c["ball_devices"]["bd_trough"].update(colour="red"),
+                "not supported: colour",
+            ),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, edit, message):
         with pytest.raises(ConfigError, match=message):
             GameRig(basic_machine(tmp_path, edit=edit))
 
 
 def _at_power_on(rig, *balls, empty=()):
-    """Where the balls were when the machine started: ``balls`` switches closed, ``empty`` ones open."""
+    """Where the balls were when the machine started: ``balls`` switches closed, ``empty`` ones
+    open."""
     for switch in balls:
         rig.machine.set_switch(switch, 1)
     for switch in empty:
@@ -304,7 +379,8 @@ def _at_power_on(rig, *balls, empty=()):
 
 
 def describe_balls_somewhere_at_power_on():
-    def it_lets_the_player_shoot_a_ball_nothing_asked_for(tmp_path):   # MPF: a mechanical eject while idle
+    # MPF: a mechanical eject while idle
+    def it_lets_the_player_shoot_a_ball_nothing_asked_for(tmp_path):
         rig = _rig(tmp_path, _devices, _plunger_lane)
         try:
             _at_power_on(rig, "s_shooter_lane")
@@ -330,7 +406,8 @@ def describe_balls_somewhere_at_power_on():
     def it_collects_balls_away_from_home_before_a_game(tmp_path):   # MPF: collect_balls
         rig = _rig(tmp_path, _devices)
         try:
-            _at_power_on(rig, "s_lock1", empty=["s_trough3"])   # one of the three balls is in the lock
+            # one of the three balls is in the lock
+            _at_power_on(rig, "s_lock1", empty=["s_trough3"])
             rig.start_game()
             expect(rig.game).to_be_none()                # not every ball is home
             expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
@@ -344,8 +421,12 @@ def describe_a_drain_that_isnt_the_trough():
             config["switches"]["s_drain"] = {"number": "40"}
             config["coils"]["c_drain"] = {"number": "40"}
             config["ball_devices"]["bd_trough"]["tags"] = "trough, home"
-            config["ball_devices"]["bd_drain"] = {"ball_switches": "s_drain", "eject_coil": "c_drain",
-                                                  "eject_targets": "bd_trough", "tags": "drain"}
+            config["ball_devices"]["bd_drain"] = {
+                "ball_switches": "s_drain",
+                "eject_coil": "c_drain",
+                "eject_targets": "bd_trough",
+                "tags": "drain",
+            }
 
         rig = _rig(tmp_path, _devices, drain)
         try:
@@ -387,7 +468,9 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def _counts(**machine):
         def edit(config):
             config["machine"] = machine
-            config["playfields"] = {"playfield": {"enable_ball_search": True}}   # off by default, as in MPF
+            # off by default, as in MPF
+            config["playfields"] = {"playfield": {"enable_ball_search": True}}
+
         return edit
 
     def it_starts_a_game_with_the_balls_the_machine_has(tmp_path):   # 2 balls in a 3-ball trough
@@ -402,7 +485,8 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_wont_start_with_fewer_than_min_balls_and_looks_for_them(tmp_path):
         rig = _rig(tmp_path, _counts(min_balls=3))
         try:
-            rig.machine.ball_search.lost_balls = 1   # a search gave up on one: the rest would do otherwise
+            # a search gave up on one: the rest would do otherwise
+            rig.machine.ball_search.lost_balls = 1
             _at_power_on(rig, empty=["s_trough3"])
             rig.start_game()
             expect(rig.game).to_be_none()

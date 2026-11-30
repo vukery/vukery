@@ -60,7 +60,9 @@ class Award:
         self.block = block
 
     def __repr__(self) -> str:
-        return f"Award({', '.join(f'{k}={v!r}' for k, v in self.variables.items())}, block={self.block!r})"
+        variables = ", ".join(f"{k}={v!r}" for k, v in self.variables.items())
+
+        return f"Award({variables}, block={self.block!r})"
 
 
 Single = int | Callable[["Mode"], int] | Score | Award
@@ -88,4 +90,7 @@ def entries(value: Entry) -> list[tuple[str, Amount, Condition]]:
         case _ if callable(value):
             return [("score", value, False)]
         case _:
-            raise TypeError(f"Not a scoring value: {value!r} (use points, a function, Score(...), Award(...) or a tuple of them)")
+            raise TypeError(
+                f"Not a scoring value: {value!r} "
+                "(use points, a function, Score(...), Award(...) or a tuple of them)"
+            )

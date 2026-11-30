@@ -106,7 +106,8 @@ def describe_basic():
             expect(game).to_have_posted("ball_will_end", times=1)
 
     def describe_frenzy():  # priority and scoring blocks
-        def _light_frenzy(game):  # helpers start with _ so pytest-describe doesn't run them as specs
+        # helpers start with _ so pytest-describe doesn't run them as specs
+        def _light_frenzy(game):
             game.switch("s_target", times=3)  # 3000 points, and Frenzy lights
 
         def it_starts_after_three_targets(game):

@@ -147,7 +147,8 @@ class LightPlatformInterface:
 
     def set_fade(self, start_brightness: float, start_time: float, target_brightness: float,
                  target_time: float) -> None:
-        """Fade from start_brightness at start_time to target_brightness at target_time (0.0-1.0)."""
+        """Fade from start_brightness at start_time to target_brightness at target_time
+        (0.0-1.0)."""
         raise NotImplementedError
 
     def get_successor_number(self) -> str:

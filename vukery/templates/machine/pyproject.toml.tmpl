@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "pytest-describe", "pytest-spec", "pytest-cov"]  # vuk you runs the specs with coverage
+dev = ["pytest", "pytest-describe", "pytest-spec", "pytest-cov", "ruff"]  # vuk you: the specs
 
 [tool.uv]
 package = false  # a game folder, not a Python package
@@ -19,3 +19,10 @@ testpaths = ["tests"]
 # RSpec-style specs: describe_*/it_* functions (pytest-describe), tree output (pytest-spec)
 addopts = "--spec"
 describe_prefixes = ["describe_", "context_"]
+
+[tool.ruff]
+line-length = 100   # vukery's readable layout: `uv run ruff check` fails past it
+
+[tool.ruff.lint]
+# ruff's defaults, sorted imports, and the line length; a mode's scoring = {...} needs no ClassVar
+select = ["E4", "E7", "E9", "F", "I", "E501"]

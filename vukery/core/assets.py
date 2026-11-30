@@ -23,6 +23,7 @@ def find(game_dir: Path, kind: str, name: str, extensions: tuple[str, ...]) -> P
 
 
 def artwork(game_dir: Path, name: str) -> tuple[Path, bool]:
-    """The picture ``vuk me`` draws for the playfield or backbox, and whether it's the machine's own."""
+    """The picture ``vuk me`` draws for the playfield or backbox, and whether it's the machine's
+    own."""
     own = find(game_dir, "images", name, IMAGE_FILES)
     return (own, True) if own is not None else (BUILT_IN / f"{name}.jpg", False)

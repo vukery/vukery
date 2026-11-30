@@ -30,7 +30,8 @@ def mapping(value: Any, where: str = "") -> dict[str, Any]:
 
 
 def ms_time(value: Any, where: str = "") -> float:
-    """An MPF ms setting, as seconds: a bare number is milliseconds; ``"15ms"`` and ``"1.5s"`` say which."""
+    """An MPF ms setting, as seconds: a bare number is milliseconds; ``"15ms"`` and ``"1.5s"``
+    say which."""
     match value:
         case bool():
             raise ConfigError(f"{where}: expected a time, got {value!r}")
@@ -68,7 +69,9 @@ def timed_events(value: Any, where: str = "") -> tuple[tuple[str, float], ...]:
     (``s_kicker_active: 1s``). Each event comes with its delay in seconds (0: at once)."""
     match value:
         case dict():
-            return tuple((str(event), ms_time(delay, f"{where}: {event}") if delay is not None else 0.0)
-                         for event, delay in cast(dict[Any, Any], value).items())
+            return tuple(
+                (str(event), ms_time(delay, f"{where}: {event}") if delay is not None else 0.0)
+                for event, delay in cast(dict[Any, Any], value).items()
+            )
         case _:
             return tuple((event, 0.0) for event in names(value, where))

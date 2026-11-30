@@ -1,11 +1,14 @@
-"""The media controller's mixer: tracks, priorities, the queue, loops and ducking, on a hand-moved clock."""
+"""The media controller's mixer: tracks, priorities, the queue, loops and ducking, on a
+hand-moved clock."""
 
 from vukery.mc.mixer import Mixer
 from vukery.testing import expect
 
-TRACKS = {"music": {"volume": 0.5, "simultaneous_sounds": 1},
-          "sfx": {"volume": 1.0, "simultaneous_sounds": 2},
-          "voice": {"volume": 1.0, "simultaneous_sounds": 1}}
+TRACKS = {
+    "music": {"volume": 0.5, "simultaneous_sounds": 1},
+    "sfx": {"volume": 1.0, "simultaneous_sounds": 2},
+    "voice": {"volume": 1.0, "simultaneous_sounds": 1},
+}
 LENGTHS = {"song": 10.0, "ping": 1.0, "boom": 2.0, "callout": 3.0}
 
 
@@ -26,7 +29,14 @@ _ids = iter(range(1, 10_000))
 
 
 def _play(mixer, sound, track="sfx", **options):
-    message = {"action": "play", "id": next(_ids), "sound": sound, "track": track, "volume": 1.0, **options}
+    message = {
+        "action": "play",
+        "id": next(_ids),
+        "sound": sound,
+        "track": track,
+        "volume": 1.0,
+        **options,
+    }
     mixer.handle(message)
     return message["id"]
 
@@ -58,7 +68,8 @@ def describe_mixer():
             mixer.handle({"action": "stop", "id": sound})
             expect(_now(mixer, clock, 1000)).to_equal([])
 
-        def it_finishes_the_pass_its_on_when_told_to_stop_looping():  # mode_end_action: stop_looping
+        # mode_end_action: stop_looping
+        def it_finishes_the_pass_its_on_when_told_to_stop_looping():
             mixer, clock = _mixer()
             sound = _play(mixer, "boom", loops=-1)
             clock.time = 4.5                       # on its third pass
@@ -78,9 +89,11 @@ def describe_mixer():
                 _play(mixer, sound)
             expect(len(mixer.playing)).to_equal(2)
             expect(len(mixer.queued)).to_equal(1)
-            expect(_now(mixer, clock, 2.0)).to_equal(["callout", "ping"])   # the queued one, once there's room
+            # the queued one, once there's room
+            expect(_now(mixer, clock, 2.0)).to_equal(["callout", "ping"])
 
-        def it_never_waits_behind_itself():   # pop bumpers: each ping on time, the oldest one cut off
+        # pop bumpers: each ping on time, the oldest one cut off
+        def it_never_waits_behind_itself():
             mixer, clock = _mixer()
             first = _play(mixer, "ping")
             _play(mixer, "ping")
@@ -108,7 +121,8 @@ def describe_mixer():
         def it_lets_a_higher_priority_sound_stop_the_lowest():
             mixer, clock = _mixer()
             _play(mixer, "song", "music", priority=100, loops=-1)
-            _play(mixer, "boom", "music", priority=200)        # MPF: multiball music over base music
+            # MPF: multiball music over base music
+            _play(mixer, "boom", "music", priority=200)
             expect(_now(mixer, clock, 0.1)).to_equal(["boom"])
 
         def it_drops_a_sound_that_waits_longer_than_its_max_queue_time():
@@ -146,15 +160,26 @@ def describe_mixer():
         def it_ducks_the_target_track_while_a_sound_plays():
             mixer, clock = _mixer()
             _play(mixer, "song", "music", loops=-1)
-            _play(mixer, "callout", "voice", ducking={"target": "music", "attack": 1, "attenuation": 0.5,
-                                                       "release_point": 1, "release": 2})
+            _play(
+                mixer,
+                "callout",
+                "voice",
+                ducking={
+                    "target": "music",
+                    "attack": 1,
+                    "attenuation": 0.5,
+                    "release_point": 1,
+                    "release": 2,
+                },
+            )
             song = next(p for p in mixer.playing if p.sound == "song")
             expect(mixer.volume(song)).to_be_close_to(0.5)          # not yet
             clock.time = 0.5
             expect(mixer.volume(song)).to_be_close_to(0.375)        # halfway down
             clock.time = 1.5
             expect(mixer.volume(song)).to_be_close_to(0.25)         # down: half of the track's 0.5
-            clock.time = 2.0                                        # release_point: 1 s before the callout ends
+            # release_point: 1 s before the callout ends
+            clock.time = 2.0
             expect(mixer.volume(song)).to_be_close_to(0.25)
             clock.time = 3.0
             expect(mixer.volume(song)).to_be_close_to(0.375)        # halfway back up
@@ -164,8 +189,12 @@ def describe_mixer():
         def it_turns_the_target_back_up_when_the_ducking_sound_is_stopped():
             mixer, clock = _mixer()
             _play(mixer, "song", "music", loops=-1)
-            callout = _play(mixer, "callout", "voice", ducking={"target": "music", "attack": 0, "attenuation": 0.5,
-                                                                 "release": 1})
+            callout = _play(
+                mixer,
+                "callout",
+                "voice",
+                ducking={"target": "music", "attack": 0, "attenuation": 0.5, "release": 1},
+            )
             mixer.handle({"action": "stop", "id": callout})
             clock.time = 0.5
             song = next(p for p in mixer.playing if p.sound == "song")
@@ -177,7 +206,8 @@ def describe_mixer():
             _play(mixer, "song", "music", elapsed=4, start_at=1)
             expect(mixer.position(mixer.playing[0])).to_equal(5.0)
             expect(_now(mixer, clock, 4.9)).to_equal(["song"])
-            expect(_now(mixer, clock, 5.0)).to_equal([])   # 9 s from 1 s in, and it started 4 s before we joined
+            # 9 s from 1 s in, and it started 4 s before we joined
+            expect(_now(mixer, clock, 5.0)).to_equal([])
 
         def it_finds_its_place_in_a_loop():
             mixer, _ = _mixer()
@@ -194,7 +224,8 @@ def describe_mixer():
         mixer = Mixer(TRACKS, clock)
         sound = _play(mixer, "mystery")
         expect(_now(mixer, clock, 100)).to_equal(["mystery"])
-        mixer.handle({"action": "stop_looping", "id": sound})   # without a length, it can't tell where a pass ends
+        # without a length, it can't tell where a pass ends
+        mixer.handle({"action": "stop_looping", "id": sound})
         mixer.handle({"action": "stop", "id": sound})
         expect(_now(mixer, clock, 100)).to_equal([])
 

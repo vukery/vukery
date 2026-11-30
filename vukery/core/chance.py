@@ -57,8 +57,12 @@ class MachineRandom(random.Random):
 
     def randint(self, a: int, b: int) -> int:
         if self._forced:
-            return self._take(f"randint({a}, {b})",
-                              lambda value: isinstance(value, int) and not isinstance(value, bool) and a <= value <= b)
+            return self._take(
+                f"randint({a}, {b})",
+                lambda value: (
+                    isinstance(value, int) and not isinstance(value, bool) and a <= value <= b
+                ),
+            )
         return super().randint(a, b)
 
     def random(self) -> float:
@@ -70,6 +74,8 @@ class MachineRandom(random.Random):
         value = self._forced.popleft()
         if not fits(value):
             self._forced.clear()
-            raise ForcedPickError(f"game.random fixed {value!r} as the next pick, but the next pick is {call}, "
-                                  "which can't return it")
+            raise ForcedPickError(
+                f"game.random fixed {value!r} as the next pick, but the next pick is {call}, "
+                "which can't return it"
+            )
         return value

@@ -41,7 +41,9 @@ def describe_the_docs_redirects():
         expect(sorted(old for old in redirects() if url(old) in pages)).to_equal([])
 
     def it_redirects_to_pages_that_exist():
-        expect(sorted(new for new in redirects().values() if not (DOCS / new).is_file())).to_equal([])
+        expect(sorted(new for new in redirects().values() if not (DOCS / new).is_file())).to_equal(
+            []
+        )
 
 
 COMBAT = "https://github.com/deathsave/combat"
@@ -55,18 +57,25 @@ def prose(text: str) -> str:
 
 def describe_the_docs_version():
     def it_names_the_version_in_pyproject_everywhere_it_names_the_latest():
-        stale = [str(path.relative_to(DOCS)) for path in docs_hooks.pages()
-                 if docs_hooks.stamp(text := path.read_text(), pins=not docs_hooks.history(path)) != text]
+        stale = [
+            str(path.relative_to(DOCS))
+            for path in docs_hooks.pages()
+            if docs_hooks.stamp(text := path.read_text(), pins=not docs_hooks.history(path)) != text
+        ]
         expect(stale).to_equal([])   # run: uv run python scripts/docs_hooks.py
 
     def it_stamps_markers_and_install_pins():
-        text = "**<!--version-->0.0.1<!--/version-->** `vukery@v0.0.1` github.com/vukery/vukery@v0.0.1"
+        text = (
+            "**<!--version-->0.0.1<!--/version-->** `vukery@v0.0.1` github.com/vukery/vukery@v0.0.1"
+        )
         expect(docs_hooks.stamp(text, "0.0.9")).to_equal(
-            "**<!--version-->0.0.9<!--/version-->** `vukery@v0.0.1` github.com/vukery/vukery@v0.0.9")
+            "**<!--version-->0.0.9<!--/version-->** `vukery@v0.0.1` github.com/vukery/vukery@v0.0.9"
+        )
 
     def it_leaves_the_changelogs_pins_alone():
         expect(docs_hooks.stamp("github.com/vukery/vukery@v0.0.1", "0.0.9", pins=False)).to_equal(
-            "github.com/vukery/vukery@v0.0.1")
+            "github.com/vukery/vukery@v0.0.1"
+        )
 
 
 def describe_the_config_files_table():
@@ -80,6 +89,9 @@ def describe_the_config_files_table():
 
 def describe_the_docs_pages():
     def it_links_every_mention_of_combat_to_its_repo():
-        unlinked = [str(path.relative_to(DOCS)) for path in sorted(DOCS.rglob("*.md"))
-                    if re.search(r"COMBAT(?!\]\(" + re.escape(COMBAT) + r"[/)])", prose(path.read_text()))]
+        unlinked = [
+            str(path.relative_to(DOCS))
+            for path in sorted(DOCS.rglob("*.md"))
+            if re.search(r"COMBAT(?!\]\(" + re.escape(COMBAT) + r"[/)])", prose(path.read_text()))
+        ]
         expect(unlinked).to_equal([])

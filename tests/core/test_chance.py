@@ -1,4 +1,5 @@
-"""machine.random: the machine's source of chance, and game.random, which fixes what it picks in a spec."""
+"""machine.random: the machine's source of chance, and game.random, which fixes what it picks in
+a spec."""
 
 import pytest
 
@@ -28,7 +29,8 @@ def describe_machine_random():
 
     def it_is_the_same_from_the_same_seed():
         expect([MachineRandom(seed=7).randint(1, 100) for _ in range(3)]).to_equal(
-            [MachineRandom(seed=7).randint(1, 100) for _ in range(3)])
+            [MachineRandom(seed=7).randint(1, 100) for _ in range(3)]
+        )
 
 
 def describe_game_random():

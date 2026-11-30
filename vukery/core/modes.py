@@ -63,11 +63,16 @@ class _On:
             hooks = getattr(method, "_vukery_hooks", [])
             method._vukery_hooks = [*hooks, _Hook("event", name, priority)]  # type: ignore[attr-defined]
             return method
+
         return decorate
 
     @staticmethod
-    def switch(name: str, state: str = "active", hold: float = 0.0,
-               priority: int = 0) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    def switch(
+        name: str,
+        state: str = "active",
+        hold: float = 0.0,
+        priority: int = 0,
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Run the method when switch ``name`` changes to ``state``.
 
         ``hold``: only after it has stayed that way this many seconds.
@@ -85,6 +90,7 @@ class _On:
             hooks = getattr(method, "_vukery_hooks", [])
             method._vukery_hooks = [*hooks, _Hook("switch", name, priority, value, hold)]  # type: ignore[attr-defined]
             return method
+
         return decorate
 
 
@@ -104,9 +110,11 @@ class Mode(Logs):
     stop_on: ClassVar[str | tuple[str, ...]] = ()
     game_mode: ClassVar[bool] = True  # stops when the game ends; can only run during a game
     stop_on_ball_end: ClassVar[bool] = True
-    use_wait_queue: ClassVar[bool] = False  # started by a queue event (game_ending…): hold it until the mode stops
+    # started by a queue event (game_ending…): hold it until the mode stops
+    use_wait_queue: ClassVar[bool] = False
     scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
-    font: ClassVar[str | None] = None  # for its scenes' texts that don't name a font (default: media: font:)
+    # for its scenes' texts that don't name a font (default: media: font:)
+    font: ClassVar[str | None] = None
     scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -126,7 +134,8 @@ class Mode(Logs):
         self._delays: dict[str, Timer] = {}
         self.configure_logging(f"modes.{self.name}")
         for part in self._parts():
-            getattr(self, part)   # banks and ladders check their switches and lights as the mode loads
+            # banks and ladders check their switches and lights as the mode loads
+            getattr(self, part)
 
     def __repr__(self) -> str:
         state = "running" if self.active else "stopped"
@@ -188,17 +197,28 @@ class Mode(Logs):
             self.machine.media.show(self, scene_name(scene), display, priority)
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
-        """The scenes this mode can show (its ``scenes``; a built-in mode may take them from its look)."""
+        """The scenes this mode can show (its ``scenes``; a built-in mode may take them from its
+        look)."""
         return type(self).scenes
 
     def publish(self, **values: Any) -> None:
-        """Make values available to scenes as ``{<mode name>.<key>}``: ``self.publish(initials="AB")``
-        in the high_score mode is ``{high_score.initials}``. They stay until published again."""
+        """Make values available to scenes as ``{<mode name>.<key>}``:
+        ``self.publish(initials="AB")`` in the high_score mode is ``{high_score.initials}``. They
+        stay until published again."""
         if self.machine.media is not None:
             self.machine.media.publish(self, values)
 
-    def play_sound(self, sound: str, *, volume: float | None = None, loops: int | None = None, priority: int = 0,
-                   start_at: float = 0.0, delay: float = 0.0, max_queue_time: float | None = None) -> None:
+    def play_sound(
+        self,
+        sound: str,
+        *,
+        volume: float | None = None,
+        loops: int | None = None,
+        priority: int = 0,
+        start_at: float = 0.0,
+        delay: float = 0.0,
+        max_queue_time: float | None = None,
+    ) -> None:
         """Play a sound, or one of a sound pool's (MPF: ``sound_player``).
 
         ``volume``, ``loops`` and ``max_queue_time`` replace the sound's own (``sounds:``);
@@ -207,30 +227,58 @@ class Mode(Logs):
         (the sound's ``mode_end_action``).
         """
         if self.machine.media is not None:
-            self.machine.media.play_sound(self, sound, volume=volume, loops=loops, priority=priority,
-                                          start_at=start_at, delay=delay, max_queue_time=max_queue_time)
+            self.machine.media.play_sound(
+                self,
+                sound,
+                volume=volume,
+                loops=loops,
+                priority=priority,
+                start_at=start_at,
+                delay=delay,
+                max_queue_time=max_queue_time,
+            )
         else:
-            self.machine.sounds.resolve(sound, random.Random(), {})  # still explain a name that doesn't exist
+            # still explain a name that doesn't exist
+            self.machine.sounds.resolve(sound, random.Random(), {})
 
     def stop_sound(self, sound: str) -> None:
         """Stop a sound (or a pool's) this mode played."""
         if self.machine.media is not None:
             self.machine.media.stop_sound(self, sound)
 
-    def play_show(self, name: str, *, priority: int = 0, speed: float = 1.0, loops: int = -1, start_step: int = 1,
-                  show_tokens: dict[str, Any] | None = None, key: str | None = None,
-                  events_when_played: tuple[str, ...] = (), events_when_stopped: tuple[str, ...] = (),
-                  events_when_looped: tuple[str, ...] = (), events_when_completed: tuple[str, ...] = ()) -> Any:
+    def play_show(
+        self,
+        name: str,
+        *,
+        priority: int = 0,
+        speed: float = 1.0,
+        loops: int = -1,
+        start_step: int = 1,
+        show_tokens: dict[str, Any] | None = None,
+        key: str | None = None,
+        events_when_played: tuple[str, ...] = (),
+        events_when_stopped: tuple[str, ...] = (),
+        events_when_looped: tuple[str, ...] = (),
+        events_when_completed: tuple[str, ...] = (),
+    ) -> Any:
         """Play a show (MPF: show_player). ``name`` is one of this mode's (``bumper_flash``) or
         another mode's (``flash_score.bumper_flash``). Its priority is added to the mode's; the
         same ``key`` (the show's name by default) replaces what's playing under it. It stops
         when this mode stops. Returns the running show (stop, pause, resume, advance)."""
-        return self.machine.shows.play(name, self, priority=priority, speed=speed, loops=loops,
-                                       start_step=start_step, show_tokens=show_tokens, key=key,
-                                       events_when_played=events_when_played,
-                                       events_when_stopped=events_when_stopped,
-                                       events_when_looped=events_when_looped,
-                                       events_when_completed=events_when_completed)
+        return self.machine.shows.play(
+            name,
+            self,
+            priority=priority,
+            speed=speed,
+            loops=loops,
+            start_step=start_step,
+            show_tokens=show_tokens,
+            key=key,
+            events_when_played=events_when_played,
+            events_when_stopped=events_when_stopped,
+            events_when_looped=events_when_looped,
+            events_when_completed=events_when_completed,
+        )
 
     def stop_show(self, key: str | None = None) -> None:
         """Stop one of this mode's shows (by key, which is its name unless you gave one), or all."""
@@ -319,14 +367,29 @@ class Mode(Logs):
                 event = f"{key}_active"
             else:
                 if key.startswith("s_"):
-                    self.warning_log("scoring: %r isn't a switch, so it's treated as an event name", key)
+                    self.warning_log(
+                        "scoring: %r isn't a switch, so it's treated as an event name",
+                        key,
+                    )
                 event = key
             for variable, amount, block in entries(value):
                 handler = self._scoring_handler(key, variable, amount, block)
-                self._switch_handlers.append(self.events.add_handler(
-                    event, handler, priority=self.priority, facility=facility(variable)))
+                self._switch_handlers.append(
+                    self.events.add_handler(
+                        event,
+                        handler,
+                        priority=self.priority,
+                        facility=facility(variable),
+                    )
+                )
 
-    def _scoring_handler(self, source: str, variable: str, amount: Any, block: Any) -> Callable[..., Any]:
+    def _scoring_handler(
+        self,
+        source: str,
+        variable: str,
+        amount: Any,
+        block: Any,
+    ) -> Callable[..., Any]:
         def handle(**_: Any) -> Block | None:
             player = self.player
             if player is None:
@@ -337,6 +400,7 @@ class Mode(Logs):
             else:
                 setattr(player, variable, player.get(variable, 0) + points)
             return Block(facility(variable)) if resolve(block, self) else None
+
         return handle
 
     def _add_hooks(self) -> None:
@@ -351,40 +415,79 @@ class Mode(Logs):
                 match hook:
                     case _Hook(kind="event", name=event):
                         self._event_handlers.append(
-                            self.events.add_handler(event, method, priority=priority, facility="handlers"))
-                    case _Hook(kind="switch", name=group, hold=hold, state=state) \
-                            if group in self.machine.switch_groups:
+                            self.events.add_handler(
+                                event,
+                                method,
+                                priority=priority,
+                                facility="handlers",
+                            )
+                        )
+                    case _Hook(kind="switch", name=group, hold=hold, state=state) if (
+                        group in self.machine.switch_groups
+                    ):
                         self._add_group_hook(method, group, priority, hold, state)
                     case _Hook(kind="switch", name=switch, hold=hold, state=state) if hold > 0:
-                        self._timed.append(self.machine.switches.add_timed_handler(switch, method, hold, state))
+                        self._timed.append(
+                            self.machine.switches.add_timed_handler(switch, method, hold, state)
+                        )
                     case _Hook(kind="switch", name=switch, state=state):
                         self.machine.switches[switch]  # fail early on a typo
                         suffix = "active" if state else "inactive"
-                        self._switch_handlers.append(self.events.add_handler(
-                            f"{switch}_{suffix}", method, priority=priority, facility="handlers"))
+                        self._switch_handlers.append(
+                            self.events.add_handler(
+                                f"{switch}_{suffix}",
+                                method,
+                                priority=priority,
+                                facility="handlers",
+                            )
+                        )
                     case _:
                         pass
 
-
-    def _add_group_hook(self, method: Callable[..., Any], group: str, priority: int, hold: float,
-                        state: int) -> None:
+    def _add_group_hook(
+        self,
+        method: Callable[..., Any],
+        group: str,
+        priority: int,
+        hold: float,
+        state: int,
+    ) -> None:
         """``@on.switch`` on a switch group: the method runs for each of its switches, told which
         (``index``, ``switch``) if it takes them."""
         takes = _takes(method)
         for index, switch in enumerate(self.machine.switch_groups[group]):
-            told = {key: value for key, value in (("index", index), ("switch", switch.name)) if takes(key)}
+            told = {
+                key: value
+                for key, value in (("index", index), ("switch", switch.name))
+                if takes(key)
+            }
             if hold > 0:
-                self._timed.append(self.machine.switches.add_timed_handler(
-                    switch.name, functools.partial(method, **told), hold, state))
+                self._timed.append(
+                    self.machine.switches.add_timed_handler(
+                        switch.name,
+                        functools.partial(method, **told),
+                        hold,
+                        state,
+                    )
+                )
             else:
                 suffix = "active" if state else "inactive"
-                self._switch_handlers.append(self.events.add_handler(
-                    f"{switch.name}_{suffix}", method, priority=priority, facility="handlers", **told))
+                self._switch_handlers.append(
+                    self.events.add_handler(
+                        f"{switch.name}_{suffix}",
+                        method,
+                        priority=priority,
+                        facility="handlers",
+                        **told,
+                    )
+                )
 
     @classmethod
     def _parts(cls) -> list[str]:
         """The banks and ladders declared on the mode (their attribute names)."""
-        return [name for name in dir(cls) if isinstance(inspect.getattr_static(cls, name, None), Part)]
+        return [
+            name for name in dir(cls) if isinstance(inspect.getattr_static(cls, name, None), Part)
+        ]
 
 
 def _takes(method: Callable[..., Any]) -> Callable[[str], bool]:
@@ -407,7 +510,8 @@ class ModeController:
     def __init__(self, machine: Machine):
         self.machine = machine
         self.modes: dict[str, Mode] = {}
-        # as MPF's: a ball's modes stop inside ball_ending, before lower-priority handlers (tilt) wait on it
+        # as MPF's: a ball's modes stop inside ball_ending, before lower-priority handlers (tilt)
+        # wait on it
         machine.events.add_handler("ball_ending", self._ball_ending, priority=0)
 
     def add(self, mode: Mode) -> None:
@@ -430,7 +534,11 @@ class ModeController:
         return self.modes[name]
 
     def running(self) -> list[Mode]:
-        return sorted((m for m in self.modes.values() if m.active), key=lambda m: m.priority, reverse=True)
+        return sorted(
+            (m for m in self.modes.values() if m.active),
+            key=lambda m: m.priority,
+            reverse=True,
+        )
 
     def stop_for_ball_end(self) -> None:
         for mode in self.modes.values():
@@ -438,7 +546,8 @@ class ModeController:
                 mode.stop()
 
     def _ball_ending(self, queue: Any, **_: Any) -> None:
-        """Stop the modes that end with the ball, and hold ``ball_ending`` until they have (MPF's order)."""
+        """Stop the modes that end with the ball, and hold ``ball_ending`` until they have (MPF's
+        order)."""
         stopping = [m for m in self.modes.values() if m.active and m.stop_on_ball_end]
         if not stopping:
             return
@@ -455,10 +564,16 @@ class ModeController:
         def stopped_handler(name: str) -> Callable[..., None]:
             def handler(**_: Any) -> None:
                 stopped(name)
+
             return handler
 
         for mode in stopping:
-            handlers.append(self.machine.events.add_handler(f"mode_{mode.name}_stopped", stopped_handler(mode.name)))
+            handlers.append(
+                self.machine.events.add_handler(
+                    f"mode_{mode.name}_stopped",
+                    stopped_handler(mode.name),
+                )
+            )
         for mode in stopping:
             mode.stop()
 

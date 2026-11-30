@@ -33,28 +33,45 @@ def tilt_warning() -> Scene:
 
 @scene
 def tilt_danger() -> Scene:
-    return Scene(Text("WARNING", y=0.65, size=0.2, color="ff6600"), Text("WARNING", y=0.35, size=0.2, color="ff6600"))
+    return Scene(
+        Text("WARNING", y=0.65, size=0.2, color="ff6600"),
+        Text("WARNING", y=0.35, size=0.2, color="ff6600"),
+    )
 
 
 @scene
 def tilted() -> Scene:
-    return Scene(Text("TILT", size=0.35, color="ff0000").blinks(every=0.5, fade=True))
+    tilt = Text("TILT", size=0.35, color="ff0000")
+
+    return Scene(tilt.blinks(every=0.5, fade=True))
 
 
 @dataclass(frozen=True)
 class Moment:
-    """What the display (and speakers) do at a moment: a scene, for some seconds or until it's over, and a sound."""
+    """What the display (and speakers) do at a moment: a scene, for some seconds or until it's
+    over, and a sound."""
 
     scene: SceneFunction | None = None
-    seconds: float | None = None   # MPF: the slide's expire. None: until the tilt clears (or the next moment)
+    # MPF: the slide's expire. None: until the tilt clears (or the next moment)
+    seconds: float | None = None
     sound: str | None = None
 
 
 class Tilt(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset({"warnings_to_tilt", "multiple_hit_window", "settle_time", "reset_warnings_events",
-                              "tilt_warning_switch_tag", "tilt_switch_tag", "slam_tilt_switch_tag",
-                              "tilt_warnings_player_var", "look"})
+    customizable = frozenset(
+        {
+            "warnings_to_tilt",
+            "multiple_hit_window",
+            "settle_time",
+            "reset_warnings_events",
+            "tilt_warning_switch_tag",
+            "tilt_switch_tag",
+            "slam_tilt_switch_tag",
+            "tilt_warnings_player_var",
+            "look",
+        }
+    )
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"
     game_mode = False
@@ -62,7 +79,8 @@ class Tilt(BuiltInMode, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
-        warnings: tuple[Moment, ...] = (Moment(tilt_warning, 1.0), Moment(tilt_danger, 2.0))  # in turn; the last repeats
+        # in turn; the last repeats
+        warnings: tuple[Moment, ...] = (Moment(tilt_warning, 1.0), Moment(tilt_danger, 2.0))
         tilt: Moment = Moment(tilted)
 
     warnings_to_tilt: ClassVar[int] = 3
@@ -80,7 +98,8 @@ class Tilt(BuiltInMode, built_in=True):
         self._handlers: list[Any] = []
         self._while_tilted: list[Any] = []
         self._last_warning: float | None = None       # when the last counted warning was
-        self._last_bob: float | None = None           # when the bob last closed at all (for settling)
+        # when the bob last closed at all (for settling)
+        self._last_bob: float | None = None
         self._balls_to_collect = 0
         self._ball_ending: Any = None                 # the held ball_ending queue
         self._showing: SceneFunction | None = None
@@ -97,7 +116,10 @@ class Tilt(BuiltInMode, built_in=True):
             events.add_handler(f"sw_{self.tilt_warning_switch_tag}", self._bob),
             events.add_handler(f"sw_{self.tilt_switch_tag}", self.tilt),
             events.add_handler(f"sw_{self.slam_tilt_switch_tag}", self.slam_tilt),
-            *(events.add_handler(event, self.reset_warnings) for event in self.reset_warnings_events),
+            *(
+                events.add_handler(event, self.reset_warnings)
+                for event in self.reset_warnings_events
+            ),
         ]
 
     def mode_stop(self, **_: Any) -> None:
@@ -128,7 +150,11 @@ class Tilt(BuiltInMode, built_in=True):
             self.tilt()
             return
         self.info_log("Tilt warning %s of %s", warnings, self.warnings_to_tilt)
-        self.post("tilt_warning", warnings=warnings, warnings_remaining=self.warnings_to_tilt - warnings)
+        self.post(
+            "tilt_warning",
+            warnings=warnings,
+            warnings_remaining=self.warnings_to_tilt - warnings,
+        )
         self.post(f"tilt_warning_{warnings}")
         if self.look.warnings:
             self._show(self.look.warnings[min(warnings, len(self.look.warnings)) - 1])
@@ -141,7 +167,8 @@ class Tilt(BuiltInMode, built_in=True):
     # --- tilting
 
     def tilt(self, **_: Any) -> None:
-        """Tilt the ball: it ends, and the next one waits until the balls are in and the bob is still."""
+        """Tilt the ball: it ends, and the next one waits until the balls are in and the bob is
+        still."""
         game = self.machine.game
         if not game or game.tilted or game.ending:
             return
@@ -151,10 +178,14 @@ class Tilt(BuiltInMode, built_in=True):
         self.post("tilt")
         self._show(self.look.tilt)
         events = self.machine.events
-        self._while_tilted = [events.add_handler("ball_ending", self._hold_ball_ending, priority=-1)]
+        self._while_tilted = [
+            events.add_handler("ball_ending", self._hold_ball_ending, priority=-1)
+        ]
         for device in self.machine.ball_devices.values():
             if "drain" in device.config.tags:
-                self._while_tilted.append(events.add_handler(f"balldevice_{device.name}_ball_enter", self._drained))
+                self._while_tilted.append(
+                    events.add_handler(f"balldevice_{device.name}_ball_enter", self._drained)
+                )
         game.end_ball()
 
     def slam_tilt(self, **_: Any) -> None:

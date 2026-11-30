@@ -39,8 +39,10 @@ class Segment:
 
 @dataclass
 class Organized:
-    moved: list[tuple[str, str, str]] = field(default_factory=list[tuple[str, str, str]])  # section, from, to
-    kept: list[tuple[str, str, str]] = field(default_factory=list[tuple[str, str, str]])   # the target has one
+    # section, from, to
+    moved: list[tuple[str, str, str]] = field(default_factory=list[tuple[str, str, str]])
+    # the target has one
+    kept: list[tuple[str, str, str]] = field(default_factory=list[tuple[str, str, str]])
     created: list[str] = field(default_factory=list[str])
     removed: list[str] = field(default_factory=list[str])
 
@@ -157,13 +159,15 @@ def plan(config_dir: Path, name: str) -> tuple[dict[Path, str | None], Organized
 
 
 def organize(game_dir: Path) -> Organized:
-    """Move every section in ``config/*.yaml`` to its file. Nothing is written unless the merged config
-    comes out the same, in every environment that loads."""
+    """Move every section in ``config/*.yaml`` to its file. Nothing is written unless the merged
+    config comes out the same, in every environment that loads."""
     game_dir = game_dir.resolve()
     config_dir = game_dir / "config"
     if not (config_dir / "machine.yaml").is_file():
-        raise ConfigError(f"{game_dir} isn't a machine folder (no config/machine.yaml): cd into one, "
-                          "or give it with -C DIR")
+        raise ConfigError(
+            f"{game_dir} isn't a machine folder (no config/machine.yaml): cd into one, "
+            "or give it with -C DIR"
+        )
     changes, result = plan(config_dir, game_dir.name)
     if not changes:
         return result
@@ -182,8 +186,10 @@ def organize(game_dir: Path) -> Organized:
             except ConfigError:
                 continue   # an environment that doesn't load (production without hardware, say)
             if load_game_config(copy, env).data != before:
-                raise ConfigError(f"vuk it --organize: the {env} config wouldn't stay the same, "
-                                  "so nothing was changed. Move the sections by hand")
+                raise ConfigError(
+                    f"vuk it --organize: the {env} config wouldn't stay the same, "
+                    "so nothing was changed. Move the sections by hand"
+                )
     for path, text in changes.items():
         if text is None:
             path.unlink()

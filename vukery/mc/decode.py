@@ -1,4 +1,5 @@
-"""Decoding sounds for pyglet: ``.wav`` with pyglet's own decoder, everything else with the ``ffmpeg`` command.
+"""Decoding sounds for pyglet: ``.wav`` with pyglet's own decoder, everything else with the
+``ffmpeg`` command.
 
 pyglet can decode ``.ogg`` and ``.mp3`` itself, through its FFmpeg binding.
 With FFmpeg 8.1 on macOS (pyglet 2.1.19) that binding read the files'
@@ -40,8 +41,24 @@ def ffmpeg_command() -> str:
 
 def _arguments(file: str, start: float = 0.0) -> list[str]:
     seek = ["-ss", f"{start:.3f}"] if start > 0 else []
-    return [ffmpeg_command(), "-v", "error", "-nostdin", *seek, "-i", file, "-f", "s16le", "-acodec", "pcm_s16le",
-            "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE), "pipe:1"]
+    return [
+        ffmpeg_command(),
+        "-v",
+        "error",
+        "-nostdin",
+        *seek,
+        "-i",
+        file,
+        "-f",
+        "s16le",
+        "-acodec",
+        "pcm_s16le",
+        "-ac",
+        str(CHANNELS),
+        "-ar",
+        str(SAMPLE_RATE),
+        "pipe:1",
+    ]
 
 
 def decoded(file: str) -> bytes:
@@ -49,7 +66,9 @@ def decoded(file: str) -> bytes:
     try:
         result = subprocess.run(_arguments(file), capture_output=True, check=True)
     except subprocess.CalledProcessError as e:
-        raise SoundDecodeError(f"ffmpeg couldn't decode {file}: {e.stderr.decode(errors='replace').strip()}") from e
+        raise SoundDecodeError(
+            f"ffmpeg couldn't decode {file}: {e.stderr.decode(errors='replace').strip()}"
+        ) from e
     return result.stdout
 
 
@@ -58,8 +77,12 @@ def duration(file: str) -> float | None:
     probe = shutil.which("ffprobe")
     if probe is None:
         return None
-    result = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file],
-                            capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        [probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     try:
         return float(result.stdout.strip())
     except ValueError:
@@ -78,7 +101,8 @@ def memory_source(file: str) -> Any:
     from pyglet.media.codecs.base import StaticSource
 
     class Decoded(StaticSource):
-        def __init__(self, data: bytes) -> None:   # pyglet's StaticSource decodes another source; this has PCM
+        # pyglet's StaticSource decodes another source; this has PCM
+        def __init__(self, data: bytes) -> None:
             self.audio_format = audio_format()
             self._data = data
             self._duration = len(data) / BYTES_PER_SECOND
@@ -101,8 +125,11 @@ def pipe_source(file: str, length: float | None) -> Any:
 
         def _start(self, at: float) -> None:
             self.delete()
-            self._process = subprocess.Popen(_arguments(file, at), stdout=subprocess.PIPE,
-                                             stderr=subprocess.DEVNULL)
+            self._process = subprocess.Popen(
+                _arguments(file, at),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
             self._at = at
 
         def seek(self, timestamp: float) -> None:

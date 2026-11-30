@@ -76,38 +76,55 @@ def describe_organizing():
         folder = _machine(tmp_path, {"machine.yaml": ONE_FILE})
         organize(folder)
         expect(_read(folder, "switches.yaml")).to_contain(
-            "# the switches, by the board\nswitches:\n  s_start:\n    number: 0\n# the left side\n  s_left:\n")
+            "# the switches, by the board\nswitches:\n  s_start:\n    number: 0\n"
+            "# the left side\n  s_left:\n"
+        )
         expect(_read(folder, "coils.yaml")).to_contain("    number: 0     # the kicker\n")
 
     def it_leaves_the_files_header_and_moves_a_banner_with_its_section(tmp_path):
         folder = _machine(tmp_path, {"machine.yaml": ONE_FILE})
         organize(folder)
-        expect(_read(folder, "machine.yaml")).to_equal("# combat: the whole machine in one file.\n\nmodes:\n  - tilt\n")
+        expect(_read(folder, "machine.yaml")).to_equal(
+            "# combat: the whole machine in one file.\n\nmodes:\n  - tilt\n"
+        )
         expect(_read(folder, "coils.yaml")).to_contain("# --- coils ---\n\ncoils:\n")
 
     def it_heads_a_new_file_with_what_goes_in_it(tmp_path):
         folder = _machine(tmp_path, {"machine.yaml": ONE_FILE})
         organize(folder)
         expect(_read(folder, "coils.yaml")).to_start_with(
-            "# combat: coils, and the hardware rules that fire them: flippers and autofire coils.\n")
+            "# combat: coils, and the hardware rules that fire them: flippers and autofire coils.\n"
+        )
 
     def it_adds_to_a_file_that_is_already_there(tmp_path):
-        folder = _machine(tmp_path, {"machine.yaml": ONE_FILE,
-                                     "coils.yaml": "# mine\nflippers:\n  left:\n    main_coil: c_kick\n"})
+        folder = _machine(
+            tmp_path,
+            {
+                "machine.yaml": ONE_FILE,
+                "coils.yaml": "# mine\nflippers:\n  left:\n    main_coil: c_kick\n",
+            },
+        )
         organize(folder)
         expect(_read(folder, "coils.yaml")).to_start_with("# mine\nflippers:\n")
         expect(list(yaml.safe_load(_read(folder, "coils.yaml")))).to_equal(["flippers", "coils"])
 
     def it_leaves_a_section_that_its_file_has_too(tmp_path):
-        folder = _machine(tmp_path, {"machine.yaml": ONE_FILE,
-                                     "switches.yaml": "switches:\n  s_other:\n    number: 9\n"})
+        folder = _machine(
+            tmp_path,
+            {"machine.yaml": ONE_FILE, "switches.yaml": "switches:\n  s_other:\n    number: 9\n"},
+        )
         done = organize(folder)
         expect(done.kept).to_equal([("switches", "machine.yaml", "switches.yaml")])
         expect(yaml.safe_load(_read(folder, "machine.yaml"))).to_contain("switches")
 
     def it_removes_a_file_left_with_nothing(tmp_path):
-        folder = _machine(tmp_path, {"machine.yaml": "modes: []\n",
-                                     "stuff.yaml": "# odds and ends\nlights:\n  l_one:\n    number: 0\n"})
+        folder = _machine(
+            tmp_path,
+            {
+                "machine.yaml": "modes: []\n",
+                "stuff.yaml": "# odds and ends\nlights:\n  l_one:\n    number: 0\n",
+            },
+        )
         done = organize(folder)
         expect(done.removed).to_equal(["stuff.yaml"])
         expect((folder / "config" / "stuff.yaml").exists()).to_be_false()
@@ -119,13 +136,21 @@ def describe_organizing():
         expect(again.moved).to_equal([])
 
     def it_leaves_the_environments_alone(tmp_path):
-        folder = _machine(tmp_path, {"machine.yaml": ONE_FILE,
-                                     "environments/production.yaml": "switches:\n  s_start:\n    number: io-0\n"})
+        folder = _machine(
+            tmp_path,
+            {
+                "machine.yaml": ONE_FILE,
+                "environments/production.yaml": "switches:\n  s_start:\n    number: io-0\n",
+            },
+        )
         organize(folder)
-        expect(_read(folder, "environments/production.yaml")).to_equal("switches:\n  s_start:\n    number: io-0\n")
+        expect(_read(folder, "environments/production.yaml")).to_equal(
+            "switches:\n  s_start:\n    number: io-0\n"
+        )
 
     def it_changes_nothing_if_the_config_would_change(tmp_path):
-        twice = "modes: []\ngame:\n  balls_per_game: 3\ngame:\n  max_players: 2\n"   # YAML keeps the last
+        # YAML keeps the last
+        twice = "modes: []\ngame:\n  balls_per_game: 3\ngame:\n  max_players: 2\n"
         folder = _machine(tmp_path, {"machine.yaml": twice})
         with pytest.raises(ConfigError, match="wouldn't stay the same"):
             organize(folder)
@@ -140,15 +165,20 @@ def describe_organizing():
 def describe_reading_a_file():
     def it_tells_sections_from_what_lies_between():
         parts = segments(ONE_FILE)
-        expect([part.section for part in parts]).to_equal(   # None: the header, blank lines, the banner
-            [None, "modes", None, "switches", None, "coils", None, "game"])   # the banner: coils' own
+        # None: the header, blank lines, the banner
+        expect([part.section for part in parts]).to_equal(
+            # the banner: coils' own
+            [None, "modes", None, "switches", None, "coils", None, "game"]
+        )
 
 
 def describe_vuk_it_organize():
     def it_says_what_it_moved(tmp_path, capsys):
         folder = _machine(tmp_path, {"machine.yaml": ONE_FILE})
         expect(main(["-C", str(folder), "it", "--organize"])).to_equal(0)
-        expect(capsys.readouterr().out).to_contain("move  switches  config/machine.yaml → config/switches.yaml")
+        expect(capsys.readouterr().out).to_contain(
+            "move  switches  config/machine.yaml → config/switches.yaml"
+        )
         expect(main(["-C", str(folder), "it", "--organize"])).to_equal(0)
         expect(capsys.readouterr().out).to_contain("already in its file")
 

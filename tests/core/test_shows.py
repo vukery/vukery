@@ -52,7 +52,9 @@ SHOWS = {
 
 
 def _machine(config):
-    config["lights"] = {f"l_lane_{i}": {"number": str(10 + i)} for i in range(1, 4)} | config["lights"]
+    config["lights"] = {f"l_lane_{i}": {"number": str(10 + i)} for i in range(1, 4)} | config[
+        "lights"
+    ]
     config["light_groups"] = {"lanes": "l_lane_1, l_lane_2, l_lane_3"}
 
 
@@ -75,7 +77,9 @@ def _base(game):
 def describe_shows():
     def it_loads_every_yaml_file_in_a_mode_folder_as_a_show(game):
         loaded = sorted(name for name in game.machine.shows.shows if "." in name)
-        expect(loaded).to_equal(["base.chase", "base.half", "base.lit", "base.steps", "frenzy.frenzy_lanes"])
+        expect(loaded).to_equal(
+            ["base.chase", "base.half", "base.lit", "base.steps", "frenzy.frenzy_lanes"]
+        )
 
     def describe_mpfs_built_in_shows():
         def it_flashes_a_group(game):
@@ -85,7 +89,10 @@ def describe_shows():
             expect(_lanes(game)).to_equal([BLACK, BLACK, BLACK])
 
         def it_holds_a_color(game):
-            _base(game).play_show("led_color", show_tokens={"lights": "l_lane_2", "color": "00ff00"})
+            _base(game).play_show(
+                "led_color",
+                show_tokens={"lights": "l_lane_2", "color": "00ff00"},
+            )
             game.advance(5)
             expect(_lanes(game)).to_equal([BLACK, GREEN, BLACK])
 
@@ -101,7 +108,8 @@ def describe_shows():
         def it_leaves_dash_lights_alone_and_takes_a_token_for_a_color(game):
             game.machine.lights["l_lane_2"].color("00ff00")
             _base(game).play_show("half", show_tokens={"color": "ffffff"})
-            expect(_lanes(game)).to_equal([WHITE, GREEN, WHITE])  # l_lane_1 twice: columns can repeat
+            # l_lane_1 twice: columns can repeat
+            expect(_lanes(game)).to_equal([WHITE, GREEN, WHITE])
 
         def it_loops_forever_by_default(game):
             _base(game).play_show("chase")
@@ -116,7 +124,8 @@ def describe_shows():
             game.advance(0.5)
             expect(game.machine.coils["c_left_sling"].pulses).to_equal(1)
             game.advance(0.1)
-            red, green, _ = game.machine.lights["l_lane_1"].current_color()  # halfway through fading to green
+            # halfway through fading to green
+            red, green, _ = game.machine.lights["l_lane_1"].current_color()
             expect(red).to_be_close_to(128, within=1)
             expect(green).to_equal(255)
             game.advance(0.4)
@@ -146,9 +155,17 @@ def describe_shows():
             expect(_lanes(game)).to_equal([BLACK, BLACK, BLACK])
 
         def it_lets_a_higher_priority_show_cover_a_lower_one(game):
-            _base(game).play_show("lit", key="under", show_tokens={"lights": "lanes", "color": "00ff00"})
-            on_top = _base(game).play_show("lit", key="over", priority=10,
-                                           show_tokens={"lights": "l_lane_1", "color": "ff0000"})
+            _base(game).play_show(
+                "lit",
+                key="under",
+                show_tokens={"lights": "lanes", "color": "00ff00"},
+            )
+            on_top = _base(game).play_show(
+                "lit",
+                key="over",
+                priority=10,
+                show_tokens={"lights": "l_lane_1", "color": "ff0000"},
+            )
             expect(_lanes(game)).to_equal([RED, GREEN, GREEN])
             on_top.stop()
             expect(_lanes(game)).to_equal([GREEN, GREEN, GREEN])
@@ -184,9 +201,14 @@ def describe_shows():
             expect(_lanes(game)).to_equal([BLACK, BLACK, RED])
 
         def it_loops_as_many_times_as_asked_then_completes(game):
-            _base(game).play_show("chase", loops=1, events_when_played=("chase_played",),
-                                  events_when_looped=("chase_looped",), events_when_completed=("chase_done",),
-                                  events_when_stopped=("chase_stopped",))
+            _base(game).play_show(
+                "chase",
+                loops=1,
+                events_when_played=("chase_played",),
+                events_when_looped=("chase_looped",),
+                events_when_completed=("chase_done",),
+                events_when_stopped=("chase_stopped",),
+            )
             game.advance(0.65)  # two passes of three 0.1 s frames
             expect(game).to_have_posted("chase_played", times=1)
             expect(game).to_have_posted("chase_looped", times=1)
@@ -210,16 +232,28 @@ def describe_shows():
 
 
 def describe_show_files():
-    @pytest.mark.parametrize(("text", "message"), [
-        ("every: 0.1s\nlights: lanes\nframes: |\n  R..\n", "'R' has no color"),
-        ("every: 0.1s\nlights: lanes\ncolors: {R: ff0000}\nframes: |\n  R.\n", "has 2 columns, but its lights are 3"),
-        ("every: 0.1s\nlights: lanes\nframes: |\n  ...\nspeed: 2\n", "not speed"),
-        ("every: 0.1s\nlights: l_nope\nframes: |\n  .\n", "No light or light group named 'l_nope'"),
-        ("- duration: 1\n  sounds: boom\n", "sounds in shows isn't supported yet"),
-        ("- duration: 1\n  coils: c_nope\n", "no coil named 'c_nope'"),
-        ("- duration: soon\n", "isn't a time"),
-        ("- duration: 1\n  coils: {c_left_sling: {action: hold}}\n", "action is pulse, enable or disable"),
-    ])
+    @pytest.mark.parametrize(
+        ("text", "message"),
+        [
+            ("every: 0.1s\nlights: lanes\nframes: |\n  R..\n", "'R' has no color"),
+            (
+                "every: 0.1s\nlights: lanes\ncolors: {R: ff0000}\nframes: |\n  R.\n",
+                "has 2 columns, but its lights are 3",
+            ),
+            ("every: 0.1s\nlights: lanes\nframes: |\n  ...\nspeed: 2\n", "not speed"),
+            (
+                "every: 0.1s\nlights: l_nope\nframes: |\n  .\n",
+                "No light or light group named 'l_nope'",
+            ),
+            ("- duration: 1\n  sounds: boom\n", "sounds in shows isn't supported yet"),
+            ("- duration: 1\n  coils: c_nope\n", "no coil named 'c_nope'"),
+            ("- duration: soon\n", "isn't a time"),
+            (
+                "- duration: 1\n  coils: {c_left_sling: {action: hold}}\n",
+                "action is pulse, enable or disable",
+            ),
+        ],
+    )
     def it_explains_a_show_it_cant_load(tmp_path, text, message):
         folder = basic_machine(tmp_path, edit=_machine, files={"modes/base/broken.yaml": text})
         with pytest.raises(ConfigError, match=message):

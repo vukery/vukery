@@ -1,4 +1,5 @@
-"""Bonus (an optional built-in mode, MPF's bonus): entries, the multiplier, hurry up. MPF's test_Bonus.py."""
+"""Bonus (an optional built-in mode, MPF's bonus): entries, the multiplier, hurry up. MPF's
+test_Bonus.py."""
 
 import pytest
 
@@ -7,19 +8,26 @@ from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
 # MPF's tests/machine_files/bonus: ramps reset, modes kept, a variable nobody set, a static entry
-BONUS = '''
+BONUS = """
     from vukery.modes import Bonus, Entry
 
 
     class TestBonus(Bonus):
         keep_multiplier = {keep}
         entries = (
-            Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", reset=True, skip_if_zero=False),
+            Entry(
+                "bonus_ramps",
+                1000,
+                player_variable="ramps",
+                label="RAMPS",
+                reset=True,
+                skip_if_zero=False,
+            ),
             Entry("bonus_modes", 5000, player_variable="modes"),
             Entry("bonus_undefined_var", 5000, player_variable="undefined_var", skip_if_zero=False),
             Entry("bonus_static", 2000),{more}
         ){settings}
-'''
+"""
 
 
 def _rig(tmp_path, keep="True", more="", settings=""):
@@ -51,10 +59,17 @@ def describe_the_bonus():
     def it_counts_each_entry_times_its_player_variable(game):
         _scored(game)
         _bonus(game)
-        expect((game.last_posted("bonus_ramps")["score"], game.last_posted("bonus_ramps")["hits"])).to_equal((3000, 3))
-        expect((game.last_posted("bonus_modes")["score"], game.last_posted("bonus_modes")["hits"])).to_equal((10000, 2))
-        expect(game.last_posted("bonus_undefined_var")["score"]).to_equal(0)    # shown anyway: skip_if_zero=False
-        expect((game.last_posted("bonus_static")["score"], game.last_posted("bonus_static")["hits"])).to_equal((2000, 1))
+        expect(
+            (game.last_posted("bonus_ramps")["score"], game.last_posted("bonus_ramps")["hits"])
+        ).to_equal((3000, 3))
+        expect(
+            (game.last_posted("bonus_modes")["score"], game.last_posted("bonus_modes")["hits"])
+        ).to_equal((10000, 2))
+        # shown anyway: skip_if_zero=False
+        expect(game.last_posted("bonus_undefined_var")["score"]).to_equal(0)
+        expect(
+            (game.last_posted("bonus_static")["score"], game.last_posted("bonus_static")["hits"])
+        ).to_equal((2000, 1))
 
     def it_multiplies_the_subtotal_and_adds_the_total_to_the_score(game):
         _scored(game)
@@ -132,7 +147,8 @@ def describe_the_bonus():
 
 
 def describe_customizing_it():
-    def it_puts_the_multiplier_back_to_1_without_keep_multiplier(tmp_path):   # MPF: testBonusNoKeepMultiplier
+    # MPF: testBonusNoKeepMultiplier
+    def it_puts_the_multiplier_back_to_1_without_keep_multiplier(tmp_path):
         rig = _rig(tmp_path, keep="False")
         try:
             _scored(rig)
@@ -141,7 +157,8 @@ def describe_customizing_it():
         finally:
             rig.stop()
 
-    def it_decides_keep_multiplier_with_a_function(tmp_path):   # MPF: testBonusDynamicKeepMultiplier
+    # MPF: testBonusDynamicKeepMultiplier
+    def it_decides_keep_multiplier_with_a_function(tmp_path):
         rig = _rig(tmp_path, keep="lambda mode: mode.player.ramps > 5")   # 3 ramps: no
         try:
             _scored(rig)
@@ -162,7 +179,10 @@ def describe_customizing_it():
             rig.stop()
 
     def it_rounds_with_rounding_value(tmp_path):
-        rig = _rig(tmp_path, settings='\n        rounding_value = 5000\n        rounding_direction = "down"')
+        rig = _rig(
+            tmp_path,
+            settings='\n        rounding_value = 5000\n        rounding_direction = "down"',
+        )
         try:
             _scored(rig, ramps=7)                       # 7,000: down to 5,000
             _bonus(rig)
@@ -170,7 +190,8 @@ def describe_customizing_it():
         finally:
             rig.stop()
 
-    def it_waits_for_end_bonus_event_to_end(tmp_path):   # MPF: testBonusStopEvent (Grand Prix uses it)
+    # MPF: testBonusStopEvent (Grand Prix uses it)
+    def it_waits_for_end_bonus_event_to_end(tmp_path):
         rig = _rig(tmp_path, settings='\n        end_bonus_event = "bonus_show_ended"')
         try:
             _scored(rig)
@@ -181,14 +202,32 @@ def describe_customizing_it():
         finally:
             rig.stop()
 
-    @pytest.mark.parametrize(("source", "message"), [
-        ("from vukery.modes import Bonus\n\n\nclass NoEntries(Bonus):\n    pass\n", "needs its entries"),
-        (('from vukery.modes import Bonus, Entry\n\n\nclass Sideways(Bonus):\n'
-          '    entries = (Entry("b", 1),)\n    rounding_direction = "sideways"\n'), "up or down"),
-    ])
+    @pytest.mark.parametrize(
+        ("source", "message"),
+        [
+            (
+                "from vukery.modes import Bonus\n\n\nclass NoEntries(Bonus):\n    pass\n",
+                "needs its entries",
+            ),
+            (
+                (
+                    "from vukery.modes import Bonus, Entry\n\n\nclass Sideways(Bonus):\n"
+                    '    entries = (Entry("b", 1),)\n    rounding_direction = "sideways"\n'
+                ),
+                "up or down",
+            ),
+        ],
+    )
     def it_explains_a_mistake(tmp_path, source, message):
         def with_bonus(config):
             config["modes"] = [*config["modes"], "bonus"]
 
         with pytest.raises(ConfigError, match=message):
-            GameRig(basic_machine(tmp_path, edit=with_bonus, files={"modes/bonus/mode.py": source}, example="display"))
+            GameRig(
+                basic_machine(
+                    tmp_path,
+                    edit=with_bonus,
+                    files={"modes/bonus/mode.py": source},
+                    example="display",
+                )
+            )

@@ -13,7 +13,14 @@ from vukery.testing import expect
 
 class Player:
     def __init__(self):
-        self.queued, self.volume, self.loop, self.at, self.playing, self.deleted = None, None, False, 0.0, False, False
+        self.queued, self.volume, self.loop, self.at, self.playing, self.deleted = (
+            None,
+            None,
+            False,
+            0.0,
+            False,
+            False,
+        )
 
     def queue(self, source):
         self.queued = source
@@ -35,13 +42,19 @@ class Source:
 
 @pytest.fixture
 def pyglet(monkeypatch):
-    fake, media, exceptions = (types.ModuleType(name) for name in ("pyglet", "pyglet.media",
-                                                                   "pyglet.media.exceptions"))
+    fake, media, exceptions = (
+        types.ModuleType(name) for name in ("pyglet", "pyglet.media", "pyglet.media.exceptions")
+    )
     exceptions.MediaException = type("MediaException", (Exception,), {})
     media.Player, media.load, media.exceptions = Player, Source, exceptions
     fake.media = media
-    for name, module in (("pyglet", fake), ("pyglet.media", media), ("pyglet.media.exceptions", exceptions)):
-        module.__spec__ = importlib.machinery.ModuleSpec(name, None)   # so tools that inspect modules don't trip
+    for name, module in (
+        ("pyglet", fake),
+        ("pyglet.media", media),
+        ("pyglet.media.exceptions", exceptions),
+    ):
+        # so tools that inspect modules don't trip
+        module.__spec__ = importlib.machinery.ModuleSpec(name, None)
         monkeypatch.setitem(sys.modules, name, module)
     return fake
 
@@ -58,8 +71,13 @@ def _connected(tmp_path):
     (tmp_path / "boom.wav").write_bytes(b"x")
     clock = Clock()
     state = MediaState(now=clock, audio=True)
-    state.apply({"type": "welcome", "tracks": {"sfx": {"volume": 0.5, "simultaneous_sounds": 8}},
-                 "sounds": {"boom": {"file": str(tmp_path / "boom.wav"), "track": "sfx"}}})
+    state.apply(
+        {
+            "type": "welcome",
+            "tracks": {"sfx": {"volume": 0.5, "simultaneous_sounds": 8}},
+            "sounds": {"boom": {"file": str(tmp_path / "boom.wav"), "track": "sfx"}},
+        }
+    )
     return state, clock
 
 
@@ -68,8 +86,18 @@ def _welcome(state):
 
 
 def _play(state, sound_id, **options):
-    state.apply({"type": "sound", "action": "play", "id": sound_id, "sound": "boom", "name": "boom", "track": "sfx",
-                 "volume": 0.8} | options)
+    state.apply(
+        {
+            "type": "sound",
+            "action": "play",
+            "id": sound_id,
+            "sound": "boom",
+            "name": "boom",
+            "track": "sfx",
+            "volume": 0.8,
+        }
+        | options
+    )
 
 
 def describe_audio():
@@ -89,14 +117,20 @@ def describe_audio():
         _play(state, 1)
         audio.frame()
         player = audio.players[1]
-        clock.time = 2.0                                   # the stand-in's sounds are 2 seconds long
+        # the stand-in's sounds are 2 seconds long
+        clock.time = 2.0
         audio.frame()
         expect(player.deleted).to_be_true()
         expect(audio.players).to_equal({})
 
     def it_loads_the_sounds_of_preload_tracks_when_it_connects(pyglet, tmp_path):
         state, _ = _connected(tmp_path)
-        state.apply({**_welcome(state), "tracks": {"sfx": {"volume": 0.5, "simultaneous_sounds": 8, "preload": True}}})
+        state.apply(
+            {
+                **_welcome(state),
+                "tracks": {"sfx": {"volume": 0.5, "simultaneous_sounds": 8, "preload": True}},
+            }
+        )
         audio = Audio(state)
         audio.frame()
         expect(list(audio._static)).to_equal(["boom"])
@@ -104,9 +138,25 @@ def describe_audio():
     def it_picks_up_whats_already_playing_when_it_connects(pyglet, tmp_path):
         state, clock = _connected(tmp_path)
         clock.time = 10
-        state.apply({**_welcome(state), "tracks": {"sfx": {"volume": 0.5}},
-                     "playing": [{"type": "sound", "action": "play", "id": 7, "sound": "boom", "name": "boom",
-                                  "track": "sfx", "volume": 1.0, "loops": -1, "elapsed": 3.5}]})
+        state.apply(
+            {
+                **_welcome(state),
+                "tracks": {"sfx": {"volume": 0.5}},
+                "playing": [
+                    {
+                        "type": "sound",
+                        "action": "play",
+                        "id": 7,
+                        "sound": "boom",
+                        "name": "boom",
+                        "track": "sfx",
+                        "volume": 1.0,
+                        "loops": -1,
+                        "elapsed": 3.5,
+                    }
+                ],
+            }
+        )
         audio = Audio(state)
         audio.frame()
         expect(audio.players[7].at).to_be_close_to(1.5)   # 3.5 s into a 2 s loop
@@ -159,8 +209,18 @@ def describe_starting_sounds_on_time():
 
         async def engine(reader, writer):
             await reader.readline()   # the hello
-            writer.write(protocol.encode({"type": "sound", "action": "play", "id": 7, "sound": "ping",
-                                          "track": "sfx", "volume": 1.0}))
+            writer.write(
+                protocol.encode(
+                    {
+                        "type": "sound",
+                        "action": "play",
+                        "id": 7,
+                        "sound": "ping",
+                        "track": "sfx",
+                        "volume": 1.0,
+                    }
+                )
+            )
             await writer.drain()
             writer.close()
 

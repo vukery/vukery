@@ -88,7 +88,8 @@ Opener = Callable[..., serial.Serial]
 
 
 async def open_serial(port: str, baud: int, opener: Opener = serial.Serial) -> RealSerialPort:
-    """Open ``port`` at ``baud``. Raises ``OSError`` if it can't be opened (missing, busy, no permission)."""
+    """Open ``port`` at ``baud``. Raises ``OSError`` if it can't be opened (missing, busy, no
+    permission)."""
     try:
         opened = opener(port=port, baudrate=baud, timeout=0, write_timeout=1)
     except serial.SerialException as e:
@@ -98,4 +99,7 @@ async def open_serial(port: str, baud: int, opener: Opener = serial.Serial) -> R
 
 def list_serial_ports() -> list[SerialPortInfo]:
     """Every serial device the OS sees, with its USB vendor and product IDs."""
-    return [SerialPortInfo(device=port.device, vid=port.vid, pid=port.pid) for port in list_ports.comports()]
+    return [
+        SerialPortInfo(device=port.device, vid=port.vid, pid=port.pid)
+        for port in list_ports.comports()
+    ]

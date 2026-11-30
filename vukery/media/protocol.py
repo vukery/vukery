@@ -9,13 +9,12 @@ The engine decides what's shown; media controllers only render.
 2. The engine answers with everything it needs::
 
        {"type": "welcome", "version": 2,
-        "displays": {"main": {"width": 800, "height": 480}},
-        "scenes": {"score": {"type": "scene", "background": "000000", "actors": [...]}},
-        "showing": {"main": "attract"},
-        "player": null, "players": {},
-        "font": "DejaVu Sans",                     # media: font: (null: the media controller's own)
-        "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family": "Stencil Std"}},
-        "images": {"attract": {"file": "/.../assets/images/attract.png", "width": 1920, "height": 1080}}}
+        "displays": {"main": {"width": 800, "height": 480}}, "scenes": {"score": {"type": "scene",
+        "background": "000000", "actors": [...]}}, "showing": {"main": "attract"}, "player": null,
+        "players": {}, "font": "DejaVu Sans",                     # media: font: (null: the media
+        controller's own) "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family":
+        "Stencil Std"}}, "images": {"attract": {"file": "/.../assets/images/attract.png", "width":
+        1920, "height": 1080}}}
 
    A scene or text may have a ``font``: one of ``fonts`` by name, or a system font.
    An ``image`` actor names one of ``images``; its ``width`` and ``height`` (fractions
@@ -24,12 +23,13 @@ The engine decides what's shown; media controllers only render.
 3. Then, as things change::
 
        {"type": "show", "display": "main", "scene": "score"}      # the scene now on a display
-       {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables
-       {"type": "turn", "number": 2}                               # whose turn it is (null: no game)
-       {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}  # for scenes: {high_score.initials}
-       {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name": "ping", "track": "sfx", ...}
-       {"type": "sound", "action": "stop", "id": 7}               # or stop_looping: finish the loop it's on
-       {"type": "bye"}                                             # the engine is stopping
+       {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables {"type":
+       "turn", "number": 2}                               # whose turn it is (null: no game)
+       {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}  # for scenes:
+       {high_score.initials} {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name":
+       "ping", "track": "sfx", ...} {"type": "sound", "action": "stop", "id": 7}               # or
+       stop_looping: finish the loop it's on {"type": "bye"}
+       # the engine is stopping
 
    The welcome also lists the sounds still ``playing`` (with ``elapsed``), for
    a media controller that connects late, and an ``audio: true`` hello is one

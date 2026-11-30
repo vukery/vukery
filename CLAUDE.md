@@ -73,6 +73,20 @@ think one is wrong, say so instead of working around it.
   on the whole project before committing**, not just the files you changed;
   CI fails on either. Files copied from MPF are listed in `pyproject.toml`
   and left out of both; add a new copy there, and nothing else.
+- **Readable layout** (user's convention, here and in COMBAT), checked by
+  hand in review, with ruff's line-length check (E501) failing past 100:
+  - **name the parts:** build a nested value step by step in named variables
+    (`warning = Scene(...)`, then `return Scene(warning.blinks(...))`), not as
+    one nested expression or a chain of calls across lines;
+  - **one argument per line, with a trailing comma,** once a call, signature
+    or literal doesn't fit on one line or holds another call;
+  - **a blank line between the steps** of a function (building the parts,
+    then using them; the early returns, then the work);
+  - **lines of 100 at most;** a comment that would go past it goes on its
+    own line above. Aligned trailing comments are fine (they explain lines
+    in the examples): no `ruff format`.
+  - Code copied from MPF keeps MPF's style until it's actually reworked
+    (it's left out of ruff already).
 - **Prefer `match` / `case` over chains of `if` / `elif` / `else`** wherever
   it fits: dispatching on values, types, config shapes or message headers.
   Plain `if` is fine for a single condition or guard. Code copied from MPF

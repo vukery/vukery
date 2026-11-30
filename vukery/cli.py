@@ -23,65 +23,131 @@ DEFAULT_ENVIRONMENT = "development"
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vuk",
-        description="vukery: a very opinionated pinball framework based on the Mission Pinball Framework.",
-        epilog="Environment variables: VUK_ENV picks the environment (development, test or production; "
-               "default development; vuk you always uses test). VUK_LOG sets one log level for "
-               "everything (debug, info, warning or error); per-component levels go in the logging: config.",
+        description=(
+            "vukery: a very opinionated pinball framework based on the Mission Pinball Framework."
+        ),
+        epilog=(
+            "Environment variables: VUK_ENV picks the environment (development, test or "
+            "production; default development; vuk you always uses test). VUK_LOG sets one log "
+            "level for everything (debug, info, warning or error); per-component levels go in "
+            "the logging: config."
+        ),
     )
     parser.add_argument("--version", action="version", version=f"vukery {__version__}")
-    parser.add_argument("-C", dest="game_dir", metavar="DIR", default=".",
-                        help="the game folder (default: the current folder)")
+    parser.add_argument(
+        "-C",
+        dest="game_dir",
+        metavar="DIR",
+        default=".",
+        help="the game folder (default: the current folder)",
+    )
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    it = commands.add_parser("it", help="create a new machine folder, ready to play and test (MPF: mpf create_config)")
-    it.add_argument("name", nargs="?", help="the folder to create; its name is the machine's name, e.g. combat "
-                                           "(asked for if left out)")
-    it.add_argument("--organize", action="store_true",
-                    help="in a machine folder: put each config section in its own file, by convention "
-                         "(switches.yaml, lights.yaml, coils.yaml…), keeping comments")
-    it.add_argument("--font", metavar="NAME",
-                    help="in a machine folder: make NAME every text's font (media: font:), "
-                         "one vuk what fonts lists")
+    it = commands.add_parser(
+        "it",
+        help="create a new machine folder, ready to play and test (MPF: mpf create_config)",
+    )
+    it.add_argument(
+        "name",
+        nargs="?",
+        help="the folder to create; its name is the machine's name, e.g. combat "
+        "(asked for if left out)",
+    )
+    it.add_argument(
+        "--organize",
+        action="store_true",
+        help="in a machine folder: put each config section in its own file, by convention "
+        "(switches.yaml, lights.yaml, coils.yaml…), keeping comments",
+    )
+    it.add_argument(
+        "--font",
+        metavar="NAME",
+        help="in a machine folder: make NAME every text's font (media: font:), "
+        "one vuk what fonts lists",
+    )
 
-    us = commands.add_parser("us", help="run the game, displays full screen, no dashboard: how a machine runs "
-                                            "(MPF: mpf both)")
-    me = commands.add_parser("me", help="run the game with the vuk me dashboard, to play it on "
-                                        "your computer (MPF: mpf both plus mpf monitor)")
+    us = commands.add_parser(
+        "us",
+        help="run the game, displays full screen, no dashboard: how a machine runs (MPF: mpf both)",
+    )
+    me = commands.add_parser(
+        "me",
+        help="run the game with the vuk me dashboard, to play it on "
+        "your computer (MPF: mpf both plus mpf monitor)",
+    )
     for run in (us, me):
         run.add_argument("--hardware", action="store_true", help="use real hardware in development")
-        run.add_argument("--preload", action="store_true", help="load every asset at startup (MPF: -f)")
+        run.add_argument(
+            "--preload",
+            action="store_true",
+            help="load every asset at startup (MPF: -f)",
+        )
         run.add_argument("--log-dir", default="log", help="where log files go (default: log/)")
 
-    on = commands.add_parser("on", help="run the game as a service on a Linux machine: at boot, and again if it "
-                                        "stops (sudo)")
+    on = commands.add_parser(
+        "on",
+        help="run the game as a service on a Linux machine: at boot, and again if it stops (sudo)",
+    )
     on.add_argument("--status", action="store_true", help="is it running?")
-    on.add_argument("--print", dest="show", action="store_true", help="show the service and udev files, "
-                                                                     "install nothing")
-    off = commands.add_parser("off", help="stop the service (it starts again at boot, or with vuk on)")
+    on.add_argument(
+        "--print",
+        dest="show",
+        action="store_true",
+        help="show the service and udev files, install nothing",
+    )
+    off = commands.add_parser(
+        "off",
+        help="stop the service (it starts again at boot, or with vuk on)",
+    )
     off.add_argument("--remove", action="store_true", help="take the service away for good")
 
     commands.add_parser("up", help="what's up: a terminal view of a running game (MPF: mpf -t)")
     commands.add_parser("with", help="a Python prompt in the running game (MPF: mpf service)")
 
-    hardware = commands.add_parser("around", help="poke around the hardware directly (MPF: mpf hardware)")
-    hardware.add_argument("action", choices=("scan", "switches", "lights", "coil"),
-                          help="scan: boards and firmware; switches: live switch states; "
-                               "lights: walk every LED; coil: pulse one coil (asks first)")
+    hardware = commands.add_parser(
+        "around",
+        help="poke around the hardware directly (MPF: mpf hardware)",
+    )
+    hardware.add_argument(
+        "action",
+        choices=("scan", "switches", "lights", "coil"),
+        help="scan: boards and firmware; switches: live switch states; "
+        "lights: walk every LED; coil: pulse one coil (asks first)",
+    )
     hardware.add_argument("name", nargs="?", help="the coil to pulse (for: coil)")
 
-    what = commands.add_parser("what", help="what's here? the setup: versions, where vukery is from, pyglet, "
-                                            "FFmpeg, fonts and screens (MPF: mpf diagnosis)")
-    what.add_argument("topic", nargs="?", choices=("fonts", "screens", "audits"),
-                      help="fonts: every font a text can use, to copy into a config or scene; "
-                           "screens: the monitors, for a display's screen:; "
-                           "audits: what the auditor counted (data/audits.yaml), and switches that seem broken")
-    commands.add_parser("knows", help="how it's wired: FAST wiring instructions for the config (MPF: mpf wire)")
+    what = commands.add_parser(
+        "what",
+        help="what's here? the setup: versions, where vukery is from, pyglet, "
+        "FFmpeg, fonts and screens (MPF: mpf diagnosis)",
+    )
+    what.add_argument(
+        "topic",
+        nargs="?",
+        choices=("fonts", "screens", "audits"),
+        help="fonts: every font a text can use, to copy into a config or scene; "
+        "screens: the monitors, for a display's screen:; "
+        "audits: what the auditor counted (data/audits.yaml), and switches that seem broken",
+    )
+    commands.add_parser(
+        "knows",
+        help="how it's wired: FAST wiring instructions for the config (MPF: mpf wire)",
+    )
 
-    you = commands.add_parser("you",
-                              help="run the specs, in the test environment, with coverage (MPF: mpf test)")
-    you.add_argument("pytest_args", nargs=argparse.REMAINDER, help="passed to pytest, e.g. -k scoring")
+    you = commands.add_parser(
+        "you",
+        help="run the specs, in the test environment, with coverage (MPF: mpf test)",
+    )
+    you.add_argument(
+        "pytest_args",
+        nargs=argparse.REMAINDER,
+        help="passed to pytest, e.g. -k scoring",
+    )
 
-    generate = commands.add_parser("this", help="add a mode, show or scene to a game (MPF: mpf create_config)")
+    generate = commands.add_parser(
+        "this",
+        help="add a mode, show or scene to a game (MPF: mpf create_config)",
+    )
     generate.add_argument("kind", choices=("mode", "show", "scene"))
     generate.add_argument("name")
 
@@ -90,7 +156,8 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def installed_from() -> str:
-    """Where this vukery came from: git (and the commit), a folder (editable or not), or a package index."""
+    """Where this vukery came from: git (and the commit), a folder (editable or not), or a
+    package index."""
     import json
     from importlib.metadata import PackageNotFoundError, distribution
 
@@ -118,8 +185,11 @@ def _what(game_dir: Path) -> int:
     print(f"Python {platform.python_version()} ({sys.executable})")
     print(f"Platform {platform.platform()}")
     own = len(fonts.machine_fonts(game_dir))
-    print(f"Fonts: {len(fonts.system_fonts())} on this computer" + (f", {own} in assets/fonts/" if own else "")
-          + " (vuk what fonts lists them)")
+    print(
+        f"Fonts: {len(fonts.system_fonts())} on this computer"
+        + (f", {own} in assets/fonts/" if own else "")
+        + " (vuk what fonts lists them)"
+    )
     try:
         import pyglet
     except ImportError:
@@ -127,16 +197,22 @@ def _what(game_dir: Path) -> int:
         return 0
     print(f"pyglet {pyglet.version}")
     command = shutil.which("ffmpeg")
-    print(f"ffmpeg command: {command} (decodes sounds other than .wav)" if command else
-          "ffmpeg command: not found. Only .wav sounds will play (macOS: brew install ffmpeg; Debian: apt install ffmpeg)")
+    missing = (
+        "ffmpeg command: not found. Only .wav sounds will play "
+        "(macOS: brew install ffmpeg; Debian: apt install ffmpeg)"
+    )
+
+    print(f"ffmpeg command: {command} (decodes sounds other than .wav)" if command else missing)
     pyglet.options["shadow_window"] = False  # no window: this may run where there's no screen
     from pyglet.media.codecs import have_ffmpeg
 
     if have_ffmpeg():
         print("FFmpeg libraries: found (for video, later)")
     else:
-        print("FFmpeg libraries: not found. Only video will need them "
-              "(macOS: brew install ffmpeg; Debian: apt install ffmpeg)")
+        print(
+            "FFmpeg libraries: not found. Only video will need them "
+            "(macOS: brew install ffmpeg; Debian: apt install ffmpeg)"
+        )
     return 0
 
 
@@ -153,12 +229,16 @@ def _what_fonts(game_dir: Path) -> int:
     print(f"Fonts on this computer ({len(found)}):\n")
     for name in found:
         print(name)
-    print('\nUse a name as media: font: (every text), a mode\'s font = "..." or Text(..., font="...").')
+    print(
+        "\nUse a name as media: font: (every text), a mode's font = \"...\" "
+        'or Text(..., font="...").'
+    )
     return 0
 
 
 def _what_audits(game_dir: Path) -> int:
-    """vuk what audits: the auditor's counts, best scores, and switches that haven't closed in a while."""
+    """vuk what audits: the auditor's counts, best scores, and switches that haven't closed in a
+    while."""
     from contextlib import suppress
 
     from vukery.core.auditor import missing_switches
@@ -167,13 +247,17 @@ def _what_audits(game_dir: Path) -> int:
     file = game_dir / "data" / "audits.yaml"
     audits = read_yaml(file)
     if not audits:
-        print(f"No audits yet ({file}): the auditor keeps them during games, with an auditor: section")
+        print(
+            f"No audits yet ({file}): the auditor keeps them during games, with an auditor: section"
+        )
         return 0
     least = 10
     with suppress(Exception):   # the audits are worth reading even if the config doesn't load here
         from vukery.core.config import load_game_config
 
-        least = int(load_game_config(game_dir).section("auditor").get("missing_switch_min_games", 10))
+        least = int(
+            load_game_config(game_dir).section("auditor").get("missing_switch_min_games", 10)
+        )
     for category, title in (("events", "Events"), ("switches", "Switches (times active)")):
         if entries := audits.get(category):
             print(f"{title}:")
@@ -184,8 +268,10 @@ def _what_audits(game_dir: Path) -> int:
         print("Players (each game):")
         for name, entry in players.items():
             top = ", ".join(f"{value:,}" for value in entry.get("top", []))
-            print(f"  {name}: best {top or '-'}, average {int(entry.get('average', 0)):,}, "
-                  f"over {entry.get('total', 0)} players")
+            print(
+                f"  {name}: best {top or '-'}, average {int(entry.get('average', 0)):,}, "
+                f"over {entry.get('total', 0)} players"
+            )
         print()
     if missing := missing_switches(audits, least):
         print(f"Switches that haven't closed in {least} games or more (broken? stuck?):")
@@ -215,7 +301,8 @@ def _what_screens() -> int:
 
 
 def _create(args: argparse.Namespace) -> int:
-    """vuk it NAME: create a machine folder. vuk it --font NAME, vuk it --organize: change this one."""
+    """vuk it NAME: create a machine folder. vuk it --font NAME, vuk it --organize: change this
+    one."""
     from pathlib import Path
 
     from vukery.core.errors import VukeryError
@@ -236,16 +323,21 @@ def _create(args: argparse.Namespace) -> int:
         for file in done.removed:
             print(f"      remove  config/{file}  (nothing left in it)")
         for section, source, target in done.kept:
-            print(f"vuk it: {section} stays in config/{source}: config/{target} has one too. Merge them by hand",
-                  file=sys.stderr)
+            print(
+                f"vuk it: {section} stays in config/{source}: config/{target} has one too. "
+                "Merge them by hand",
+                file=sys.stderr,
+            )
         if not done.moved and not done.kept:
             print("Every config section is already in its file.")
         return 0
 
     if args.font is not None:
         if args.name:
-            print("vuk it: give a name to create a machine, or --font to change this one, not both",
-                  file=sys.stderr)
+            print(
+                "vuk it: give a name to create a machine, or --font to change this one, not both",
+                file=sys.stderr,
+            )
             return 1
         try:
             path, overrides = set_font(Path(args.game_dir), args.font)
@@ -254,7 +346,10 @@ def _create(args: argparse.Namespace) -> int:
             return 1
         print(f"      change  {path.relative_to(args.game_dir)}  (media: font: {args.font})")
         for other in overrides:
-            print(f"vuk it: {other} sets its own media: font:, which wins in its environment", file=sys.stderr)
+            print(
+                f"vuk it: {other} sets its own media: font:, which wins in its environment",
+                file=sys.stderr,
+            )
         return 0
     name = args.name
     while not name:
@@ -271,9 +366,11 @@ def _create(args: argparse.Namespace) -> int:
         return 1
     for path in created:
         print(f"      create  {path}")
-    print(f"\nGet VUKed! Your machine is in {folder}. Next:\n\n"
-          f"  cd {folder}\n  uv sync          # install vukery and the test tools\n"
-          f"  uv run vuk me    # play it, with the dashboard\n  uv run vuk you   # run its specs")
+    print(
+        f"\nGet VUKed! Your machine is in {folder}. Next:\n\n"
+        f"  cd {folder}\n  uv sync          # install vukery and the test tools\n"
+        f"  uv run vuk me    # play it, with the dashboard\n  uv run vuk you   # run its specs"
+    )
     return 0
 
 
@@ -292,25 +389,38 @@ def _specs(args: argparse.Namespace) -> int:
     folder = Path(args.game_dir).resolve()
     machine = (folder / "config").is_dir()
     if not machine and not (folder / "pyproject.toml").is_file():
-        print(f"vuk you: {folder} isn't a machine folder (no config/) or a Python project (no pyproject.toml)",
-              file=sys.stderr)
+        print(
+            f"vuk you: {folder} isn't a machine folder (no config/) "
+            "or a Python project (no pyproject.toml)",
+            file=sys.stderr,
+        )
         return 1
     if importlib.util.find_spec("pytest") is None:
-        print("vuk you: the specs need pytest (uv add --dev pytest pytest-describe pytest-spec pytest-cov)",
-              file=sys.stderr)
+        print(
+            "vuk you: the specs need pytest "
+            "(uv add --dev pytest pytest-describe pytest-spec pytest-cov)",
+            file=sys.stderr,
+        )
         return 1
     coverage: list[str] = []
     if "--no-cov" not in args.pytest_args:
         if importlib.util.find_spec("pytest_cov") is None:
-            print("vuk you: running without coverage: add pytest-cov (uv add --dev pytest-cov)", file=sys.stderr)
+            print(
+                "vuk you: running without coverage: add pytest-cov (uv add --dev pytest-cov)",
+                file=sys.stderr,
+            )
         elif machine:
             coverage = ["--cov=modes", "--cov-branch", "--cov-report=term-missing:skip-covered"]
         else:
             coverage = ["--cov"]  # [tool.coverage] in pyproject.toml says what and how
     environment = {**os.environ, "VUK_ENV": "test"}  # specs always run in test: no hardware, ever
     # coverage options go last: a bare --cov would take a test path after it as its value
-    return subprocess.run([sys.executable, "-m", "pytest", *args.pytest_args, *coverage], cwd=folder,
-                          env=environment, check=False).returncode
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", *args.pytest_args, *coverage],
+        cwd=folder,
+        env=environment,
+        check=False,
+    ).returncode
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -336,7 +446,9 @@ def _run(args: argparse.Namespace) -> int:
         config = load_game_config(game_dir)
         if config.platform not in ("development", "test"):   # real hardware: one vuk at a time
             hardware_lock = hardware_lock_or_explain(HARDWARE_LOCK)
-        logging_config = LoggingConfig.from_yaml(config.section("logging")).with_vuk_log(os.environ.get("VUK_LOG"))
+        logging_config = LoggingConfig.from_yaml(config.section("logging")).with_vuk_log(
+            os.environ.get("VUK_LOG")
+        )
         log_dir = None if config.environment == "test" else game_dir / args.log_dir
         setup_logging(logging_config, config.environment, log_dir)
         dashboard = args.command == "me"
@@ -381,7 +493,9 @@ def _run(args: argparse.Namespace) -> int:
                     machine.set_switch(name, 1)
                     machine.clock.call_later(0.05, machine.set_switch, name, 0)
                 case other:
-                    print(f"No switch named {other!r}. Switches: {', '.join(machine.switches.switches)}")
+                    switches = ", ".join(machine.switches.switches)
+
+                    print(f"No switch named {other!r}. Switches: {switches}")
         machine.stop("quit")
 
     async def until_closed(process: Any) -> None:
@@ -396,15 +510,27 @@ def _run(args: argparse.Namespace) -> int:
         print(f"vukery is running {game_dir.name} ({config.environment}). Ctrl-C to stop.")
         if dashboard:
             assert machine.media is not None
-            media_controllers = [subprocess.Popen([sys.executable, "-m", "vukery.dashboard", str(machine.media.port)])]
+            media_controllers = [
+                subprocess.Popen(
+                    [sys.executable, "-m", "vukery.dashboard", str(machine.media.port)]
+                )
+            ]
             loop.run_until_complete(until_stopped(until_closed(media_controllers[0])))
         elif config.platform == "development":
-            media_controllers = _start_media_controllers(game_dir, machine.media_controllers(), machine.plays_sound())
+            media_controllers = _start_media_controllers(
+                game_dir,
+                machine.media_controllers(),
+                machine.plays_sound(),
+            )
             if sys.stdin.isatty():
                 print("Type a switch name and press Enter to tap it, e.g. s_start.")
             loop.run_until_complete(until_stopped(type_switches()))
         else:
-            media_controllers = _start_media_controllers(game_dir, machine.media_controllers(), machine.plays_sound())
+            media_controllers = _start_media_controllers(
+                game_dir,
+                machine.media_controllers(),
+                machine.plays_sound(),
+            )
             loop.run_until_complete(stopping.wait())
     except KeyboardInterrupt:
         machine.stop("Ctrl-C")
@@ -430,8 +556,9 @@ HARDWARE_LOCK = "vukery-hardware.lock"
 
 
 def hardware_lock_or_explain(name: str, folder: str | None = None) -> Any:
-    """Hold a lock while this process runs real hardware: a second ``vuk`` on the same computer would
-    talk to the same serial ports. The OS lets go of it when the process ends, however it ends."""
+    """Hold a lock while this process runs real hardware: a second ``vuk`` on the same computer
+    would talk to the same serial ports. The OS lets go of it when the process ends, however it
+    ends."""
     import fcntl
     import os
     import tempfile
@@ -447,8 +574,10 @@ def hardware_lock_or_explain(name: str, folder: str | None = None) -> Any:
         lock.seek(0)
         holder = lock.read().strip() or "?"
         lock.close()
-        raise HardwareError(f"another vuk (process {holder}) is already running the hardware. "
-                            f"Stop it first (systemctl stop, or kill {holder})") from None
+        raise HardwareError(
+            f"another vuk (process {holder}) is already running the hardware. "
+            f"Stop it first (systemctl stop, or kill {holder})"
+        ) from None
     lock.seek(0)
     lock.truncate()
     lock.write(str(os.getpid()))
@@ -474,8 +603,10 @@ def media_controller_commands(game_dir: Any, displays: list[str], audio: bool) -
     """One full-screen media controller per display; the first one plays the sounds. With sounds
     but no displays, one that only plays sound."""
     base = [sys.executable, "-m", "vukery.mc", str(game_dir)]
-    commands = [[*base, "--display", name, *(["--audio"] if audio and i == 0 else [])]
-                for i, name in enumerate(displays)]
+    commands = [
+        [*base, "--display", name, *(["--audio"] if audio and i == 0 else [])]
+        for i, name in enumerate(displays)
+    ]
     if audio and not displays:
         commands.append([*base, "--audio"])
     return commands
@@ -483,7 +614,10 @@ def media_controller_commands(game_dir: Any, displays: list[str], audio: bool) -
 
 def _start_media_controllers(game_dir: Any, displays: list[str], audio: bool) -> list[Any]:
     """Start the media controllers (they exit when the engine says bye)."""
-    return [subprocess.Popen(command) for command in media_controller_commands(game_dir, displays, audio)]
+    return [
+        subprocess.Popen(command)
+        for command in media_controller_commands(game_dir, displays, audio)
+    ]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -521,9 +655,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run(args)
         case "on":
             from vukery import service
+
             return service.on(Path(args.game_dir), status=args.status, show=args.show)
         case "off":
             from vukery import service
+
             return service.off(Path(args.game_dir), remove=args.remove)
         case command:
             print(f"vuk {command} isn't built yet.", file=sys.stderr)

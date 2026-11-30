@@ -5,8 +5,11 @@ from vukery.media.scenes import Image, Scene, Text, scene
 
 @scene
 def start_screen():
+    press_start = Text("PRESS START", y=0.3, size=0.08)
+
     return Scene(
-        Image("stars"),   # assets/images/stars.png, filling the screen; listed first, so it's behind the texts
+        # assets/images/stars.png, filling the screen; listed first, so it's behind the texts
+        Image("stars"),
         Text("vukery", y=0.6, size=0.2, color="ffcc00"),
-        Text("PRESS START", y=0.3, size=0.08).blinks(every=0.5),   # on half a second, off half a second
+        press_start.blinks(every=0.5),   # on half a second, off half a second
     )

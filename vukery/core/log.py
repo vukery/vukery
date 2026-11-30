@@ -64,7 +64,9 @@ def parse_level(value: Any, where: str) -> int:
         case str() if value.lower() in LEVELS:
             return LEVELS[value.lower()]
         case _:
-            raise ConfigError(f"logging: {where}: level must be one of {', '.join(LEVELS)}, got {value!r}")
+            raise ConfigError(
+                f"logging: {where}: level must be one of {', '.join(LEVELS)}, got {value!r}"
+            )
 
 
 class _ShortNames(logging.Filter):
@@ -72,11 +74,12 @@ class _ShortNames(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         if record.name.startswith(ROOT + "."):
-            record.name = record.name[len(ROOT) + 1:]
+            record.name = record.name[len(ROOT) + 1 :]
         return True
 
 
-SETTINGS = frozenset({"level", "console", "file", "components", "max_file_mb", "backups"})   # logging:
+# logging:
+SETTINGS = frozenset({"level", "console", "file", "components", "max_file_mb", "backups"})
 
 
 @dataclass(frozen=True)
@@ -98,8 +101,10 @@ class LoggingConfig:
             level=parse_level(data.get("level", "info"), "level"),
             console=parse_level(data.get("console", "info"), "console"),
             file=parse_level(data.get("file", "debug"), "file"),
-            components={name: parse_level(level, f"components: {name}")
-                        for name, level in mapping(data.get("components"), "logging: components").items()},
+            components={
+                name: parse_level(level, f"components: {name}")
+                for name, level in mapping(data.get("components"), "logging: components").items()
+            },
             max_file_mb=int(data.get("max_file_mb", 10)),
             backups=int(data.get("backups", 5)),
         )
@@ -115,8 +120,10 @@ class LoggingConfig:
             case "debug" | "info" | "warning" | "error" as name:
                 level = LEVELS[name]
             case _:
-                raise ConfigError(f"VUK_LOG must be one of {', '.join(VUK_LOG_LEVELS)}, got {value!r}. "
-                                  "Per-component levels go in the logging: config.")
+                raise ConfigError(
+                    f"VUK_LOG must be one of {', '.join(VUK_LOG_LEVELS)}, got {value!r}. "
+                    "Per-component levels go in the logging: config."
+                )
         return LoggingConfig(level, level, level, {}, self.max_file_mb, self.backups)
 
 
@@ -125,8 +132,12 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(f"{ROOT}.{name}")
 
 
-def setup_logging(config: LoggingConfig, environment: str, log_dir: Path | None = None,
-                  console: bool = True) -> None:
+def setup_logging(
+    config: LoggingConfig,
+    environment: str,
+    log_dir: Path | None = None,
+    console: bool = True,
+) -> None:
     """Configure vukery's loggers. ``log_dir=None`` means no file (the test environment)."""
     root = logging.getLogger(ROOT)
     for handler in list(root.handlers):
@@ -135,7 +146,8 @@ def setup_logging(config: LoggingConfig, environment: str, log_dir: Path | None 
     root.propagate = False
     root.setLevel(config.level)
 
-    # Reset every vukery logger first, so removing a component from config turns it back to the default
+    # Reset every vukery logger first, so removing a component from config turns it back to the
+    # default
     for name, logger in logging.root.manager.loggerDict.items():
         if name.startswith(ROOT + ".") and isinstance(logger, logging.Logger):
             logger.setLevel(logging.NOTSET)
@@ -156,13 +168,19 @@ def setup_logging(config: LoggingConfig, environment: str, log_dir: Path | None 
         log_dir.mkdir(parents=True, exist_ok=True)
         path = log_dir / f"{environment}.log"
         file = logging.handlers.RotatingFileHandler(
-            path, maxBytes=config.max_file_mb * 1024 * 1024, backupCount=config.backups, encoding="utf-8")
+            path,
+            maxBytes=config.max_file_mb * 1024 * 1024,
+            backupCount=config.backups,
+            encoding="utf-8",
+        )
         file.setLevel(config.file)
         file.setFormatter(formatter)
         file.addFilter(short_names)
         root.addHandler(file)
         with path.open("a", encoding="utf-8") as f:
-            f.write(f"\n===== vukery started {datetime.now():%Y-%m-%d %H:%M:%S} ({environment}) =====\n")
+            f.write(
+                f"\n===== vukery started {datetime.now():%Y-%m-%d %H:%M:%S} ({environment}) =====\n"
+            )
 
 
 class Logs:

@@ -16,9 +16,21 @@ CONTROLLERS = ("nano", "neuron")
 UNSUPPORTED_PORTS = {"aud", "dmd", "seg", "emu", "exp_int"}
 # Every setting each part of fast: takes (MPF's names); anything else is refused.
 SETTINGS = frozenset({"net", "rgb", "debug"})
-NET_SETTINGS = frozenset({"controller", "port", "io_loop", "baud", "debug", "watchdog", "default_quick_debounce_open",
-                          "default_quick_debounce_close", "default_normal_debounce_open",
-                          "default_normal_debounce_close", "mute_unconfigured_switches"})
+NET_SETTINGS = frozenset(
+    {
+        "controller",
+        "port",
+        "io_loop",
+        "baud",
+        "debug",
+        "watchdog",
+        "default_quick_debounce_open",
+        "default_quick_debounce_close",
+        "default_normal_debounce_open",
+        "default_normal_debounce_close",
+        "mute_unconfigured_switches",
+    }
+)
 IO_BOARD_SETTINGS = frozenset({"model", "order"})
 RGB_SETTINGS = frozenset({"port", "baud", "debug", "led_hz", "ignore_reboot"})
 
@@ -83,7 +95,11 @@ class NetConfig:
         io_loop: dict[str, IoBoardConfig] = {}
         for name, board in mapping(data.get("io_loop"), "fast: net: io_loop").items():
             _known(board, IO_BOARD_SETTINGS, f"fast: net: io_loop: {name}")
-            io_loop[str(name)] = IoBoardConfig(name=str(name), model=str(board["model"]), order=int(board["order"]))
+            io_loop[str(name)] = IoBoardConfig(
+                name=str(name),
+                model=str(board["model"]),
+                order=int(board["order"]),
+            )
         orders = sorted(board.order for board in io_loop.values())
         if orders != list(range(1, len(orders) + 1)):
             raise ConfigError("fast: net: io_loop order values must be sequential, starting at 1")
@@ -137,7 +153,9 @@ class FastConfig:
     def from_yaml(cls, data: dict[str, Any]) -> FastConfig:
         unsupported = sorted(set(data) & UNSUPPORTED_PORTS)
         if unsupported:
-            raise ConfigError(f"fast: these FAST ports aren't supported by vukery yet: {', '.join(unsupported)}")
+            raise ConfigError(
+                f"fast: these FAST ports aren't supported by vukery yet: {', '.join(unsupported)}"
+            )
         _known(data, SETTINGS, "fast")
         return cls(
             net=NetConfig.from_yaml(data["net"]) if data.get("net") else None,

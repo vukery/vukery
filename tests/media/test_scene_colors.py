@@ -1,4 +1,5 @@
-"""Scene colors from published values: a text's color and a scene's background, read as they're drawn."""
+"""Scene colors from published values: a text's color and a scene's background, read as they're
+drawn."""
 
 import pytest
 
@@ -9,10 +10,19 @@ from vukery.testing import expect
 
 
 def _state(values):
-    scene = Scene(Scene(Text("LIT", color="{lanes.text}"), background="{lanes.lit}").placed(width=0.5)).to_data()
+    scene = Scene(
+        Scene(Text("LIT", color="{lanes.text}"), background="{lanes.lit}").placed(width=0.5)
+    ).to_data()
     state = MediaState()
-    state.apply({"type": "welcome", "displays": {"main": {"width": 800, "height": 400}},
-                 "scenes": {"s": scene}, "showing": {"main": "s"}, "values": {"lanes": values}})
+    state.apply(
+        {
+            "type": "welcome",
+            "displays": {"main": {"width": 800, "height": 400}},
+            "scenes": {"s": scene},
+            "showing": {"main": "s"},
+            "values": {"lanes": values},
+        }
+    )
     return state
 
 

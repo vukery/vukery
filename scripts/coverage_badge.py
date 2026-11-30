@@ -26,7 +26,13 @@ TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="20
 
 def color(percent: float) -> str:
     """Red under 50%, then orange, yellow, yellow-green, green from 90%."""
-    for floor, hex_color in ((90, "#4c1"), (80, "#97ca00"), (70, "#a4a61d"), (60, "#dfb317"), (50, "#fe7d37")):
+    for floor, hex_color in (
+        (90, "#4c1"),
+        (80, "#97ca00"),
+        (70, "#a4a61d"),
+        (60, "#dfb317"),
+        (50, "#fe7d37"),
+    ):
         if percent >= floor:
             return hex_color
     return "#e05d44"
@@ -35,12 +41,19 @@ def color(percent: float) -> str:
 def badge(percent: float) -> str:
     text = f"{percent:.0f}%"
     value_width = 10 + 7 * len(text)
-    return TEMPLATE.format(width=61 + value_width, value_width=value_width, value_x=61 + value_width / 2,
-                           color=color(percent), text=text)
+    return TEMPLATE.format(
+        width=61 + value_width,
+        value_width=value_width,
+        value_x=61 + value_width / 2,
+        color=color(percent),
+        text=text,
+    )
 
 
 def main(argv: list[str]) -> int:
-    report, out = (Path(a) for a in argv) if len(argv) == 2 else (Path("coverage.json"), Path("coverage.svg"))
+    report, out = (
+        (Path(a) for a in argv) if len(argv) == 2 else (Path("coverage.json"), Path("coverage.svg"))
+    )
     percent = json.loads(report.read_text())["totals"]["percent_covered"]
     out.write_text(badge(percent))
     print(f"coverage {percent:.1f}% -> {out}")

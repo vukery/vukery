@@ -45,11 +45,22 @@ if TYPE_CHECKING:
     from vukery.core.machine import Machine
 
 FAILED_ACTIONS = ("new_ball", "end_ball", "end_game")
-SETTINGS = {"enable_ball_search", "ball_search_timeout", "ball_search_interval", "ball_search_wait_after_iteration",
-            "ball_search_phase_1_searches", "ball_search_phase_2_searches", "ball_search_phase_3_searches",
-            "ball_search_failed_action", "ball_search_block_events", "ball_search_unblock_events",
-            "ball_search_enable_events", "ball_search_disable_events",
-            "default_source_device", "tags"}   # tags: MPF's, not needed (there's one playfield)
+SETTINGS = {
+    "enable_ball_search",
+    "ball_search_timeout",
+    "ball_search_interval",
+    "ball_search_wait_after_iteration",
+    "ball_search_phase_1_searches",
+    "ball_search_phase_2_searches",
+    "ball_search_phase_3_searches",
+    "ball_search_failed_action",
+    "ball_search_block_events",
+    "ball_search_unblock_events",
+    "ball_search_enable_events",
+    "ball_search_disable_events",
+    "default_source_device",
+    "tags",
+}  # tags: MPF's, not needed (there's one playfield)
 
 
 def _ms(value: Any, where: str) -> float:
@@ -73,36 +84,60 @@ class PlayfieldConfig:
     ball_search_unblock_events: tuple[str, ...] = ("flipper_cradle_release",)
     ball_search_enable_events: tuple[str, ...] = ()
     ball_search_disable_events: tuple[str, ...] = ()
-    default_source_device: str | None = None   # the device that serves balls (default: on the trough's way)
+    # the device that serves balls (default: on the trough's way)
+    default_source_device: str | None = None
 
     @classmethod
     def from_yaml(cls, section: dict[str, Any]) -> PlayfieldConfig:
         if extra := sorted(set(section) - {"playfield"}):
-            raise ConfigError(f"playfields: only one playfield, named playfield, is supported (not {', '.join(extra)})")
+            raise ConfigError(
+                "playfields: only one playfield, named playfield, is supported "
+                f"(not {', '.join(extra)})"
+            )
         data: dict[str, Any] = section.get("playfield") or {}
         where = "playfields: playfield"
         if unknown := sorted(set(data) - SETTINGS):
             raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
         action = str(data.get("ball_search_failed_action", "new_ball"))
         if action not in FAILED_ACTIONS:
-            raise ConfigError(f"{where}: ball_search_failed_action is {', '.join(FAILED_ACTIONS)}, not {action!r}")
+            raise ConfigError(
+                f"{where}: ball_search_failed_action is {', '.join(FAILED_ACTIONS)}, not {action!r}"
+            )
         defaults = cls()
         return cls(
             enable_ball_search=bool(data.get("enable_ball_search", False)),
-            ball_search_timeout=_ms(data.get("ball_search_timeout", "15s"), f"{where}: ball_search_timeout"),
-            ball_search_interval=_ms(data.get("ball_search_interval", "150ms"), f"{where}: ball_search_interval"),
-            ball_search_wait_after_iteration=_ms(data.get("ball_search_wait_after_iteration", "5s"),
-                                                 f"{where}: ball_search_wait_after_iteration"),
-            phase_searches=(int(data.get("ball_search_phase_1_searches", 3)),
-                            int(data.get("ball_search_phase_2_searches", 3)),
-                            int(data.get("ball_search_phase_3_searches", 4))),
+            ball_search_timeout=_ms(
+                data.get("ball_search_timeout", "15s"),
+                f"{where}: ball_search_timeout",
+            ),
+            ball_search_interval=_ms(
+                data.get("ball_search_interval", "150ms"),
+                f"{where}: ball_search_interval",
+            ),
+            ball_search_wait_after_iteration=_ms(
+                data.get("ball_search_wait_after_iteration", "5s"),
+                f"{where}: ball_search_wait_after_iteration",
+            ),
+            phase_searches=(
+                int(data.get("ball_search_phase_1_searches", 3)),
+                int(data.get("ball_search_phase_2_searches", 3)),
+                int(data.get("ball_search_phase_3_searches", 4)),
+            ),
             ball_search_failed_action=action,
-            ball_search_block_events=_events(data, "ball_search_block_events", defaults.ball_search_block_events),
-            ball_search_unblock_events=_events(data, "ball_search_unblock_events",
-                                               defaults.ball_search_unblock_events),
+            ball_search_block_events=_events(
+                data,
+                "ball_search_block_events",
+                defaults.ball_search_block_events,
+            ),
+            ball_search_unblock_events=_events(
+                data,
+                "ball_search_unblock_events",
+                defaults.ball_search_unblock_events,
+            ),
             ball_search_enable_events=_events(data, "ball_search_enable_events", ()),
             ball_search_disable_events=_events(data, "ball_search_disable_events", ()),
-            default_source_device=None if data.get("default_source_device") is None
+            default_source_device=None
+            if data.get("default_source_device") is None
             else str(data["default_source_device"]),
         )
 
@@ -114,12 +149,14 @@ def _events(data: dict[str, Any], key: str, default: tuple[str, ...]) -> tuple[s
 def _ignoring_arguments(method: Callable[[], None]) -> Callable[..., None]:
     def handler(**_: Any) -> None:
         method()
+
     return handler
 
 
 @dataclass(frozen=True)
 class Searcher:
-    """One device's part in ball search: called with (phase, iteration), it returns whether it fired."""
+    """One device's part in ball search: called with (phase, iteration), it returns whether it
+    fired."""
 
     order: int
     callback: Callable[[int, int], bool]
@@ -146,15 +183,22 @@ class BallSearch(Logs):
         events.add_handler("request_to_start_game", self._request_to_start_game, priority=99)
         events.add_handler("ball_drain", self._lost_ball_found, priority=2000)   # before ball saves
         events.add_handler("cancel_ball_search", self.cancel)
-        for handled, method in ((config.ball_search_block_events, self.block),
-                                (config.ball_search_unblock_events, self.unblock),
-                                (config.ball_search_enable_events, self.enable),
-                                (config.ball_search_disable_events, self.disable)):
+        for handled, method in (
+            (config.ball_search_block_events, self.block),
+            (config.ball_search_unblock_events, self.unblock),
+            (config.ball_search_enable_events, self.enable),
+            (config.ball_search_disable_events, self.disable),
+        ):
             for event in handled:
                 events.add_handler(event, _ignoring_arguments(method))
 
-    def register(self, order: int, callback: Callable[[int, int], bool], name: str,
-                 restore: Callable[[], None] | None = None) -> None:
+    def register(
+        self,
+        order: int,
+        callback: Callable[[int, int], bool],
+        name: str,
+        restore: Callable[[], None] | None = None,
+    ) -> None:
         """Take part in ball search, called in ``order`` (lowest first) with (phase, iteration)."""
         self.searchers.append(Searcher(order, callback, name, restore))
         self.searchers.sort(key=lambda searcher: searcher.order)
@@ -230,7 +274,8 @@ class BallSearch(Logs):
         self.machine.events.post("ball_search_stopped")
 
     def _run(self) -> None:
-        """One step: call devices in turn until one fires, then wait; between rounds, wait longer."""
+        """One step: call devices in turn until one fires, then wait; between rounds, wait
+        longer."""
         self._timer = None
         if not self.config.phase_searches[self.phase - 1]:
             self.phase += 1
@@ -250,11 +295,19 @@ class BallSearch(Logs):
                     if self.phase > 3:
                         self.give_up()
                         return
-                self.machine.events.post(f"ball_search_phase_{self.phase}", iteration=self.iteration)
+                self.machine.events.post(
+                    f"ball_search_phase_{self.phase}",
+                    iteration=self.iteration,
+                )
                 self._iterator = iter(list(self.searchers))
                 searcher = next(self._iterator)
                 wait = self.config.ball_search_wait_after_iteration
-            self.debug_log("Ball search: %s (phase %s, iteration %s)", searcher.name, self.phase, self.iteration)
+            self.debug_log(
+                "Ball search: %s (phase %s, iteration %s)",
+                searcher.name,
+                self.phase,
+                self.iteration,
+            )
             if searcher.callback(self.phase, self.iteration):
                 self._timer = self.machine.clock.call_later(wait, self._run)
                 return
@@ -289,7 +342,8 @@ class BallSearch(Logs):
                 game.end_ball()
 
     def _lost_ball_found(self, balls: int = 0, **_: Any) -> dict[str, Any]:
-        """A ball we gave up on rolled into the drain: it's found, not a drain of the ball in play."""
+        """A ball we gave up on rolled into the drain: it's found, not a drain of the ball in
+        play."""
         found = min(balls, self.lost_balls)
         if found <= 0:
             return {}

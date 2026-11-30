@@ -29,13 +29,24 @@ from vukery.core.yaml_values import mapping
 AUDIO_FILES = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".aac")
 MODE_END_ACTIONS = ("stop", "stop_looping")
 POOL_TYPES = ("random", "sequence")
-SOUND_SETTINGS = {"file", "track", "volume", "priority", "loops", "max_queue_time", "simultaneous_limit",
-                  "stealing_method", "mode_end_action", "ducking"}
+SOUND_SETTINGS = {
+    "file",
+    "track",
+    "volume",
+    "priority",
+    "loops",
+    "max_queue_time",
+    "simultaneous_limit",
+    "stealing_method",
+    "mode_end_action",
+    "ducking",
+}
 STEALING_METHODS = ("oldest", "newest", "skip")
 DUCKING_SETTINGS = {"target", "attack", "attenuation", "release_point", "release"}
 TRACK_SETTINGS = {"volume", "simultaneous_sounds", "preload"}
 POOL_SETTINGS = {"sounds", "type", "track"}
-SYSTEM_SETTINGS = {"tracks", "buffer", "frequency", "channels"}  # the last three: pyglet picks these itself
+# the last three: pyglet picks these itself
+SYSTEM_SETTINGS = {"tracks", "buffer", "frequency", "channels"}
 
 
 def _volume(value: Any, where: str) -> float:
@@ -68,7 +79,8 @@ class Track:
     name: str
     volume: float = 0.5
     simultaneous_sounds: int = 8
-    preload: bool = False   # load its sounds when the media controller connects, not when first played
+    # load its sounds when the media controller connects, not when first played
+    preload: bool = False
 
 
 @dataclass(frozen=True)
@@ -90,11 +102,14 @@ class Sound:
     volume: float = 0.5
     priority: int = 0
     loops: int = 0                # 0 plays once, -1 forever, 2 plays three times
-    max_queue_time: float | None = None   # how long it may wait for its track; None: as long as it takes
+    # how long it may wait for its track; None: as long as it takes
+    max_queue_time: float | None = None
     mode_end_action: str = "stop_looping"
     ducking: Ducking | None = None
-    simultaneous_limit: int | None = None   # how many of it play at once; None: as many as the track allows
-    stealing_method: str = "oldest"         # one more than the limit: stop the oldest or newest copy, or skip
+    # how many of it play at once; None: as many as the track allows
+    simultaneous_limit: int | None = None
+    # one more than the limit: stop the oldest or newest copy, or skip
+    stealing_method: str = "oldest"
 
 
 @dataclass(frozen=True)
@@ -112,23 +127,44 @@ class Sounds:
     pools: dict[str, Pool]
 
     @classmethod
-    def load(cls, game_dir: Path, system: dict[str, Any], sounds: dict[str, Any], pools: dict[str, Any]) -> Sounds:
+    def load(
+        cls,
+        game_dir: Path,
+        system: dict[str, Any],
+        sounds: dict[str, Any],
+        pools: dict[str, Any],
+    ) -> Sounds:
         _unsupported(system, SYSTEM_SETTINGS, "sound_system")
-        tracks = {name: _track(str(name), mapping(entry, f"sound_system: tracks: {name}"))
-                  for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items()}
+        tracks = {
+            name: _track(str(name), mapping(entry, f"sound_system: tracks: {name}"))
+            for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items()
+        }
         if not tracks:
             tracks = {"sfx": Track("sfx")}   # one track when none are configured
         default_track = "sfx" if "sfx" in tracks else next(iter(tracks))
         folder = game_dir / "assets" / "sounds"
-        files = {p.stem: p for p in sorted(folder.iterdir()) if p.suffix.lower() in AUDIO_FILES} \
-            if folder.is_dir() else {}
+        files = (
+            {p.stem: p for p in sorted(folder.iterdir()) if p.suffix.lower() in AUDIO_FILES}
+            if folder.is_dir()
+            else {}
+        )
         found = {name: Sound(name, str(path), default_track) for name, path in files.items()}
         for name, entry in sounds.items():
-            found[str(name)] = _sound(str(name), mapping(entry, f"sounds: {name}"), folder, files, tracks,
-                                      default_track)
+            found[str(name)] = _sound(
+                str(name),
+                mapping(entry, f"sounds: {name}"),
+                folder,
+                files,
+                tracks,
+                default_track,
+            )
         loaded = cls(tracks, found, {})
         for name, entry in pools.items():
-            loaded.pools[str(name)] = _pool(str(name), mapping(entry, f"sound_pools: {name}"), loaded)
+            loaded.pools[str(name)] = _pool(
+                str(name),
+                mapping(entry, f"sound_pools: {name}"),
+                loaded,
+            )
         return loaded
 
     def resolve(self, name: str, rng: random.Random, turn: dict[str, int]) -> Sound:
@@ -137,8 +173,10 @@ class Sounds:
             return self.sounds[name]
         pool = self.pools.get(name)
         if pool is None:
-            raise ConfigError(f"No sound or sound pool named {name!r} (sounds are the files in assets/sounds/, "
-                              "plus sounds: and sound_pools:)")
+            raise ConfigError(
+                f"No sound or sound pool named {name!r} (sounds are the files in assets/sounds/, "
+                "plus sounds: and sound_pools:)"
+            )
         match pool.type:
             case "sequence":
                 index = turn.get(name, 0)
@@ -149,8 +187,13 @@ class Sounds:
 
     def to_data(self) -> dict[str, Any]:
         """What a media controller needs: the tracks, and each sound's file."""
-        return {"tracks": {name: asdict(track) for name, track in self.tracks.items()},
-                "sounds": {name: {"file": sound.file, "track": sound.track} for name, sound in self.sounds.items()}}
+        return {
+            "tracks": {name: asdict(track) for name, track in self.tracks.items()},
+            "sounds": {
+                name: {"file": sound.file, "track": sound.track}
+                for name, sound in self.sounds.items()
+            },
+        }
 
 
 def _track(name: str, data: dict[str, Any]) -> Track:
@@ -159,11 +202,22 @@ def _track(name: str, data: dict[str, Any]) -> Track:
     limit = int(data.get("simultaneous_sounds", 8))
     if limit < 1:
         raise ConfigError(f"{where}: simultaneous_sounds must be 1 or more")
-    return Track(name, _volume(data.get("volume", 0.5), f"{where}: volume"), limit, bool(data.get("preload", False)))
+    return Track(
+        name,
+        _volume(data.get("volume", 0.5), f"{where}: volume"),
+        limit,
+        bool(data.get("preload", False)),
+    )
 
 
-def _sound(name: str, data: dict[str, Any], folder: Path, files: dict[str, Path], tracks: dict[str, Track],
-           default_track: str) -> Sound:
+def _sound(
+    name: str,
+    data: dict[str, Any],
+    folder: Path,
+    files: dict[str, Path],
+    tracks: dict[str, Track],
+    default_track: str,
+) -> Sound:
     where = f"sounds: {name}"
     _unsupported(data, SOUND_SETTINGS, where)
     file = data.get("file")
@@ -177,22 +231,41 @@ def _sound(name: str, data: dict[str, Any], folder: Path, files: dict[str, Path]
         raise ConfigError(f"{where}: no file named {name} in assets/sounds/ (or give it a file:)")
     track = str(data.get("track", default_track))
     if track not in tracks:
-        raise ConfigError(f"{where}: no track named {track!r} (sound_system: tracks: {', '.join(tracks)})")
+        raise ConfigError(
+            f"{where}: no track named {track!r} (sound_system: tracks: {', '.join(tracks)})"
+        )
     action = str(data.get("mode_end_action", "stop_looping"))
     if action not in MODE_END_ACTIONS:
-        raise ConfigError(f"{where}: mode_end_action is {' or '.join(MODE_END_ACTIONS)}, not {action!r}")
+        raise ConfigError(
+            f"{where}: mode_end_action is {' or '.join(MODE_END_ACTIONS)}, not {action!r}"
+        )
     queue = data.get("max_queue_time")
     limit = data.get("simultaneous_limit")
     if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
         raise ConfigError(f"{where}: simultaneous_limit must be 1 or more, not {limit!r}")
     stealing = str(data.get("stealing_method", "oldest"))
     if stealing not in STEALING_METHODS:
-        raise ConfigError(f"{where}: stealing_method is {', '.join(STEALING_METHODS)}, not {stealing!r}")
-    ducking = mapping(data.get("ducking"), f"{where}: ducking") if data.get("ducking") is not None else None
-    return Sound(name, str(path), track, _volume(data.get("volume", 0.5), f"{where}: volume"),
-                 int(data.get("priority", 0)), int(data.get("loops", 0)),
-                 None if queue is None else seconds(queue, f"{where}: max_queue_time"), action,
-                 None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks), limit, stealing)
+        raise ConfigError(
+            f"{where}: stealing_method is {', '.join(STEALING_METHODS)}, not {stealing!r}"
+        )
+    ducking = (
+        mapping(data.get("ducking"), f"{where}: ducking")
+        if data.get("ducking") is not None
+        else None
+    )
+    return Sound(
+        name,
+        str(path),
+        track,
+        _volume(data.get("volume", 0.5), f"{where}: volume"),
+        int(data.get("priority", 0)),
+        int(data.get("loops", 0)),
+        None if queue is None else seconds(queue, f"{where}: max_queue_time"),
+        action,
+        None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks),
+        limit,
+        stealing,
+    )
 
 
 def _ducking(data: dict[str, Any], where: str, tracks: dict[str, Track]) -> Ducking:
@@ -200,10 +273,13 @@ def _ducking(data: dict[str, Any], where: str, tracks: dict[str, Track]) -> Duck
     target = str(data.get("target", ""))
     if target not in tracks:
         raise ConfigError(f"{where}: target must be a track ({', '.join(tracks)}), not {target!r}")
-    return Ducking(target, seconds(data.get("attack", 0.01), f"{where}: attack"),
-                   _volume(data.get("attenuation", 1.0), f"{where}: attenuation"),
-                   seconds(data.get("release_point", 0), f"{where}: release_point"),
-                   seconds(data.get("release", 0.01), f"{where}: release"))
+    return Ducking(
+        target,
+        seconds(data.get("attack", 0.01), f"{where}: attack"),
+        _volume(data.get("attenuation", 1.0), f"{where}: attenuation"),
+        seconds(data.get("release_point", 0), f"{where}: release_point"),
+        seconds(data.get("release", 0.01), f"{where}: release"),
+    )
 
 
 def _pool(name: str, data: dict[str, Any], loaded: Sounds) -> Pool:

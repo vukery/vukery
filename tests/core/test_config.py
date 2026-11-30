@@ -20,20 +20,31 @@ def describe_config():
                 environment()
 
         def it_merges_a_folder_of_environment_files(tmp_path):
-            folder = basic_machine(tmp_path, files={"config/environments/test/game.yaml": "game: {balls_per_game: 5}\n",
-                                                    "config/environments/test/more.yaml": "game: {max_players: 2}\n"})
+            folder = basic_machine(
+                tmp_path,
+                files={
+                    "config/environments/test/game.yaml": "game: {balls_per_game: 5}\n",
+                    "config/environments/test/more.yaml": "game: {max_players: 2}\n",
+                },
+            )
             game = load_game_config(folder, "test").section("game")
             expect((game["balls_per_game"], game["max_players"])).to_equal((5, 2))
 
         def it_refuses_a_file_and_a_folder_for_the_same_environment(tmp_path):
-            folder = basic_machine(tmp_path, files={"config/environments/test.yaml": "game: {}\n",
-                                                    "config/environments/test/game.yaml": "game: {}\n"})
+            folder = basic_machine(
+                tmp_path,
+                files={
+                    "config/environments/test.yaml": "game: {}\n",
+                    "config/environments/test/game.yaml": "game: {}\n",
+                },
+            )
             with pytest.raises(ConfigError, match="not both"):
                 load_game_config(folder, "test")
 
         def it_needs_a_hardware_platform_in_production(tmp_path):
             with pytest.raises(ConfigError, match="production needs hardware: platform:"):
-                _ = load_game_config(basic_machine(tmp_path), "production").platform  # read when used
+                # read when used
+                _ = load_game_config(basic_machine(tmp_path), "production").platform
 
     def describe_what_it_refuses():
         def it_explains_broken_yaml(tmp_path):
@@ -53,17 +64,32 @@ def describe_config():
 
         @pytest.mark.parametrize("section", ["hardware", "game", "media"])
         def it_names_settings_a_section_doesnt_know(tmp_path, section):
-            folder = basic_machine(tmp_path, files={"config/extra.yaml": f"{section}:\n  colour: red\n"})
+            folder = basic_machine(
+                tmp_path,
+                files={"config/extra.yaml": f"{section}:\n  colour: red\n"},
+            )
             with pytest.raises(ConfigError, match=f"{section}: unknown setting\\(s\\): colour"):
                 load_game_config(folder, "test")
 
         def it_names_settings_a_player_variable_doesnt_know(tmp_path):
-            folder = basic_machine(tmp_path, files={"config/extra.yaml":
-                                                    "player_vars:\n  lanes:\n    initial_value: 0\n    colour: red\n"})
-            with pytest.raises(ConfigError, match="player_vars: lanes: unknown setting\\(s\\): colour"):
+            folder = basic_machine(
+                tmp_path,
+                files={
+                    "config/extra.yaml": (
+                        "player_vars:\n  lanes:\n    initial_value: 0\n    colour: red\n"
+                    ),
+                },
+            )
+            with pytest.raises(
+                ConfigError,
+                match="player_vars: lanes: unknown setting\\(s\\): colour",
+            ):
                 load_game_config(folder, "test")
 
         def it_needs_a_platform_name(tmp_path):
-            folder = basic_machine(tmp_path, files={"config/hardware.yaml": "hardware: {platform: [fast]}\n"})
+            folder = basic_machine(
+                tmp_path,
+                files={"config/hardware.yaml": "hardware: {platform: [fast]}\n"},
+            )
             with pytest.raises(ConfigError, match="expected a name"):
                 _ = load_game_config(folder, "test").platform

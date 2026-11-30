@@ -52,13 +52,21 @@ class DashboardState(MediaState):
     def coil_on(self, name: str) -> bool:
         """Held on, driven by a hardware rule, or pulsed in the last moment."""
         coil = mapping(mapping(self.devices.get("coils")).get(name))
-        return bool(coil.get("on")) or self.now() - self._flashed.get(name, -FLASH_SECONDS) < FLASH_SECONDS
+        return (
+            bool(coil.get("on"))
+            or self.now() - self._flashed.get(name, -FLASH_SECONDS) < FLASH_SECONDS
+        )
 
     def device_lines(self) -> list[str]:
         """The devices pane: ball devices, flippers and autofire coils."""
-        lines = [f"{name}  {balls}/{capacity} balls"
-                 for name, (balls, capacity) in mapping(self.devices.get("ball_devices")).items()]
-        lines += [f"{name}  {'enabled' if on else 'disabled'}" for name, on in mapping(self.devices.get("rules")).items()]
+        lines = [
+            f"{name}  {balls}/{capacity} balls"
+            for name, (balls, capacity) in mapping(self.devices.get("ball_devices")).items()
+        ]
+        lines += [
+            f"{name}  {'enabled' if on else 'disabled'}"
+            for name, on in mapping(self.devices.get("rules")).items()
+        ]
         return lines
 
     def game_lines(self) -> list[str]:
@@ -72,7 +80,11 @@ class DashboardState(MediaState):
             for number in sorted(self.players):
                 score = self.players[number].get("score", 0)
                 marker = ">" if number == self.current else " "
-                lines.append(f"{marker} P{number}  {score:,}" if isinstance(score, int) else f"{marker} P{number}  {score}")
+                lines.append(
+                    f"{marker} P{number}  {score:,}"
+                    if isinstance(score, int)
+                    else f"{marker} P{number}  {score}"
+                )
         lines += ["", "Modes (priority)"]
         lines += [f"  {name}  {priority}" for name, priority in self.devices.get("modes", [])]
         return lines
@@ -81,7 +93,7 @@ class DashboardState(MediaState):
         """The game section in two columns: whose turn and every score; the running modes."""
         lines = self.game_lines()
         split = lines.index("")
-        return lines[:split], lines[split + 1:]
+        return lines[:split], lines[split + 1 :]
 
     def device_columns(self) -> tuple[list[str], list[str]]:
         """The devices section in two columns, the left one filling first."""

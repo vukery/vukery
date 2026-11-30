@@ -13,7 +13,12 @@ class Base(Mode):
 
     # A bank: the switch group's lanes light the light group's lights, one for one. The flipper
     # buttons shift the lit lanes left and right. Each player keeps their own (player.lanes: "x.x").
-    lanes = Bank("lanes", "l_lanes", rotate_left_on="s_left_flipper", rotate_right_on="s_right_flipper")
+    lanes = Bank(
+        "lanes",
+        "l_lanes",
+        rotate_left_on="s_left_flipper",
+        rotate_right_on="s_right_flipper",
+    )
 
     # A ladder: lit from the bottom step up (player.bonus_x: how many steps are lit).
     bonus_x = Ladder("l_bonus_x", color="orange")

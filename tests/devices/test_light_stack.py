@@ -10,7 +10,9 @@ RED, GREEN, BLUE, BLACK = (255, 0, 0), (0, 255, 0), (0, 0, 255), (0, 0, 0)
 
 
 def _lights(config):
-    config["lights"] = {f"l_lane_{i}": {"number": str(10 + i)} for i in range(1, 4)} | config["lights"]
+    config["lights"] = {f"l_lane_{i}": {"number": str(10 + i)} for i in range(1, 4)} | config[
+        "lights"
+    ]
     config["light_groups"] = {"lanes": "l_lane_1, l_lane_2, l_lane_3"}
 
 
@@ -93,11 +95,14 @@ def describe_light_groups():
         group.off()
         expect(group[2].current_color()).to_equal(BLACK)
 
-    @pytest.mark.parametrize(("groups", "message"), [
-        ({"lanes": "l_lane_1, l_nope"}, "no light named l_nope"),
-        ({"l_frenzy": "l_lane_1"}, "already a light with that name"),
-        ({"lanes": []}, "list its lights"),
-    ])
+    @pytest.mark.parametrize(
+        ("groups", "message"),
+        [
+            ({"lanes": "l_lane_1, l_nope"}, "no light named l_nope"),
+            ({"l_frenzy": "l_lane_1"}, "already a light with that name"),
+            ({"lanes": []}, "list its lights"),
+        ],
+    )
     def it_explains_a_group_it_cant_make(tmp_path, groups, message):
         def edit(config):
             _lights(config)

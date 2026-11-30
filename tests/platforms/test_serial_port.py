@@ -1,4 +1,5 @@
-"""Real serial ports, tested on a pseudo-terminal: a real serial device, with the board's end in the spec."""
+"""Real serial ports, tested on a pseudo-terminal: a real serial device, with the board's end in
+the spec."""
 
 import asyncio
 import os

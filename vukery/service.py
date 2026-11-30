@@ -37,7 +37,8 @@ AUTOLOGIN = LIGHTDM / "lightdm.conf.d" / "50-vukery.conf"
 XSESSIONS = Path("/usr/share/xsessions")
 GDM_CONF = Path("/etc/gdm3/custom.conf")
 GDM_BACKUP = GDM_CONF.with_name("custom.conf.vukery-backup")
-GDM_DAEMON = {"AutomaticLoginEnable": "true", "WaylandEnable": "false"}   # plus AutomaticLogin=<user>
+# plus AutomaticLogin=<user>
+GDM_DAEMON = {"AutomaticLoginEnable": "true", "WaylandEnable": "false"}
 
 Run = Callable[[Sequence[str], str | None], int]   # (command, its input) -> exit code
 
@@ -75,7 +76,7 @@ class Service:
         return SYSTEMD / f"{self.name}.service"
 
     def unit(self) -> str:
-        return f"""# Made by `vuk on` (vukery). `vuk off` stops it, `vuk off --remove` takes it away.
+        return f"""# Made by `vuk on` (vukery). `vuk off` stops it; `vuk off --remove` removes it.
 [Unit]
 Description={self.game_dir.name} (vukery)
 After=graphical.target sound.target
@@ -106,7 +107,6 @@ TimeoutStopSec=10
 WantedBy=graphical.target
 """
 
-
     def session(self) -> str | None:
         """The desktop to log in to: Xubuntu's if it's there, the only one if there's one."""
         if "xubuntu" in self.sessions:
@@ -115,7 +115,7 @@ WantedBy=graphical.target
 
     def autologin(self) -> str:
         session = self.session()
-        return f"""# Made by `vuk on` (vukery): log in to the desktop at boot, so the game has its display.
+        return f"""# Made by `vuk on` (vukery): log in at boot, so the game has its display.
 [Seat:*]
 autologin-user={self.user}
 autologin-user-timeout=0
@@ -123,13 +123,13 @@ autologin-user-timeout=0
 xserver-command=X -nocursor -s 0 -dpms
 """
 
-
     def gdm_autologin(self) -> str:
-        """custom.conf with GDM logging the user in at boot, on Xorg; the rest of the file as it was.
+        """custom.conf with GDM logging the user in at boot, on Xorg; the rest of the file as it
+        was.
 
-        Each setting replaces its line (Ubuntu's file has them commented out as examples) or is added to
-        ``[daemon]``. GDM's format has no comments after a value, so the note goes on a line of its own.
-        """
+        Each setting replaces its line (Ubuntu's file has them commented out as examples) or is
+        added to ``[daemon]``. GDM's format has no comments after a value, so the note goes on a
+        line of its own."""
         settings = GDM_DAEMON | {"AutomaticLogin": self.user}
         lines = (self.gdm_conf or "").splitlines()
         if "[daemon]" not in (line.strip() for line in lines):
@@ -167,11 +167,16 @@ xserver-command=X -nocursor -s 0 -dpms
 
 
 def udev_rules() -> str:
-    """Keep ModemManager off the FAST boards' serial ports (it probes new ports with AT commands)."""
-    lines = ["# Made by `vuk on` (vukery): ModemManager leaves the pinball boards' serial ports alone."]
+    """Keep ModemManager off the FAST boards' serial ports (it probes new ports with AT
+    commands)."""
+    lines = [
+        "# Made by `vuk on` (vukery): ModemManager leaves the pinball boards' serial ports alone."
+    ]
     for (vid, pid), (_, description) in USB_IDS.items():
-        lines.append(f'# {description}\nSUBSYSTEM=="tty", ATTRS{{idVendor}}=="{vid:04x}", '
-                     f'ATTRS{{idProduct}}=="{pid:04x}", ENV{{ID_MM_DEVICE_IGNORE}}="1"')
+        lines.append(
+            f'# {description}\nSUBSYSTEM=="tty", ATTRS{{idVendor}}=="{vid:04x}", '
+            f'ATTRS{{idProduct}}=="{pid:04x}", ENV{{ID_MM_DEVICE_IGNORE}}="1"'
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -181,19 +186,37 @@ def for_this_user(game_dir: Path) -> Service:
     user = getpass.getuser()
     uv = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
     groups = tuple(grp.getgrgid(gid).gr_name for gid in os.getgrouplist(user, os.getgid()))
-    sessions = tuple(sorted(path.stem for path in XSESSIONS.glob("*.desktop"))) if XSESSIONS.is_dir() else ()
+    sessions = (
+        tuple(sorted(path.stem for path in XSESSIONS.glob("*.desktop")))
+        if XSESSIONS.is_dir()
+        else ()
+    )
     conf = LIGHTDM / "lightdm.conf"
     gdm_conf = GDM_CONF.read_text() if GDM_CONF.is_file() else None
-    return Service(game_dir=game_dir.resolve(), user=user, home=Path.home(), uid=os.getuid(), uv=uv,
-                   groups=groups, lightdm=LIGHTDM.is_dir(), sessions=sessions,
-                   broken_lightdm_conf=conf.is_symlink() and not conf.exists(), gdm_conf=gdm_conf)
+    return Service(
+        game_dir=game_dir.resolve(),
+        user=user,
+        home=Path.home(),
+        uid=os.getuid(),
+        uv=uv,
+        groups=groups,
+        lightdm=LIGHTDM.is_dir(),
+        sessions=sessions,
+        broken_lightdm_conf=conf.is_symlink() and not conf.exists(),
+        gdm_conf=gdm_conf,
+    )
 
 
 def _run(command: Sequence[str], text: str | None = None) -> int:
     """Run a command, showing it. With ``text``, that's its input (and its output isn't shown)."""
     print("$", " ".join(command))
-    return subprocess.run(list(command), input=text, text=True, check=False,
-                          stdout=subprocess.DEVNULL if text is not None else None).returncode
+    return subprocess.run(
+        list(command),
+        input=text,
+        text=True,
+        check=False,
+        stdout=subprocess.DEVNULL if text is not None else None,
+    ).returncode
 
 
 def _install(path: Path, text: str, run: Run) -> int:
@@ -204,13 +227,20 @@ def _install(path: Path, text: str, run: Run) -> int:
 def _linux_only(command: str) -> int | None:
     if sys.platform.startswith("linux"):
         return None
-    print(f"vuk {command}: a service is for a Linux machine. Here, run the game with `vuk us`.",
-          file=sys.stderr)
+    print(
+        f"vuk {command}: a service is for a Linux machine. Here, run the game with `vuk us`.",
+        file=sys.stderr,
+    )
     return 1
 
 
-def on(game_dir: Path, status: bool = False, show: bool = False, run: Run = _run,
-       machine: Service | None = None) -> int:
+def on(
+    game_dir: Path,
+    status: bool = False,
+    show: bool = False,
+    run: Run = _run,
+    machine: Service | None = None,
+) -> int:
     """Set the machine up and start the game (or show its status, or print the files)."""
     service = machine or for_this_user(game_dir)
     if show:
@@ -230,7 +260,8 @@ def on(game_dir: Path, status: bool = False, show: bool = False, run: Run = _run
     steps: list[Callable[[], int]] = []
     if "dialout" not in service.groups:                     # the serial ports (from the next login)
         steps.append(lambda: run(["sudo", "usermod", "-aG", "dialout", service.user], None))
-    if service.broken_lightdm_conf:                         # e.g. a game's old setup files, since removed
+    # e.g. a game's old setup files, since removed
+    if service.broken_lightdm_conf:
         steps.append(lambda: run(["sudo", "rm", str(LIGHTDM / "lightdm.conf")], None))
     if service.lightdm:                                     # the desktop, so the game has a display
         steps += [
@@ -241,7 +272,8 @@ def on(game_dir: Path, status: bool = False, show: bool = False, run: Run = _run
         ]
     elif service.gdm:                                       # Ubuntu's: auto-login, on Xorg
         steps += [
-            lambda: run(["sudo", "cp", "-n", str(GDM_CONF), str(GDM_BACKUP)], None),   # yours, kept once
+            # yours, kept once
+            lambda: run(["sudo", "cp", "-n", str(GDM_CONF), str(GDM_BACKUP)], None),
             lambda: _install(GDM_CONF, service.gdm_autologin(), run),
         ]
     steps += [
@@ -250,22 +282,35 @@ def on(game_dir: Path, status: bool = False, show: bool = False, run: Run = _run
         lambda: run(["sudo", "udevadm", "control", "--reload-rules"], None),
         lambda: run(["sudo", "systemctl", "daemon-reload"], None),
         lambda: run(["sudo", "systemctl", "enable", "--now", service.name], None),
-        lambda: run(["sudo", "systemctl", "restart", service.name], None),   # a changed game starts afresh
+        # a changed game starts afresh
+        lambda: run(["sudo", "systemctl", "restart", service.name], None),
     ]
     for step in steps:
         if (code := step()) != 0:
             return code
-    print(f"{service.name} is running, and starts with the machine. `vuk on --status` shows it; "
-          f"`journalctl -u {service.name} -f` follows it; `vuk off` stops it.")
+    print(
+        f"{service.name} is running, and starts with the machine. `vuk on --status` shows it; "
+        f"`journalctl -u {service.name} -f` follows it; `vuk off` stops it."
+    )
     if not service.lightdm and not service.gdm:
-        print("This machine doesn't log in with lightdm or GDM: turn on auto-login (on Xorg) in its login "
-              "settings, so the desktop (and the game's display) comes up at boot.")
+        print(
+            "This machine doesn't log in with lightdm or GDM: turn on auto-login (on Xorg) in "
+            "its login settings, so the desktop (and the game's display) comes up at boot."
+        )
     if "dialout" not in service.groups:
-        print("You've joined the dialout group for the serial ports: reboot (or log in again) for it to count.")
+        print(
+            "You've joined the dialout group for the serial ports: "
+            "reboot (or log in again) for it to count."
+        )
     return 0
 
 
-def off(game_dir: Path, remove: bool = False, run: Run = _run, machine: Service | None = None) -> int:
+def off(
+    game_dir: Path,
+    remove: bool = False,
+    run: Run = _run,
+    machine: Service | None = None,
+) -> int:
     """Stop the service (it starts again at the next boot), or take it away."""
     if (refused := _linux_only("off")) is not None:
         return refused
@@ -273,14 +318,18 @@ def off(game_dir: Path, remove: bool = False, run: Run = _run, machine: Service 
     if not remove:
         code = run(["sudo", "systemctl", "stop", service.name], None)
         if code == 0:
-            print(f"{service.name} is stopped. It starts again at the next boot (or `vuk on`); "
-                  "`vuk off --remove` takes it away.")
+            print(
+                f"{service.name} is stopped. It starts again at the next boot (or `vuk on`); "
+                "`vuk off --remove` takes it away."
+            )
         return code
-    for command in (["sudo", "systemctl", "disable", "--now", service.name],
-                    ["sudo", "rm", "-f", str(service.unit_path), str(UDEV / UDEV_RULES), str(AUTOLOGIN)],
-                    ["sudo", "sh", "-c", f"[ ! -f {GDM_BACKUP} ] || mv {GDM_BACKUP} {GDM_CONF}"],
-                    ["sudo", "systemctl", "daemon-reload"],
-                    ["sudo", "udevadm", "control", "--reload-rules"]):
+    for command in (
+        ["sudo", "systemctl", "disable", "--now", service.name],
+        ["sudo", "rm", "-f", str(service.unit_path), str(UDEV / UDEV_RULES), str(AUTOLOGIN)],
+        ["sudo", "sh", "-c", f"[ ! -f {GDM_BACKUP} ] || mv {GDM_BACKUP} {GDM_CONF}"],
+        ["sudo", "systemctl", "daemon-reload"],
+        ["sudo", "udevadm", "control", "--reload-rules"],
+    ):
         if (code := run(command, None)) != 0:
             return code
     print(f"{service.name} is gone. `vuk on` puts it back.")

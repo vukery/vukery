@@ -41,9 +41,14 @@ from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
 
-MATCH_PERCENTAGE = Setting("match_percentage", "Match percentage", 500,
-                           {0: "Never", 2: "2%", 5: "5%", 10: "10%", 15: "15%", 30: "30%", 50: "50%"}, 10,
-                           "match_percentage")
+MATCH_PERCENTAGE = Setting(
+    "match_percentage",
+    "Match percentage",
+    500,
+    {0: "Never", 2: "2%", 5: "5%", 10: "10%", 15: "15%", 30: "30%", 50: "50%"},
+    10,
+    "match_percentage",
+)
 
 
 @scene
@@ -58,7 +63,8 @@ def match() -> Scene:
 class Match(BuiltInMode, built_in=True):
     optional = True
     customizable = frozenset({"non_match_number_step", "match_seconds", "look"})
-    priority = 400                     # below high score: it starts on game_ending once the high scores are done
+    # below high score: it starts on game_ending once the high scores are done
+    priority = 400
     start_on = "game_ending"
     use_wait_queue = True              # the game ends after it, as in MPF
     game_mode = False                  # it runs as the game ends
@@ -76,8 +82,10 @@ class Match(BuiltInMode, built_in=True):
     def __init__(self, machine: Any):
         super().__init__(machine)
         if not 1 <= self.non_match_number_step <= 100:
-            raise ConfigError(f"{type(self).__name__}: non_match_number_step is 1 to 100, "
-                              f"not {self.non_match_number_step!r}")
+            raise ConfigError(
+                f"{type(self).__name__}: non_match_number_step is 1 to 100, "
+                f"not {self.non_match_number_step!r}"
+            )
         machine.settings.add(MATCH_PERCENTAGE)
         self._waiting: set[str] = set()
 
@@ -92,14 +100,15 @@ class Match(BuiltInMode, built_in=True):
         return [int(player.score) % 100 for player in game.players] if game is not None else []
 
     def winner_number(self, numbers: list[int]) -> int:
-        """The match number: one of ``numbers`` (each different one has ``match_percentage`` chance), or
-        a multiple of ``non_match_number_step`` that none of them is."""
+        """The match number: one of ``numbers`` (each different one has ``match_percentage``
+        chance), or a multiple of ``non_match_number_step`` that none of them is."""
         theirs = sorted(set(numbers))
         percent = self.machine.settings.get(MATCH_PERCENTAGE.name)
         if self.machine.random.chance(100 * (1 - (1 - percent / 100) ** len(theirs))):
             return self.machine.random.choice(theirs)
-        others = sorted(set(range(0, 100, self.non_match_number_step)) - set(theirs)) \
-            or sorted(set(range(100)) - set(theirs))
+        others = sorted(set(range(0, 100, self.non_match_number_step)) - set(theirs)) or sorted(
+            set(range(100)) - set(theirs)
+        )
         return self.machine.random.choice(others)
 
     # --- running
@@ -116,14 +125,21 @@ class Match(BuiltInMode, built_in=True):
         args: dict[str, Any] = {"winner_number": number, "winners": winners}
         for i in range(max(game.max_players, len(numbers))):
             args[f"match_number{i}"] = numbers[i] if i < len(numbers) else ""
-        self.publish(number=f"{number:02}", numbers="  ".join(f"{n:02}" for n in numbers), winners=winners)
+        self.publish(
+            number=f"{number:02}",
+            numbers="  ".join(f"{n:02}" for n in numbers),
+            winners=winners,
+        )
         if self.look.scene is not None:
             self.show_scene(self.look.scene)
         if self.look.sound:
             self.play_sound(self.look.sound)
         self._waiting = {"event", "time"}
-        self.events.post_queue("match_has_match" if winners else "match_no_match",
-                               callback=self._event_released, **args)
+        self.events.post_queue(
+            "match_has_match" if winners else "match_no_match",
+            callback=self._event_released,
+            **args,
+        )
         self.delay("match", self.match_seconds, lambda: self._done("time"))
 
     def _event_released(self, **_: Any) -> None:

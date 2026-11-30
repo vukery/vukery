@@ -33,10 +33,19 @@ def system_font_folders() -> list[Path]:
     home = Path.home()
     match sys.platform:
         case "darwin":
-            return [Path("/System/Library/Fonts"), Path("/Library/Fonts"), home / "Library" / "Fonts"]
+            return [
+                Path("/System/Library/Fonts"),
+                Path("/Library/Fonts"),
+                home / "Library" / "Fonts",
+            ]
         case _:   # Linux: fontconfig's folders
             data = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share"))
-            return [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), data / "fonts", home / ".fonts"]
+            return [
+                Path("/usr/share/fonts"),
+                Path("/usr/local/share/fonts"),
+                data / "fonts",
+                home / ".fonts",
+            ]
 
 
 def font_files(folder: Path) -> Iterator[Path]:
@@ -61,7 +70,7 @@ def families(path: Path) -> list[str]:
         else:
             offsets = (0,)
         found = [name for offset in offsets if (name := _family(data, offset))]
-    except (struct.error, IndexError, UnicodeDecodeError):
+    except struct.error, IndexError, UnicodeDecodeError:
         return []
     return list(dict.fromkeys(found))
 
@@ -82,10 +91,14 @@ def _names(data: bytes, table: int) -> dict[int, str]:
     count, strings = struct.unpack_from(">HH", data, table + 2)
     best: dict[int, tuple[int, str]] = {}
     for i in range(count):
-        platform, encoding, language, name_id, length, at = struct.unpack_from(">6H", data, table + 6 + 12 * i)
+        platform, encoding, language, name_id, length, at = struct.unpack_from(
+            ">6H",
+            data,
+            table + 6 + 12 * i,
+        )
         if name_id not in (FAMILY, TYPOGRAPHIC_FAMILY):
             continue
-        raw = data[table + strings + at:table + strings + at + length]
+        raw = data[table + strings + at : table + strings + at + length]
         match platform, encoding, language:
             case (3, 1 | 10, 0x409):
                 rank, text = 0, raw.decode("utf-16-be")
@@ -101,9 +114,15 @@ def _names(data: bytes, table: int) -> dict[int, str]:
 
 
 def system_fonts(folders: list[Path] | None = None) -> list[str]:
-    """Every font family on this computer, sorted (not the hidden ones, named with a leading dot)."""
-    names = {name for folder in (system_font_folders() if folders is None else folders)
-             for path in font_files(folder) for name in families(path) if not name.startswith(".")}
+    """Every font family on this computer, sorted (not the hidden ones, named with a leading
+    dot)."""
+    names = {
+        name
+        for folder in (system_font_folders() if folders is None else folders)
+        for path in font_files(folder)
+        for name in families(path)
+        if not name.startswith(".")
+    }
     return sorted(names, key=str.casefold)
 
 
@@ -117,6 +136,8 @@ def to_data(game_dir: Path) -> dict[str, dict[str, str]]:
     found: dict[str, dict[str, str]] = {}
     for name, path in machine_fonts(game_dir).items():
         if not (names := families(path)):
-            raise ConfigError(f"assets/fonts/{path.name}: not a font vukery can read (use a .ttf or .otf file)")
+            raise ConfigError(
+                f"assets/fonts/{path.name}: not a font vukery can read (use a .ttf or .otf file)"
+            )
         found[name] = {"file": str(path), "family": names[0]}
     return found
