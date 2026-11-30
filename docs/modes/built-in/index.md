@@ -1,9 +1,9 @@
 # Built-in modes
 
 vukery ships the modes every pinball machine needs. Today that's **attract**,
-**game**, **[bonus](bonus.md)**, **[high score](high-score.md)**, **[tilt](tilt.md)** and
-**[maintenance](maintenance.md)** (turned on with `maintenance: enabled`, not `modes:`); replay,
-match and the others are planned. (Ball saves and ball search are
+**game**, **[bonus](bonus.md)**, **[high score](high-score.md)**, **[match](match.md)**,
+**[replay](replay.md)**, **[tilt](tilt.md)** and **[maintenance](maintenance.md)** (turned on
+with `maintenance: enabled`, not `modes:`); credits and the others are planned. (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;
 optional ones run when the game lists them in `modes:`. A game changes a
 built-in mode only in the ways it declares, never by copying its code and
@@ -16,7 +16,7 @@ editing it.
 - **look:** the scene, sound or show for each moment, such as the
   initials screen;
 - **hooks:** a few methods with a fixed signature that return a
-  decision, such as what a replay pays.
+  decision.
 
 Change them in a subclass, in the mode's folder (`modes/high_score/`). A
 folder for an optional built-in mode needs the mode listed in `modes:` too,
@@ -48,4 +48,6 @@ be replaced, only customized.
 | `game` | core | nothing yet (balls and players are in `game:`) |
 | [`bonus`](bonus.md) | optional | `entries`, `display_seconds`, `hurry_up_event`, `hurry_up_seconds`, `end_bonus_event`, `keep_multiplier`, `rounding_value`, `rounding_direction`, `look` |
 | [`high_score`](high-score.md) | optional | `categories`, `defaults`, `enter_initials_seconds`, `award_seconds`, `look` |
+| [`match`](match.md) | optional | `non_match_number_step`, `match_seconds`, `look` |
+| [`replay`](replay.md) | optional | `replay_score`, `levels`, `adjust_games`, `award_seconds`, `look` |
 | [`tilt`](tilt.md) | optional | `warnings_to_tilt`, `multiple_hit_window`, `settle_time`, `reset_warnings_events`, the switch tags, `tilt_warnings_player_var`, `look` |

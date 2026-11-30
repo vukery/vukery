@@ -115,6 +115,14 @@ class GameRig:
                     self.machine.set_switch(name, value)
                 self.advance()
 
+    def random(self, *picks: Any, seed: int | None = None) -> None:
+        """Fix what ``machine.random`` picks next: each of ``picks`` in order, one per ``chance``
+        (``True``/``False``), ``choice`` (one of what's offered), ``randint`` (an int in range) or
+        ``random`` (a float) call. ``seed``: start it over from a seed, for picks after those."""
+        if seed is not None:
+            self.machine.random.seed(seed)
+        self.machine.random.force(*picks)
+
     def advance(self, seconds: float = 0.0) -> None:
         """Move time forward, letting everything that comes due happen."""
         self.clock.advance(seconds)

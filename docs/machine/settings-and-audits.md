@@ -79,6 +79,13 @@ self.machine.settings.entries()                    # the standard settings, in s
 **Free play:** every machine has a `free_play` setting (`0` Off, `1` On, on
 by default) unless `settings:` defines its own.
 
+**Settings the built-in modes add:** [match](../modes/built-in/match.md)
+adds `match_percentage`, and [replay](../modes/built-in/replay.md) adds
+`replay_auto`, when they're listed in `modes:`. A game's own `settings:`
+entry of the same name takes the place of either. A mode of the game's own
+adds one with `self.machine.settings.add(Setting(...))` (from
+`vukery.core.variables`), as MPF's `add_setting`.
+
 A saved value that isn't one of the setting's values (a choice that was
 removed, say) reads as the default, with a warning.
 
@@ -135,6 +142,7 @@ Switches that haven't closed in 10 games or more (broken? stuck?):
 | `self.machine.variables.get_machine_var(name)` / `set_machine_var(name, value)` | `self.machine.variables.get(name)` / `.set(name, value)` |
 | `self.machine.settings.get_setting_value(name)` / `set_setting_value` | `self.machine.settings.get(name)` / `.set(name, value)` |
 | `get_setting_value_label`, `get_settings()` | `settings.label(name)`, `settings.entries()` |
+| `add_setting(SettingEntry(...))` | `settings.add(Setting(...))` |
 | `machine_var_<name>` | the same event |
 | `self.machine.auditor.audit(...)`, `report_missing_switches()` | `audit(...)`, `missing_switches()` |
 | `data/machine_vars.yaml`, `data/audits.yaml` | the same files (machine variables are saved as `name: value`) |

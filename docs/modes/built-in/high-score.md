@@ -2,8 +2,8 @@
 
 !!! note "0.0.x"
     Built: categories, initials with the flippers and start, the award
-    screens, saved tables. Replay, match and the other optional built-in
-    modes come later.
+    screens, saved tables. With the [match](match.md) mode too, the
+    high scores come first, then the match.
 
 An optional [built-in mode](../index.md#built-in-modes), as MPF's
 `high_score`. List it in `modes:` to use it:

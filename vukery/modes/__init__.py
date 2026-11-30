@@ -6,6 +6,8 @@ from vukery.modes.built_in import BuiltInMode
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
 from vukery.modes.maintenance import Maintenance
+from vukery.modes.match import Match
+from vukery.modes.replay import Replay
 from vukery.modes.tilt import Moment, Tilt
 
-__all__ = ["Attract", "Bonus", "BuiltInMode", "Entry", "Game", "HighScore", "Maintenance", "Moment", "Tilt"]
+__all__ = ["Attract", "Bonus", "BuiltInMode", "Entry", "Game", "HighScore", "Maintenance", "Match", "Moment", "Replay", "Tilt"]

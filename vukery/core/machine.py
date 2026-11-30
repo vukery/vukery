@@ -24,6 +24,7 @@ from types import ModuleType
 from typing import Any
 
 from vukery.core.auditor import Auditor
+from vukery.core.chance import MachineRandom
 from vukery.core.clock import Clock, RealClock
 from vukery.core.config import GameConfig, load_game_config
 from vukery.core.errors import ConfigError
@@ -59,12 +60,14 @@ from vukery.modes.built_in import BuiltInMode, resolve
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
 from vukery.modes.maintenance import Maintenance, MaintenanceDoor
+from vukery.modes.match import Match
+from vukery.modes.replay import Replay
 from vukery.modes.tilt import Tilt
 from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
 
 BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, Game)   # always loaded
-OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {mode.name: mode for mode in (Bonus, HighScore, Tilt)}   # when listed in modes:
+OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {mode.name: mode for mode in (Bonus, HighScore, Match, Replay, Tilt)}   # when listed in modes:
 
 
 class Machine(Logs):
@@ -104,6 +107,7 @@ class Machine(Logs):
         self.keyboard: dict[str, keyboard.Key] = {}
         self.data_dir = config.game_dir / "data"   # what the machine keeps (high scores…); specs use a temp folder
         self._calls: dict[str, Any] = {}
+        self.random = MachineRandom()   # the one source of chance for game code (specs fix it: game.random)
         try:
             self.variables = MachineVariables(self.events, self.clock, config.section("machine_vars"),
                                               lambda: self.data_dir)
