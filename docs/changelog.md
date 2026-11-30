@@ -6,6 +6,21 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.52 (2026-11-29)
+
+- **Switch groups** (`switch_groups:`): ordered switches that act as one.
+  `@on.switch("lanes")` runs for any of them and can take `index` and
+  `switch`.
+- **Banks:** a switch group lights a light group one for one, with lane
+  change (`rotate_left_on`, `rotate_right_on`), in-order banks and
+  `<name>_complete`.
+- **Ladders:** a light group lit a step at a time (bonus X).
+- Each player keeps their own bank and ladder from ball to ball, in a player
+  variable.
+- **`examples/lanes`:** three lanes with lane change and a bonus X ladder.
+- Light matchers for specs: `expect(game.lights("l_x")).to_be_on()`,
+  `.to_be_off()` and `.to_have_color(...)`.
+
 ## 0.0.51 (2026-11-29)
 
 - **Match,** an optional built-in mode, as MPF's `match`. When a game ends,
