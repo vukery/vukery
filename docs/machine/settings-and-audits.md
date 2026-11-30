@@ -2,9 +2,9 @@
 
 !!! note "0.0.x"
     vukery keeps machine variables, operator settings and audits, and saves
-    them in `data/`. It has no page for changing settings on the machine yet:
-    that's planned for the [maintenance mode](../modes/built-in/maintenance.md). Until then, a mode changes them (from
-    a button combo, say), and `vuk what audits` prints the audits.
+    them in `data/`. The [maintenance mode](../modes/built-in/maintenance.md)
+    changes settings and shows the audits on the machine, and `vuk what
+    audits` prints them.
 
 What a machine remembers between games and restarts lives in the game
 folder's `data/`, beside the high scores:
@@ -149,4 +149,4 @@ Switches that haven't closed in 10 games or more (broken? stuck?):
 | machine variable `expire_secs` | not yet |
 | `audit: shots`, `audit_shots` | not yet (vukery has no shots) |
 | machine variables `audits_switches_<name>` and the like | not yet: read `machine.auditor.get(...)` |
-| the service mode's settings and audits menus | planned: the maintenance mode |
+| the service mode's settings and audits menus | the [maintenance mode](../modes/built-in/maintenance.md)'s settings and audits pages |

@@ -25,6 +25,12 @@ off without it (``vuk it``'s production config says so).
   engine's coil limits apply, as everywhere. Flippers' hold coils aren't in
   it. A ball device's eject coil, with a ball in the device, ejects it
   through the device, so the ball is expected where it goes.
+- **Settings:** each operator setting (``settings.entries()``), its value;
+  start changes it (the flippers choose, start saves, both flippers leave it
+  as it was).
+- **Audits:** the auditor's events, players and switches that haven't
+  closed in a while; the last line resets them (start twice).
+- **A game's own items** (``items``) come after: picking one runs it.
 - Ball search is off while it runs.
 
 It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
@@ -39,7 +45,6 @@ from typing import Any, ClassVar
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
 
-ITEMS = ("SWITCH TEST", "LAMP TEST", "COIL TEST")
 GRID = 10                                  # two columns of five
 LIGHTS_KEY = "maintenance"
 WHITE = "ffffff"
@@ -50,7 +55,8 @@ ACTIVE_BACKGROUND = "00c000"   # a switch test slot while its switch is active
 def maintenance_menu() -> Scene:
     return Scene(Text("MAINTENANCE", y=0.85, size=0.1, color="ffcc00"),
                  Text("{maintenance.item}", y=0.5, size=0.15),
-                 Text("{maintenance.position}", y=0.2, size=0.07))
+                 Text("{maintenance.position}", y=0.2, size=0.07),
+                 Text("{maintenance.message}", y=0.08, size=0.06, color="00c000"))
 
 
 @scene
@@ -80,8 +86,36 @@ def maintenance_coils() -> Scene:
                  Text("{maintenance.position}  START PULSES", y=0.2, size=0.07))
 
 
+@scene
+def maintenance_settings() -> Scene:
+    return Scene(Text("SETTINGS", y=0.85, size=0.1, color="ffcc00"),
+                 Text("{maintenance.name}", y=0.6, size=0.1),
+                 Text("{maintenance.value}", y=0.4, size=0.13, color="{maintenance.value_color}"),
+                 Text("{maintenance.position}", y=0.15, size=0.07))
+
+
+@scene
+def maintenance_audits() -> Scene:
+    return Scene(Text("AUDITS", y=0.85, size=0.1, color="ffcc00"),
+                 Text("{maintenance.name}", y=0.6, size=0.1),
+                 Text("{maintenance.value}", y=0.4, size=0.13),
+                 Text("{maintenance.position}", y=0.15, size=0.07))
+
+
+@dataclass(frozen=True)
+class MenuItem:
+    """A game's own menu item: picking it runs ``action(mode)``. What it returns (a short text) shows
+    under the menu for a moment (``DONE`` if it returns nothing)."""
+
+    label: str
+    action: Callable[[Any], str | None]
+
+
+RESET_AUDITS = "RESET AUDITS"
+
+
 class Maintenance(BuiltInMode, built_in=True):
-    customizable = frozenset({"lamp_test_seconds", "look"})
+    customizable = frozenset({"lamp_test_seconds", "message_seconds", "items", "look"})
     priority = 2_000_000           # above everything, tilt included, while it's in use
     start_on = ()                  # its door (below) starts it
     game_mode = False
@@ -93,16 +127,22 @@ class Maintenance(BuiltInMode, built_in=True):
         switches: SceneFunction = maintenance_switches
         lamps: SceneFunction = maintenance_lamps
         coils: SceneFunction = maintenance_coils
+        settings: SceneFunction = maintenance_settings
+        audits: SceneFunction = maintenance_audits
 
     lamp_test_seconds: ClassVar[float] = 1.0   # how long each light stays on when the lamp test runs by itself
+    message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
+    items: ClassVar[tuple[MenuItem, ...]] = ()     # the game's own menu items, after vukery's
     look: ClassVar[Look] = Look()
 
     def __init__(self, machine: Any):
         super().__init__(machine)
         self.door: MaintenanceDoor | None = None   # set by the machine
         self.inside = False
-        self.page = "menu"                 # menu, switches, lamps or coils
-        self.index = {"menu": 0, "lamps": 0, "coils": 0}
+        self.page = "menu"                 # menu, switches, lamps, coils, settings or audits
+        self.index = {"menu": 0, "lamps": 0, "coils": 0, "settings": 0, "audits": 0}
+        self.editing: Any = None           # the value being chosen for a setting (None: not editing)
+        self._confirming = False           # start pressed once on RESET AUDITS
         self.running = False               # the lamp test, by itself
         self._handlers: list[Any] = []
         self._pressed: set[str] = set()    # flippers down since the last chord ended
@@ -113,7 +153,14 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         look = self.look
-        return (look.menu, look.switches, look.lamps, look.coils)
+        return (look.menu, look.switches, look.lamps, look.coils, look.settings, look.audits)
+
+    def menu(self) -> list[tuple[str, str | MenuItem]]:
+        """The menu: each item's label, and its page or the game's item."""
+        pages: list[tuple[str, str | MenuItem]] = [("SWITCH TEST", "switches"), ("LAMP TEST", "lamps"),
+                                               ("COIL TEST", "coils"), ("SETTINGS", "settings"),
+                                               ("AUDITS", "audits")]
+        return [*pages, *((item.label, item) for item in self.items)]
 
     # --- in and out (the door below starts it)
 
@@ -188,7 +235,13 @@ class Maintenance(BuiltInMode, built_in=True):
     def _step(self, by: int) -> None:
         match self.page:
             case "menu":
-                self.index["menu"] = (self.index["menu"] + by) % len(ITEMS)
+                self.index["menu"] = (self.index["menu"] + by) % len(self.menu())
+            case "settings" if self.editing is not None:
+                choices = list(self._setting().values)
+                self.editing = choices[(choices.index(self.editing) + by) % len(choices)]
+            case "settings" | "audits" as page if self._entries(page):
+                self._confirming = False
+                self.index[page] = (self.index[page] + by) % len(self._entries(page))
             case "lamps" | "coils" as page if self._things(page):
                 self.running = False
                 self.cancel_delay("lamp_test")
@@ -200,7 +253,26 @@ class Maintenance(BuiltInMode, built_in=True):
     def _pick(self) -> None:
         match self.page:
             case "menu":
-                self._go(("switches", "lamps", "coils")[self.index["menu"]])
+                match self.menu()[self.index["menu"]]:
+                    case (_, str() as page):
+                        self._go(page)
+                    case (_, MenuItem() as item):
+                        self._run(item)
+            case "settings" if self._entries("settings"):
+                if self.editing is None:
+                    self.editing = self.machine.settings.get(self._setting().name)
+                else:
+                    self.machine.settings.set(self._setting().name, self.editing)
+                    self.info_log("Setting %s = %r", self._setting().name, self.editing)
+                    self.editing = None
+                self._refresh()
+            case "audits" if self._entries("audits")[self.index["audits"]][0] == RESET_AUDITS:
+                if self._confirming:
+                    self.machine.auditor.reset()
+                    self.info_log("Audits reset")
+                    self.index["audits"] = 0
+                self._confirming = not self._confirming
+                self._refresh()
             case "lamps":
                 self.running = not self.running
                 if self.running and self.index["lamps"] >= len(self._things("lamps")) - 1:
@@ -230,8 +302,16 @@ class Maintenance(BuiltInMode, built_in=True):
     def _back(self) -> None:
         if self.page == "menu":
             self.exit()
+        elif self.page == "settings" and self.editing is not None:
+            self.editing = None   # back out of a change without saving it
+            self._refresh()
         else:
             self._go("menu")
+
+    def _run(self, item: MenuItem) -> None:
+        self.info_log("Menu item: %s", item.label)
+        self.publish(message=item.action(self) or "DONE")
+        self.delay("message", self.message_seconds, lambda: self.publish(message=""))
 
     def _run_lamps(self) -> None:
         if not self.running or self.page != "lamps":
@@ -266,6 +346,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self._refresh()
 
     def _leave_page(self) -> None:
+        self.editing, self._confirming = None, False
         self.running = False
         self.cancel_delay("lamp_test")
         if self.page == "lamps":
@@ -276,7 +357,10 @@ class Maintenance(BuiltInMode, built_in=True):
     def _refresh(self) -> None:
         match self.page:
             case "menu":
-                self.publish(item=ITEMS[self.index["menu"]], position=f"{self.index['menu'] + 1}/{len(ITEMS)}")
+                menu = self.menu()
+                self.publish(item=menu[self.index["menu"]][0], position=f"{self.index['menu'] + 1}/{len(menu)}")
+            case "settings" | "audits" as page:
+                self._publish_entry(page)
             case "switches":
                 self._publish_switches()
             case "lamps":
@@ -296,6 +380,48 @@ class Maintenance(BuiltInMode, built_in=True):
         self.publish(name=name, position=f"{self.index[page] + 1}/{len(things)}{auto}")
         if show is not None:
             show(name)
+
+    def _setting(self) -> Any:
+        return self.machine.settings.entries()[self.index["settings"]]
+
+    def _entries(self, page: str) -> list[tuple[str, str]]:
+        """The settings or audits pages' lines: a name and its value."""
+        match page:
+            case "settings":
+                settings = self.machine.settings
+                return [(s.label.upper(), settings.label(s.name).upper()) for s in settings.entries()]
+            case "audits":
+                return self._audits()
+            case _:
+                return []
+
+    def _audits(self) -> list[tuple[str, str]]:
+        auditor = self.machine.auditor
+        if not auditor.configured:
+            return [("NO AUDITS", "ADD AN AUDITOR SECTION")]
+        lines = [(event.upper(), f"{int(count):,}") for event, count in auditor.audits.get("events", {}).items()]
+        for name, entry in auditor.audits.get("player", {}).items():
+            top = entry.get("top") or [0]
+            lines += [(f"{name.upper()} BEST", f"{int(top[0]):,}"),
+                      (f"{name.upper()} AVERAGE", f"{int(entry.get('average', 0)):,}"),
+                      (f"{name.upper()} PLAYERS", f"{int(entry.get('total', 0)):,}")]
+        lines += [(f"{switch.upper()} MISSING", f"{games} GAMES") for switch, games in auditor.missing_switches()]
+        return [*lines, (RESET_AUDITS, "")]
+
+    def _publish_entry(self, page: str) -> None:
+        entries = self._entries(page)
+        if not entries:
+            self.publish(name="NONE", value="", value_color=WHITE, position="0/0")
+            return
+        index = self.index[page] = min(self.index[page], len(entries) - 1)
+        name, value = entries[index]
+        color, hint = WHITE, ""
+        if page == "settings" and self.editing is not None:
+            value = self._setting().values[self.editing].upper()
+            color, hint = "ffcc00", "  START SAVES"
+        elif name == RESET_AUDITS:
+            value = "START AGAIN TO RESET" if self._confirming else "START RESETS"
+        self.publish(name=name, value=value, value_color=color, position=f"{index + 1}/{len(entries)}{hint}")
 
     def _light_up(self, name: str) -> None:
         for light_name, light in self.machine.lights.items():

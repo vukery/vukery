@@ -2,8 +2,8 @@
 
 !!! note "0.0.x"
     Built: getting in with the buttons or service buttons, the switch, lamp
-    and coil tests. Planned: settings and audits pages, and items a game adds
-    to the menu.
+    and coil tests, the settings and audits pages, and items a game adds to
+    the menu.
 
 A [built-in mode](index.md) for working on the machine from the machine
 itself, with its buttons and its display, and no laptop. It's vukery's
@@ -43,6 +43,11 @@ switches, so a player can't open it with the combo.
 - It posts MPF's `service_mode_entered` and `service_mode_exited`. Ball saves
   turn off on the first, as in MPF.
 
+## The menu
+
+SWITCH TEST, LAMP TEST, COIL TEST, SETTINGS and AUDITS, then the game's own
+[items](#a-games-own-items).
+
 ## The tests
 
 - **Switch test:** a grid of ten bordered slots, two columns of five (the
@@ -68,16 +73,54 @@ switches, so a player can't open it with the combo.
 - **Ball search is off** while the maintenance mode runs, so it doesn't
   start firing coils while you work.
 
-## Free play
+## Settings
 
-Every machine has a `free_play` [setting](../../machine/settings-and-audits.md)
-(on by default), unless `settings:` defines its own. The auditor reads it.
-The settings page that toggles it is planned. Until then a mode can
-`self.machine.settings.set("free_play", 0)`.
+Each operator [setting](../../machine/settings-and-audits.md), in its `sort`
+order, with its value: free play (every machine has it), the ones the
+built-in modes add ([match](match.md)'s `match_percentage`,
+[replay](replay.md)'s `replay_auto`), and the game's own `settings:`.
+
+- The flippers step through them.
+- **Start changes one:** the value turns yellow, the flippers choose
+  among its values, and start saves it. Both flippers leave it as it was.
+- A saved setting is a machine variable, so it's kept across restarts.
+
+## Audits
+
+With an [`auditor:`](../../machine/settings-and-audits.md#the-auditor)
+section, one line each, as `vuk what audits` prints them:
+
+- each audited event and its count;
+- each audited player variable's best value, average and players counted;
+- the switches that haven't closed in `missing_switch_min_games` games
+  (broken? stuck?);
+- last, **RESET AUDITS:** start, then start again, starts them over.
+
+Without an `auditor:` section, the page says so.
+
+## A game's own items
+
+`items` adds menu items after vukery's. Picking one runs its action, given
+the mode. What it returns, a short text, shows under the menu for
+`message_seconds` (`DONE` if it returns nothing):
+
+```python
+from vukery.modes import Maintenance, MenuItem
+
+
+def clear_high_scores(mode):
+    mode.post("high_score_reset")
+    return "CLEARED"
+
+
+class CombatMaintenance(Maintenance):
+    items = (MenuItem("CLEAR HIGH SCORES", clear_high_scores),)
+```
 
 ## Customizing
 
-`modes/maintenance/mode.py` changes the look and `lamp_test_seconds`:
+`modes/maintenance/mode.py` changes the look, `lamp_test_seconds`,
+`message_seconds` (2) and `items`:
 
 ```python
 from vukery.modes import Maintenance
@@ -87,11 +130,13 @@ class CombatMaintenance(Maintenance):
     lamp_test_seconds = 0.5
 ```
 
-Its `look` has the four screens (`menu`, `switches`, `lamps`, `coils`), each
-a scene. They read `{maintenance.item}`, `{maintenance.position}`,
-`{maintenance.name}`, `{maintenance.switch_1}` to `{maintenance.switch_10}`
-(with `{maintenance.switch_1_background}` and `{maintenance.switch_1_color}`
-and so on), and `{maintenance.more}`.
+Its `look` has the six screens (`menu`, `switches`, `lamps`, `coils`,
+`settings`, `audits`), each a scene. They read `{maintenance.item}`,
+`{maintenance.position}`, `{maintenance.message}`, `{maintenance.name}`,
+`{maintenance.value}` (and `{maintenance.value_color}`),
+`{maintenance.switch_1}` to `{maintenance.switch_10}` (with
+`{maintenance.switch_1_background}` and `{maintenance.switch_1_color}` and so
+on), and `{maintenance.more}`.
 
 ## Coming from MPF
 
@@ -100,5 +145,5 @@ and so on), and `{maintenance.more}`.
 | the `service` mode, with the service door and buttons | `maintenance:`, between games, with the game's buttons or the service buttons |
 | `service_mode_entered`, `service_mode_exited` | the same events |
 | switch, coil and light tests | the same three tests |
-| settings and audits menus | planned (`vuk what audits` prints the audits now) |
+| settings and audits menus | the settings and audits pages (and `vuk what audits`) |
 | entering during a game ends it | it opens only between games |
