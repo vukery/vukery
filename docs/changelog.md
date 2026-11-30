@@ -6,6 +6,21 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.51 (2026-11-29)
+
+- **Match,** an optional built-in mode, as MPF's `match`. When a game ends,
+  after the high scores, a number is drawn against each player's last two
+  digits. It has MPF's `match_percentage` setting and its `match_has_match`
+  and `match_no_match` events.
+- **Replay,** an optional built-in mode. A player whose score passes the
+  replay score earns an extra ball on free play, with levels at multiples of
+  the score. The `replay_auto` setting moves the score up or down to keep a
+  share of players earning one, and it's kept across restarts. In credit
+  play it posts the event for the credits mode, which is planned.
+- **`machine.random`** is game code's one source of chance, with
+  `chance(percent)`. In specs, `game.random(...)` fixes what it picks next.
+- `settings.add(...)`: a mode can bring its own operator setting.
+
 ## 0.0.50 (2026-11-29)
 
 Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
