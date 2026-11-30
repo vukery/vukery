@@ -110,30 +110,75 @@ def describe_getting_around():
 
 
 def describe_the_switch_test():
-    def it_shows_the_active_switches_newest_first(game):
+    TROUGH = ["s_trough1", "s_trough2", "s_trough3"]   # balls sit on them the whole time
+
+    def _slots(game):
+        values = game.display.values["maintenance"]
+        return [values[f"switch_{i}"] for i in range(1, 11)]
+
+    def _lit(game, slot):
+        values = game.display.values["maintenance"]
+        return (values[f"switch_{slot}_background"], values[f"switch_{slot}_color"])
+
+    def _test(game):
         _enter(game)
         _pick(game, 0)
-        game.switch("s_target", state="active")
-        expect(game.screen()[1]).to_equal("s_target")
-        game.switch("s_left_sling", state="active")
-        expect(game.screen()[1:3]).to_equal(["s_left_sling", "s_target"])
-        game.switch("s_target", state="inactive")
-        expect(game.screen()).not_to_contain("s_target")
 
-    def it_counts_the_ones_past_ten(tmp_path):
+    def it_starts_with_the_switches_already_active(game):
+        _test(game)
+        expect(_slots(game)[:4]).to_equal([*TROUGH, ""])
+        expect(_lit(game, 1)).to_equal(("00c000", "000000"))   # active: green, black text
+        expect(_lit(game, 4)).to_equal(("000000", "ffffff"))
+
+    def it_gives_a_switch_the_next_empty_slot_and_keeps_it_there(game):
+        _test(game)
+        game.switch("s_target", state="active")
+        expect(_slots(game)[3]).to_equal("s_target")
+        expect(_lit(game, 4)).to_equal(("00c000", "000000"))
+        game.switch("s_target", state="inactive")
+        expect(_slots(game)[3]).to_equal("s_target")             # it stays, no longer green
+        expect(_lit(game, 4)).to_equal(("000000", "ffffff"))
+        game.switch("s_left_sling")
+        game.switch("s_target")                                  # hit again: same slot
+        expect(_slots(game)[3:5]).to_equal(["s_target", "s_left_sling"])
+
+    def it_draws_the_grid_with_borders_and_colors(game):
+        from vukery.mc.state import DrawRect
+
+        _test(game)
+        rects = [d for d in game.display.draws("main") if isinstance(d, DrawRect)]
+        expect([r.color for r in rects].count("808080")).to_equal(10)     # each slot's border
+        expect([r.color for r in rects].count("00c000")).to_equal(3)      # the trough's, active
+
+    def it_reuses_the_oldest_inactive_slot_once_the_grid_is_full(tmp_path):
         def edit(config):
-            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(12)}
+            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(9)}
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
-            _enter(game)
-            _pick(game, 0)
-            for i in range(12):
-                game.switch(f"s_extra_{i}", state="active")
-            screen = game.screen()
-            expect(screen[1]).to_equal("s_extra_11")                     # the newest first
-            expect(screen).not_to_contain("s_extra_0")
-            expect(screen[-1]).to_contain("MORE")                        # the trough's balls and the oldest
+            _test(game)
+            for i in range(7):
+                game.switch(f"s_extra_{i}")                     # the trough's 3, then 7 more: full
+            expect(_slots(game)[3]).to_equal("s_extra_0")
+            game.switch("s_extra_7")
+            slots = _slots(game)
+            expect(slots[:3]).to_equal(TROUGH)                      # still active: they stay
+            expect(slots[3]).to_equal("s_extra_7")                  # in the place of the oldest open one
+            game.switch("s_extra_8")
+            expect(_slots(game)[4]).to_equal("s_extra_8")
+        finally:
+            game.stop()
+
+    def it_counts_active_switches_it_has_no_room_for(tmp_path):
+        def edit(config):
+            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(8)}
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
+        try:
+            _test(game)
+            for i in range(8):
+                game.switch(f"s_extra_{i}", state="active")     # 11 closed at once
+            expect(game.screen()[-1]).to_equal("+1 MORE ACTIVE")
         finally:
             game.stop()
 

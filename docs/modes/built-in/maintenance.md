@@ -45,10 +45,15 @@ switches, so a player can't open it with the combo.
 
 ## The tests
 
-- **Switch test:** the switches that are active right now, live, in two
-  columns of five, newest first. A switch appears when it closes and goes when
-  it opens. With more than ten active, the screen says how many more there
-  are.
+- **Switch test:** a grid of ten bordered slots, two columns of five (the
+  left column first). A switch takes the next empty slot the first time it
+  closes, and keeps it. A slot is green with black text while its switch is
+  active, and black with white text once it opens. When all ten are taken, a
+  new switch takes the slot of the inactive switch that was hit longest ago,
+  so switches that stay closed (balls sitting in the trough) are never pushed
+  out. The switches already active when the test starts fill the first slots
+  (not the buttons held to pick it). With more active switches than slots,
+  the screen counts the ones it has no room for.
 - **Lamp test:** one light at a time, white, with its name, in the config's
   order. Everything else is off, shows included. The flippers step through
   them. Start runs through them by itself (`lamp_test_seconds` each, then it
@@ -81,7 +86,8 @@ class CombatMaintenance(Maintenance):
 Its `look` has the four screens (`menu`, `switches`, `lamps`, `coils`), each
 a scene. They read `{maintenance.item}`, `{maintenance.position}`,
 `{maintenance.name}`, `{maintenance.switch_1}` to `{maintenance.switch_10}`
-and `{maintenance.more}`.
+(with `{maintenance.switch_1_background}` and `{maintenance.switch_1_color}`
+and so on), and `{maintenance.more}`.
 
 ## Coming from MPF
 

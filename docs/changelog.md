@@ -9,6 +9,13 @@ Check your version with `vuk --version`.
 ## 0.0.49 (2026-11-29)
 
 - The maintenance mode's coil test leaves out flippers' hold coils.
+- **The switch test is a grid** of ten bordered slots. A switch keeps the
+  slot it takes, green with black text while active. When the grid is full,
+  a new switch takes the slot of the inactive switch hit longest ago, so the
+  trough's switches stay put.
+- **Colors from values:** a text's `color` and a scene's `background` can be
+  a published value (`"{lanes.lit}"`). See
+  [Values from modes](media/scenes.md#values-from-modes).
 
 ## 0.0.48 (2026-11-29)
 
