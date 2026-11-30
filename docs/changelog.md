@@ -4,7 +4,18 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.55<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.56<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.56 (2026-11-29)
+
+- **A readable layout throughout:**
+  - lines of 100 at most, checked by ruff;
+  - one argument per line where a call doesn't fit;
+  - a scene's parts named before they're put together.
+  - The examples and the built-in modes' scenes show it. Code copied from
+    MPF keeps its own style.
+- **New machines get ruff** (`uv run ruff check`), with the same line
+  length and sorted imports.
 
 ## 0.0.55 (2026-11-29)
 
