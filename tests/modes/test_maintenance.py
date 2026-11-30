@@ -44,7 +44,7 @@ def describe_getting_in():
         expect(game.mode("maintenance")).to_be_running()
         expect(game).to_have_posted("service_mode_entered")
         expect(game.game).to_be_none()                              # start didn't start a game
-        expect(game.screen()).to_equal(["MAINTENANCE", "SWITCH TEST", "1/3"])
+        expect(game.screen()).to_equal(["MAINTENANCE", "SWITCH TEST", "1/5", ""])
 
     def it_needs_the_whole_hold(game):
         game.switch("s_left_flipper", "s_right_flipper", state="active")
@@ -90,12 +90,12 @@ def describe_getting_around():
     def it_moves_with_the_flippers_and_backs_out_with_both(game):
         _enter(game)
         game.switch("s_right_flipper")
-        expect(game.screen()[1:]).to_equal(["LAMP TEST", "2/3"])
+        expect(game.screen()[1:]).to_equal(["LAMP TEST", "2/5", ""])
         game.switch("s_left_flipper")
-        game.switch("s_left_flipper")
-        expect(game.screen()[1:]).to_equal(["COIL TEST", "3/3"])
+        game.switch("s_left_flipper")                                 # wraps around to the last
+        expect(game.screen()[1:]).to_equal(["AUDITS", "5/5", ""])
         _pick(game, 0)
-        expect(game.screen()[0]).to_equal("COIL TEST")
+        expect(game.screen()[0]).to_equal("AUDITS")
         _both_flippers(game)                                          # back to the menu
         expect(game.screen()[0]).to_equal("MAINTENANCE")
         _both_flippers(game)                                          # and out
@@ -322,5 +322,136 @@ def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejec
             expect(game).not_to_have_posted("ball_search_started")
             game.switch("s_start")
             expect(game.game).not_to_be_none()
+        finally:
+            game.stop()
+
+
+SETTINGS, AUDITS = 3, 4   # their places in the menu, from 0
+
+
+def describe_the_settings_page():
+    def it_shows_each_setting_and_its_value(game):
+        _enter(game)
+        _pick(game, SETTINGS)
+        expect(game.screen()).to_equal(["SETTINGS", "FREE PLAY", "ON", "1/1"])
+
+    def it_changes_a_setting_and_keeps_it(game):
+        _enter(game)
+        _pick(game, SETTINGS)
+        game.switch("s_start")                              # change it
+        game.switch("s_right_flipper")                      # On → Off
+        expect(game.screen()).to_equal(["SETTINGS", "FREE PLAY", "OFF", "1/1  START SAVES"])
+        expect(game.machine.settings.get("free_play")).to_equal(1)   # not yet
+        game.switch("s_start")                              # saved
+        expect(game.machine.settings.get("free_play")).to_equal(0)
+        expect(game.screen()[2:]).to_equal(["OFF", "1/1"])
+        game.advance(1)
+        expect(game.machine.variables.get("free_play")).to_equal(0)  # a machine variable: kept
+
+    def it_leaves_a_setting_as_it_was_on_back(game):
+        _enter(game)
+        _pick(game, SETTINGS)
+        game.switch("s_start")
+        game.switch("s_left_flipper")
+        _both_flippers(game)                                # back out of the change
+        expect(game.machine.settings.get("free_play")).to_equal(1)
+        expect(game.screen()[2]).to_equal("ON")
+        _both_flippers(game)                                # back to the menu
+        expect(game.screen()[1]).to_equal("SETTINGS")
+
+    def it_lists_the_settings_built_in_modes_add(tmp_path):
+        def edit(config):
+            _lights(config)
+            config["modes"] = ["match", "replay"]
+        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
+        try:
+            _enter(game)
+            _pick(game, SETTINGS)
+            game.switch("s_right_flipper")
+            expect(game.screen()[1:4]).to_equal(["MATCH PERCENTAGE", "10%", "2/3"])
+            game.switch("s_right_flipper")
+            expect(game.screen()[1:3]).to_equal(["REPLAY AUTO PERCENTAGE", "10%"])
+        finally:
+            game.stop()
+
+
+def _with_auditor(config):
+    _lights(config)
+    config["auditor"] = {"events": ["ball_started"], "player": ["score"], "missing_switch_min_games": 1}
+
+
+def describe_the_audits_page():
+    def it_says_so_without_an_auditor(game):
+        _enter(game)
+        _pick(game, AUDITS)
+        expect(game.screen()).to_equal(["AUDITS", "NO AUDITS", "ADD AN AUDITOR SECTION", "1/1"])
+
+    def it_shows_the_counts_best_scores_and_missing_switches(tmp_path):
+        game = GameRig(basic_machine(tmp_path, example="display", edit=_with_auditor))
+        try:
+            game.start_game()
+            game.switch("s_target", times=3)
+            for _ in range(3):
+                game.drain()
+            _enter(game)
+            _pick(game, AUDITS)
+            lines = [tuple(game.screen()[1:3])]
+            while lines[-1][0] != "RESET AUDITS":           # step through to the last line
+                game.switch("s_right_flipper")
+                lines.append(tuple(game.screen()[1:3]))
+            expect(lines[:4]).to_equal([("BALL_STARTED", "3"), ("SCORE BEST", "3,000"),
+                                        ("SCORE AVERAGE", "3,000"), ("SCORE PLAYERS", "1")])
+            expect(lines).to_contain(("S_LEFT_SLING MISSING", "1 GAMES"))
+            expect(lines[-1]).to_equal(("RESET AUDITS", "START RESETS"))
+        finally:
+            game.stop()
+
+    def it_resets_them_on_start_twice(tmp_path):
+        game = GameRig(basic_machine(tmp_path, example="display", edit=_with_auditor))
+        try:
+            game.start_game()
+            for _ in range(3):
+                game.drain()
+            _enter(game)
+            _pick(game, AUDITS)
+            game.switch("s_left_flipper")                   # the last line: reset
+            game.switch("s_start")
+            expect(game.screen()[2]).to_equal("START AGAIN TO RESET")
+            expect(game.machine.auditor.get("events", "ball_started")).to_equal(3)
+            game.switch("s_start")
+            expect(game.machine.auditor.get("events", "ball_started")).to_equal(0)
+            expect(game.screen()[1]).to_equal("BALL_STARTED")
+        finally:
+            game.stop()
+
+
+def describe_a_games_own_items():
+    ITEMS = """
+        from vukery.modes import Maintenance, MenuItem
+
+
+        def clear_high_scores(mode):
+            mode.post("high_score_reset")
+            return "CLEARED"
+
+
+        class CombatMaintenance(Maintenance):
+            items = (MenuItem("CLEAR HIGH SCORES", clear_high_scores),
+                     MenuItem("KNOCK", lambda mode: None))
+    """
+
+    def it_adds_them_after_vukerys_and_runs_them(tmp_path):
+        game = GameRig(basic_machine(tmp_path, example="display", edit=_lights,
+                                     files={"modes/maintenance/mode.py": ITEMS}))
+        try:
+            _enter(game)
+            _pick(game, 5)
+            expect(game).to_have_posted("high_score_reset", times=1)
+            expect(game.screen()).to_equal(["MAINTENANCE", "CLEAR HIGH SCORES", "6/7", "CLEARED"])
+            game.advance(2)
+            expect(game.screen()[3]).to_equal("")
+            game.switch("s_right_flipper")
+            game.switch("s_start")
+            expect(game.screen()[3]).to_equal("DONE")
         finally:
             game.stop()

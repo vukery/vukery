@@ -6,6 +6,18 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.53 (2026-11-29)
+
+- **The maintenance mode's settings page:** every operator setting and its
+  value. Start changes one: the flippers choose, start saves it, and both
+  flippers leave it as it was. Free play, the match percentage and the
+  replay percentage can be changed on the machine.
+- **Its audits page:** the audited events, best and average scores, and the
+  switches that haven't closed in a while. The last line resets the audits
+  (start twice).
+- **A game's own menu items:** `items = (MenuItem("CLEAR HIGH SCORES",
+  action),)` in a `Maintenance` subclass.
+
 ## 0.0.52 (2026-11-29)
 
 - **Switch groups** (`switch_groups:`): ordered switches that act as one.
