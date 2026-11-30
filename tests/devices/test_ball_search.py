@@ -85,8 +85,12 @@ def describe_ball_search():
         expect(game.player.ball).to_equal(1)
 
     def it_holds_a_game_start_while_searching(tmp_path):
-        rig = _machine(tmp_path)
+        def four_balls(config):
+            config["machine"] = {"balls_installed": 4}
+
+        rig = _machine(tmp_path, edit=four_balls)
         try:
+            rig.machine.ball_search.lost_balls = 1                 # the trough's three are all it knows of
             rig.machine.ball_search.started = True                # as if searching between games
             rig.switch("s_start")
             expect(rig.game).to_be_none()
@@ -166,6 +170,40 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             expect(rig.machine.playfield.balls).to_equal(1)        # is confirmed by its timeout (MPF)
             rig.advance(15.1)
             expect(rig).to_have_posted("ball_search_started", times=1)
+        finally:
+            rig.stop()
+
+
+def describe_a_ball_counted_on_the_playfield_that_isnt_there():   # seen on COMBAT: a coil fired by hand
+    def _phantom(tmp_path):
+        def save(config):
+            config["ball_saves"] = {"default": {"active_time": "10s", "enable_events": "ball_started"}}
+
+        rig = _machine(tmp_path, edit=save)
+        rig.machine.playfield.add_missing(1)   # the books say a ball's out; every ball is in the trough
+        return rig
+
+    def it_lets_a_game_start_and_stops_looking_for_it(tmp_path):
+        rig = _phantom(tmp_path)
+        try:
+            rig.advance(16)
+            expect(_search(rig).started).to_be_true()
+            rig.switch("s_start")
+            expect(rig.game).not_to_be_none()
+            expect(_search(rig).started).to_be_false()
+        finally:
+            rig.stop()
+
+    def it_doesnt_take_the_games_drain_for_it_turning_up(tmp_path):
+        rig = _phantom(tmp_path)
+        try:
+            rig.advance(120)                                      # the search gives up on it: "lost"
+            expect(_search(rig).lost_balls).to_equal(1)
+            rig.start_game()
+            rig.switch("s_target")
+            rig.drain()                                           # inside the ball save
+            expect(rig).to_have_posted("ball_save_default_saving_ball")
+            expect(rig.player.ball).to_equal(1)
         finally:
             rig.stop()
 

@@ -62,7 +62,11 @@ switches, so a player can't open it with the combo.
 - **Coil test:** pick a coil, and start pulses it with its own pulse. The
   engine's [coil limits](../../devices/coils.md) apply, as everywhere. A
   flipper's `hold_coil` isn't listed: a hold winding isn't made to be pulsed
-  on its own.
+  on its own. A ball device's eject coil, with a ball in the device, ejects
+  that ball through the device (the trough's goes to the plunger lane, say),
+  so the ball is expected where it lands.
+- **Ball search is off** while the maintenance mode runs, so it doesn't
+  start firing coils while you work.
 
 ## Free play
 

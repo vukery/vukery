@@ -275,3 +275,52 @@ def describe_its_default():
         text = (tmp_path / "combat" / "config" / "environments" / "production.yaml").read_text()
         expect(yaml.safe_load(text)["maintenance"]).to_equal({"enabled": True})
         expect(text).to_contain("unattended without service switches")
+
+
+def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejects to a plunger lane
+    def _machine(tmp_path, plunger_lane=True):
+        from tests.devices.test_ball_devices import _plunger_lane
+
+        def edit(config):
+            config["playfields"] = {"playfield": {"enable_ball_search": True}}
+            config["switches"]["s_target"]["tags"] = "playfield_active"
+            if plunger_lane:
+                _plunger_lane(config)
+
+        return GameRig(basic_machine(tmp_path, example="display", edit=edit))
+
+    def _eject_from_the_trough(game):
+        _enter(game)
+        _pick(game, 2)                                         # the coil test: c_trough_eject first
+        game.switch("s_start")
+        game.advance(2)
+
+    def it_doesnt_search_for_balls_while_its_open(tmp_path):
+        game = _machine(tmp_path, plunger_lane=False)       # the ball goes straight to the playfield
+        try:
+            _eject_from_the_trough(game)
+            game.advance(60)
+            expect(game).not_to_have_posted("ball_search_started")
+        finally:
+            game.stop()
+
+    def it_ejects_through_the_device_so_the_ball_is_expected(tmp_path):
+        game = _machine(tmp_path)
+        try:
+            _eject_from_the_trough(game)
+            expect(game.machine.ball_devices["bd_shooter_lane"].balls).to_equal(1)
+            expect(game).not_to_have_posted("balldevice_bd_trough_ball_missing")
+            _both_flippers(game)
+            _both_flippers(game)                               # out
+            game.switch("s_shooter_lane", state="inactive")   # plunged
+            game.advance(1)
+            game.switch("s_target")
+            game.switch("s_trough1", state="active")          # it drains home
+            game.advance(2)
+            expect(game.machine.playfield.balls).to_equal(0)  # no ball left on the books
+            game.advance(60)
+            expect(game).not_to_have_posted("ball_search_started")
+            game.switch("s_start")
+            expect(game.game).not_to_be_none()
+        finally:
+            game.stop()
