@@ -18,7 +18,8 @@ off without it (``vuk it``'s production config says so).
 - **Lamp test:** one light at a time, white, with its name; the flippers
   step, start runs through them by itself (and stops).
 - **Coil test:** pick a coil and start pulses it with its own pulse. The
-  engine's coil limits apply, as everywhere.
+  engine's coil limits apply, as everywhere. Flippers' hold coils aren't in
+  it.
 
 It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
 saves turn off on the first, as in MPF).
@@ -221,8 +222,10 @@ class Maintenance(BuiltInMode, built_in=True):
         match page:
             case "lamps":
                 return list(self.machine.lights)
-            case "coils":
-                return list(self.machine.coils)
+            case "coils":   # not a flipper's hold coil: a hold winding isn't made to be pulsed on its own
+                holds = {flipper.hold_coil.name for flipper in self.machine.flippers.values()
+                         if flipper.hold_coil is not None}
+                return [name for name in self.machine.coils if name not in holds]
             case _:
                 return []
 

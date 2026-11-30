@@ -6,6 +6,10 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 Check your version with `vuk --version`.
 
+## 0.0.49 (2026-11-29)
+
+- The maintenance mode's coil test leaves out flippers' hold coils.
+
 ## 0.0.48 (2026-11-29)
 
 - **The maintenance mode:** work on the machine from its own buttons and
