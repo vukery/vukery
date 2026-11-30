@@ -233,10 +233,12 @@ while a mode runs. Use `adjust_score` when a rule changes all scoring
 | `@on.switch("s_target")` | the switch goes active |
 | `@on.switch("s_target", state="inactive")` | it goes inactive |
 | `@on.switch("s_hole", hold=2)` | it has stayed active for 2 seconds |
+| `@on.switch("lanes")` | any switch in a [switch group](../devices/groups.md) does; the method can take `index` and `switch` |
 | `@on.event("ball_started")` | the event is posted; the method gets its arguments |
 
 A method can take several decorators. A switch can have a handler and a
-scoring entry in the same mode.
+scoring entry in the same mode. [Banks and ladders](../devices/groups.md),
+declared on a mode like its `scoring`, light inserts for each player.
 
 ## What a mode can do
 
