@@ -206,6 +206,33 @@ always-on mode on it). Every switch posts `<switch>_active` and
 `<switch>_inactive`, and `sw_<tag>` for its tags ([Switches](../devices/switches.md)).
 Modes post `mode_<name>_started` and `mode_<name>_stopped`.
 
+## Code layout
+
+vukery's own code, its examples and [COMBAT](https://github.com/deathsave/combat) follow one layout, and a machine
+made by `vuk it` is set up for it:
+
+- **Name the parts.** Build a scene, or anything nested, a step at a time
+  in named variables, then put them together:
+
+  ```python
+  @scene
+  def attenzione():
+      warning = Scene(
+          Text("Attenzione,", y=0.7, size=0.4, color=RED),
+          Text("pericolo!", y=0.3, size=0.4, color=RED),
+      ).placed(height=0.5)
+
+      return Scene(warning.blinks(every=0.25, fade=True))
+  ```
+
+  rather than one nested expression with calls chained across lines.
+- **One argument per line, with a trailing comma,** once a call doesn't fit
+  on a line or holds another call.
+- **A blank line between the steps** of a function.
+- **Lines of 100 at most.** `uv run ruff check` checks it (and sorts the
+  imports). A comment that would go past it goes on its own line above.
+  Aligned comments at the end of lines are fine.
+
 ## Run it
 
 ```console

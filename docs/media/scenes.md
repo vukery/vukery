@@ -36,9 +36,12 @@ def ball_info():
 
 @scene
 def score():
+    points = Text("{player.score:,}", y=0.6, size=0.3)
+    corner = ball_info().placed(x=0.75, y=0.15, width=0.4, height=0.25)   # a scene in a scene
+
     return Scene(
-        Text("{player.score:,}", y=0.6, size=0.3).enters("left"),
-        ball_info().placed(x=0.75, y=0.15, width=0.4, height=0.25),   # a scene inside a scene
+        points.enters("left"),
+        corner,
     )
 ```
 

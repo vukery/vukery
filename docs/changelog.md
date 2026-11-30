@@ -16,6 +16,8 @@ The latest is **<!--version-->0.0.56<!--/version-->**. Check yours with `vuk --v
     MPF keeps its own style.
 - **New machines get ruff** (`uv run ruff check`), with the same line
   length and sorted imports.
+- [Writing a game](getting-started/writing-a-game.md#code-layout) describes
+  the layout.
 
 ## 0.0.55 (2026-11-29)
 
