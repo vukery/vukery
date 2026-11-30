@@ -138,7 +138,7 @@ self.play_show("flash_color", speed=4, show_tokens={"lights": "shoot_again", "co
 ## Light groups
 
 Shows (and modes) work on **light groups**: ordered lists of lights in
-`machine.yaml`.
+`lights.yaml`.
 
 ```yaml
 light_groups:

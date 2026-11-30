@@ -1,0 +1,38 @@
+# reference: lights and light groups.
+# vuk it --organize keeps each config section in its file.
+
+# --- lights ---------------------------------------------------------------
+# Give each light one of: number, previous, start_channel or channels.
+
+lights:
+  l_shoot_again:
+    number: 3-24                  # FAST Nano: LED port 3, LED 24 (both from 1); or a plain index: 151
+    subtype: led                  # led (the default; the only one vukery supports)
+    default_on_color: ff8800      # the color for on() (default: ffffff); hex or MPF's names (orange…)
+    fade_ms: 100                  # the default fade (default: none)
+    platform_settings: {}         # MPF's; accepted, FAST has none for lights
+  l_lane_a:
+    previous: l_shoot_again       # the channels right after another light's
+    type: grb                     # channel order: rgb (default for 3 channels), grb, rgbw, w (1 channel)…
+  l_lane_b:
+    previous: l_lane_a
+    type: rgb
+  l_lane_c:
+    start_channel: 33-0           # starting at a channel (LED-channel), in sequence
+    type: rgbw
+  l_custom:
+    channels:                     # each color on any channel
+      red:
+        number: 40-0
+      green:
+        number: 40-2
+      blue:
+        number: 40-1
+      white:
+        number: 41-2
+
+light_groups:                     # lights in order, for chases and fills: a list of lights
+  l_lanes:
+    - l_lane_a
+    - l_lane_b
+    - l_lane_c

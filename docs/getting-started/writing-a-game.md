@@ -13,14 +13,15 @@
 ```text
 my_game/
   config/
-    machine.yaml              the machine: switches, coils, devices, settings
+    machine.yaml              the machine as a whole: optional modes, balls, settings
+    switches.yaml             switches (and lights.yaml, coils.yaml…: below)
     environments/
       development.yaml        overrides for development (optional)
       test.yaml               overrides for tests (optional)
       production.yaml         overrides for the real machine
   modes/
     base/
-      base.py                 class Base(Mode)
+      mode.py                 class Base(Mode)
   tests/
     test_my_game.py           specs
 ```
@@ -28,6 +29,31 @@ my_game/
 `config/` can hold any number of `.yaml` files. They're merged in
 alphabetical order, then the environment's file (or every file in an
 `environments/<name>/` folder) is merged on top.
+
+### Which file each section goes in
+
+A section works in any file, but by convention each has its own:
+
+| File | What's in it | Sections |
+|---|---|---|
+| `machine.yaml` | The machine as a whole: its optional modes, balls, maintenance, settings and audits | `modes`, `machine`, `maintenance`, `settings`, `machine_vars`, `auditor`, `logging` |
+| `switches.yaml` | Switches and switch groups | `switches`, `switch_groups` |
+| `lights.yaml` | Lights and light groups | `lights`, `light_groups` |
+| `coils.yaml` | Coils, and the hardware rules that fire them: flippers and autofire coils | `coils`, `flippers`, `autofire_coils` |
+| `playfield.yaml` | The playfield and what balls go through: ball devices and drop targets | `playfields`, `ball_devices`, `drop_targets`, `drop_target_banks` |
+| `game.yaml` | The game: balls, players, ball saves, ball holds and multiballs | `game`, `player_vars`, `ball_saves`, `ball_holds`, `multiballs` |
+| `media.yaml` | What draws and plays: the media controller, displays and the sound system | `media`, `displays`, `sound_system` |
+| `sounds.yaml` | Sounds and sound pools | `sounds`, `sound_pools` |
+| `hardware.yaml` | The hardware platform and its boards (or in environments/production.yaml) | `hardware`, `fast` |
+| `keyboard.yaml` | Vuk me's keys | `keyboard` |
+| `dashboard.yaml` | Vuk me's layout (vuk me writes this file) | `dashboard` |
+
+`vuk it` makes a machine this way, and **`vuk it --organize`** moves a
+machine's sections where they go: comments and all, checking that the
+config comes out the same. An environment's folder can use the same file
+names (`config/environments/production/switches.yaml` with just the FAST
+numbers, say). Small machines can keep everything in `machine.yaml`, as the
+smaller examples do.
 
 ## The machine (YAML)
 

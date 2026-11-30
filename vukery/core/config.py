@@ -32,6 +32,30 @@ SUPPORTED_SECTIONS = {
     "drop_targets", "drop_target_banks", "machine_vars", "settings", "auditor", "machine", "maintenance",
 }
 
+# Where each section goes, by convention: config/<file>. Any file loads (every config/*.yaml is
+# merged), so it's never enforced; `vuk it --organize` moves sections where they belong.
+CONFIG_FILES: dict[str, tuple[str, str]] = {
+    # file: (what's in it, its sections in order)
+    "machine.yaml": ("the machine as a whole: its optional modes, balls, maintenance, settings and audits",
+                     "modes machine maintenance settings machine_vars auditor logging"),
+    "switches.yaml": ("switches and switch groups", "switches switch_groups"),
+    "lights.yaml": ("lights and light groups", "lights light_groups"),
+    "coils.yaml": ("coils, and the hardware rules that fire them: flippers and autofire coils",
+                   "coils flippers autofire_coils"),
+    "playfield.yaml": ("the playfield and what balls go through: ball devices and drop targets",
+                       "playfields ball_devices drop_targets drop_target_banks"),
+    "game.yaml": ("the game: balls, players, ball saves, ball holds and multiballs",
+                  "game player_vars ball_saves ball_holds multiballs"),
+    "media.yaml": ("what draws and plays: the media controller, displays and the sound system",
+                   "media displays sound_system"),
+    "sounds.yaml": ("sounds and sound pools", "sounds sound_pools"),
+    "hardware.yaml": ("the hardware platform and its boards (or in environments/production.yaml)",
+                      "hardware fast"),
+    "keyboard.yaml": ("vuk me's keys", "keyboard"),
+    "dashboard.yaml": ("vuk me's layout (vuk me writes this file)", "dashboard"),
+}
+CONFIG_FILE = {section: file for file, (_, sections) in CONFIG_FILES.items() for section in sections.split()}
+
 # The settings of the sections read here and there (the others check their own, by their device).
 HARDWARE_SETTINGS = frozenset({"platform"})
 GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})

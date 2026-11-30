@@ -4,7 +4,23 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.54<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.55<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.55 (2026-11-29)
+
+- **A file for each config section, by convention.** `machine.yaml` holds the
+  machine as a whole: optional modes, balls, maintenance, settings and
+  audits. The rest goes in `switches.yaml`, `lights.yaml`, `coils.yaml` (with
+  flippers and autofire coils), `playfield.yaml` (ball devices, drop
+  targets), `game.yaml` (ball saves, ball holds, multiballs), `media.yaml`,
+  `sounds.yaml`, `keyboard.yaml` and `dashboard.yaml`. Any section still
+  works in any file.
+- **`vuk it --organize`** moves a machine's sections into their files. They
+  move with their comments, and nothing is written unless the config comes
+  out the same.
+- `vuk it` makes new machines this way, and `vuk it --font` writes to
+  `media.yaml`.
+- `expect(text).to_start_with(...)` and `.to_end_with(...)`.
 
 ## 0.0.54 (2026-11-29)
 

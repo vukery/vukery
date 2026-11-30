@@ -280,6 +280,12 @@ class Expectation:
     def not_to_contain(self, item: Any) -> None:
         assert item not in self.value, f"expected {self.value!r} not to contain {item!r}"
 
+    def to_start_with(self, prefix: str) -> None:
+        assert str(self.value).startswith(prefix), f"expected {self.value!r} to start with {prefix!r}"
+
+    def to_end_with(self, suffix: str) -> None:
+        assert str(self.value).endswith(suffix), f"expected {self.value!r} to end with {suffix!r}"
+
     def to_be_close_to(self, expected: float, within: float = 1e-6) -> None:
         assert abs(self.value - expected) <= within, f"expected {expected!r} (within {within}), got {self.value!r}"
 

@@ -22,8 +22,15 @@ vuk --help
   commented machine config, a base mode, specs, asset folders, and a
   `pyproject.toml` that pins vukery. Leave out the name and it asks. See
   [Getting started](../getting-started/index.md#make-a-machine-vuk-it).
+- **`vuk it --organize`**, in a machine folder, puts each config section in
+  [its file](../getting-started/writing-a-game.md#which-file-each-section-goes-in)
+  (`switches.yaml`, `lights.yaml`, `coils.yaml`…), saying what it moved. A
+  section moves as text, with its comments. It loads the config before and
+  after, and changes nothing if they differ. A section whose file already
+  has one stays put, for you to merge. `config/environments/` isn't touched.
 - **`vuk it --font NAME`**, in a machine folder, changes that machine: it
-  makes `NAME` every text's font (`media: font:` in `config/machine.yaml`).
+  makes `NAME` every text's font (`media: font:`, in the config file that
+  has `media:`, or a new `config/media.yaml`).
   `NAME` is one `vuk what fonts` lists, spelled the same way (it suggests the
   right spelling if only the case differs). Only that line changes, or a
   `media:` section is added, so the file's comments stay. If an environment's
@@ -67,6 +74,7 @@ VUK_LOG=debug vuk us
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
 | `vuk what audits` | **works** | Prints the [audits](../machine/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
+| `vuk it --organize` | **works** | In a machine folder: puts each config section in its file, by convention | |
 | `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
@@ -103,7 +111,7 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.0.54<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.0.55<!--/version-->`) |
 
 ## Coming from MPF
 

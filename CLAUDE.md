@@ -94,7 +94,12 @@ think one is wrong, say so instead of working around it.
     Add a matcher to `vukery.testing` when one is missing.
 - **Game folder layout:**
   - `config/`, with `config/environments/<env>` deep-merged over the
-    shared files;
+    shared files. By convention each section has its file
+    (`CONFIG_FILES` in `vukery/core/config.py`: `switches.yaml`,
+    `lights.yaml`, `coils.yaml`, `playfield.yaml`, `game.yaml`,
+    `media.yaml`, `sounds.yaml`…, the rest in `machine.yaml`); never
+    enforced, and `vuk it --organize` applies it. A new section needs a
+    file there;
   - `modes/<name>/`, one folder per mode: `mode.py` holds the class and
     whatever configures it (settings, the scoring table); bigger parts go
     in files next to it (`scenes.py`, helper modules, shows). One file is

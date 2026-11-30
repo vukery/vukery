@@ -36,6 +36,9 @@ def _parser() -> argparse.ArgumentParser:
     it = commands.add_parser("it", help="create a new machine folder, ready to play and test (MPF: mpf create_config)")
     it.add_argument("name", nargs="?", help="the folder to create; its name is the machine's name, e.g. combat "
                                            "(asked for if left out)")
+    it.add_argument("--organize", action="store_true",
+                    help="in a machine folder: put each config section in its own file, by convention "
+                         "(switches.yaml, lights.yaml, coils.yaml…), keeping comments")
     it.add_argument("--font", metavar="NAME",
                     help="in a machine folder: make NAME every text's font (media: font:), "
                          "one vuk what fonts lists")
@@ -212,11 +215,32 @@ def _what_screens() -> int:
 
 
 def _create(args: argparse.Namespace) -> int:
-    """vuk it NAME: create a machine folder. vuk it --font NAME: change this one."""
+    """vuk it NAME: create a machine folder. vuk it --font NAME, vuk it --organize: change this one."""
     from pathlib import Path
 
     from vukery.core.errors import VukeryError
     from vukery.generator import create_machine, set_font
+    from vukery.organize import organize
+
+    if args.organize:
+        if args.name or args.font is not None:
+            print("vuk it: --organize changes this machine: give it alone", file=sys.stderr)
+            return 1
+        try:
+            done = organize(Path(args.game_dir))
+        except VukeryError as e:
+            print(f"vuk it: {e}", file=sys.stderr)
+            return 1
+        for section, source, target in done.moved:
+            print(f"        move  {section}  config/{source} → config/{target}")
+        for file in done.removed:
+            print(f"      remove  config/{file}  (nothing left in it)")
+        for section, source, target in done.kept:
+            print(f"vuk it: {section} stays in config/{source}: config/{target} has one too. Merge them by hand",
+                  file=sys.stderr)
+        if not done.moved and not done.kept:
+            print("Every config section is already in its file.")
+        return 0
 
     if args.font is not None:
         if args.name:

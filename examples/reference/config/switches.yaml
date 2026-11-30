@@ -1,0 +1,64 @@
+# reference: switches and switch groups.
+# vuk it --organize keeps each config section in its file.
+
+# --- switches -------------------------------------------------------------
+
+switches:
+  s_start:
+    number: 0                     # required: the board and input (FAST: "io3208-0"); simulated: any unique one
+    tags: start                   # start: the start button (attract and game listen for it)
+    label: Start button           # what vuk me shows (default: the name)
+  s_trough1:
+    number: 1
+    type: NO                      # NO (normally open, the default) or NC (normally closed: an opto)
+    debounce: auto                # auto (the default), quick or normal: FAST's debounce times
+  s_trough2:
+    number: 2
+  s_trough3:
+    number: 3
+  s_plunger:
+    number: 4
+  s_left_flipper:
+    number: 5
+    tags: left_flipper            # left_flipper / right_flipper: menus (high score initials) use them
+  s_right_flipper:
+    number: 6
+    tags: right_flipper
+  s_left_flipper_eos:
+    number: 7                     # end of stroke: the flipper is all the way up
+  s_left_sling:
+    number: 8
+  s_target:
+    number: 9
+    tags: playfield_active        # playfield_active: a ball hit it (ball search starts its timer over)
+    events_when_activated: target_down        # posted when it closes (default: none)
+    events_when_deactivated: target_up        # posted when it opens (default: none)
+    platform_settings:            # FAST only: per-switch debounce, in ms (default: from debounce:)
+      debounce_open: 3
+      debounce_close: 3
+  s_plumb_bob:
+    number: 10
+    tags: tilt_warning            # tilt_warning: the tilt mode's plumb bob
+  s_slam:
+    number: 11
+    tags: slam_tilt               # slam_tilt: the tilt mode's slam switch; tilt: tilts at once
+  s_trough_jam:
+    number: 12                    # a ball stuck over the eject position
+  s_kicker:
+    number: 13                    # a rollover in front of the kicker: the ball sets it off going in
+  s_lock1:
+    number: 14
+  s_lock2:
+    number: 15
+  s_dt_left:
+    number: 16                    # a drop target's switch: active while it's down (not playfield_active:
+  s_dt_center:                    # the drop target counts its own changes as playfield activity)
+    number: 17
+  s_dt_right:
+    number: 18
+
+switch_groups:                    # switches in order, acting as one: @on.switch("dt_switches") gets index
+  dt_switches:                    # a list of switches (or "a, b, c")
+    - s_dt_left
+    - s_dt_center
+    - s_dt_right
