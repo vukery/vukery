@@ -57,8 +57,7 @@ uv run vuk you     # run its specs
 
 | Path | What's in it |
 |---|---|
-| `config/machine.yaml` | the machine: a trough, flippers, slingshots and a target, commented |
-| `config/dashboard.yaml` | `vuk me`'s pane sizes and playfield positions |
+| `config/` | the machine, commented: a trough, flippers, slingshots and a target, each section in [its file](writing-a-game.md#which-file-each-section-goes-in) (`machine.yaml`, `switches.yaml`, `coils.yaml`, `playfield.yaml`, `game.yaml`, `keyboard.yaml`) |
 | `config/environments/` | `development.yaml` (simulated) and `production.yaml` (where your hardware goes) |
 | `modes/base/mode.py` | the base mode, with its scoring table |
 | `modes/vukery/` | reserved for overrides of vukery itself |
@@ -66,7 +65,7 @@ uv run vuk you     # run its specs
 | `tests/` | specs for the whole game flow |
 | `pyproject.toml` | vukery, pinned to the version that made the machine |
 
-From there, change `config/machine.yaml` to match your machine and add
+From there, change `config/` to match your machine and add
 modes: each folder in `modes/` with a `mode.py` is one, with no config entry.
 `vuk it --font NAME` sets every text's font. See [Writing a game](writing-a-game.md), and the
 [examples](examples.md) for more to copy.

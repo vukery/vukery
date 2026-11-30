@@ -1,0 +1,28 @@
+# reference: sounds and sound pools.
+# vuk it --organize keeps each config section in its file.
+
+sounds:                           # every file in assets/sounds/ is already a sound, named by its file name;
+  music:                          # list one here to change its settings
+    track: music                  # default: sfx, or the first track
+    loops: -1                     # -1: forever (default: 0: play once)
+    mode_end_action: stop         # when its mode stops: stop, or stop_looping (the default)
+  jackpot_voice:
+    file: jackpot_voice.wav       # a file in assets/sounds/ (default: the file named like the sound)
+    track: voice
+    volume: -3db                  # default: 0.5
+    priority: 10                  # a full track stops a lower one for it (default: 0)
+    max_queue_time: 2s            # a busy track may queue it this long (default: as long as it takes)
+    simultaneous_limit: 1         # at most this many of it at once (default: as many as the track plays)
+    stealing_method: oldest       # one more stops the oldest (the default) or newest copy, or skip: it doesn't play
+    ducking:                      # turn another track down while it plays
+      target: music
+      attack: 100ms               # how fast it goes down (default: 0.01s)
+      attenuation: 0.3            # to this share of its volume (default: 1.0: not at all)
+      release_point: 200ms        # how long before this sound ends it comes back up (default: 0)
+      release: 300ms              # how fast it comes back up (default: 0.01s)
+
+sound_pools:                      # one name for several sounds
+  voices:
+    sounds: voice_1|2, voice_2    # sound|weight (default weight: 1)
+    type: random                  # random (the default) or sequence
+    track: voice                  # MPF's; each sound plays on its own track

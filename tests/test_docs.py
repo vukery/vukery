@@ -7,6 +7,7 @@ from typing import Any
 import yaml
 
 from scripts import docs_hooks
+from vukery.core.config import CONFIG_FILES
 from vukery.testing import expect
 
 ROOT = Path(__file__).parents[1]
@@ -66,6 +67,15 @@ def describe_the_docs_version():
     def it_leaves_the_changelogs_pins_alone():
         expect(docs_hooks.stamp("github.com/vukery/vukery@v0.0.1", "0.0.9", pins=False)).to_equal(
             "github.com/vukery/vukery@v0.0.1")
+
+
+def describe_the_config_files_table():
+    def it_lists_each_conventional_file_and_its_sections():
+        page = (DOCS / "getting-started" / "writing-a-game.md").read_text()
+        for file, (_, sections) in CONFIG_FILES.items():
+            row = next((line for line in page.splitlines() if line.startswith(f"| `{file}` |")), "")
+            expect(row).not_to_equal("")
+            expect(re.findall(r"`(\w+)`", row.split("|")[3])).to_equal(sections.split())
 
 
 def describe_the_docs_pages():

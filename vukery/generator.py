@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from vukery import __version__
+from vukery.core.config import CONFIG_FILE
 from vukery.core.errors import ConfigError
 
 TEMPLATE = Path(__file__).parent / "templates" / "machine"
@@ -54,14 +55,19 @@ def create_machine(folder: Path) -> list[Path]:
         (folder / keep).parent.mkdir(parents=True, exist_ok=True)
         (folder / keep).touch()
         created.append(keep)
-    return sorted(created)
+    from vukery.organize import organize
+
+    organized = organize(folder)   # the template is one file: each section goes to its own, by convention
+    created += [Path("config") / file for file in organized.created]
+    return sorted(set(created))
 
 
 TOP_LEVEL = re.compile(r"[^\s#]")
 
 
 def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tuple[Path, list[Path]]:
-    """``vuk it --font NAME``: make ``font`` every text's font (``media: font:`` in config/machine.yaml).
+    """``vuk it --font NAME``: make ``font`` every text's font (``media: font:``, in the config file that
+    has ``media:``, or config/media.yaml by convention).
 
     Only that line changes (or the section is added), so the file's comments and layout stay.
     The name must be one ``vuk what fonts`` lists. Returns the file changed, and the other config
@@ -71,10 +77,13 @@ def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tupl
 
     from vukery.media import fonts
 
-    path = game_dir / "config" / "machine.yaml"
-    if not path.is_file():
+    config = game_dir / "config"
+    if not (config / "machine.yaml").is_file():
         raise ConfigError(f"{game_dir.resolve()} isn't a machine folder (no config/machine.yaml): cd into one, "
                           "or give it with -C DIR")
+    with_media = [file for file in sorted(config.glob("*.yaml"))
+                  if any(re.match(r"media:", line) for line in file.read_text().splitlines())]
+    path = with_media[0] if with_media else config / CONFIG_FILE["media"]
     known = [*fonts.machine_fonts(game_dir), *(fonts.system_fonts() if system is None else system)]
     if font not in known:
         close = [name for name in known if name.casefold() == font.casefold()]
@@ -85,14 +94,20 @@ def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tupl
     except yaml.YAMLError:
         bare = False
     value = font if bare else '"' + font.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    text = path.read_text()
+    text = path.read_text() if path.is_file() else _header_for(path, game_dir)
     changed = _with_font(text, value)
     data: Any = yaml.safe_load(changed)
     if _media(data).get("font") != font:
         raise ConfigError(f"couldn't set media: font: in {path}: edit it by hand")
     path.write_text(changed)
-    return path, [other for other in sorted((game_dir / "config").rglob("*.yaml"))
+    return path, [other for other in sorted(config.rglob("*.yaml"))
                   if other != path and "font" in _media(yaml.safe_load(other.read_text()))]
+
+
+def _header_for(path: Path, game_dir: Path) -> str:
+    from vukery.organize import header
+
+    return header(path.name, game_dir.resolve().name)
 
 
 def _media(data: Any) -> dict[str, Any]:
@@ -107,7 +122,7 @@ def _with_font(text: str, value: str) -> str:
     start = next((i for i, line in enumerate(lines) if re.match(r"media:\s*(#.*)?$", line)), None)
     if start is None:
         if any(line.startswith("media:") for line in lines):
-            raise ConfigError("media: is written on one line in config/machine.yaml: edit it by hand")
+            raise ConfigError("media: is written on one line: edit it by hand")
         return text + ("" if text.endswith("\n") or not text else "\n") + f"\nmedia:\n  font: {value}\n"
     end = next((i for i in range(start + 1, len(lines)) if TOP_LEVEL.match(lines[i])), len(lines))
     section = [i for i in range(start + 1, end) if lines[i].strip() and not lines[i].lstrip().startswith("#")]

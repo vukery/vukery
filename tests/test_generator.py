@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+import yaml
 
 from vukery import __version__
 from vukery.cli import main
@@ -25,9 +26,18 @@ def describe_vuk_it():
                      "config/environments/production.yaml", "modes/base/mode.py", "modes/vukery/README.md",
                      "tests/test_my_machine.py", "pyproject.toml", "README.md", ".gitignore", ".python-version",
                      "assets/sounds/.gitkeep", "assets/images/.gitkeep", "assets/videos/.gitkeep",
-                     "assets/fonts/.gitkeep"):
+                     "assets/fonts/.gitkeep", "config/switches.yaml", "config/coils.yaml",
+                     "config/playfield.yaml", "config/game.yaml", "config/keyboard.yaml"):
             expect((folder / path).is_file()).to_be_true()
-        expect(len(created)).to_equal(15)
+        expect(len(created)).to_equal(20)
+
+    def it_keeps_each_config_section_in_its_file(made):
+        folder, _ = made
+        machine = yaml.safe_load((folder / "config" / "machine.yaml").read_text())
+        expect(list(machine)).to_equal(["modes"])
+        expect(list(yaml.safe_load((folder / "config" / "coils.yaml").read_text()))).to_equal(
+            ["coils", "flippers", "autofire_coils"])
+        expect((folder / "config" / "switches.yaml").read_text()).to_start_with("# my-machine: switches")
 
     def it_fills_in_the_name_and_pins_this_vukery(made):
         folder, created = made
@@ -95,10 +105,18 @@ def describe_setting_the_font():
     def _config(machine):
         return (machine / "config" / "machine.yaml").read_text()
 
-    def it_adds_the_media_section_when_there_isnt_one(machine):
+    def it_adds_media_yaml_when_no_file_has_media(machine):
         before = _config(machine)
+        path, _ = set_font(machine, "Ubuntu", system=FONTS)
+        expect(path).to_equal(machine / "config" / "media.yaml")
+        expect(path.read_text()).to_end_with("\nmedia:\n  font: Ubuntu\n")
+        expect(_config(machine)).to_equal(before)
+
+    def it_changes_the_file_that_has_media(machine):
+        (machine / "config" / "media.yaml").write_text("displays:\n  main:\n    width: 800\n    height: 480\n"
+                                                       "media:\n  font: Old\n")
         set_font(machine, "Ubuntu", system=FONTS)
-        expect(_config(machine)).to_equal(before + "\nmedia:\n  font: Ubuntu\n")
+        expect((machine / "config" / "media.yaml").read_text()).to_end_with("media:\n  font: Ubuntu\n")
 
     def it_changes_only_the_font_line_keeping_its_comment(machine):
         path = machine / "config" / "machine.yaml"
@@ -116,8 +134,8 @@ def describe_setting_the_font():
 
     def it_takes_a_machines_own_font_and_quotes_what_yaml_needs(machine):
         (machine / "assets" / "fonts" / "Big: Bold.ttf").write_bytes(b"")
-        set_font(machine, "Big: Bold", system=FONTS)
-        expect(_config(machine)).to_contain('  font: "Big: Bold"\n')
+        path, _ = set_font(machine, "Big: Bold", system=FONTS)
+        expect(path.read_text()).to_contain('  font: "Big: Bold"\n')
 
     def it_refuses_a_font_it_cant_find_and_suggests_one(machine):
         with pytest.raises(ConfigError, match="'ubuntu' isn't in assets/fonts/ or on this computer. Did you mean 'Ubuntu'"):
@@ -137,6 +155,6 @@ def describe_setting_the_font():
     def it_is_vuk_it_with_font(machine, capsys, monkeypatch):
         monkeypatch.setattr("vukery.media.fonts.system_fonts", lambda folders=None: FONTS)
         expect(main(["-C", str(machine), "it", "--font", "Ubuntu"])).to_equal(0)
-        expect(capsys.readouterr().out).to_contain("change  config/machine.yaml  (media: font: Ubuntu)")
+        expect(capsys.readouterr().out).to_contain("change  config/media.yaml  (media: font: Ubuntu)")
         expect(main(["-C", str(machine), "it", "combat", "--font", "Ubuntu"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("not both")

@@ -1,0 +1,59 @@
+# reference: the game: balls, players, ball saves, ball holds and multiballs.
+# vuk it --organize keeps each config section in its file.
+
+ball_holds:                       # keep balls that land in devices; let them go on events
+  kicker_hold:
+    hold_devices: bd_kicker
+    balls_to_hold: 1              # default: the devices' capacity
+    enable_events: ball_started   # default: ball_started
+    disable_events: ball_will_end # default: ball_will_end
+    release_one_events:           # any event can wait first: event: delay
+      s_kicker_active: 1s
+    release_all_events: release_kicker
+    release_one_if_full_events: kicker_full_release
+    reset_events: ball_starting, ball_will_end   # release all (default: machine_reset_phase_3, ball_starting,
+                                                 # ball_will_end, service_mode_entered)
+    priority: 0                   # among the handlers of the device's ball_enter (default: 0)
+    debug: false                  # MPF's; vukery logs it under devices.ball_hold.<name>
+  lock:
+    hold_devices: bd_lock
+    enable_events: lock_lit
+
+multiballs:
+  two_ball:
+    ball_count: 2                 # balls in play
+    ball_count_type: total        # total (the default): up to ball_count; add: ball_count more
+    ball_locks: bd_lock           # take balls from these first, then the trough (default: none)
+    shoot_again: 10s              # drained balls come back this long (default: 10s; 0: not at all)
+    hurry_up_time: 2s             # multiball_two_ball_hurry_up this long before the end (default: 0)
+    grace_period: 1s              # still giving back this long after the end (default: 0)
+    enable_events: ball_started   # default: ball_started
+    disable_events: ball_will_end # default: ball_will_end
+    start_events: ball_hold_lock_full
+    stop_events: stop_shoot_again # end shoot again now (default: none)
+    reset_events: ball_starting   # default: machine_reset_phase_3, ball_starting
+    debug: false                  # MPF's; vukery logs it under devices.multiball.<name>
+
+ball_saves:
+  default:
+    active_time: 10s              # how long it saves, once its timer starts (default: 0: until disabled)
+    hurry_up_time: 2s             # ball_save_<name>_hurry_up this long before the end (default: 0)
+    grace_period: 500ms           # still saving this long after the end (default: 0)
+    timer_start_events: balldevice_bd_plunger_ball_eject_success   # start the timer then (default: on enable)
+    balls_to_save: 1              # -1: any number (default: 1)
+    only_last_ball: false         # only the last ball in play (multiball) (default: false)
+    eject_delay: 0ms              # wait before serving the new ball (default: 0)
+    auto_launch: true             # the new ball goes to the trough's eject target (default: true)
+    enable_events: ball_started   # default: none
+    disable_events: ball_will_end, service_mode_entered   # default: these two
+    debug: false                  # MPF's; vukery logs it under devices.ball_save.<name>
+
+game:
+  balls_per_game: 3               # default: 3
+  max_players: 4                  # default: 4
+
+player_vars:                      # each player's variables and their starting values (default: 0)
+  bonus_multiplier:
+    initial_value: 1
+    value_type: int               # MPF's; accepted, the value keeps its own type
+  lanes_lit: 0                    # a bare value works too

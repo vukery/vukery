@@ -23,12 +23,80 @@ MPF's, so an MPF machine config mostly carries over; sections that hold
 game logic in MPF (`variable_player`, `slide_player`…) are Python in vukery,
 in a [mode](../modes/index.md).
 
+Each section is in [its conventional file](../getting-started/writing-a-game.md#which-file-each-section-goes-in),
+as `vuk it --organize` leaves a machine. All of them are shared by every
+environment.
+
 ## `config/machine.yaml`
 
-Shared by every environment.
+The machine as a whole: its optional modes, balls, maintenance, settings and audits.
 
 ```yaml
 --8<-- "examples/reference/config/machine.yaml"
+```
+
+## `config/switches.yaml`
+
+Switches and switch groups.
+
+```yaml
+--8<-- "examples/reference/config/switches.yaml"
+```
+
+## `config/lights.yaml`
+
+Lights and light groups.
+
+```yaml
+--8<-- "examples/reference/config/lights.yaml"
+```
+
+## `config/coils.yaml`
+
+Coils, and the hardware rules that fire them: flippers and autofire coils.
+
+```yaml
+--8<-- "examples/reference/config/coils.yaml"
+```
+
+## `config/playfield.yaml`
+
+The playfield and what balls go through: ball devices and drop targets.
+
+```yaml
+--8<-- "examples/reference/config/playfield.yaml"
+```
+
+## `config/game.yaml`
+
+The game: balls, players, ball saves, ball holds and multiballs.
+
+```yaml
+--8<-- "examples/reference/config/game.yaml"
+```
+
+## `config/media.yaml`
+
+What draws and plays: the media controller, displays and the sound system.
+
+```yaml
+--8<-- "examples/reference/config/media.yaml"
+```
+
+## `config/sounds.yaml`
+
+Sounds and sound pools.
+
+```yaml
+--8<-- "examples/reference/config/sounds.yaml"
+```
+
+## `config/keyboard.yaml`
+
+Vuk me's keys.
+
+```yaml
+--8<-- "examples/reference/config/keyboard.yaml"
 ```
 
 ## `config/environments/production.yaml`

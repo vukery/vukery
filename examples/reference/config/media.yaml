@@ -1,0 +1,32 @@
+# reference: what draws and plays: the media controller, displays and the sound system.
+# vuk it --organize keeps each config section in its file.
+
+# --- displays and sound -----------------------------------------------------
+
+displays:                         # one media controller per display
+  main:
+    width: 800                    # default: 800
+    height: 480                   # default: 480
+    screen: 1                     # the monitor vuk us puts it on, full screen (default: the next one)
+
+media:
+  port: 5051                      # where media controllers connect (default: 5051)
+  font: DejaVu Sans               # every text's font, unless its scene or mode names one: a file in
+                                  # assets/fonts/ by name, or a system font (vuk what fonts lists both).
+                                  # Default: none, the media controller's own
+
+sound_system:
+  buffer: 2048                    # MPF's; pyglet picks these itself
+  frequency: 44100
+  channels: 2
+  tracks:                         # default: one track, sfx
+    music:
+      volume: 0.4                 # 0.0 to 1.0, or decibels: -8db (default: 0.5)
+      simultaneous_sounds: 1      # default: 8
+    sfx:
+      volume: 0.8
+      simultaneous_sounds: 8
+      preload: true               # decode its sounds at start, not on first play (default: false)
+    voice:
+      volume: 1.0
+      simultaneous_sounds: 1

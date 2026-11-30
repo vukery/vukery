@@ -1,0 +1,83 @@
+# reference: coils, and the hardware rules that fire them: flippers and autofire coils.
+# vuk it --organize keeps each config section in its file.
+
+# --- coils ----------------------------------------------------------------
+
+coils:
+  c_trough_eject:
+    number: 0                     # required: the board and driver (FAST: "io3208-0")
+    default_pulse_ms: 20          # a pulse's length (default: 10)
+    default_pulse_power: 1.0      # 0.0 to 1.0 (default: 1.0)
+    max_pulse_ms: 40              # vukery refuses longer pulses (default: the platform's maximum)
+    max_pulse_power: 1.0          # 0.0 to 1.0 (default: 1.0)
+    default_recycle: true         # wait after a pulse before it can fire again (default: the platform's)
+    platform_settings:            # FAST only
+      recycle_ms: 100             # the wait, in ms
+  c_left_flipper_main:
+    number: 1
+    default_pulse_ms: 30
+  c_left_flipper_hold:
+    number: 2
+    allow_enable: true            # may be held on (default: false). Needs default_hold_power
+    default_hold_power: 1.0       # 0.0 to 1.0: the power while held
+    max_hold_power: 1.0           # vukery refuses more (default: default_hold_power)
+  c_right_flipper:
+    number: 3                     # a single-wound flipper: one coil, pulsed then held at low power
+    default_pulse_ms: 30
+    allow_enable: true
+    default_hold_power: 0.125
+  c_left_sling:
+    number: 4
+    default_pulse_ms: 15
+  c_kicker:
+    number: 6
+    default_pulse_ms: 20
+  c_lock:
+    number: 7
+    default_pulse_ms: 25
+  c_diverter:
+    number: 5
+    default_timed_enable_ms: 2000      # how long timed_enable() holds it (default: none)
+    pulse_with_timed_enable: true      # pulse() holds it for default_timed_enable_ms (default: false)
+    allow_enable: true
+    default_hold_power: 0.25
+    platform_settings:
+      pwm2_ms: 2000                    # FAST only: hold up to 25.5 s (over 255 ms, in steps of 100)
+  c_dt_bank_reset:
+    number: 8                     # raises the whole drop target bank
+    default_pulse_ms: 35
+  c_dt_right_reset:
+    number: 9
+    default_pulse_ms: 25
+    allow_enable: true            # enable_keep_up_events holds it on
+    default_hold_power: 0.25
+  c_dt_right_knockdown:
+    number: 10
+    default_pulse_ms: 20
+
+# --- flippers and autofire coils (hardware rules) ----------------------------
+
+flippers:
+  left_flipper:                   # dual-wound, with an end-of-stroke switch
+    main_coil: c_left_flipper_main
+    hold_coil: c_left_flipper_hold          # dual-wound: the hold winding (default: none: single-wound)
+    activation_switch: s_left_flipper
+    eos_switch: s_left_flipper_eos
+    use_eos: true                 # the EOS switch ends the power stroke (default: false: timed)
+    repulse_on_eos_open: true     # re-pulse if the ball knocks the flipper down (default: false)
+    eos_active_ms_before_repulse: 20        # how long the EOS must be closed first (default: 500)
+    enable_events: ball_started             # default: ball_started
+    disable_events: ball_will_end, service_mode_entered   # default: these two
+    label: Left flipper           # what vuk me shows
+  right_flipper:                  # single-wound, timed
+    main_coil: c_right_flipper
+    activation_switch: s_right_flipper
+
+autofire_coils:                   # slingshots and pop bumpers: the switch fires the coil
+  left_sling:
+    coil: c_left_sling
+    switch: s_left_sling
+    reverse_switch: false         # fire when the switch opens instead (default: false)
+    enable_events: ball_started   # default: ball_started
+    disable_events: ball_will_end, service_mode_entered   # default: these two
+    ball_search_order: 100        # its turn in ball search (default: 100); 0: left out
