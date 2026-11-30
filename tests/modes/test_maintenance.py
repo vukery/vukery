@@ -75,7 +75,7 @@ def describe_getting_in():
         finally:
             game.stop()
 
-    def it_is_off_in_production_unless_turned_on(tmp_path):   # and off wherever it's turned off
+    def it_is_off_wherever_its_turned_off(tmp_path):
         def edit(config):
             config["maintenance"] = {"enabled": False}
 
@@ -185,3 +185,28 @@ def describe_free_play():
     def it_is_a_setting_every_machine_has(game):
         expect(game.machine.settings.get("free_play")).to_equal(1)
         expect(game.machine.settings.label("free_play")).to_equal("On")
+
+
+def describe_its_default():
+    @pytest.mark.parametrize(("env", "on"), [("production", True), ("test", True), ("development", False)])
+    def it_is_on_in_production_and_test_and_off_in_development(tmp_path, env, on):
+        from vukery.core.config import load_game_config
+        from vukery.core.machine import Machine
+
+        folder = basic_machine(tmp_path)
+        machine = Machine(load_game_config(folder, "test"))
+        try:
+            machine.environment = env   # only the default's choice is under test: no hardware is opened
+            expect(machine.maintenance_enabled).to_equal(on)
+        finally:
+            machine.loop.close()
+
+    def it_is_written_out_in_a_new_machines_production_config(tmp_path):
+        import yaml
+
+        from vukery.generator import create_machine
+
+        create_machine(tmp_path / "combat")
+        text = (tmp_path / "combat" / "config" / "environments" / "production.yaml").read_text()
+        expect(yaml.safe_load(text)["maintenance"]).to_equal({"enabled": True})
+        expect(text).to_contain("unattended without service switches")

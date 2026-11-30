@@ -325,8 +325,8 @@ class Machine(Logs):
 
     @property
     def maintenance_enabled(self) -> bool:
-        """``maintenance: enabled``: by default on in development and test, off in production."""
-        return bool(self.config.section("maintenance").get("enabled", not self.production))
+        """``maintenance: enabled``: by default on in production and test, off in development."""
+        return bool(self.config.section("maintenance").get("enabled", self.environment != "development"))
 
     @property
     def balls_installed(self) -> int:

@@ -11,13 +11,18 @@ counterpart of MPF's service mode, and it only opens **between games**.
 
 ```yaml
 maintenance:
-  enabled: true      # default: true in development and test, false in production
+  enabled: true      # default: true in production and test, false in development
   hold: 2s           # how long the combo is held (default: 2s)
 ```
 
-It's on by default in development and test, and off in production. To debug
-a machine on location, turn it on in `config/environments/production.yaml`.
-It isn't listed in `modes:`.
+It's on by default in production and test, and off in development (turn it on
+in `config/environments/development.yaml` to try it in `vuk me`). It isn't
+listed in `modes:`.
+
+**On location:** a machine made with `vuk it` sets `maintenance: enabled:
+true` in `config/environments/production.yaml`. The comment above it
+recommends turning it off on a machine left unattended without service
+switches, so a player can't open it with the combo.
 
 ## Getting in and around
 

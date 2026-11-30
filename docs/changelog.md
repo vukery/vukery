@@ -13,8 +13,10 @@ Check your version with `vuk --version`.
   press a service button tagged `service_enter`). Then use the switch test
   (live, newest first, in two columns of five), the lamp test (one light at a
   time, by hand or by itself) and the coil test (a pulse, within the coil's
-  limits). It's on in development and test, and off in production unless
-  `maintenance: enabled: true`. See [Maintenance](modes/built-in/maintenance.md).
+  limits). It's on by default in production and test, and off in
+  development (`maintenance: enabled`). `vuk it`'s production config
+  recommends turning it off on an unattended machine without service
+  switches. See [Maintenance](modes/built-in/maintenance.md).
 - Every machine has a built-in `free_play` setting, unless `settings:`
   defines its own.
 
