@@ -176,6 +176,28 @@ def describe_audio():
         expect(sorted(audio.players)).to_equal([2])   # the .wav still plays
         expect(audio.broken).to_be_false()
 
+    def it_streams_a_long_sound_that_loops_as_one_endless_stream(pyglet, tmp_path, monkeypatch):
+        from vukery.mc import audio as audio_module
+        from vukery.mc import decode
+
+        state, _ = _connected(tmp_path)
+        (tmp_path / "waves.ogg").write_bytes(b"long")
+        state.sound_files["waves"] = {"file": str(tmp_path / "waves.ogg"), "track": "sfx"}
+        streams = []
+        monkeypatch.setattr(audio_module, "STREAM_BYTES", 1)
+        monkeypatch.setattr(decode, "duration", lambda _file: 81.1)
+        monkeypatch.setattr(
+            decode,
+            "pipe_source",
+            lambda _file, _length, loop=False: streams.append(loop),
+        )
+        audio = Audio(state)
+
+        _play(state, 1, sound="waves", name="waves", loops=-1)
+        _play(state, 2, sound="waves", name="waves", loops=0)
+        audio.frame()
+        expect(streams[:2]).to_equal([True, False])
+
     def it_waits_for_the_engine(pyglet):
         audio = Audio(MediaState(audio=True))
         audio.frame()

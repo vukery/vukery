@@ -9,7 +9,9 @@ vukery runs it and hands pyglet plain 16-bit stereo PCM:
 
 - short sounds are decoded once, into memory (``decoded``);
 - long ones (music) stream from an ``ffmpeg`` pipe as they play
-  (``PipeSource``), so a song doesn't sit in memory or stall a frame.
+  (``PipeSource``), so a song doesn't sit in memory or stall a frame. One
+  that loops is a single stream that never ends (ffmpeg's ``-stream_loop``):
+  starting a new pipe each time around would leave a gap.
 """
 
 import shutil
@@ -39,13 +41,15 @@ def ffmpeg_command() -> str:
     return command
 
 
-def _arguments(file: str, start: float = 0.0) -> list[str]:
+def _arguments(file: str, start: float = 0.0, loop: bool = False) -> list[str]:
     seek = ["-ss", f"{start:.3f}"] if start > 0 else []
+    around = ["-stream_loop", "-1"] if loop else []
     return [
         ffmpeg_command(),
         "-v",
         "error",
         "-nostdin",
+        *around,
         *seek,
         "-i",
         file,
@@ -110,8 +114,9 @@ def memory_source(file: str) -> Any:
     return Decoded(data)
 
 
-def pipe_source(file: str, length: float | None) -> Any:
-    """A long sound, decoded as it plays. Each player needs its own."""
+def pipe_source(file: str, length: float | None, loop: bool = False) -> Any:
+    """A long sound, decoded as it plays. Each player needs its own; with ``loop`` it goes around
+    without a gap, until the player stops."""
     ffmpeg_command()   # first: explain a missing ffmpeg before anything else
     from pyglet.media.codecs.base import AudioData, StreamingSource
 
@@ -120,37 +125,61 @@ def pipe_source(file: str, length: float | None) -> Any:
             self.audio_format = audio_format()
             self._duration = length
             self._process: subprocess.Popen[bytes] | None = None
+            self._around: subprocess.Popen[bytes] | None = None   # the loop, after a first pass
             self._at = 0.0
             self._start(0.0)
 
         def _start(self, at: float) -> None:
             self.delete()
-            self._process = subprocess.Popen(
-                _arguments(file, at),
+            self._at = at
+
+            if loop and at > 0:
+                # ffmpeg can't be trusted to seek and loop at once: the first pass is its own
+                # stream, and the endless one is open already when it's done
+                self._process = self._open(at, loop=False)
+                self._around = self._open(0.0, loop=True)
+            else:
+                self._process = self._open(at, loop=loop)
+
+        def _open(self, at: float, loop: bool) -> subprocess.Popen[bytes]:
+            return subprocess.Popen(
+                _arguments(file, at, loop),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
-            self._at = at
 
         def seek(self, timestamp: float) -> None:
             self._start(timestamp)
 
         def get_audio_data(self, num_bytes: float, compensation_time: float = 0.0) -> Any:
-            assert self._process is not None
-            stdout = self._process.stdout
-            data = stdout.read(self.audio_format.align(int(num_bytes))) if stdout else b""
+            wanted = self.audio_format.align(int(num_bytes))
+            data = self._read(wanted)
+            if len(data) < wanted and self._around is not None:   # the first pass is over
+                self._close(self._process)
+                self._process, self._around = self._around, None
+                data += self._read(wanted - len(data))
+
             if not data:
                 return None
             timestamp = self._at
             self._at += len(data) / BYTES_PER_SECOND
             return AudioData(data, len(data), timestamp, len(data) / BYTES_PER_SECOND)
 
+        def _read(self, count: int) -> bytes:
+            assert self._process is not None
+            stdout = self._process.stdout
+            return stdout.read(count) if stdout else b""
+
+        def _close(self, process: subprocess.Popen[bytes] | None) -> None:
+            if process is not None:
+                process.kill()
+                process.wait()
+                if process.stdout:
+                    process.stdout.close()
+
         def delete(self) -> None:
-            if self._process is not None:
-                self._process.kill()
-                self._process.wait()
-                if self._process.stdout:
-                    self._process.stdout.close()
-                self._process = None
+            self._close(self._process)
+            self._close(self._around)
+            self._process = self._around = None
 
     return PipeSource()

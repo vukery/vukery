@@ -61,13 +61,14 @@ class Audio:
     def _start(self, sound: Any) -> Any:
         import pyglet
 
-        source = self._source(sound.sound)
+        loops = sound.loops != 0
+        source = self._source(sound.sound, loop=loops)
         if source is None:
             return None
         player = pyglet.media.Player()
         player.queue(source)
         # the mixer decides when a looping sound has played enough
-        player.loop = sound.loops != 0
+        player.loop = loops
         assert self.mixer is not None
         if position := self.mixer.position(sound):   # start_at, or further if we joined late
             player.seek(position)
@@ -92,7 +93,7 @@ class Audio:
     def _file(self, sound: str) -> str:
         return str(self.state.sound_files[sound]["file"])
 
-    def _source(self, sound: str) -> Any:
+    def _source(self, sound: str, loop: bool = False) -> Any:
         """A pyglet source for the sound, or None if it can't be decoded (logged once)."""
         if sound in self._unplayable:
             return None
@@ -103,7 +104,7 @@ class Audio:
             # a streaming source plays once: open one each time
             if Path(file).stat().st_size > STREAM_BYTES:
                 if decode.uses_ffmpeg(file):
-                    return decode.pipe_source(file, self._length(sound))
+                    return decode.pipe_source(file, self._length(sound), loop=loop)
                 return pyglet.media.load(file)
             if sound not in self._static:
                 self._static[sound] = (

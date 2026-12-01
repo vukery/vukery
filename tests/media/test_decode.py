@@ -81,6 +81,27 @@ def describe_decoding():
             source.delete()
 
     @needs_ffmpeg
+    def it_streams_a_loop_around_without_a_gap(tone):
+        file = str(tone / "loop.flac")
+        subprocess.run(   # at vukery's own rate: nothing is resampled, so samples compare
+            ["ffmpeg", "-v", "error", "-i", str(tone / "tone.flac"), "-ar", "44100", file],
+            check=True,
+        )
+        once = decode.decoded(file)
+        start = 1.5
+        source = decode.pipe_source(file, 2.0, loop=True)
+
+        try:
+            source.seek(start)
+            data = source.get_audio_data(800_000).data   # 4.5 seconds: around twice
+        finally:
+            source.delete()
+
+        rest = once[int(start * decode.BYTES_PER_SECOND):]
+        expect(len(data)).to_equal(800_000)
+        expect(data == (rest + once * 3)[:800_000]).to_be_true()   # every sample in its place
+
+    @needs_ffmpeg
     def it_explains_a_file_it_cant_decode(tmp_path):
         broken = tmp_path / "broken.ogg"
         broken.write_bytes(b"not audio")
