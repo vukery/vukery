@@ -149,4 +149,4 @@ Switches that haven't closed in 10 games or more (broken? stuck?):
 | machine variable `expire_secs` | not yet |
 | `audit: shots`, `audit_shots` | not yet (vukery has no shots) |
 | machine variables `audits_switches_<name>` and the like | not yet: read `machine.auditor.get(...)` |
-| the service mode's settings and audits menus | the [maintenance mode](../modes/built-in/maintenance.md)'s settings and audits pages |
+| the service mode's settings and audits menus | the [maintenance mode](../modes/built-in/maintenance.md)'s adjustments and audits pages |

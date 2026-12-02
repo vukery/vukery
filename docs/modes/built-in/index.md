@@ -50,5 +50,5 @@ be replaced, only customized.
 | [`high_score`](high-score.md) | optional | `categories`, `defaults`, `enter_initials_seconds`, `award_seconds`, `look` |
 | [`match`](match.md) | optional | `non_match_number_step`, `match_seconds`, `look` |
 | [`replay`](replay.md) | optional | `replay_score`, `levels`, `adjust_games`, `award_seconds`, `look` |
-| [`maintenance`](maintenance.md) | core, on with `maintenance: enabled` | `lamp_test_seconds`, `message_seconds`, `items`, `look` |
+| [`maintenance`](maintenance.md) | core, on with `maintenance: enabled` | `message_seconds`, `items`, `look` |
 | [`tilt`](tilt.md) | optional | `warnings_to_tilt`, `multiple_hit_window`, `settle_time`, `reset_warnings_events`, the switch tags, `tilt_warnings_player_var`, `look` |

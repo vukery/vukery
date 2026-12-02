@@ -1,4 +1,5 @@
-"""Maintenance: the switch, lamp and coil tests, from the machine's own buttons, between games."""
+"""Maintenance: the menu, the switch, coil and light tests, adjustments and audits, from the
+machine's own buttons, between games."""
 
 import pytest
 
@@ -38,13 +39,39 @@ def _pick(game, item):
     game.switch("s_start")
 
 
+TESTS, ADJUSTMENTS, AUDITS = 0, 1, 2       # their places in the menu, from 0
+SWITCHES, COILS, LIGHTS = 0, 1, 2          # and in the tests' menu
+
+
+def _test(game, test):
+    _enter(game)
+    _pick(game, TESTS)
+    _pick(game, test)
+
+
+def _cells(game):
+    """The test's grid, as shown: each cell's name, number, background and text color."""
+    values = game.display.values["maintenance"]
+    cells = []
+    for i in range(1, 37):
+        cell = f"cell_{i}"
+        if values[cell]:
+            looks = (values[f"{cell}_background"], values[f"{cell}_color"])
+            cells.append((values[cell], values[f"{cell}_number"], looks))
+    return cells
+
+
+def _cell(game, name):
+    return next(cell for cell in _cells(game) if cell[0] == name)
+
+
 def describe_getting_in():
     def it_opens_with_both_flippers_then_start_held(game):
         _enter(game)
         expect(game.mode("maintenance")).to_be_running()
         expect(game).to_have_posted("service_mode_entered")
         expect(game.game).to_be_none()                              # start didn't start a game
-        expect(game.screen()).to_equal(["MAINTENANCE", "SWITCH TEST", "1/5", ""])
+        expect(game.screen()).to_equal(["MAINTENANCE", "TESTS", "1/3", ""])
 
     def it_needs_the_whole_hold(game):
         game.switch("s_left_flipper", "s_right_flipper", state="active")
@@ -89,15 +116,21 @@ def describe_getting_in():
 def describe_getting_around():
     def it_moves_with_the_flippers_and_backs_out_with_both(game):
         _enter(game)
+        expect(game.screen()).to_equal(["MAINTENANCE", "TESTS", "1/3", ""])
         game.switch("s_right_flipper")
-        expect(game.screen()[1:]).to_equal(["LAMP TEST", "2/5", ""])
+        expect(game.screen()[1:3]).to_equal(["ADJUSTMENTS", "2/3"])
         game.switch("s_left_flipper")
         game.switch("s_left_flipper")                                 # wraps around to the last
-        expect(game.screen()[1:]).to_equal(["AUDITS", "5/5", ""])
-        _pick(game, 0)
-        expect(game.screen()[0]).to_equal("AUDITS")
+        expect(game.screen()[1:3]).to_equal(["AUDITS", "3/3"])
+        game.switch("s_right_flipper")
+        _pick(game, 0)                                                # TESTS
+        expect(game.screen()[:3]).to_equal(["TESTS", "SWITCHES", "1/3"])
+        _pick(game, 2)
+        expect(game.screen()[0]).to_equal("LIGHTS")
+        _both_flippers(game)                                          # back to the tests
+        expect(game.screen()[:2]).to_equal(["TESTS", "LIGHTS"])
         _both_flippers(game)                                          # back to the menu
-        expect(game.screen()[0]).to_equal("MAINTENANCE")
+        expect(game.screen()[:2]).to_equal(["MAINTENANCE", "TESTS"])
         _both_flippers(game)                                          # and out
         expect(game.mode("maintenance")).to_be_stopped()
         expect(game).to_have_posted("service_mode_exited")
@@ -112,118 +145,107 @@ def describe_getting_around():
 def describe_the_switch_test():
     TROUGH = ["s_trough1", "s_trough2", "s_trough3"]   # balls sit on them the whole time
 
-    def _slots(game):
-        values = game.display.values["maintenance"]
-        return [values[f"switch_{i}"] for i in range(1, 11)]
+    def it_shows_every_switch_with_where_its_wired(game):
+        _test(game, SWITCHES)
+        names = [cell[0] for cell in _cells(game)]
+        expect(names).to_equal(list(game.machine.switches.switches))
+        expect(_cell(game, "s_target")[1]).to_equal(game.machine.switches["s_target"].config.number)
 
-    def _lit(game, slot):
-        values = game.display.values["maintenance"]
-        return (values[f"switch_{slot}_background"], values[f"switch_{slot}_color"])
-
-    def _test(game):
-        _enter(game)
-        _pick(game, 0)
-
-    def it_starts_with_the_switches_already_active(game):
-        _test(game)
-        expect(_slots(game)[:4]).to_equal([*TROUGH, ""])
-        expect(_lit(game, 1)).to_equal(("00c000", "000000"))   # active: green, black text
-        expect(_lit(game, 4)).to_equal(("000000", "ffffff"))
-
-    def it_gives_a_switch_the_next_empty_slot_and_keeps_it_there(game):
-        _test(game)
+    def it_is_white_while_open_and_green_while_closed(game):
+        _test(game, SWITCHES)
+        expect(_cell(game, "s_trough1")[2]).to_equal(("00c000", "000000"))
+        expect(_cell(game, "s_target")[2]).to_equal(("ffffff", "000000"))
         game.switch("s_target", state="active")
-        expect(_slots(game)[3]).to_equal("s_target")
-        expect(_lit(game, 4)).to_equal(("00c000", "000000"))
+        expect(_cell(game, "s_target")[2]).to_equal(("00c000", "000000"))
         game.switch("s_target", state="inactive")
-        expect(_slots(game)[3]).to_equal("s_target")             # it stays, no longer green
-        expect(_lit(game, 4)).to_equal(("000000", "ffffff"))
-        game.switch("s_left_sling")
-        game.switch("s_target")                                  # hit again: same slot
-        expect(_slots(game)[3:5]).to_equal(["s_target", "s_left_sling"])
+        expect(_cell(game, "s_target")[2]).to_equal(("ffffff", "000000"))
 
-    def it_draws_the_grid_with_borders_and_colors(game):
+    def it_is_red_when_its_missing(tmp_path):
+        game = GameRig(basic_machine(tmp_path, example="display", edit=_with_auditor))
+        try:
+            game.start_game()
+            game.switch("s_target")
+            for _ in range(3):
+                game.drain()                               # a game without s_left_sling
+            _test(game, SWITCHES)
+            expect(_cell(game, "s_left_sling")[2]).to_equal(("c00000", "ffffff"))
+            expect(_cell(game, "s_target")[2]).to_equal(("ffffff", "000000"))
+        finally:
+            game.stop()
+
+    def it_draws_the_cells_with_borders(game):
         from vukery.mc.state import DrawRect
 
-        _test(game)
+        _test(game, SWITCHES)
         rects = [d for d in game.display.draws("main") if isinstance(d, DrawRect)]
-        expect([r.color for r in rects].count("808080")).to_equal(10)     # each slot's border
-        expect([r.color for r in rects].count("00c000")).to_equal(3)      # the trough's, active
+        borders = [r.color for r in rects].count("808080")
+        expect(borders).to_equal(len(game.machine.switches.switches))   # empty cells have none
+        expect([r.color for r in rects].count("00c000")).to_equal(len(TROUGH))
+        expect(game.screen()).to_contain(_cell(game, "s_target")[1])   # the number, drawn
 
-    def it_reuses_the_oldest_inactive_slot_once_the_grid_is_full(tmp_path):
+    def it_turns_the_pages_with_the_flippers(tmp_path):
         def edit(config):
-            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(9)}
+            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(40)}
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
-            _test(game)
-            for i in range(7):
-                game.switch(f"s_extra_{i}")                     # the trough's 3, then 7 more: full
-            expect(_slots(game)[3]).to_equal("s_extra_0")
-            game.switch("s_extra_7")
-            slots = _slots(game)
-            expect(slots[:3]).to_equal(TROUGH)                      # still active: they stay
-            # in the place of the oldest open one
-            expect(slots[3]).to_equal("s_extra_7")
-            game.switch("s_extra_8")
-            expect(_slots(game)[4]).to_equal("s_extra_8")
-        finally:
-            game.stop()
-
-    def it_counts_active_switches_it_has_no_room_for(tmp_path):
-        def edit(config):
-            config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(8)}
-
-        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
-        try:
-            _test(game)
-            for i in range(8):
-                game.switch(f"s_extra_{i}", state="active")     # 11 closed at once
-            expect(game.screen()[-1]).to_equal("+1 MORE ACTIVE")
+            _test(game, SWITCHES)
+            expect(game.screen()[1]).to_equal("PAGE 1/2")
+            expect(len(_cells(game))).to_equal(36)
+            game.switch("s_right_flipper")
+            expect(game.screen()[1]).to_equal("PAGE 2/2")
+            expect(_cells(game)[-1][0]).to_equal("s_extra_39")
+            game.switch("s_right_flipper")                 # around to the first
+            expect(game.screen()[1]).to_equal("PAGE 1/2")
         finally:
             game.stop()
 
 
-def describe_the_lamp_test():
+def describe_the_light_test():
     def _color(game, light):
         return game.machine.lights[light].current_color()
 
-    def it_lights_one_at_a_time_and_steps_with_the_flippers(game):
-        _enter(game)
-        _pick(game, 1)
-        expect(game.screen()[1:]).to_equal(["l_one", "1/3"])
+    def it_blinks_the_light_the_flippers_are_on(game):
+        _test(game, LIGHTS)
+        expect(_cell(game, "l_one")).to_equal(("l_one", "0", ("ffcc00", "000000")))   # picked
+        expect(_cell(game, "l_two")[2]).to_equal(("202020", "ffffff"))
         expect((_color(game, "l_one"), _color(game, "l_two"))).to_equal((WHITE, OFF))
+        game.advance(0.25)
+        expect(_color(game, "l_one")).to_equal(OFF)                  # blinking
+        game.advance(0.25)
+        expect(_color(game, "l_one")).to_equal(WHITE)
         game.switch("s_right_flipper")
-        expect((_color(game, "l_one"), _color(game, "l_two"))).to_equal((OFF, WHITE))
+        expect(_cell(game, "l_two")[2]).to_equal(("ffcc00", "000000"))
+        expect(game.screen()[-1]).to_start_with("l_two")
+        expect(_color(game, "l_one")).to_equal(OFF)
 
-    def it_runs_through_them_by_itself_from_start(game):
-        _enter(game)
-        _pick(game, 1)
+    def it_turns_them_all_on_with_start(game):
+        _test(game, LIGHTS)
         game.switch("s_start")
+        expect([_color(game, name) for name in ("l_one", "l_two", "l_three")]).to_equal([WHITE] * 3)
         game.advance(1)
-        expect(game.screen()[1]).to_equal("l_two")
-        game.advance(1)
-        # once through, then it stops
-        expect(game.screen()[1:]).to_equal(["l_three", "3/3"])
-        game.advance(1)
-        expect(game.screen()[1]).to_equal("l_three")
+        expect(_color(game, "l_one")).to_equal(WHITE)                # no blinking now
+        expect(game.screen()[-1]).to_start_with("ALL ON")
+        game.switch("s_start")                                       # one at a time again
+        expect(_color(game, "l_two")).to_equal(OFF)
 
     def it_gives_the_lights_back_when_its_done(game):
         game.machine.lights["l_two"].color("ff0000")   # an attract show's, say
-        _enter(game)
-        _pick(game, 1)
+        _test(game, LIGHTS)
         expect(_color(game, "l_two")).to_equal(OFF)
         _both_flippers(game)
         expect(_color(game, "l_two")).to_equal((255, 0, 0))
 
 
 def describe_the_coil_test():
-    def it_pulses_the_coil_it_shows(game):
-        _enter(game)
-        _pick(game, 2)
-        expect(game.screen()[1]).to_equal("c_trough_eject")
+    def it_pulses_the_coil_the_flippers_are_on(game):
+        _test(game, COILS)
+        first = _cells(game)[0]
+        expect(first[0]).to_equal("c_trough_eject")
+        expect(first[1]).to_equal(game.machine.coils["c_trough_eject"].config.number)
+        expect(first[2]).to_equal(("ffcc00", "000000"))
         game.switch("s_right_flipper")
-        expect(game.screen()[1]).to_equal("c_left_flipper")
+        expect(_cell(game, "c_left_flipper")[2]).to_equal(("ffcc00", "000000"))
         game.switch("s_start")
         expect(game.machine.coils["c_left_flipper"].pulses).to_equal(1)
 
@@ -236,12 +258,8 @@ def describe_the_coil_test_and_hold_coils():
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
-            _enter(game)
-            _pick(game, 2)
-            seen = set()
-            for _ in range(len(game.machine.coils)):
-                seen.add(game.screen()[1])
-                game.switch("s_right_flipper")
+            _test(game, COILS)
+            seen = {cell[0] for cell in _cells(game)}
             expect(seen).not_to_contain("c_left_hold")
             expect(seen).to_contain("c_left_flipper")
         finally:
@@ -296,8 +314,7 @@ def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejec
         return GameRig(basic_machine(tmp_path, example="display", edit=edit))
 
     def _eject_from_the_trough(game):
-        _enter(game)
-        _pick(game, 2)                                         # the coil test: c_trough_eject first
+        _test(game, COILS)                                     # c_trough_eject first
         game.switch("s_start")
         game.advance(2)
 
@@ -317,8 +334,8 @@ def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejec
             _eject_from_the_trough(game)
             expect(game.machine.ball_devices["bd_shooter_lane"].balls).to_equal(1)
             expect(game).not_to_have_posted("balldevice_bd_trough_ball_missing")
-            _both_flippers(game)
-            _both_flippers(game)                               # out
+            for _ in range(3):
+                _both_flippers(game)                           # to the tests, the menu, out
             game.switch("s_shooter_lane", state="inactive")   # plunged
             game.advance(1)
             game.switch("s_target")
@@ -333,21 +350,18 @@ def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejec
             game.stop()
 
 
-SETTINGS, AUDITS = 3, 4   # their places in the menu, from 0
-
-
-def describe_the_settings_page():
+def describe_the_adjustments_page():
     def it_shows_each_setting_and_its_value(game):
         _enter(game)
-        _pick(game, SETTINGS)
-        expect(game.screen()).to_equal(["SETTINGS", "FREE PLAY", "ON", "1/1"])
+        _pick(game, ADJUSTMENTS)
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "ON", "1/1"])
 
     def it_changes_a_setting_and_keeps_it(game):
         _enter(game)
-        _pick(game, SETTINGS)
+        _pick(game, ADJUSTMENTS)
         game.switch("s_start")                              # change it
         game.switch("s_right_flipper")                      # On → Off
-        expect(game.screen()).to_equal(["SETTINGS", "FREE PLAY", "OFF", "1/1  START SAVES"])
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "OFF", "1/1  START SAVES"])
         expect(game.machine.settings.get("free_play")).to_equal(1)   # not yet
         game.switch("s_start")                              # saved
         expect(game.machine.settings.get("free_play")).to_equal(0)
@@ -357,14 +371,14 @@ def describe_the_settings_page():
 
     def it_leaves_a_setting_as_it_was_on_back(game):
         _enter(game)
-        _pick(game, SETTINGS)
+        _pick(game, ADJUSTMENTS)
         game.switch("s_start")
         game.switch("s_left_flipper")
         _both_flippers(game)                                # back out of the change
         expect(game.machine.settings.get("free_play")).to_equal(1)
         expect(game.screen()[2]).to_equal("ON")
         _both_flippers(game)                                # back to the menu
-        expect(game.screen()[1]).to_equal("SETTINGS")
+        expect(game.screen()[1]).to_equal("ADJUSTMENTS")
 
     def it_lists_the_settings_built_in_modes_add(tmp_path):
         def edit(config):
@@ -374,7 +388,7 @@ def describe_the_settings_page():
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
             _enter(game)
-            _pick(game, SETTINGS)
+            _pick(game, ADJUSTMENTS)
             game.switch("s_right_flipper")
             expect(game.screen()[1:4]).to_equal(["MATCH PERCENTAGE", "10%", "2/3"])
             game.switch("s_right_flipper")
@@ -469,9 +483,9 @@ def describe_a_games_own_items():
         )
         try:
             _enter(game)
-            _pick(game, 5)
+            _pick(game, 3)
             expect(game).to_have_posted("high_score_reset", times=1)
-            expect(game.screen()).to_equal(["MAINTENANCE", "CLEAR HIGH SCORES", "6/7", "CLEARED"])
+            expect(game.screen()).to_equal(["MAINTENANCE", "CLEAR HIGH SCORES", "4/5", "CLEARED"])
             game.advance(2)
             expect(game.screen()[3]).to_equal("")
             game.switch("s_right_flipper")

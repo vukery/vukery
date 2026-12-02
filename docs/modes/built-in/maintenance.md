@@ -1,9 +1,9 @@
 # Maintenance
 
 !!! note "0.0.x"
-    Built: getting in with the buttons or service buttons, the switch, lamp
-    and coil tests, the settings and audits pages, and items a game adds to
-    the menu.
+    Built: getting in with the buttons or service buttons, the switch, coil
+    and light tests (grids, with where each is wired), the adjustments and
+    audits pages, and items a game adds to the menu.
 
 A [built-in mode](index.md) for working on the machine from the machine
 itself, with its buttons and its display, and no laptop. It's vukery's
@@ -45,35 +45,43 @@ switches, so a player can't open it with the combo.
 
 ## The menu
 
-SWITCH TEST, LAMP TEST, COIL TEST, SETTINGS and AUDITS, then the game's own
-[items](#a-games-own-items).
+| Menu | Items |
+|---|---|
+| MAINTENANCE | TESTS, ADJUSTMENTS, AUDITS, then the game's own [items](#a-games-own-items) |
+| TESTS | SWITCHES, COILS, LIGHTS |
+
+Both flippers (or esc) go back up a level, and out from the top.
 
 ## The tests
 
-- **Switch test:** a grid of ten bordered slots, two columns of five (the
-  left column first). A switch takes the next empty slot the first time it
-  closes, and keeps it. A slot is green with black text while its switch is
-  active, and black with white text once it opens. When all ten are taken, a
-  new switch takes the slot of the inactive switch that was hit longest ago,
-  so switches that stay closed (balls sitting in the trough) are never pushed
-  out. The switches already active when the test starts fill the first slots
-  (not the buttons held to pick it). With more active switches than slots,
-  the screen counts the ones it has no room for.
-- **Lamp test:** one light at a time, white, with its name, in the config's
-  order. Everything else is off, shows included. The flippers step through
-  them. Start runs through them by itself (`lamp_test_seconds` each, then it
-  stops on the last one), and start again stops it. On the way out, every
-  light goes back to what it was showing.
-- **Coil test:** pick a coil, and start pulses it with its own pulse. The
-  engine's [coil limits](../../devices/coils.md) apply, as everywhere. A
-  flipper's `hold_coil` isn't listed: a hold winding isn't made to be pulsed
-  on its own. A ball device's eject coil, with a ball in the device, ejects
-  that ball through the device (the trough's goes to the plunger lane, say),
-  so the ball is expected where it lands.
+Each test is a grid of every switch, coil or light, in the config's order,
+36 to a page (four columns of nine, down the columns). **Each cell has the
+name, and under it, smaller, the board and number it's wired to**: its
+`number` from the config (`bb0804-1` on FAST; a light's channels when it has
+those instead of a number).
+
+- **Switches:** a cell is white while its switch is open, **green** while
+  it's closed, and **red** when it hasn't closed in
+  [`missing_switch_min_games`](../../machine/settings-and-audits.md#the-auditor)
+  games (with an `auditor:` section): check it. Close any switch on the
+  playfield and its cell turns green. With more than 36 switches, a flipper
+  turns the page.
+- **Coils:** a flipper moves to the next or previous coil (yellow), and
+  start pulses it with its own pulse. The engine's
+  [coil limits](../../devices/coils.md) apply, as everywhere. A flipper's
+  `hold_coil` isn't listed: a hold winding isn't made to be pulsed on its
+  own. A ball device's eject coil, with a ball in the device, ejects that
+  ball through the device (the trough's goes to the plunger lane, say), so
+  the ball is expected where it lands.
+- **Lights:** a flipper moves to the next or previous light (yellow), and
+  that light blinks on the playfield; everything else is off, shows
+  included. **Start turns every light on,** to spot one that's out, and
+  start again goes back to one at a time. On the way out, every light goes
+  back to what it was showing.
 - **Ball search is off** while the maintenance mode runs, so it doesn't
   start firing coils while you work.
 
-## Settings
+## Adjustments
 
 Each operator [setting](../../machine/settings-and-audits.md), in its `sort`
 order, with its value: free play (every machine has it), the ones the
@@ -119,24 +127,28 @@ class CombatMaintenance(Maintenance):
 
 ## Customizing
 
-`modes/maintenance/mode.py` changes the look, `lamp_test_seconds`,
-`message_seconds` (2) and `items`:
+`modes/maintenance/mode.py` changes the look, `message_seconds` (2) and
+`items`:
 
 ```python
 from vukery.modes import Maintenance
 
 
 class CombatMaintenance(Maintenance):
-    lamp_test_seconds = 0.5
+    message_seconds = 3
 ```
 
-Its `look` has the six screens (`menu`, `switches`, `lamps`, `coils`,
-`settings`, `audits`), each a scene. They read `{maintenance.item}`,
-`{maintenance.position}`, `{maintenance.message}`, `{maintenance.name}`,
-`{maintenance.value}` (and `{maintenance.value_color}`),
-`{maintenance.switch_1}` to `{maintenance.switch_10}` (with
-`{maintenance.switch_1_background}` and `{maintenance.switch_1_color}` and so
-on), and `{maintenance.more}`.
+Its `look` has the six screens (`menu`, `switches`, `coils`, `lights`,
+`adjustments`, `audits`), each a scene. They read:
+
+- the menus: `{maintenance.title}`, `{maintenance.item}`,
+  `{maintenance.position}` and `{maintenance.message}`;
+- the tests: `{maintenance.cell_1}` to `{maintenance.cell_36}` (the names),
+  with `_number`, `_background`, `_color` and `_border` for each
+  (`{maintenance.cell_1_number}`…), `{maintenance.position}` (the page) and
+  `{maintenance.hint}`;
+- adjustments and audits: `{maintenance.name}`, `{maintenance.value}` (and
+  `{maintenance.value_color}`) and `{maintenance.position}`.
 
 ## Coming from MPF
 
@@ -144,6 +156,6 @@ on), and `{maintenance.more}`.
 |---|---|
 | the `service` mode, with the service door and buttons | `maintenance:`, between games, with the game's buttons or the service buttons |
 | `service_mode_entered`, `service_mode_exited` | the same events |
-| switch, coil and light tests | the same three tests |
-| settings and audits menus | the settings and audits pages (and `vuk what audits`) |
+| switch, coil and light tests | the same three tests, as grids with where each is wired |
+| settings and audits menus | the adjustments and audits pages (and `vuk what audits`) |
 | entering during a game ends it | it opens only between games |
