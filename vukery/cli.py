@@ -194,7 +194,7 @@ def _what(game_dir: Path) -> int:
     try:
         import pyglet
     except ImportError:
-        print("pyglet: not installed. Displays and vuk me need it: install vukery[mc]")
+        print("pyglet: not installed (displays and vuk me need it): install vukery again")
         return 0
     print(f"pyglet {pyglet.version}")
     command = shutil.which("ffmpeg")
@@ -288,7 +288,7 @@ def _what_screens() -> int:
     try:
         import pyglet
     except ImportError:
-        print("vuk what screens: needs pyglet: install vukery[mc]", file=sys.stderr)
+        print("vuk what screens: pyglet is missing: install vukery again", file=sys.stderr)
         return 1
     pyglet.options["shadow_window"] = False
     try:
@@ -453,7 +453,7 @@ def _run(args: argparse.Namespace) -> int:
         setup_logging(logging_config, config.environment, log_dir)
         dashboard = args.command == "me"
         if dashboard and importlib.util.find_spec("pyglet") is None:
-            print("vuk me: the dashboard needs pyglet (install vukery[mc])", file=sys.stderr)
+            print("vuk me: pyglet is missing: install vukery again", file=sys.stderr)
             return 1
         machine = Machine(config, hardware=args.hardware, dashboard=dashboard)
     except VukeryError as e:

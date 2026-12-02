@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         from vukery.mc.app import run
     except ImportError:
-        print("vukery.mc: the media controller needs pyglet (install vukery[mc])", file=sys.stderr)
+        print("vukery.mc: pyglet is missing: install vukery again", file=sys.stderr)
         return 1
     port = int(config.section("media").get("port", protocol.DEFAULT_PORT))
     return run(

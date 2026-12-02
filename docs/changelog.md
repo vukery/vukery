@@ -13,6 +13,9 @@ The latest is **<!--version-->0.0.58<!--/version-->**. Check yours with `vuk --v
   `vuk me`, `vuk you` and `VUK_ENV=production vuk us` need no `uv run`. See
   [Each machine runs its own vukery](getting-started/index.md#each-machine-runs-its-own-vukery).
 - `vuk it`'s next steps, the new machine's README and the docs say `vuk`.
+- **No more `vukery[mc]`:** pyglet (displays and the dashboard) comes with
+  vukery. Install `vukery`; a machine's `pyproject.toml` names `vukery`
+  (`"vukery[mc] @ …"` still works, with a warning from uv that the extra is gone).
 
 ## 0.0.57 (2026-11-30)
 

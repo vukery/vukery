@@ -410,7 +410,7 @@ def describe_vuk_us_unattended():
 
 
 def describe_the_handoff():  # plain vuk, in a machine folder, runs the machine's vuk
-    def _machine(folder, dependency='"vukery[mc] @ git+https://github.com/vukery/vukery@v0.0.57"'):
+    def _machine(folder, dependency='"vukery @ git+https://github.com/vukery/vukery@v0.0.57"'):
         pyproject = f'[project]\nname = "pinball"\ndependencies = [\n    {dependency},\n]\n'
         (folder / "pyproject.toml").write_text(pyproject)
 

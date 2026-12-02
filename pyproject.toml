@@ -11,6 +11,7 @@ classifiers = [
     "Operating System :: MacOS",
 ]
 dependencies = [
+    "pyglet>=2.1.19",   # the media controller and the vuk me dashboard; the engine never imports it
     "pyserial>=3.5",
     "pyyaml>=6.0.4",
 ]
@@ -19,19 +20,13 @@ dependencies = [
 Homepage = "https://vukery.com"
 Repository = "https://github.com/vukery/vukery"
 
-[project.optional-dependencies]
-# The default media controller and the vuk me dashboard
-mc = ["pyglet>=2.1.19"]  # also needs FFmpeg installed on the system
-
 [dependency-groups]
-# pyglet is in dev too, so the examples' media controller works after a plain `uv sync`
 dev = [
     "pytest",
     "pytest-describe",
     "pytest-spec",
     "ruff",
     "pyright",
-    "pyglet>=2.1.19",
     "pytest-cov>=7.1.0",
     "types-pyserial>=3.5.0.20261122",
 ]

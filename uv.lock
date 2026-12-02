@@ -650,18 +650,13 @@ version = "0.0.58"
 source = { editable = "." }
 default-groups = ["dev", "docs"]
 dependencies = [
+    { name = "pyglet" },
     { name = "pyserial" },
     { name = "pyyaml" },
 ]
 
-[package.optional-dependencies]
-mc = [
-    { name = "pyglet" },
-]
-
 [package.dev-dependencies]
 dev = [
-    { name = "pyglet" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -678,15 +673,13 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pyglet", marker = "extra == 'mc'", specifier = ">=2.1.19" },
+    { name = "pyglet", specifier = ">=2.1.19" },
     { name = "pyserial", specifier = ">=3.5" },
     { name = "pyyaml", specifier = ">=6.0.4" },
 ]
-provides-extras = ["mc"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pyglet", specifier = ">=2.1.19" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
