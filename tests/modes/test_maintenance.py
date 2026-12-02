@@ -53,7 +53,8 @@ def _cells(game):
     """The test's grid, as shown: each cell's name, number, background and text color."""
     values = game.display.values["maintenance"]
     cells = []
-    for i in range(1, 37):
+    mode = game.machine.modes["maintenance"]
+    for i in range(1, mode.cells(mode.page) + 1):
         cell = f"cell_{i}"
         if values[cell]:
             looks = (values[f"{cell}_background"], values[f"{cell}_color"])
@@ -186,6 +187,7 @@ def describe_the_switch_test():
     def it_turns_the_pages_with_the_flippers(tmp_path):
         def edit(config):
             config["switches"] |= {f"s_extra_{i}": {"number": str(50 + i)} for i in range(40)}
+            config["maintenance"] = {"columns": 4, "rows": 9}   # 36 a page
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
@@ -199,6 +201,48 @@ def describe_the_switch_test():
             expect(game.screen()[1]).to_equal("PAGE 1/2")
         finally:
             game.stop()
+
+
+def describe_the_grids_size():
+    def _grids(tmp_path, width, height, switches=0, maintenance=None):
+        def edit(config):
+            _lights(config)                                               # 3 lights
+            config["displays"]["main"] |= {"width": width, "height": height}
+            config["switches"] |= {f"s_x{i}": {"number": str(50 + i)} for i in range(switches)}
+            if maintenance:
+                config["maintenance"] = maintenance
+
+        folder = tmp_path / f"{width}x{height}"
+        folder.mkdir()
+        game = GameRig(basic_machine(folder, example="display", edit=edit))
+        try:
+            return game.machine.modes["maintenance"].grids
+        finally:
+            game.stop()
+
+    def it_makes_the_cells_as_big_as_fit_them_all_on_a_page(tmp_path):
+        grids = _grids(tmp_path, 1920, 720, switches=26)                  # 36 switches, 3 lights
+        expect(grids["switches"]).to_equal((4, 9))
+        expect(grids["lights"]).to_equal((2, 5))                          # big cells, one page
+        expect(grids["coils"]).to_equal((2, 5))
+
+    def it_holds_more_on_a_bigger_display(tmp_path):
+        grids = _grids(tmp_path, 1920, 1080, switches=60)                 # 70 switches
+        expect(grids["switches"]).to_equal((4, 14))                       # 56 a page
+        expect(_grids(tmp_path, 1920, 720, switches=60)["switches"]).to_equal((4, 9))
+
+    def it_never_goes_below_one_cell(tmp_path):
+        expect(_grids(tmp_path, 128, 32, switches=10)["switches"]).to_equal((1, 1))
+
+    def it_takes_columns_and_rows_from_the_config(tmp_path):
+        grids = _grids(tmp_path, 1920, 720, maintenance={"columns": 6, "rows": 12})
+        expect(set(grids.values())).to_equal({(6, 12)})
+
+    def it_refuses_a_size_that_isnt_a_whole_number_above_0(tmp_path):
+        from vukery.core.errors import ConfigError
+
+        with pytest.raises(ConfigError, match="whole numbers above 0"):
+            _grids(tmp_path, 1920, 720, maintenance={"rows": 0})
 
 
 def describe_the_light_test():

@@ -55,10 +55,22 @@ Both flippers (or esc) go back up a level, and out from the top.
 ## The tests
 
 Each test is a grid of every switch, coil or light, in the config's order,
-36 to a page (four columns of nine, down the columns). **Each cell has the
-name, and under it, smaller, the board and number it's wired to**: its
-`number` from the config (`bb0804-1` on FAST; a light's channels when it has
-those instead of a number).
+down the columns. **Each cell has the name, and under it, smaller, the board
+and number it's wired to**: its `number` from the config (`bb0804-1` on FAST;
+a light's channels when it has those instead of a number).
+
+**The grids fit the display,** each test its own: cells as big as show them
+all on one page (up to about twice 480 by 80 pixels, and never too tall for
+a long name), or, when there are more than fit, as many cells of about 480 by
+80 as the display holds, a page at a time. On [COMBAT](https://github.com/deathsave/combat)'s 1920x720 that's its
+36 switches on one page of four columns of nine, and its coils in two big
+columns; a 1080p display holds 56 a page. To choose yourself:
+
+```yaml
+maintenance:
+  columns: 4
+  rows: 9
+```
 
 - **Switches:** a cell is white while its switch is open, **green** while
   it's closed, and **red** when it hasn't closed in
@@ -143,7 +155,8 @@ Its `look` has the six screens (`menu`, `switches`, `coils`, `lights`,
 
 - the menus: `{maintenance.title}`, `{maintenance.item}`,
   `{maintenance.position}` and `{maintenance.message}`;
-- the tests: `{maintenance.cell_1}` to `{maintenance.cell_36}` (the names),
+- the tests: `{maintenance.cell_1}` and on (the names; `grid()` in
+  `vukery.modes.maintenance` makes a test's page, any size),
   with `_number`, `_background`, `_color` and `_border` for each
   (`{maintenance.cell_1_number}`…), `{maintenance.position}` (the page) and
   `{maintenance.hint}`;

@@ -102,7 +102,7 @@ CONFIG_FILE = {
 HARDWARE_SETTINGS = frozenset({"platform"})
 GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})
 MACHINE_SETTINGS = frozenset({"balls_installed", "min_balls"})
-MAINTENANCE_SETTINGS = frozenset({"enabled", "hold"})
+MAINTENANCE_SETTINGS = frozenset({"enabled", "hold", "columns", "rows"})
 MEDIA_SETTINGS = frozenset({"port", "font"})
 # value_type: MPF's; the value keeps its own type
 PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})

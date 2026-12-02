@@ -16,8 +16,11 @@ off without it (``vuk it``'s production config says so).
 - **The menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS, AUDITS, then
   the game's own items (``items``): picking one runs it.
 - **The tests are grids** of every switch, coil or light, in the config's
-  order, 36 to a page: each cell has the name, and under it the board and
-  number it's wired to (its ``number``).
+  order, a page at a time: each cell has the name, and under it the board
+  and number it's wired to (its ``number``). Each test's grid follows the
+  first display: cells as big as fit them all on a page (up to twice 480 by
+  80 pixels), or, with more than fit, cells of about 480 by 80 (4 by 9 on
+  1920x720), a page at a time. ``maintenance: columns`` and ``rows`` fix it.
   - **Switches:** white while open, green while closed, red when it hasn't
     closed in the auditor's ``missing_switch_min_games`` games (check it).
     The flippers turn the pages.
@@ -44,11 +47,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from vukery.media.scenes import Scene, SceneFunction, Text, scene
+from vukery.core.errors import ConfigError
+from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
 from vukery.modes.built_in import BuiltInMode
 
-COLUMNS, ROWS = 4, 9
-CELLS = COLUMNS * ROWS                     # a page of a test's grid, down the columns
+COLUMNS, ROWS = 4, 9                       # a test's page without a display to size it by
+CELL_WIDTH, CELL_HEIGHT = 480, 80          # pixels: how big a cell is, about, by default
 NAME_LENGTH = 36                           # longer names are cut, to fit a cell
 LIGHTS_KEY = "maintenance"
 BLINK_SECONDS = 0.25                       # the light test's picked light: on, off, on…
@@ -75,9 +79,10 @@ def maintenance_menu() -> Scene:
     )
 
 
-def _grid(title: str) -> Scene:
-    """A test's page: a title, the cells (a name, and its board and number under it, smaller),
-    and a line for where you are and what start does."""
+def grid(title: str, columns: int = COLUMNS, rows: int = ROWS) -> Scene:
+    """A test's page: a title, the cells, down the columns (a name, and its board and number under
+    it, smaller), and a line for where you are and what start does."""
+    step = 0.86 / rows                     # the cells fill from 0.93 down to 0.07
 
     def cell(i: int) -> Scene:
         slot = f"maintenance.cell_{i + 1}"
@@ -87,34 +92,36 @@ def _grid(title: str) -> Scene:
         inside = Scene(name, number, background=f"{{{slot}_background}}")
         border = Scene(inside.placed(width=0.98, height=0.9), background=f"{{{slot}_border}}")
 
-        column, row = i // ROWS, i % ROWS
+        column, row = i // rows, i % rows
         return border.placed(
-            x=(column + 0.5) / COLUMNS,
-            y=0.885 - 0.087 * row,
-            width=1 / COLUMNS - 0.004,
-            height=0.084,
+            x=(column + 0.5) / columns,
+            y=0.93 - step * (row + 0.5),
+            width=1 / columns - 0.004,
+            height=step * 0.97,
         )
 
     heading = Text(title, x=0.01, y=0.965, size=0.05, color=TITLE, anchor="left")
     where = Text("{maintenance.position}", x=0.99, y=0.965, size=0.05, anchor="right")
     hint = Text("{maintenance.hint}", y=0.03, size=0.045)
 
-    return Scene(heading, where, *(cell(i) for i in range(CELLS)), hint)
+    return Scene(heading, where, *(cell(i) for i in range(columns * rows)), hint)
 
 
-@scene
-def maintenance_switches() -> Scene:
-    return _grid("SWITCHES")
+def grid_scene(name: str, title: str, columns: int, rows: int) -> SceneFunction:
+    """A test's scene function, named ``name``, with a grid this size."""
+
+    def page() -> Scene:
+        return grid(title, columns, rows)
+
+    page.__name__ = name
+    return scene(page)
 
 
-@scene
-def maintenance_coils() -> Scene:
-    return _grid("COILS")
-
-
-@scene
-def maintenance_lights() -> Scene:
-    return _grid("LIGHTS")
+# the look's defaults: the mode makes them again at the machine's grid size (maintenance: columns,
+# rows), under the same names
+maintenance_switches = grid_scene("maintenance_switches", "SWITCHES", COLUMNS, ROWS)
+maintenance_coils = grid_scene("maintenance_coils", "COILS", COLUMNS, ROWS)
+maintenance_lights = grid_scene("maintenance_lights", "LIGHTS", COLUMNS, ROWS)
 
 
 @scene
@@ -189,9 +196,92 @@ class Maintenance(BuiltInMode, built_in=True):
         self._pressed: set[str] = set()    # flippers down since the last chord ended
         self._chord: set[str] = set()      # every flipper down in this chord
 
-    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        # each test's grid: (columns, rows)
+        self.grids = {page: self._grid_size(len(self._things(page))) for page in TESTS}
+        self._page_scenes = self._scenes_by_page()
+
+    def _display_size(self) -> tuple[int, int] | None:
+        displays = list(self.machine.config.section("displays").values())
+        if not displays:
+            return None
+
+        width, height = int(displays[0].get("width", 0)), int(displays[0].get("height", 0))
+        return (width, height) if width and height else None
+
+    def _grid_size(self, count: int) -> tuple[int, int]:
+        """A test's grid. ``maintenance: columns`` and ``rows`` fix it. Otherwise it follows the
+        first display: the biggest cells (up to about twice 480 by 80 pixels, and never taller
+        for their width, so names fit) that show every one on a page, or, when they don't fit,
+        as many cells of about 480 by 80 as the display holds, a page at a time."""
+        settings = self.machine.config.section("maintenance")
+        size = self._display_size()
+        most = (
+            (COLUMNS, ROWS)
+            if size is None
+            else (max(1, round(size[0] / CELL_WIDTH)), max(1, round(size[1] / CELL_HEIGHT)))
+        )
+
+        columns, rows = settings.get("columns"), settings.get("rows")
+        for value in (columns, rows):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int)
+                                      or value < 1):
+                raise ConfigError(f"maintenance: columns and rows are whole numbers above 0, "
+                                  f"not {value!r}")
+        if columns is not None or rows is not None:
+            return int(columns or most[0]), int(rows or most[1])
+        if size is None or count > most[0] * most[1]:
+            return most
+        if count == 0:
+            return 1, 1
+
+        width, height = size
+
+        def rows_for(columns: int) -> int:
+            """Enough rows for them all, and enough that a cell is no taller, for its width, than
+            480 by 80 (text grows with a cell's height: a long name still fits)."""
+            shape = -(-height * columns * CELL_WIDTH // (width * CELL_HEIGHT))
+            return max(-(-count // columns), shape)
+
+        def fit(columns: int) -> tuple[float, int]:
+            rows = rows_for(columns)
+            scale = min(width / columns / CELL_WIDTH, height / rows / CELL_HEIGHT)
+            return scale, -(columns * rows)       # bigger cells, then fewer empty ones
+
+        # no fewer columns than keep a cell within twice 480 by 80
+        fewest = min(most[0], max(1, -(-width // (2 * CELL_WIDTH))))
+        columns = max(range(fewest, most[0] + 1), key=fit)
+        return columns, rows_for(columns)
+
+    def cells(self, page: str) -> int:
+        """How many cells a test's page has."""
+        columns, rows = self.grids[page]
+        return columns * rows
+
+    def _scenes_by_page(self) -> dict[str, SceneFunction]:
+        """Each page's scene: the look's, with the tests' grids made at this machine's size
+        (unless a game's look brings its own)."""
         look = self.look
-        return (look.menu, look.switches, look.coils, look.lights, look.adjustments, look.audits)
+        sized = {
+            page: (
+                grid_scene(scene_name(default), page.upper(), *self.grids[page])
+                if getattr(look, page) is default
+                else getattr(look, page)
+            )
+            for page, default in (
+                ("switches", maintenance_switches),
+                ("coils", maintenance_coils),
+                ("lights", maintenance_lights),
+            )
+        }
+        return {
+            "menu": look.menu,
+            **sized,
+            "adjustments": look.adjustments,
+            "audits": look.audits,
+        }
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        return tuple(self._page_scenes.values())
 
     def menu(self, page: str = "menu") -> list[tuple[str, str | MenuItem]]:
         """A menu's items: each one's label, and its page or the game's item."""
@@ -364,7 +454,7 @@ class Maintenance(BuiltInMode, built_in=True):
     # --- pages
 
     def _scene(self, page: str) -> SceneFunction:
-        return getattr(self.look, "menu" if page in MENUS else page)
+        return self._page_scenes["menu" if page in MENUS else page]
 
     def _go(self, page: str) -> None:
         self._leave_page()
@@ -478,7 +568,7 @@ class Maintenance(BuiltInMode, built_in=True):
                 return []
 
     def _pages(self, page: str) -> int:
-        return max(1, -(-len(self._things(page)) // CELLS))
+        return max(1, -(-len(self._things(page)) // self.cells(page)))
 
     def _number(self, page: str, name: str) -> str:
         """Where it's wired: its ``number`` (a light's channels, when it has those instead)."""
@@ -507,12 +597,13 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def _publish_grid(self, page: str) -> None:
         things = self._things(page)
-        sheet = self.index[page] if page == "switches" else self.index[page] // CELLS
-        shown = things[sheet * CELLS:(sheet + 1) * CELLS]
+        cells = self.cells(page)
+        sheet = self.index[page] if page == "switches" else self.index[page] // cells
+        shown = things[sheet * cells:(sheet + 1) * cells]
         missing = {name for name, _ in self.machine.auditor.missing_switches()}
 
         values: dict[str, Any] = {}
-        for i in range(CELLS):
+        for i in range(cells):
             name = shown[i] if i < len(shown) else None
             if name is None:
                 background, color = EMPTY
