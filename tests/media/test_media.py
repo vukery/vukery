@@ -19,8 +19,10 @@ EXAMPLE = Path(__file__).parents[2] / "examples" / "display"
 MAINTENANCE_SCENES = {
     "maintenance_menu",
     "maintenance_switches",
-    "maintenance_lamps",
     "maintenance_coils",
+    "maintenance_lights",
+    "maintenance_adjustments",
+    "maintenance_audits",
 }
 
 

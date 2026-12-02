@@ -13,24 +13,30 @@ off without it (``vuk it``'s production config says so).
 - **Around:** a flipper moves through the items (left back, right on), start
   picks one, and both flippers together go back, and out from the top.
   Service buttons do the same: up, down, enter, esc.
-- **Switch test:** a bordered grid of ten slots, two columns of five. A
-  switch takes the next empty slot the first time it closes and keeps it; it's
-  green with black text while active. With all ten taken, a new switch takes
-  the slot of the inactive switch hit longest ago, so switches that stay
-  closed (a trough full of balls) stay put. The ones already active fill
-  the first slots.
-- **Lamp test:** one light at a time, white, with its name; the flippers
-  step, start runs through them by itself (and stops).
-- **Coil test:** pick a coil and start pulses it with its own pulse. The
-  engine's coil limits apply, as everywhere. Flippers' hold coils aren't in
-  it. A ball device's eject coil, with a ball in the device, ejects it
-  through the device, so the ball is expected where it goes.
-- **Settings:** each operator setting (``settings.entries()``), its value;
+- **The menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS, AUDITS, then
+  the game's own items (``items``): picking one runs it.
+- **The tests are grids** of every switch, coil or light, in the config's
+  order, a page at a time: each cell has the name, and under it the board
+  and number it's wired to (its ``number``). Each test's grid follows the
+  first display: cells as big as fit them all on a page (up to twice 480 by
+  80 pixels), or, with more than fit, cells of about 480 by 80 (4 by 9 on
+  1920x720), a page at a time. ``maintenance: columns`` and ``rows`` fix it.
+  - **Switches:** white while open, green while closed, red when it hasn't
+    closed in the auditor's ``missing_switch_min_games`` games (check it).
+    The flippers turn the pages.
+  - **Coils:** the flippers pick one (yellow), start pulses it with its own
+    pulse. The engine's coil limits apply, as everywhere. Flippers' hold
+    coils aren't in it. A ball device's eject coil, with a ball in the
+    device, ejects it through the device, so the ball is expected where it
+    goes.
+  - **Lights:** the flippers pick one (yellow), and it blinks on the
+    playfield; everything else is off, shows included. Start turns them all
+    on, to spot one that's out, and start again goes back to one at a time.
+- **Adjustments:** each operator setting (``settings.entries()``), its value;
   start changes it (the flippers choose, start saves, both flippers leave it
   as it was).
 - **Audits:** the auditor's events, players and switches that haven't
   closed in a while; the last line resets them (start twice).
-- **A game's own items** (``items``) come after: picking one runs it.
 - Ball search is off while it runs.
 
 It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
@@ -39,74 +45,89 @@ saves turn off on the first, as in MPF).
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from itertools import count
 from typing import Any, ClassVar
 
-from vukery.media.scenes import Scene, SceneFunction, Text, scene
+from vukery.core.errors import ConfigError
+from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
 from vukery.modes.built_in import BuiltInMode
 
-GRID = 10                                  # two columns of five
+COLUMNS, ROWS = 4, 9                       # a test's page without a display to size it by
+CELL_WIDTH, CELL_HEIGHT = 480, 80          # pixels: how big a cell is, about, by default
+NAME_LENGTH = 36                           # longer names are cut, to fit a cell
 LIGHTS_KEY = "maintenance"
-WHITE = "ffffff"
-ACTIVE_BACKGROUND = "00c000"   # a switch test slot while its switch is active
+BLINK_SECONDS = 0.25                       # the light test's picked light: on, off, on…
+TITLE = "ffcc00"
+WHITE, BLACK = "ffffff", "000000"
+
+# a test's cell: (background, text)
+OPEN = (WHITE, BLACK)                      # a switch, open
+CLOSED = ("00c000", BLACK)                 # a switch, closed
+MISSING = ("c00000", WHITE)                # a switch that hasn't closed in a while
+PLAIN = ("202020", WHITE)                  # a coil or a light
+PICKED = (TITLE, BLACK)                    # the coil or light the flippers are on
+EMPTY = (BLACK, WHITE)
+BORDER = "808080"
 
 
 @scene
 def maintenance_menu() -> Scene:
     return Scene(
-        Text("MAINTENANCE", y=0.85, size=0.1, color="ffcc00"),
+        Text("{maintenance.title}", y=0.85, size=0.1, color=TITLE),
         Text("{maintenance.item}", y=0.5, size=0.15),
         Text("{maintenance.position}", y=0.2, size=0.07),
         Text("{maintenance.message}", y=0.08, size=0.06, color="00c000"),
     )
 
 
-@scene
-def maintenance_switches() -> Scene:
-    def cell(i: int) -> Scene:
-        """A bordered slot: green with black text while its switch is active."""
-        slot = f"maintenance.switch_{i + 1}"
-        name = Text(f"{{{slot}}}", size=0.45, color=f"{{{slot}_color}}")
-        inside = Scene(name, background=f"{{{slot}_background}}").placed(width=0.96, height=0.84)
-        border = Scene(inside, background="808080")
+def grid(title: str, columns: int = COLUMNS, rows: int = ROWS) -> Scene:
+    """A test's page: a title, the cells, down the columns (a name, and its board and number under
+    it, smaller), and a line for where you are and what start does."""
+    step = 0.86 / rows                     # the cells fill from 0.93 down to 0.07
 
-        column, row = i // 5, i % 5
+    def cell(i: int) -> Scene:
+        slot = f"maintenance.cell_{i + 1}"
+        color = f"{{{slot}_color}}"
+        name = Text(f"{{{slot}}}", x=0.03, y=0.66, size=0.48, color=color, anchor="left")
+        number = Text(f"{{{slot}_number}}", x=0.03, y=0.24, size=0.3, color=color, anchor="left")
+        inside = Scene(name, number, background=f"{{{slot}_background}}")
+        border = Scene(inside.placed(width=0.98, height=0.9), background=f"{{{slot}_border}}")
+
+        column, row = i // rows, i % rows
         return border.placed(
-            x=0.25 + 0.5 * column,
-            y=0.78 - 0.155 * row,
-            width=0.48,
-            height=0.145,
+            x=(column + 0.5) / columns,
+            y=0.93 - step * (row + 0.5),
+            width=1 / columns - 0.004,
+            height=step * 0.97,
         )
 
-    return Scene(
-        Text("SWITCH TEST", y=0.94, size=0.07, color="ffcc00"),
-        *(cell(i) for i in range(GRID)),
-        Text("{maintenance.more}", y=0.05, size=0.05),
-    )
+    heading = Text(title, x=0.01, y=0.965, size=0.05, color=TITLE, anchor="left")
+    where = Text("{maintenance.position}", x=0.99, y=0.965, size=0.05, anchor="right")
+    hint = Text("{maintenance.hint}", y=0.03, size=0.045)
+
+    return Scene(heading, where, *(cell(i) for i in range(columns * rows)), hint)
+
+
+def grid_scene(name: str, title: str, columns: int, rows: int) -> SceneFunction:
+    """A test's scene function, named ``name``, with a grid this size."""
+
+    def page() -> Scene:
+        return grid(title, columns, rows)
+
+    page.__name__ = name
+    return scene(page)
+
+
+# the look's defaults: the mode makes them again at the machine's grid size (maintenance: columns,
+# rows), under the same names
+maintenance_switches = grid_scene("maintenance_switches", "SWITCHES", COLUMNS, ROWS)
+maintenance_coils = grid_scene("maintenance_coils", "COILS", COLUMNS, ROWS)
+maintenance_lights = grid_scene("maintenance_lights", "LIGHTS", COLUMNS, ROWS)
 
 
 @scene
-def maintenance_lamps() -> Scene:
+def maintenance_adjustments() -> Scene:
     return Scene(
-        Text("LAMP TEST", y=0.85, size=0.1, color="ffcc00"),
-        Text("{maintenance.name}", y=0.5, size=0.15),
-        Text("{maintenance.position}", y=0.2, size=0.07),
-    )
-
-
-@scene
-def maintenance_coils() -> Scene:
-    return Scene(
-        Text("COIL TEST", y=0.85, size=0.1, color="ffcc00"),
-        Text("{maintenance.name}", y=0.5, size=0.15),
-        Text("{maintenance.position}  START PULSES", y=0.2, size=0.07),
-    )
-
-
-@scene
-def maintenance_settings() -> Scene:
-    return Scene(
-        Text("SETTINGS", y=0.85, size=0.1, color="ffcc00"),
+        Text("ADJUSTMENTS", y=0.85, size=0.1, color=TITLE),
         Text("{maintenance.name}", y=0.6, size=0.1),
         Text("{maintenance.value}", y=0.4, size=0.13, color="{maintenance.value_color}"),
         Text("{maintenance.position}", y=0.15, size=0.07),
@@ -116,7 +137,7 @@ def maintenance_settings() -> Scene:
 @scene
 def maintenance_audits() -> Scene:
     return Scene(
-        Text("AUDITS", y=0.85, size=0.1, color="ffcc00"),
+        Text("AUDITS", y=0.85, size=0.1, color=TITLE),
         Text("{maintenance.name}", y=0.6, size=0.1),
         Text("{maintenance.value}", y=0.4, size=0.13),
         Text("{maintenance.position}", y=0.15, size=0.07),
@@ -133,10 +154,13 @@ class MenuItem:
 
 
 RESET_AUDITS = "RESET AUDITS"
+MENUS = {"menu": "MAINTENANCE", "tests": "TESTS"}
+TESTS = ("switches", "coils", "lights")
+UP = {"tests": "menu", "adjustments": "menu", "audits": "menu"} | dict.fromkeys(TESTS, "tests")
 
 
 class Maintenance(BuiltInMode, built_in=True):
-    customizable = frozenset({"lamp_test_seconds", "message_seconds", "items", "look"})
+    customizable = frozenset({"message_seconds", "items", "look"})
     priority = 2_000_000           # above everything, tilt included, while it's in use
     start_on = ()                  # its door (below) starts it
     game_mode = False
@@ -146,13 +170,11 @@ class Maintenance(BuiltInMode, built_in=True):
     class Look:
         menu: SceneFunction = maintenance_menu
         switches: SceneFunction = maintenance_switches
-        lamps: SceneFunction = maintenance_lamps
         coils: SceneFunction = maintenance_coils
-        settings: SceneFunction = maintenance_settings
+        lights: SceneFunction = maintenance_lights
+        adjustments: SceneFunction = maintenance_adjustments
         audits: SceneFunction = maintenance_audits
 
-    # how long each light stays on when the lamp test runs by itself
-    lamp_test_seconds: ClassVar[float] = 1.0
     message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
     items: ClassVar[tuple[MenuItem, ...]] = ()     # the game's own menu items, after vukery's
     look: ClassVar[Look] = Look()
@@ -161,30 +183,114 @@ class Maintenance(BuiltInMode, built_in=True):
         super().__init__(machine)
         self.door: MaintenanceDoor | None = None   # set by the machine
         self.inside = False
-        self.page = "menu"                 # menu, switches, lamps, coils, settings or audits
-        self.index = {"menu": 0, "lamps": 0, "coils": 0, "settings": 0, "audits": 0}
+        # menu, tests, switches, coils, lights, adjustments or audits
+        self.page = "menu"
+        pages: tuple[str, ...] = ("menu", "tests", *TESTS, "adjustments", "audits")
+        self.index: dict[str, int] = dict.fromkeys(pages, 0)
         # the value being chosen for a setting (None: not editing)
         self.editing: Any = None
         self._confirming = False           # start pressed once on RESET AUDITS
-        self.running = False               # the lamp test, by itself
+        self.all_on = False                # the light test: every light on
+        self._blink_on = False
         self._handlers: list[Any] = []
         self._pressed: set[str] = set()    # flippers down since the last chord ended
         self._chord: set[str] = set()      # every flipper down in this chord
-        self._slots: list[str | None] = [None] * GRID   # the switch test's grid, in order
-        self._hit: dict[str, int] = {}     # when each switch in it was last hit (an order)
-        self._hits = count(1)
+
+        # each test's grid: (columns, rows)
+        self.grids = {page: self._grid_size(len(self._things(page))) for page in TESTS}
+        self._page_scenes = self._scenes_by_page()
+
+    def _display_size(self) -> tuple[int, int] | None:
+        displays = list(self.machine.config.section("displays").values())
+        if not displays:
+            return None
+
+        width, height = int(displays[0].get("width", 0)), int(displays[0].get("height", 0))
+        return (width, height) if width and height else None
+
+    def _grid_size(self, count: int) -> tuple[int, int]:
+        """A test's grid. ``maintenance: columns`` and ``rows`` fix it. Otherwise it follows the
+        first display: the biggest cells (up to about twice 480 by 80 pixels, and never taller
+        for their width, so names fit) that show every one on a page, or, when they don't fit,
+        as many cells of about 480 by 80 as the display holds, a page at a time."""
+        settings = self.machine.config.section("maintenance")
+        size = self._display_size()
+        most = (
+            (COLUMNS, ROWS)
+            if size is None
+            else (max(1, round(size[0] / CELL_WIDTH)), max(1, round(size[1] / CELL_HEIGHT)))
+        )
+
+        columns, rows = settings.get("columns"), settings.get("rows")
+        for value in (columns, rows):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int)
+                                      or value < 1):
+                raise ConfigError(f"maintenance: columns and rows are whole numbers above 0, "
+                                  f"not {value!r}")
+        if columns is not None or rows is not None:
+            return int(columns or most[0]), int(rows or most[1])
+        if size is None or count > most[0] * most[1]:
+            return most
+        if count == 0:
+            return 1, 1
+
+        width, height = size
+
+        def rows_for(columns: int) -> int:
+            """Enough rows for them all, and enough that a cell is no taller, for its width, than
+            480 by 80 (text grows with a cell's height: a long name still fits)."""
+            shape = -(-height * columns * CELL_WIDTH // (width * CELL_HEIGHT))
+            return max(-(-count // columns), shape)
+
+        def fit(columns: int) -> tuple[float, int]:
+            rows = rows_for(columns)
+            scale = min(width / columns / CELL_WIDTH, height / rows / CELL_HEIGHT)
+            return scale, -(columns * rows)       # bigger cells, then fewer empty ones
+
+        # no fewer columns than keep a cell within twice 480 by 80
+        fewest = min(most[0], max(1, -(-width // (2 * CELL_WIDTH))))
+        columns = max(range(fewest, most[0] + 1), key=fit)
+        return columns, rows_for(columns)
+
+    def cells(self, page: str) -> int:
+        """How many cells a test's page has."""
+        columns, rows = self.grids[page]
+        return columns * rows
+
+    def _scenes_by_page(self) -> dict[str, SceneFunction]:
+        """Each page's scene: the look's, with the tests' grids made at this machine's size
+        (unless a game's look brings its own)."""
+        look = self.look
+        sized = {
+            page: (
+                grid_scene(scene_name(default), page.upper(), *self.grids[page])
+                if getattr(look, page) is default
+                else getattr(look, page)
+            )
+            for page, default in (
+                ("switches", maintenance_switches),
+                ("coils", maintenance_coils),
+                ("lights", maintenance_lights),
+            )
+        }
+        return {
+            "menu": look.menu,
+            **sized,
+            "adjustments": look.adjustments,
+            "audits": look.audits,
+        }
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
-        look = self.look
-        return (look.menu, look.switches, look.lamps, look.coils, look.settings, look.audits)
+        return tuple(self._page_scenes.values())
 
-    def menu(self) -> list[tuple[str, str | MenuItem]]:
-        """The menu: each item's label, and its page or the game's item."""
+    def menu(self, page: str = "menu") -> list[tuple[str, str | MenuItem]]:
+        """A menu's items: each one's label, and its page or the game's item."""
+        if page == "tests":
+            return [(name.upper(), name) for name in TESTS]
+
         pages: list[tuple[str, str | MenuItem]] = [
-            ("SWITCH TEST", "switches"),
-            ("LAMP TEST", "lamps"),
-            ("COIL TEST", "coils"),
-            ("SETTINGS", "settings"),
+            ("TESTS", "tests"),
+            ("ADJUSTMENTS", "adjustments"),
             ("AUDITS", "audits"),
         ]
         return [*pages, *((item.label, item) for item in self.items)]
@@ -267,17 +373,19 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def _step(self, by: int) -> None:
         match self.page:
-            case "menu":
-                self.index["menu"] = (self.index["menu"] + by) % len(self.menu())
-            case "settings" if self.editing is not None:
+            case "menu" | "tests" as page:
+                self.index[page] = (self.index[page] + by) % len(self.menu(page))
+            case "adjustments" if self.editing is not None:
                 choices = list(self._setting().values)
                 self.editing = choices[(choices.index(self.editing) + by) % len(choices)]
-            case "settings" | "audits" as page if self._entries(page):
+            case "adjustments" | "audits" as page if self._entries(page):
                 self._confirming = False
                 self.index[page] = (self.index[page] + by) % len(self._entries(page))
-            case "lamps" | "coils" as page if self._things(page):
-                self.running = False
-                self.cancel_delay("lamp_test")
+            case "switches":
+                pages = self._pages("switches")
+                self.index["switches"] = (self.index["switches"] + by) % pages
+            case "coils" | "lights" as page if self._things(page):
+                self.all_on = False
                 self.index[page] = (self.index[page] + by) % len(self._things(page))
             case _:
                 return
@@ -285,13 +393,13 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def _pick(self) -> None:
         match self.page:
-            case "menu":
-                match self.menu()[self.index["menu"]]:
-                    case (_, str() as page):
-                        self._go(page)
+            case "menu" | "tests" as page:
+                match self.menu(page)[self.index[page]]:
+                    case (_, str() as target):
+                        self._go(target)
                     case (_, MenuItem() as item):
                         self._run(item)
-            case "settings" if self._entries("settings"):
+            case "adjustments" if self._entries("adjustments"):
                 if self.editing is None:
                     self.editing = self.machine.settings.get(self._setting().name)
                 else:
@@ -306,14 +414,8 @@ class Maintenance(BuiltInMode, built_in=True):
                     self.index["audits"] = 0
                 self._confirming = not self._confirming
                 self._refresh()
-            case "lamps":
-                self.running = not self.running
-                if self.running and self.index["lamps"] >= len(self._things("lamps")) - 1:
-                    self.index["lamps"] = 0   # from the last one: run through again from the first
-                if self.running:
-                    self.delay("lamp_test", self.lamp_test_seconds, self._run_lamps)
-                else:
-                    self.cancel_delay("lamp_test")
+            case "lights" if self._things("lights"):
+                self.all_on = not self.all_on
                 self._refresh()
             case "coils" if coils := self._things("coils"):
                 self._fire(coils[self.index["coils"]])
@@ -338,99 +440,64 @@ class Maintenance(BuiltInMode, built_in=True):
     def _back(self) -> None:
         if self.page == "menu":
             self.exit()
-        elif self.page == "settings" and self.editing is not None:
+        elif self.page == "adjustments" and self.editing is not None:
             self.editing = None   # back out of a change without saving it
             self._refresh()
         else:
-            self._go("menu")
+            self._go(UP[self.page])
 
     def _run(self, item: MenuItem) -> None:
         self.info_log("Menu item: %s", item.label)
         self.publish(message=item.action(self) or "DONE")
         self.delay("message", self.message_seconds, lambda: self.publish(message=""))
 
-    def _run_lamps(self) -> None:
-        if not self.running or self.page != "lamps":
-            return
-        lights = self._things("lamps")
-        self.index["lamps"] = min(self.index["lamps"] + 1, len(lights) - 1)
-        if self.index["lamps"] == len(lights) - 1:   # once through, then it stops on the last one
-            self.running = False
-        else:
-            self.delay("lamp_test", self.lamp_test_seconds, self._run_lamps)
-        self._refresh()
-
     # --- pages
 
-    def _things(self, page: str) -> list[str]:
-        match page:
-            case "lamps":
-                return list(self.machine.lights)
-            # not a flipper's hold coil: a hold winding isn't made to be pulsed on its own
-            case "coils":
-                holds = {
-                    flipper.hold_coil.name
-                    for flipper in self.machine.flippers.values()
-                    if flipper.hold_coil is not None
-                }
-                return [name for name in self.machine.coils if name not in holds]
-            case _:
-                return []
+    def _scene(self, page: str) -> SceneFunction:
+        return self._page_scenes["menu" if page in MENUS else page]
 
     def _go(self, page: str) -> None:
         self._leave_page()
         self.page = page
-        if page == "switches":
-            self._start_switch_test()
-        self.show_scene(getattr(self.look, page))
+        self.show_scene(self._scene(page))
+        if page == "lights":
+            self._blink()
         self._refresh()
 
     def _leave_page(self) -> None:
         self.editing, self._confirming = None, False
-        self.running = False
-        self.cancel_delay("lamp_test")
-        if self.page == "lamps":
+        self.all_on = False
+        self.cancel_delay("blink")
+        if self.page == "lights":
             for light in self.machine.lights.values():
                 light.remove(LIGHTS_KEY)
-        self.remove_scene(getattr(self.look, self.page))
+        self.remove_scene(self._scene(self.page))
 
     def _refresh(self) -> None:
         match self.page:
-            case "menu":
-                menu = self.menu()
+            case "menu" | "tests" as page:
+                menu = self.menu(page)
                 self.publish(
-                    item=menu[self.index["menu"]][0],
-                    position=f"{self.index['menu'] + 1}/{len(menu)}",
+                    title=MENUS[page],
+                    item=menu[self.index[page]][0],
+                    position=f"{self.index[page] + 1}/{len(menu)}",
                 )
-            case "settings" | "audits" as page:
+            case "adjustments" | "audits" as page:
                 self._publish_entry(page)
-            case "switches":
-                self._publish_switches()
-            case "lamps":
-                self._publish_thing("lamps", self._light_up)
-            case "coils":
-                self._publish_thing("coils", None)
+            case "switches" | "coils" | "lights" as page:
+                self._publish_grid(page)
+                if page == "lights":
+                    self._show_lights()
             case _:
                 pass
 
-    def _publish_thing(self, page: str, show: Callable[[str], None] | None) -> None:
-        things = self._things(page)
-        if not things:
-            self.publish(name="NONE", position="0/0")
-            return
-        name = things[self.index[page]]
-        auto = "  AUTO" if self.running else ""
-        self.publish(name=name, position=f"{self.index[page] + 1}/{len(things)}{auto}")
-        if show is not None:
-            show(name)
-
     def _setting(self) -> Any:
-        return self.machine.settings.entries()[self.index["settings"]]
+        return self.machine.settings.entries()[self.index["adjustments"]]
 
     def _entries(self, page: str) -> list[tuple[str, str]]:
-        """The settings or audits pages' lines: a name and its value."""
+        """The adjustments or audits pages' lines: a name and its value."""
         match page:
-            case "settings":
+            case "adjustments":
                 settings = self.machine.settings
                 return [
                     (s.label.upper(), settings.label(s.name).upper()) for s in settings.entries()
@@ -469,9 +536,9 @@ class Maintenance(BuiltInMode, built_in=True):
         index = self.index[page] = min(self.index[page], len(entries) - 1)
         name, value = entries[index]
         color, hint = WHITE, ""
-        if page == "settings" and self.editing is not None:
+        if page == "adjustments" and self.editing is not None:
             value = self._setting().values[self.editing].upper()
-            color, hint = "ffcc00", "  START SAVES"
+            color, hint = TITLE, "  START SAVES"
         elif name == RESET_AUDITS:
             value = "START AGAIN TO RESET" if self._confirming else "START RESETS"
         self.publish(
@@ -481,81 +548,125 @@ class Maintenance(BuiltInMode, built_in=True):
             position=f"{index + 1}/{len(entries)}{hint}",
         )
 
-    def _light_up(self, name: str) -> None:
-        for light_name, light in self.machine.lights.items():
-            light.color(
-                WHITE if light_name == name else "000000",
-                priority=self.priority,
-                key=LIGHTS_KEY,
-            )
+    # --- the tests' grids
 
-    # --- the switch test
+    def _things(self, page: str) -> list[str]:
+        match page:
+            case "switches":
+                return list(self.machine.switches.switches)
+            case "lights":
+                return list(self.machine.lights)
+            # not a flipper's hold coil: a hold winding isn't made to be pulsed on its own
+            case "coils":
+                holds = {
+                    flipper.hold_coil.name
+                    for flipper in self.machine.flippers.values()
+                    if flipper.hold_coil is not None
+                }
+                return [name for name in self.machine.coils if name not in holds]
+            case _:
+                return []
+
+    def _pages(self, page: str) -> int:
+        return max(1, -(-len(self._things(page)) // self.cells(page)))
+
+    def _number(self, page: str, name: str) -> str:
+        """Where it's wired: its ``number`` (a light's channels, when it has those instead)."""
+        match page:
+            case "switches":
+                return self.machine.switches[name].config.number
+            case "coils":
+                return self.machine.coils[name].config.number
+            case _:
+                config = self.machine.lights[name].config
+                if config.number:
+                    return config.number
+                channels = config.channels or {}
+                return " ".join(str(c.get("number", "")) for c in channels.values())
+
+    def _look_of(self, page: str, name: str, picked: bool, missing: set[str]) -> tuple[str, str]:
+        match page:
+            case "switches" if self.machine.switches[name].state:
+                return CLOSED
+            case "switches":
+                return MISSING if name in missing else OPEN
+            case "lights" if self.all_on:
+                return OPEN
+            case _:
+                return PICKED if picked else PLAIN
+
+    def _publish_grid(self, page: str) -> None:
+        things = self._things(page)
+        cells = self.cells(page)
+        sheet = self.index[page] if page == "switches" else self.index[page] // cells
+        shown = things[sheet * cells:(sheet + 1) * cells]
+        missing = {name for name, _ in self.machine.auditor.missing_switches()}
+
+        values: dict[str, Any] = {}
+        for i in range(cells):
+            name = shown[i] if i < len(shown) else None
+            if name is None:
+                background, color = EMPTY
+                values |= {f"cell_{i + 1}": "", f"cell_{i + 1}_number": ""}
+            else:
+                picked = page != "switches" and things.index(name) == self.index[page]
+                background, color = self._look_of(page, name, picked, missing)
+                values |= {
+                    f"cell_{i + 1}": name[:NAME_LENGTH],
+                    f"cell_{i + 1}_number": self._number(page, name),
+                }
+            values |= {
+                f"cell_{i + 1}_background": background,
+                f"cell_{i + 1}_color": color,
+                f"cell_{i + 1}_border": BLACK if name is None else BORDER,
+            }
+
+        pages = self._pages(page)
+        values["position"] = f"PAGE {sheet + 1}/{pages}" if pages > 1 else ""
+        values["hint"] = self._hint(page, things)
+        self.publish(**values)
+
+    def _hint(self, page: str, things: list[str]) -> str:
+        match page:
+            case _ if not things:
+                return "NONE"
+            case "switches" if self._pages("switches") > 1:
+                return "FLIPPERS: PAGES   BOTH FLIPPERS: BACK"
+            case "switches":
+                return "BOTH FLIPPERS: BACK"
+            case "coils":
+                return f"{things[self.index['coils']]}   START PULSES   BOTH FLIPPERS: BACK"
+            case _ if self.all_on:
+                return "ALL ON   START: ONE AT A TIME   BOTH FLIPPERS: BACK"
+            case _:
+                return f"{things[self.index['lights']]}   START: ALL ON   BOTH FLIPPERS: BACK"
+
+    def _show_lights(self) -> None:
+        """All on, or only the picked light, blinking; everything else off, shows included."""
+        lights = self._things("lights")
+        picked = lights[self.index["lights"]] if lights else None
+        for name, light in self.machine.lights.items():
+            on = self.all_on or (name == picked and self._blink_on)
+            light.color(WHITE if on else BLACK, priority=self.priority, key=LIGHTS_KEY)
+
+    def _blink(self) -> None:
+        self._blink_on = not self._blink_on
+        self._show_lights()
+        self.delay("blink", BLINK_SECONDS, self._blink)
 
     def switch_changed(self, name: str, state: int) -> None:
-        """The door saw a switch change. A switch hit for the first time takes the next empty
-        slot; with none left, the slot of the inactive switch hit longest ago (the trough's stay,
-        active)."""
-        if not (self.inside and self.page == "switches"):
-            return
-        if state:
-            self._hit[name] = next(self._hits)
-            if name not in self._slots:
-                self._place(name)
-        self._publish_switches()
-
-    def _place(self, name: str) -> None:
-        if None in self._slots:
-            self._slots[self._slots.index(None)] = name
-            return
-        idle = [
-            i
-            for i, slot in enumerate(self._slots)
-            if slot is not None and not self.machine.switches[slot].state
-        ]
-        if idle:   # all ten taken: the oldest one that's open now makes room
-            self._slots[min(idle, key=lambda i: self._hit.get(self._slots[i] or "", 0))] = name
-
-    def _start_switch_test(self) -> None:
-        """The slots start with the switches that are active now (balls in the trough), oldest
-        first, but not the buttons held to get here (start picked it); those take a slot once
-        they're hit."""
-        self._slots = [None] * GRID
-        self._hit = {}
-        buttons = {
-            s.name
-            for tag in ("start", "left_flipper", "right_flipper")
-            for s in self.machine.switches.tagged(tag)
-        }
-        for name in [
-            n for n in (self.door.active if self.door is not None else []) if n not in buttons
-        ]:
-            self._hit[name] = next(self._hits)
-            self._place(name)
-
-    def _publish_switches(self) -> None:
-        values: dict[str, Any] = {}
-        for i, name in enumerate(self._slots, start=1):
-            active = name is not None and bool(self.machine.switches[name].state)
-            values |= {
-                f"switch_{i}": name or "",
-                f"switch_{i}_background": ACTIVE_BACKGROUND if active else "000000",
-                f"switch_{i}_color": "000000" if active else "ffffff",
-            }
-        hidden = [
-            n for n, s in self.machine.switches.switches.items() if s.state and n not in self._slots
-        ]
-        values["more"] = f"+{len(hidden)} MORE ACTIVE" if hidden else ""
-        self.publish(**values)
+        """The door saw a switch change: the switch test shows it."""
+        if self.inside and self.page == "switches":
+            self._publish_grid("switches")
 
 
 class MaintenanceDoor:
     """The way in, always listening while maintenance is on: the combo, the service enter button,
-    and no game starting while someone's getting in or it's in use. It also keeps the switch
-    test's list."""
+    and no game starting while someone's getting in or it's in use. It also tells the switch test
+    about switches."""
 
     def __init__(self, machine: Any, mode: Maintenance, hold: float) -> None:
         self.machine, self.mode, self.hold = machine, mode, hold
-        self.active: list[str] = []   # active switches, oldest first
         self._timer: Any = None
         mode.door = self
         events = machine.events
@@ -564,7 +675,6 @@ class MaintenanceDoor:
         for event in ("sw_start_inactive", "sw_left_flipper_inactive", "sw_right_flipper_inactive"):
             events.add_handler(event, self._let_go)
         events.add_handler("sw_service_enter", self._service_enter)
-        events.add_handler("reset_complete", self._power_on)
         machine.switches.monitors.append(self._switch_changed)
 
     def _open(self) -> bool:
@@ -598,14 +708,5 @@ class MaintenanceDoor:
         if self._open():
             self.mode.start()
 
-    def _power_on(self, **_: Any) -> None:
-        self.active = [
-            name for name, switch in self.machine.switches.switches.items() if switch.state
-        ]
-
     def _switch_changed(self, name: str, state: int) -> None:
-        if name in self.active:
-            self.active.remove(name)
-        if state:
-            self.active.append(name)
         self.mode.switch_changed(name, state)

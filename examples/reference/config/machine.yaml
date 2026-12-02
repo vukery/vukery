@@ -32,6 +32,8 @@ modes:                            # vukery's optional built-in modes, which run 
 maintenance:
   enabled: true                   # default: true in production and test, false in development
   hold: 2s                        # how long start + both flippers are held to get in (default: 2s)
+  columns: 4                      # the tests' grids, a page (default: they fit the display,
+  rows: 9                         # each test its own: 4 by 9 for 36 switches on 1920x720)
 
 # --- the game ---------------------------------------------------------------
 
