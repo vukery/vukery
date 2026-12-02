@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.57<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.58<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.58 (2026-12-01)
+
+- **Plain `vuk` in a machine folder.** The `vuk` you installed hands off to
+  the machine's own vukery (`uv run vuk`), installing it the first time, so
+  `vuk me`, `vuk you` and `VUK_ENV=production vuk us` need no `uv run`. See
+  [Each machine runs its own vukery](getting-started/index.md#each-machine-runs-its-own-vukery).
+- `vuk it`'s next steps, the new machine's README and the docs say `vuk`.
 
 ## 0.0.57 (2026-11-30)
 

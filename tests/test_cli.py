@@ -4,7 +4,7 @@ import socket
 
 import pytest
 
-from vukery.cli import main
+from vukery.cli import handoff, machine_pins_vukery, main
 from vukery.testing import expect
 
 
@@ -407,3 +407,47 @@ def describe_vuk_us_unattended():
         finally:
             first.close()
         hardware_lock_or_explain("lock", str(tmp_path)).close()   # free again once it's gone
+
+
+def describe_the_handoff():  # plain vuk, in a machine folder, runs the machine's vuk
+    def _machine(folder, dependency='"vukery[mc] @ git+https://github.com/vukery/vukery@v0.0.57"'):
+        pyproject = f'[project]\nname = "pinball"\ndependencies = [\n    {dependency},\n]\n'
+        (folder / "pyproject.toml").write_text(pyproject)
+
+        return folder
+
+    @pytest.fixture
+    def uv(tmp_path, monkeypatch):
+        command = tmp_path / "bin" / "uv"
+        command.parent.mkdir()
+        command.write_text("")
+        monkeypatch.setattr("vukery.cli.shutil.which", lambda _name: str(command))
+
+        return str(command)
+
+    def it_runs_the_machines_own_vuk_through_uv(tmp_path, uv):
+        folder = _machine(tmp_path)
+
+        expect(handoff(folder, {}, "/elsewhere")).to_equal([uv, "run", "vuk"])
+
+    def it_runs_here_once_it_is_the_machines_own(tmp_path, uv):
+        folder = _machine(tmp_path)
+
+        expect(handoff(folder, {}, str(folder / ".venv"))).to_be_none()
+        expect(handoff(folder, {"VIRTUAL_ENV": "/somewhere"}, "/elsewhere")).to_be_none()
+
+    def it_runs_here_outside_a_machine_folder(tmp_path, uv):
+        expect(handoff(tmp_path, {}, "/elsewhere")).to_be_none()
+        _machine(tmp_path, '"vukery-extras>=1"')
+        expect(handoff(tmp_path, {}, "/elsewhere")).to_be_none()
+
+    def it_knows_vukery_however_it_is_pinned(tmp_path):
+        for dependency in ('"vukery"', '"vukery>=0.0.57"', '"vukery[mc]"', '"vukery @ ../vukery"'):
+            expect(machine_pins_vukery(_machine(tmp_path, dependency))).to_be_true()
+
+    def it_runs_here_without_uv(tmp_path, monkeypatch):
+        folder = _machine(tmp_path)
+        monkeypatch.setattr("vukery.cli.shutil.which", lambda _name: None)
+        monkeypatch.setattr("vukery.cli.Path.home", lambda: tmp_path / "nobody")
+
+        expect(handoff(folder, {}, "/elsewhere")).to_be_none()

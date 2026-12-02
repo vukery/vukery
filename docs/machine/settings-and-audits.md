@@ -126,7 +126,7 @@ counts, the best and average scores, and the switches that haven't closed in
 `missing_switch_min_games` games (10 by default):
 
 ```console
-$ uv run vuk what audits
+$ vuk what audits
 Events:
         30  ball_started
 ...

@@ -18,6 +18,12 @@ vuk what audits    # what the machine has been doing, and switches that seem bro
 vuk --help
 ```
 
+**In a machine folder, `vuk` runs the machine's own vukery,** the version in
+its `uv.lock`: it hands off to `uv run vuk`, which installs it in `.venv/` the
+first time. Elsewhere (`vuk it my_machine`, say) it's the `vuk` you
+installed. See
+[Each machine runs its own vukery](../getting-started/index.md#each-machine-runs-its-own-vukery).
+
 - **`vuk it NAME`** creates a new machine folder, much like `rails new`: a
   commented machine config, a base mode, specs, asset folders, and a
   `pyproject.toml` that pins vukery. Leave out the name and it asks. See
@@ -111,7 +117,7 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.0.57<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.0.58<!--/version-->`) |
 
 ## Coming from MPF
 

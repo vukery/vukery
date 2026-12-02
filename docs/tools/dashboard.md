@@ -5,7 +5,7 @@ whole machine, and lets you play it by clicking switches.
 
 ```console
 cd my_machine
-uv run vuk me       # Esc closes the dashboard and stops the game
+vuk me              # Esc closes the dashboard and stops the game
 ```
 
 It opens as a 1280×800 window (twice that many pixels on a Retina display)

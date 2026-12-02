@@ -116,7 +116,7 @@ def describe_vuk_it():
         expect(main(["-C", str(tmp_path), "it", "combat"])).to_equal(0)
         out = capsys.readouterr().out
         expect(out).to_contain("create  config/machine.yaml")
-        expect(out).to_contain("uv run vuk me")
+        expect(out).to_contain("  vuk me ")
         expect((tmp_path / "combat" / "tests" / "test_combat.py").is_file()).to_be_true()
 
     def it_asks_for_a_name_when_none_is_given(tmp_path, capsys, monkeypatch):

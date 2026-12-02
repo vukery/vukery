@@ -140,7 +140,7 @@ A font is a **name**, either of these:
 - **a font installed on the computer**, by its family name: `"DejaVu Sans"`,
   `"Helvetica"`.
 
-`uv run vuk what fonts` lists both, one name per line, ready to copy. The
+`vuk what fonts` lists both, one name per line, ready to copy. The
 machine's own come first.
 
 **Where a text gets its font**, the first one given:

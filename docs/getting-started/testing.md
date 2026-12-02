@@ -32,11 +32,11 @@ def describe_base_mode():
             expect(game.player.ball).to_equal(2)
 ```
 
-Run them with `uv run vuk you` from the machine folder. It:
+Run them with `vuk you` from the machine folder. It:
 - always uses the test environment;
 - measures how much of the machine's code (`modes/`) the specs run, and
   prints the coverage after the results (`--no-cov` turns that off);
-- passes any other arguments to pytest, e.g. `uv run vuk you -k scoring`.
+- passes any other arguments to pytest, e.g. `vuk you -k scoring`.
 
 Coverage needs pytest-cov, which machines made with `vuk it` have. In an
 older machine, add it with `uv add --dev pytest-cov`.

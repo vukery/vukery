@@ -3,11 +3,13 @@
 A pinball machine built with [vukery](https://github.com/vukery/vukery).
 
 ```console
-uv sync            # install vukery and the test tools
-uv run vuk me      # play it on your computer, with the dashboard
-uv run vuk you     # run the specs
-VUK_ENV=production uv run vuk us   # run it on the machine
+vuk me                       # play it on your computer, with the dashboard
+vuk you                      # run the specs
+VUK_ENV=production vuk us    # run it on the machine
 ```
+
+`vuk` runs the vukery this machine pins (`uv.lock`), and installs it the first
+time. Without `vuk` installed, `uv run vuk …` does the same.
 
 - `config/`: the machine (switches, coils, devices, displays), with
   `config/environments/` for development and production;

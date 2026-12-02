@@ -5,6 +5,7 @@ with one verb per concept and options instead of combined command names.
 """
 
 import argparse
+import os
 import platform
 import shutil
 import signal
@@ -368,8 +369,9 @@ def _create(args: argparse.Namespace) -> int:
         print(f"      create  {path}")
     print(
         f"\nGet VUKed! Your machine is in {folder}. Next:\n\n"
-        f"  cd {folder}\n  uv sync          # install vukery and the test tools\n"
-        f"  uv run vuk me    # play it, with the dashboard\n  uv run vuk you   # run its specs"
+        f"  cd {folder}\n"
+        f"  vuk me    # play it, with the dashboard (installs its vukery the first time)\n"
+        f"  vuk you   # run its specs"
     )
     return 0
 
@@ -383,7 +385,6 @@ def _specs(args: argparse.Namespace) -> int:
     ``--no-cov`` turns coverage off.
     """
     import importlib.util
-    import os
     from pathlib import Path
 
     folder = Path(args.game_dir).resolve()
@@ -432,7 +433,6 @@ def _run(args: argparse.Namespace) -> int:
     """
     import asyncio
     import importlib.util
-    import os
     from pathlib import Path
 
     from vukery.core.config import load_game_config
@@ -560,7 +560,6 @@ def hardware_lock_or_explain(name: str, folder: str | None = None) -> Any:
     would talk to the same serial ports. The OS lets go of it when the process ends, however it
     ends."""
     import fcntl
-    import os
     import tempfile
     from pathlib import Path
 
@@ -620,10 +619,43 @@ def _start_media_controllers(game_dir: Any, displays: list[str], audio: bool) ->
     ]
 
 
+def machine_pins_vukery(folder: Path) -> bool:
+    """Whether the folder is a machine with vukery among its dependencies (in pyproject.toml)."""
+    import re
+    import tomllib
+
+    try:
+        project = tomllib.loads((folder / "pyproject.toml").read_text()).get("project", {})
+    except OSError, tomllib.TOMLDecodeError:
+        return False
+
+    dependencies = project.get("dependencies", [])
+    return any(re.match(r"vukery\s*($|[\[@<>=!~;\s])", str(d)) for d in dependencies)
+
+
+def handoff(folder: Path, environ: dict[str, str], prefix: str) -> list[str] | None:
+    """In a machine folder, the command that runs the machine's own vuk (``uv run vuk``), so
+    it's the vukery in its ``uv.lock``; uv makes ``.venv`` the first time. None when this is
+    already it: run from the folder's ``.venv``, or inside an environment someone chose
+    (``uv run``, an activated one, which set ``VIRTUAL_ENV``)."""
+    if "VIRTUAL_ENV" in environ or not machine_pins_vukery(folder):
+        return None
+    if Path(prefix).resolve() == (folder / ".venv").resolve():
+        return None
+
+    uv = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+    if not Path(uv).is_file():
+        return None
+    return [uv, "run", "vuk"]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     if sys.platform == "win32":
         print("vuk: vukery runs on Linux and macOS. Windows isn't supported.", file=sys.stderr)
         return 1
+
+    if argv is None and (command := handoff(Path.cwd(), dict(os.environ), sys.prefix)):
+        os.execv(command[0], [*command, *sys.argv[1:]])   # the machine's vuk, in this process
     parser = _parser()
     args, unknown = parser.parse_known_args(argv)
     match args.command, unknown:

@@ -237,7 +237,7 @@ made by `vuk it` is set up for it:
 
 ```console
 cd my_game
-uv run vuk me
+vuk me
 ```
 
 In development the machine is simulated. The [dashboard](../tools/dashboard.md)

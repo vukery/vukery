@@ -17,7 +17,7 @@
 
 ## Install the `vuk` command
 
-The latest version is **<!--version-->0.0.57<!--/version-->** ([what's new](../changelog.md)).
+The latest version is **<!--version-->0.0.58<!--/version-->** ([what's new](../changelog.md)).
 
 ```console
 uv tool install "vukery[mc] @ git+https://github.com/vukery/vukery"
@@ -28,7 +28,7 @@ That installs the latest from `main`. To install one version and stay on it,
 name its tag:
 
 ```console
-uv tool install "vukery[mc] @ git+https://github.com/vukery/vukery@v0.0.57"
+uv tool install "vukery[mc] @ git+https://github.com/vukery/vukery@v0.0.58"
 ```
 
 `vuk what` prints:
@@ -48,9 +48,8 @@ else (a local checkout, say), run the install again with `--force`.
 ```console
 vuk it my_machine
 cd my_machine
-uv sync            # installs vukery (pinned in pyproject.toml) and the test tools
-uv run vuk me      # play it with the dashboard; Esc stops it
-uv run vuk you     # run its specs
+vuk me      # play it with the dashboard (the first time, installs its vukery); Esc stops it
+vuk you     # run its specs
 ```
 
 `vuk it` creates a complete, playable machine folder, much like `rails new`:
@@ -75,16 +74,22 @@ The folder name is the machine's name: lowercase letters, digits, `-` and
 Run `vuk it` on its own and it asks for one.
 `vuk it` won't write into a folder that already has files in it.
 
-## Run commands through uv
+## Each machine runs its own vukery
 
-Inside a machine folder, run vukery through `uv run`, so it uses the vukery
-version the machine pins:
+A machine pins its vukery in `pyproject.toml` (and `uv.lock`). Inside its
+folder, `vuk` hands off to that one: it runs `uv run vuk …`, which, the first
+time, installs the machine's Python and vukery in `.venv/`. So the `vuk` you
+installed above runs any machine, at the version it was built for:
 
 ```console
-uv run vuk me                       # play it on your computer
-VUK_ENV=production uv run vuk us    # run it on the machine
-uv run vuk you                      # its specs
+vuk me                       # play it on your computer
+VUK_ENV=production vuk us    # run it on the machine
+vuk you                      # its specs
 ```
+
+`vuk --version` in the folder prints the machine's version. `uv run vuk …`
+does the same thing, and needs no `vuk` installed. To update a machine's
+vukery, run `uv sync --upgrade-package vukery` there.
 
 If you use pyenv, plain `python` in the folder will complain that version
 3.15 isn't installed. pyenv reads the `.python-version` file that uv uses,
