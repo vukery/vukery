@@ -4,7 +4,23 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.58<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.59<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.59 (2026-12-01)
+
+- **A new maintenance menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS
+  (was the settings page) and AUDITS. See
+  [Maintenance](modes/built-in/maintenance.md).
+- **The tests are grids** of every switch, coil or light, each cell with its
+  name and, smaller, the board and number it's wired to:
+  - switches: white open, green closed, red when missing (the auditor's
+    `missing_switch_min_games`);
+  - coils: pick one, start pulses it;
+  - lights: the picked one blinks on the playfield, or start turns them all on.
+- **The grids fit the display,** each test its own; `maintenance: columns`
+  and `rows` fix the size.
+- The light test no longer runs by itself: `lamp_test_seconds` is gone, and
+  the look's `lamps` and `settings` scenes are now `lights` and `adjustments`.
 
 ## 0.0.58 (2026-12-01)
 
