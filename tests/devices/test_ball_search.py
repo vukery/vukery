@@ -15,14 +15,14 @@ PLAYFIELD = {
 }
 
 
-def _machine(tmp_path, playfield=None, edit=None):
+def _machine(tmp_path, playfield=None, edit=None, simulate_balls=True):
     def change(config):
         config["switches"]["s_target"]["tags"] = "playfield_active"
         config["playfields"] = {"playfield": PLAYFIELD | (playfield or {})}
         if edit:
             edit(config)
 
-    return GameRig(basic_machine(tmp_path, edit=change))
+    return GameRig(basic_machine(tmp_path, edit=change), simulate_balls=simulate_balls)
 
 
 @pytest.fixture
@@ -196,6 +196,47 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             rig.stop()
 
 
+    # seen on COMBAT: shot in under the lane's 500ms count, then through a kicker
+    def it_counts_a_ball_shot_before_the_lane_counted_it_once(tmp_path):
+        def lane_and_kicker(config):
+            config["switches"] |= {"s_shooter_lane": {"number": "20"}, "s_kicker": {"number": "30"}}
+            config["coils"]["c_kicker"] = {"number": "30"}
+            config["ball_devices"]["bd_trough"]["eject_targets"] = "bd_shooter_lane"
+            config["ball_devices"] |= {
+                "bd_shooter_lane": {"ball_switches": "s_shooter_lane", "mechanical_eject": True},
+                "bd_kicker": {
+                    "entrance_switch": "s_kicker",
+                    "ball_capacity": 1,
+                    "eject_coil": "c_kicker",
+                    "eject_timeouts": "1s",
+                },
+            }
+
+        rig = _machine(tmp_path, edit=lane_and_kicker, simulate_balls=False)
+        playfield = rig.machine.playfield
+        try:
+            rig.start_game()
+            rig.switch("s_trough1", state="inactive")             # the trough serves it
+            rig.advance(0.6)
+            rig.switch("s_shooter_lane", state="active")
+            rig.advance(0.4)
+            rig.switch("s_shooter_lane", state="inactive")        # and it's shot at once
+            rig.switch("s_target")                                # it's in play, uncounted
+            rig.switch("s_kicker", state="active")                # the kicker has it
+            rig.switch("s_kicker", state="inactive")
+            rig.advance(1.1)                                      # and kicks it out
+            rig.advance(30)                                       # the trough's eject: "missing"
+            expect(rig).to_have_posted("balldevice_bd_trough_ball_missing")
+            expect(playfield.balls).to_equal(1)
+
+            rig.switch("s_trough1", state="active")               # it drains
+            rig.advance(1)
+            expect(playfield.balls).to_equal(0)
+            expect(_search(rig).enabled).to_be_false()
+        finally:
+            rig.stop()
+
+
 # seen on COMBAT: a coil fired by hand
 def describe_a_ball_counted_on_the_playfield_that_isnt_there():
     def _phantom(tmp_path):
@@ -231,6 +272,24 @@ def describe_a_ball_counted_on_the_playfield_that_isnt_there():
             rig.drain()                                           # inside the ball save
             expect(rig).to_have_posted("ball_save_default_saving_ball")
             expect(rig.player.ball).to_equal(1)
+        finally:
+            rig.stop()
+
+
+    def it_stops_looking_for_it_when_the_game_ends_with_every_ball_home(tmp_path):
+        rig = _machine(tmp_path)
+        try:
+            rig.start_game()
+            rig.switch("s_target")
+            # the books say one more ball's out than is
+            rig.machine.playfield.add_missing(1)
+            for _ in range(3):
+                rig.drain()
+                rig.advance(1)
+                rig.switch("s_target")
+            expect(rig.game).to_be_none()
+            expect(rig.machine.playfield.balls).to_equal(0)
+            expect(_search(rig).enabled).to_be_false()
         finally:
             rig.stop()
 

@@ -87,7 +87,10 @@ If the ball doesn't leave, or comes back, that's
 
 A ball that never gets to a device within `ball_missing_timeouts` (20s) is
 missing (`balldevice_<name>_ball_missing`, `balldevice_ball_missing`), and
-counts as on the playfield.
+counts as on the playfield. A player can shoot a ball out of a plunger lane
+before it counts (500ms), so the trough's eject to it is never confirmed. If
+a device captures that ball first (a kicker, say), the playfield remembers
+it, and when the trough calls it missing it's counted once, not twice.
 
 A **plunger lane** (`mechanical_eject`), or any device without an eject
 coil, waits for the player to shoot the ball, as long as that takes.
@@ -113,7 +116,8 @@ trough's way there.
 
 A game can't start until every ball is home (in devices tagged `home` or
 `trough`). If one isn't, devices holding balls elsewhere send them on, as
-MPF's `collect_balls`.
+MPF's `collect_balls`. When a game starts or ends with every ball home, the
+playfield has none, whatever it counted, so ball search stops.
 
 **How many balls:** MPF's `machine:` section says how many the machine has.
 

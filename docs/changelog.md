@@ -4,7 +4,18 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.65<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.66<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.66 (2026-12-08)
+
+- **A ball shot before the plunger lane counted it is counted once:** shot
+  in under the lane's 500ms, then caught by a kicker, it was counted again
+  when the trough called it missing. The extra count kept ball search
+  running after the last drain, through game over and into the next game,
+  as on [COMBAT](https://github.com/deathsave/combat). The playfield now
+  remembers a ball it captured without counting it.
+- **A game that ends with every ball home** sets the playfield's count to
+  none, so ball search stops, as a game starting already did.
 
 ## 0.0.65 (2026-12-08)
 

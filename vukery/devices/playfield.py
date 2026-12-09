@@ -71,6 +71,9 @@ class Playfield(Logs):
         # balls on it, or on their way, not promised elsewhere (MPF)
         self.available = 0
         self.incoming: list[Incoming] = []
+        # balls captured from it while it counted none and none was on its way: a ball whose
+        # eject to a device wasn't confirmed (shot through a plunger lane before it was counted)
+        self.uncounted = 0
         self._default_source_name = default_source_device
 
     # --- the count
@@ -94,14 +97,23 @@ class Playfield(Logs):
 
     def captured(self) -> None:
         """A device captured a ball from the playfield. If it thought it had none, a ball on its way
-        must have got here first."""
+        must have got here first; with none on its way, it's a ball it never counted."""
         if self._balls <= 0:
-            self.ball_arrived()
+            if self.incoming:
+                self.ball_arrived()
+            else:
+                self.uncounted += 1
         self.available -= 1
         self.balls -= 1
 
     def add_missing(self, balls: int) -> None:
-        """A device lost track of a ball: it's on the playfield (MPF's ball_missing_target)."""
+        """A device lost track of a ball: it's on the playfield (MPF's ball_missing_target).
+        Unless the playfield already had it: a ball captured while it counted none."""
+        found = min(balls, self.uncounted)
+        if found:
+            self.uncounted -= found
+            balls -= found
+            self.info_log("The missing ball was already in play: counted once")
         self.available += balls
         self.balls += balls
 
