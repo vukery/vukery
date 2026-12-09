@@ -18,6 +18,7 @@ from vukery.media import protocol
 
 log = get_logger("mc")
 FRAME_SECONDS = 1 / 60
+WAITING = "a vukery enters…"   # on every display (and vuk me) until the engine says hello
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -160,7 +161,7 @@ def _draw_scene(
     pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(state.background(display))).draw()
     if not state.connected:
         pyglet.text.Label(
-            "waiting for the engine…",
+            WAITING,
             font_name=fonts.family(state, state.font),
             font_size=max(int(height * 0.04), 8),
             x=int(x + width / 2),

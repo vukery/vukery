@@ -39,6 +39,10 @@ displays:
 `width` and `height` give the display's shape; full screen, the scene fills
 the monitor.
 
+Until the engine answers, each display says "a vukery enters…". If it stays
+there while the engine runs, the media controller couldn't read what the
+engine sent it: its log says why.
+
 `vuk us` runs each display as its own process. To restart one, or to look
 at one at its configured size in a window, run it by hand:
 
