@@ -39,7 +39,7 @@ displays:
 `width` and `height` give the display's shape; full screen, the scene fills
 the monitor.
 
-Until the engine answers, each display says "a vukery enters…". If it stays
+Until the engine answers, each display says "brace for vukery…". If it stays
 there while the engine runs, the media controller couldn't read what the
 engine sent it: its log says why.
 

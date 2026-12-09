@@ -8,7 +8,7 @@ The latest is **<!--version-->0.0.67<!--/version-->**. Check yours with `vuk --v
 
 ## 0.0.67 (2026-12-08)
 
-- **"a vukery enters…"**: the displays and `vuk me` say it until the
+- **"brace for vukery…"**: the displays and `vuk me` say it until the
   engine answers, in place of "waiting for the engine…".
 
 ## 0.0.66 (2026-12-08)

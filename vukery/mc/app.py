@@ -18,7 +18,7 @@ from vukery.media import protocol
 
 log = get_logger("mc")
 FRAME_SECONDS = 1 / 60
-WAITING = "a vukery enters…"   # on every display (and vuk me) until the engine says hello
+WAITING = "brace for vukery…"   # on every display (and vuk me) until the engine says hello
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
