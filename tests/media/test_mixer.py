@@ -157,6 +157,14 @@ def describe_mixer():
             _play(mixer, "song", "music", volume=0.8)
             expect(mixer.volume(mixer.playing[0])).to_be_close_to(0.4)
 
+        def it_multiplies_them_by_the_machines():
+            clock, volume = Clock(), [0.5]
+            mixer = Mixer(TRACKS, clock, LENGTHS.get, lambda: volume[0])
+            _play(mixer, "song", "music", volume=0.8)
+            expect(mixer.volume(mixer.playing[0])).to_be_close_to(0.2)
+            volume[0] = 0.0                                     # the operator turned it down
+            expect(mixer.volume(mixer.playing[0])).to_equal(0.0)
+
         def it_ducks_the_target_track_while_a_sound_plays():
             mixer, clock = _mixer()
             _play(mixer, "song", "music", loops=-1)

@@ -111,6 +111,18 @@ def describe_audio():
         expect(player.volume).to_be_close_to(0.4)          # 0.8 times the track's 0.5
         expect(player.queued.streaming).to_be_false()      # a small file: decoded once
 
+    def it_follows_the_machines_volume(pyglet, tmp_path):
+        state, _ = _connected(tmp_path)
+        audio = Audio(state)
+        _play(state, 1, loops=-1)
+        audio.frame()
+        state.apply({"type": "volume", "volume": 0.5})     # the operator turned it down
+        audio.frame()
+        expect(audio.players[1].volume).to_be_close_to(0.2)
+        state.apply({"type": "volume", "volume": 7})       # never louder than full
+        audio.frame()
+        expect(audio.players[1].volume).to_be_close_to(0.4)
+
     def it_stops_a_player_when_the_sound_ends(pyglet, tmp_path):
         state, clock = _connected(tmp_path)
         audio = Audio(state)

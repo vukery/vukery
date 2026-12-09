@@ -96,14 +96,17 @@ maintenance:
 ## Adjustments
 
 Each operator [setting](../../machine/settings-and-audits.md), in its `sort`
-order, with its value: free play (every machine has it), the ones the
-built-in modes add ([match](match.md)'s `match_percentage`,
+order, with its value: the volume and free play (every machine has them),
+the ones the built-in modes add ([match](match.md)'s `match_percentage`,
 [replay](replay.md)'s `replay_auto`), and the game's own `settings:`.
 
 - The flippers step through them.
 - **Start changes one:** the value turns yellow, the flippers choose
   among its values, and start saves it. Both flippers leave it as it was.
 - A saved setting is a machine variable, so it's kept across restarts.
+- **The volume comes first,** from 0 to 20 (full, by default). While it's
+  being chosen, everything already playing (attract's music, say) plays at
+  the choice, so you hear it before saving; both flippers put it back.
 
 ## Audits
 

@@ -154,6 +154,13 @@ def longest_exit(data: dict[str, Any]) -> float:
     return max([own, *(longest_exit(actor) for actor in data.get("actors", []))])
 
 
+def _volume(value: Any) -> float:
+    """A volume from the engine, from 0.0 to 1.0 (anything else: full)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return 1.0
+    return min(max(float(value), 0.0), 1.0)
+
+
 class MediaState:
     def __init__(self, now: Callable[[], float] = time.monotonic, audio: bool = False) -> None:
         self.now = now
@@ -165,6 +172,7 @@ class MediaState:
         self.played: deque[dict[str, Any]] = deque(maxlen=1000)
         # for the mixer, until it takes them
         self.sound_messages: deque[dict[str, Any]] = deque()
+        self.volume = 1.0                              # how loud everything plays: the setting
         self.displays: dict[str, dict[str, Any]] = {}
         self.scenes: dict[str, dict[str, Any]] = {}
         self.font: str | None = None                   # media: font:
@@ -204,6 +212,7 @@ class MediaState:
                 }
                 self.tracks = mapping(message.get("tracks"))
                 self.sound_files = mapping(message.get("sounds"))
+                self.volume = _volume(message.get("volume", 1.0))
                 # start over with what's playing now (connected late, or the engine restarted)
                 if self.audio:
                     self.sound_messages.clear()
@@ -236,6 +245,8 @@ class MediaState:
                     self.played.append(message)
                 if self.audio:
                     self.sound_messages.append(message)
+            case {"type": "volume", "volume": int() | float() as volume}:
+                self.volume = _volume(volume)
             case {"type": "values", "mode": str() as mode, "values": dict()}:
                 self.values.setdefault(mode, {}).update(mapping(message["values"]))
             case {"type": "bye"}:

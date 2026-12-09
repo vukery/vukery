@@ -23,17 +23,19 @@ The engine decides what's shown; media controllers only render.
 3. Then, as things change::
 
        {"type": "show", "display": "main", "scene": "score"}      # the scene now on a display
-       {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables {"type":
-       "turn", "number": 2}                               # whose turn it is (null: no game)
-       {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}  # for scenes:
-       {high_score.initials} {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name":
-       "ping", "track": "sfx", ...} {"type": "sound", "action": "stop", "id": 7}               # or
-       stop_looping: finish the loop it's on {"type": "bye"}
-       # the engine is stopping
+       {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables
+       {"type": "turn", "number": 2}               # whose turn it is (null: no game)
+       # for scenes: {high_score.initials}
+       {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}
+       {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name": "ping",
+        "track": "sfx", ...}
+       {"type": "sound", "action": "stop", "id": 7}   # or stop_looping: finish the loop it's on
+       {"type": "volume", "volume": 0.75}             # how loud everything plays, 0.0 to 1.0
+       {"type": "bye"}                                # the engine is stopping
 
    The welcome also lists the sounds still ``playing`` (with ``elapsed``), for
-   a media controller that connects late, and an ``audio: true`` hello is one
-   that plays them.
+   a media controller that connects late, and the ``volume``; an ``audio:
+   true`` hello is one that plays them.
 
 4. The ``vuk me`` dashboard says ``"dashboard": true`` in its hello. It also
    gets the machine's layout and ``state`` messages, and may send ``switch``

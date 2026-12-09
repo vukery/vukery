@@ -125,7 +125,9 @@ def describe_settings():
         expect(game.machine.settings.get("free_play")).to_equal(1)
 
     def it_lists_them_in_their_sort_order(game):
-        expect([s.name for s in game.machine.settings.entries()]).to_equal(["balls", "free_play"])
+        expect([s.name for s in game.machine.settings.entries()]).to_equal(
+            ["balls", "volume", "free_play"],
+        )
 
     @pytest.mark.parametrize(
         ("setting", "message"),

@@ -204,6 +204,16 @@ class Setting:
 
 
 FREE_PLAY = Setting("free_play", "Free play", 100, {0: "Off", 1: "On"}, 1, "free_play")
+VOLUME_STEPS = 20
+# kept in MPF's master_volume, from 0.0 to 1.0, shown as 0 to 20
+VOLUME = Setting(
+    "volume",
+    "Volume",
+    10,
+    {round(step / VOLUME_STEPS, 2): str(step) for step in range(VOLUME_STEPS + 1)},
+    1.0,
+    "master_volume",
+)
 
 
 class Settings:
@@ -215,7 +225,8 @@ class Settings:
         for name, spec in config.items():
             self._settings[str(name)] = _setting(str(name), mapping(spec, f"settings: {name}"))
         # vukery's, unless the game has its own
-        self._settings.setdefault(FREE_PLAY.name, FREE_PLAY)
+        for setting in (VOLUME, FREE_PLAY):
+            self._settings.setdefault(setting.name, setting)
 
     def add(self, setting: Setting) -> None:
         """A setting a mode brings (MPF's ``add_setting``), unless ``settings:`` defines one of

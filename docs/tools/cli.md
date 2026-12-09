@@ -117,7 +117,7 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.0.59<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.0.60<!--/version-->`) |
 
 ## Coming from MPF
 

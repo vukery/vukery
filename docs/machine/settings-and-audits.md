@@ -76,8 +76,14 @@ self.machine.settings.label("free_play")           # "No"
 self.machine.settings.entries()                    # the standard settings, in sort order
 ```
 
-**Free play:** every machine has a `free_play` setting (`0` Off, `1` On, on
-by default) unless `settings:` defines its own.
+**Built in:** every machine has these two, unless `settings:` defines its
+own of the same name:
+
+- `volume`: how loud everything plays, `0` to `20` (full, the default),
+  kept in MPF's `master_volume` machine variable from `0.0` to `1.0`
+  (`settings.get("volume")` is `0.75` at 15). [Sound](../media/sound.md#how-sounds-are-mixed)
+  multiplies every sound by it.
+- `free_play`: `0` Off, `1` On (on by default).
 
 **Settings the built-in modes add:** [match](../modes/built-in/match.md)
 adds `match_percentage`, and [replay](../modes/built-in/replay.md) adds

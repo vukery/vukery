@@ -122,6 +122,9 @@ class MediaServer(Logs):
         self._sounds: dict[str, list[_Played]] = {}
         # mode -> timers for delayed sounds
         self._delayed: dict[str, list[Any]] = {}
+        # a volume being tried out (maintenance), in place of the setting's
+        self._trying: float | None = None
+        self._sent_volume: float | None = None
         self.configure_logging("media")
         machine.events.monitors.append(self._event_posted)
 
@@ -255,6 +258,25 @@ class MediaServer(Logs):
         for played in self._sounds.pop(mode.name, []):
             self._send({"type": "sound", "action": played.sound.mode_end_action, "id": played.id})
 
+    def volume(self) -> float:
+        """How loud everything plays, from 0.0 to 1.0: the ``volume`` setting (MPF's
+        ``master_volume``), or the volume being tried out."""
+        if self._trying is not None:
+            return self._trying
+        return float(self.machine.settings.get("volume"))
+
+    def try_volume(self, volume: float | None) -> None:
+        """Play everything at this volume for now, without changing the setting (``None``: back to
+        the setting's)."""
+        self._trying = volume
+        self._send_volume()
+
+    def _send_volume(self) -> None:
+        volume = self.volume()
+        if volume != self._sent_volume:
+            self._sent_volume = volume
+            self._send({"type": "volume", "volume": volume})
+
     def playing(self) -> list[dict[str, Any]]:
         """What modes played that may still be going, with how long ago (for a media controller that
         connects late: it starts them partway, and drops the ones that are over)."""
@@ -271,6 +293,9 @@ class MediaServer(Logs):
                 self._send({"type": "turn", "number": number})
             case "game_ended", _:
                 self._send({"type": "turn", "number": None})
+            case str() as name, _ if name.startswith("machine_var_"):
+                # the volume setting may have changed
+                self._send_volume()
             case "player_added", {"player": player, "number": int() as number}:
                 # a new player's starting values (score 0...) never "change", so send them all
                 self._send(
@@ -316,6 +341,7 @@ class MediaServer(Logs):
             **self.machine.sounds.to_data(),
             "playing": self.playing(),
             "values": {name: dict(values) for name, values in self.values.items()},
+            "volume": self.volume(),
         }
 
     # --- clients

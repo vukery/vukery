@@ -39,7 +39,12 @@ class Audio:
         if self.state.tracks is not self._tracks:   # a (new) welcome: start over
             self._stop_all()
             self._tracks = self.state.tracks
-            self.mixer = Mixer(self.state.tracks, self.state.now, self._length)
+            self.mixer = Mixer(
+                self.state.tracks,
+                self.state.now,
+                self._length,
+                lambda: self.state.volume,
+            )
             self._preload()
         assert self.mixer is not None
         try:

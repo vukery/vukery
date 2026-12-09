@@ -4,7 +4,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.59<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.60<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.60 (2026-12-08)
+
+- **The volume, from maintenance:** every machine has a `volume` setting,
+  0 to 20 (full by default), first in ADJUSTMENTS. While it's being chosen,
+  everything already playing plays at the choice; start saves it. It's kept
+  in MPF's `master_volume` machine variable, and the media controller
+  multiplies every sound by it. See
+  [Maintenance](modes/built-in/maintenance.md#adjustments).
 
 ## 0.0.59 (2026-12-01)
 

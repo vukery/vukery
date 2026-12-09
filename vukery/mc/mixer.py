@@ -24,7 +24,8 @@ sound's length, then plays what it says. It follows MPF's sound system:
   down to ``attenuation`` over ``attack`` seconds, and back up over
   ``release`` seconds, starting ``release_point`` seconds before the sound
   ends (or when it's stopped).
-- **Volume:** the sound's, times its track's, times any ducking on that track.
+- **Volume:** the sound's, times its track's, times any ducking on that track,
+  times the machine's (the ``volume`` setting, MPF's ``master_volume``).
 - **Joining late:** a play message with ``elapsed`` (from the welcome of a
   media controller that connected after the sound started) starts it that
   far in; one that's already over doesn't play.
@@ -89,6 +90,8 @@ class Mixer:
     now: Callable[[], float]
     # a sound's length in seconds, if known
     length: Callable[[str], float | None] = lambda _sound: None
+    # the machine's volume, from 0.0 to 1.0
+    master: Callable[[], float] = lambda: 1.0
     playing: list[Playing] = field(default_factory=list[Playing])
     queued: list[Playing] = field(default_factory=list[Playing])
     _ducks: dict[int, _Duck] = field(default_factory=dict[int, _Duck])
@@ -215,14 +218,15 @@ class Mixer:
             del self._ducks[sound_id]
 
     def volume(self, sound: Playing) -> float:
-        """How loud a playing sound is right now: its volume, its track's, and any ducking."""
+        """How loud a playing sound is right now: its volume, its track's, any ducking, and the
+        machine's."""
         now = self.now()
         track = float(self.tracks.get(sound.track, {}).get("volume", 0.5))
         ducked = 1.0
         for duck in self._ducks.values():
             if duck.target == sound.track:
                 ducked *= duck.factor(now)
-        return sound.volume * track * ducked
+        return sound.volume * track * ducked * self.master()
 
     # --- inside
 

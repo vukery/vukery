@@ -398,24 +398,28 @@ def describe_the_adjustments_page():
     def it_shows_each_setting_and_its_value(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)
-        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "ON", "1/1"])
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "VOLUME", "20", "1/2"])
+        game.switch("s_right_flipper")
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "ON", "2/2"])
 
     def it_changes_a_setting_and_keeps_it(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)
+        game.switch("s_right_flipper")                      # free play
         game.switch("s_start")                              # change it
         game.switch("s_right_flipper")                      # On → Off
-        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "OFF", "1/1  START SAVES"])
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "OFF", "2/2  START SAVES"])
         expect(game.machine.settings.get("free_play")).to_equal(1)   # not yet
         game.switch("s_start")                              # saved
         expect(game.machine.settings.get("free_play")).to_equal(0)
-        expect(game.screen()[2:]).to_equal(["OFF", "1/1"])
+        expect(game.screen()[2:]).to_equal(["OFF", "2/2"])
         game.advance(1)
         expect(game.machine.variables.get("free_play")).to_equal(0)  # a machine variable: kept
 
     def it_leaves_a_setting_as_it_was_on_back(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)
+        game.switch("s_right_flipper")
         game.switch("s_start")
         game.switch("s_left_flipper")
         _both_flippers(game)                                # back out of the change
@@ -433,12 +437,60 @@ def describe_the_adjustments_page():
         try:
             _enter(game)
             _pick(game, ADJUSTMENTS)
-            game.switch("s_right_flipper")
-            expect(game.screen()[1:4]).to_equal(["MATCH PERCENTAGE", "10%", "2/3"])
+            game.switch("s_right_flipper", times=2)          # past the volume and free play
+            expect(game.screen()[1:4]).to_equal(["MATCH PERCENTAGE", "10%", "3/4"])
             game.switch("s_right_flipper")
             expect(game.screen()[1:3]).to_equal(["REPLAY AUTO PERCENTAGE", "10%"])
         finally:
             game.stop()
+
+
+def describe_the_volume():
+    @pytest.fixture
+    def game(game):
+        # what a media controller is told
+        game.messages = []
+        game.machine.media.attach(game.messages.append)
+        return game
+
+    def _volumes(game):
+        return [m["volume"] for m in game.messages if m.get("type") == "volume"]
+
+    def it_is_full_until_an_operator_turns_it_down(game):
+        expect(game.machine.settings.label("volume")).to_equal("20")
+        expect(game.messages[0]["volume"]).to_equal(1.0)    # the welcome
+
+    def it_plays_everything_at_the_choice_while_its_chosen(game):
+        _enter(game)
+        _pick(game, ADJUSTMENTS)
+        game.switch("s_start")                              # change it
+        game.switch("s_left_flipper", times=5)              # 20 → 15
+        expect(game.screen()[2:]).to_equal(["15", "1/2  START SAVES"])
+        expect(_volumes(game)[-1]).to_equal(0.75)
+        expect(game.machine.settings.get("volume")).to_equal(1.0)    # not yet
+
+    def it_keeps_the_choice_once_saved(game):
+        _enter(game)
+        _pick(game, ADJUSTMENTS)
+        game.switch("s_start")
+        game.switch("s_left_flipper", times=4)
+        game.switch("s_start")                              # saved
+        expect(game.machine.settings.get("volume")).to_equal(0.8)
+        game.advance(1)
+        expect(game.machine.variables.get("master_volume")).to_equal(0.8)   # MPF's name
+        _both_flippers(game)
+        _both_flippers(game)                                # out of maintenance
+        expect(_volumes(game)[-1]).to_equal(0.8)
+        expect(game.machine.media.welcome()["volume"]).to_equal(0.8)
+
+    def it_goes_back_to_the_setting_on_back(game):
+        _enter(game)
+        _pick(game, ADJUSTMENTS)
+        game.switch("s_start")
+        game.switch("s_left_flipper", times=10)
+        _both_flippers(game)                                # back out of the change
+        expect(_volumes(game)[-1]).to_equal(1.0)
+        expect(game.machine.settings.get("volume")).to_equal(1.0)
 
 
 def _with_auditor(config):

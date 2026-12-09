@@ -152,7 +152,11 @@ mode stops. The media controller mixes, as MPF's does:
   says which copy goes.
 - **On time:** the media controller hands each sound to the mixer as its
   message arrives, not at the next frame.
-- **Volume** is the sound's, times its track's, times any ducking.
+- **Volume** is the sound's, times its track's, times any ducking, times
+  the machine's: the `volume` setting every machine has (0 to 20, full by
+  default), which an operator changes in
+  [maintenance](../modes/built-in/maintenance.md#adjustments). It's kept in
+  MPF's `master_volume` machine variable, from 0.0 to 1.0.
 
 **Who plays sound:** in `vuk me`, the dashboard. With `vuk us`, the first
 display's media controller (`python -m vukery.mc . --display main --audio`),
@@ -185,6 +189,7 @@ makes pool picks repeat from run to run.
 | `assets: sounds:` and `sounds/` folders | `assets/sounds/`, every file a sound |
 | track `events_when_played` and other track events | not yet |
 | `simultaneous_limit`, `stealing_method` | the same |
+| the `master_volume` machine variable | the same, set by the built-in `volume` setting |
 | a full track queues another copy of a sound that's playing | it stops the oldest copy and plays (pools count as one sound) |
 | `fade_in`, `fade_out`, `markers`, `key` | not yet |
 | pool types `random_force_next`, `random_force_all` | not yet |

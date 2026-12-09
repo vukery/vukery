@@ -34,7 +34,8 @@ off without it (``vuk it``'s production config says so).
     on, to spot one that's out, and start again goes back to one at a time.
 - **Adjustments:** each operator setting (``settings.entries()``), its value;
   start changes it (the flippers choose, start saves, both flippers leave it
-  as it was).
+  as it was). The first is the machine's ``volume``: while it's being
+  chosen, everything already playing plays at the choice.
 - **Audits:** the auditor's events, players and switches that haven't
   closed in a while; the last line resets them (start twice).
 - Ball search is off while it runs.
@@ -378,6 +379,7 @@ class Maintenance(BuiltInMode, built_in=True):
             case "adjustments" if self.editing is not None:
                 choices = list(self._setting().values)
                 self.editing = choices[(choices.index(self.editing) + by) % len(choices)]
+                self._try_volume()
             case "adjustments" | "audits" as page if self._entries(page):
                 self._confirming = False
                 self.index[page] = (self.index[page] + by) % len(self._entries(page))
@@ -406,6 +408,7 @@ class Maintenance(BuiltInMode, built_in=True):
                     self.machine.settings.set(self._setting().name, self.editing)
                     self.info_log("Setting %s = %r", self._setting().name, self.editing)
                     self.editing = None
+                self._try_volume()
                 self._refresh()
             case "audits" if self._entries("audits")[self.index["audits"]][0] == RESET_AUDITS:
                 if self._confirming:
@@ -442,6 +445,7 @@ class Maintenance(BuiltInMode, built_in=True):
             self.exit()
         elif self.page == "adjustments" and self.editing is not None:
             self.editing = None   # back out of a change without saving it
+            self._try_volume()
             self._refresh()
         else:
             self._go(UP[self.page])
@@ -466,6 +470,7 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def _leave_page(self) -> None:
         self.editing, self._confirming = None, False
+        self._try_volume()
         self.all_on = False
         self.cancel_delay("blink")
         if self.page == "lights":
@@ -490,6 +495,18 @@ class Maintenance(BuiltInMode, built_in=True):
                     self._show_lights()
             case _:
                 pass
+
+    def _try_volume(self) -> None:
+        """While the volume is being chosen, everything plays at the choice, to hear it."""
+        media = self.machine.media
+        if media is None:
+            return
+
+        match self.editing:
+            case int() | float() as volume if self._setting().name == "volume":
+                media.try_volume(float(volume))
+            case _:
+                media.try_volume(None)
 
     def _setting(self) -> Any:
         return self.machine.settings.entries()[self.index["adjustments"]]
