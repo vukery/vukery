@@ -67,6 +67,25 @@ def _play(game, thousands):
 
 
 def describe_machine_variables():
+    def it_reads_the_values_mpf_saved(folder, tmp_path):
+        # COMBAT's data/machine_vars.yaml, as MPF left it
+        data = tmp_path / "data"
+        data.mkdir()
+        (data / "machine_vars.yaml").write_text(
+            "master_volume:\n"
+            "  expire: null\n"
+            "  expire_secs: null\n"
+            "  value: 0.9\n"
+            "free_play: 1\n"
+        )
+        game = GameRig(folder, data_dir=data)
+        try:
+            expect(game.machine.variables.get("master_volume")).to_equal(0.9)
+            expect(game.machine.variables.get("free_play")).to_equal(1)
+            expect(game.machine.settings.get("volume")).to_equal(0.9)
+        finally:
+            game.stop()
+
     def it_starts_them_at_their_initial_values(game):
         expect(game.machine.variables.get("games_since_service")).to_equal(0)
         expect(game.machine.variables.get("nickname")).to_equal("")
@@ -122,6 +141,8 @@ def describe_settings():
 
     def it_falls_back_to_the_default_for_a_value_that_isnt_one(game):
         game.machine.variables.set("free_play", 9)   # an old value, say
+        expect(game.machine.settings.get("free_play")).to_equal(1)
+        game.machine.variables.set("free_play", {"on": True})   # not even a value
         expect(game.machine.settings.get("free_play")).to_equal(1)
 
     def it_lists_them_in_their_sort_order(game):

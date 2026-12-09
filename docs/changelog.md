@@ -4,7 +4,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.61<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.62<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.62 (2026-12-08)
+
+- **Machine variables MPF saved** (`{value: 0.9, expire: null, ...}` in
+  `data/machine_vars.yaml`) are read as their value. A game migrated with its
+  data folder kept MPF's `master_volume`, which stopped 0.0.61's media
+  controllers from connecting.
+- A setting whose saved value can't be one of its values (a mapping, say)
+  reads as its default, with a warning, instead of failing.
 
 ## 0.0.61 (2026-12-08)
 

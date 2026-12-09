@@ -142,8 +142,14 @@ class MachineVariables:
         return self._data_dir() / "machine_vars.yaml"
 
     def load(self) -> None:
-        """The values kept from before (MPF: every one saved is kept again)."""
-        for name, value in read_yaml(self.file).items():
+        """The values kept from before (MPF: every one saved is kept again). A value saved by MPF
+        (``{value: 0.9, expire: null, expire_secs: null}``) is read as its value."""
+        for name, saved in read_yaml(self.file).items():
+            match saved:
+                case {"value": value}:
+                    pass
+                case value:
+                    pass
             var = self._vars.setdefault(name, _Var(None, True))
             var.value, var.persist = value, True
 
@@ -250,7 +256,11 @@ class Settings:
         """A setting's value: what the operator chose, or its default."""
         setting = self._setting(name)
         value = self._variables.get(setting.machine_var, setting.default)
-        if value not in setting.values:
+        try:
+            known = value in setting.values
+        except TypeError:   # unhashable: a list or a mapping someone saved
+            known = False
+        if not known:
             log.warning(
                 "Setting %s holds %r, which isn't one of its values; using its default, %r",
                 name,
