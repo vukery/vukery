@@ -4,7 +4,12 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.66<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.67<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.67 (2026-12-08)
+
+- **"a vukery enters…"**: the displays and `vuk me` say it until the
+  engine answers, in place of "waiting for the engine…".
 
 ## 0.0.66 (2026-12-08)
 

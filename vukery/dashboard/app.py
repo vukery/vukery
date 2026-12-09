@@ -37,7 +37,15 @@ from vukery.core.log import get_logger
 from vukery.dashboard import layout as lay
 from vukery.dashboard.keys import KeyboardInput, key_name
 from vukery.dashboard.state import DashboardState
-from vukery.mc.app import FRAME_SECONDS, FontBook, ImageBook, connect, draw_scene, pixel_ratio
+from vukery.mc.app import (
+    FRAME_SECONDS,
+    WAITING,
+    FontBook,
+    ImageBook,
+    connect,
+    draw_scene,
+    pixel_ratio,
+)
 from vukery.media import protocol
 from vukery.media.arrangement import PLACES, Arrangement, write_config
 
@@ -550,7 +558,7 @@ class DashboardView:
                     shape.color = COIL_ON if state.coil_on(name) else OFF
         for coil, up_line in self.flippers:
             up_line.visible = state.coil_on(coil)
-        waiting: tuple[list[str], list[str]] = (["waiting for the engine…"], [])
+        waiting: tuple[list[str], list[str]] = ([WAITING], [])
         game = state.game_columns() if state.connected else waiting
         devices = state.device_columns()
         for labels, columns in ((self.game_labels, game), (self.devices_labels, devices)):
