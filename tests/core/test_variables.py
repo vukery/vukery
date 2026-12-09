@@ -214,7 +214,7 @@ def describe_the_auditor():
         game.post("auditor_reset")
         expect(_audits(game)["player"]["score"]["total"]).to_equal(0)
 
-    def it_keeps_only_the_totals_without_an_auditor_section(tmp_path):
+    def it_audits_with_mpfs_defaults_without_an_auditor_section(tmp_path):
         game = GameRig(basic_machine(tmp_path))
         try:
             game.start_game()
@@ -223,10 +223,43 @@ def describe_the_auditor():
                 game.drain()
             game.machine.stop()
             saved = yaml.safe_load((game.machine.data_dir / "audits.yaml").read_text())
-            expect(list(saved)).to_equal(["totals"])
             expect(saved["totals"]["games"]).to_equal(1)
             expect(saved["totals"]["balls"]).to_equal(3)
             expect(saved["totals"]["seconds"]).to_be_greater_than(60)
+            expect(saved["events"]).to_equal({"game_started": 1, "game_ended": 1})
+            expect(saved["player"]["score"]["total"]).to_equal(1)
+            expect(saved["switches"]).to_contain("s_left_flipper")
+        finally:
+            game.stop()
+
+    def it_keeps_only_the_totals_when_turned_off(tmp_path):
+        def edit(config):
+            config["auditor"] = {"enabled": False}
+
+        game = GameRig(basic_machine(tmp_path, edit=edit))
+        try:
+            game.start_game()
+            for _ in range(3):
+                game.drain()
+            game.machine.stop()
+            saved = yaml.safe_load((game.machine.data_dir / "audits.yaml").read_text())
+            expect(list(saved)).to_equal(["totals"])
+        finally:
+            game.stop()
+
+    def it_reads_the_audits_mpf_saved(folder, tmp_path):
+        data = tmp_path / "data"
+        data.mkdir()
+        (data / "audits.yaml").write_text(
+            "events:\n  game_started: 1210\n"
+            "missing_switches:\n  s_left_sling: 223\n"
+            "shots:\n  gun_shot: 2974\n"
+        )
+        game = GameRig(folder, data_dir=data)
+        try:
+            expect(game.machine.auditor.get("events", "game_started")).to_equal(1210)
+            expect(game.machine.auditor.missing_switches()).to_equal([("s_left_sling", 223)])
+            expect(game.machine.auditor.get("shots", "gun_shot")).to_equal(2974)   # kept
         finally:
             game.stop()
 

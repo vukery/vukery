@@ -547,7 +547,28 @@ def _with_auditor(config):
 
 
 def describe_the_audits_page():
-    def it_shows_the_totals_without_an_auditor(game):
+    def it_shows_only_the_totals_with_the_auditor_off(tmp_path):
+        def edit(config):
+            _lights(config)
+            config["auditor"] = {"enabled": False}
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
+        try:
+            _totals(game)
+        finally:
+            game.stop()
+
+    def it_shows_mpfs_audits_without_an_auditor_section(game):
+        game.start_game()
+        for _ in range(3):
+            game.drain()
+        _enter(game)
+        _pick(game, AUDITS)
+        _to(game, "GAME_STARTED")
+        expect(game.screen()[2]).to_equal("1")
+        _to(game, "SCORE BEST")
+
+    def _totals(game):
         game.start_game()
         game.advance(125)
         for _ in range(3):

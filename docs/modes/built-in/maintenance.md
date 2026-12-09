@@ -52,6 +52,12 @@ switches, so a player can't open it with the combo.
 
 Both flippers (or esc) go back up a level, and out from the top.
 
+![The maintenance menu, on TESTS](../../images/maintenance/menu.png)
+
+*The menu: [COMBAT](https://github.com/deathsave/combat)'s, drawn at 1280x720, a standard 720p monitor. Every screen here is
+[COMBAT](https://github.com/deathsave/combat) with the audits it kept on its
+location.*
+
 ## The tests
 
 Each test is a grid of every switch, coil or light, in the config's order,
@@ -72,10 +78,15 @@ maintenance:
   rows: 9
 ```
 
+![The switch test: two trough switches closed, one missing](../../images/maintenance/switches.png)
+
+*The switch test: the trough's two balls hold their switches closed (green),
+and `s_rollover_top_6` hasn't closed in 223 games (red).*
+
 - **Switches:** a cell is white while its switch is open, **green** while
   it's closed, and **red** when it hasn't closed in
   [`missing_switch_min_games`](../../machine/settings-and-audits.md#the-auditor)
-  games (with an `auditor:` section): check it. Close any switch on the
+  games: check it. Close any switch on the
   playfield and its cell turns green. With more than 36 switches, a flipper
   turns the page. With a [`switch_sound`](#customizing), each switch that
   closes plays it, so you hear it from the playfield without watching the
@@ -92,6 +103,16 @@ maintenance:
   included. **Start turns every light on,** to spot one that's out, and
   start again goes back to one at a time. On the way out, every light goes
   back to what it was showing.
+![The coil test, on the right flipper](../../images/maintenance/coils.png)
+
+*The coil test, on `c_flipper_main_2`: start pulses it. Its 13 coils fit
+one page, so the cells are bigger.*
+
+![The light test, on the bonus multiplier](../../images/maintenance/lights.png)
+
+*The light test: `l_bonus_multiplier` blinks on the playfield. 109 lights
+take five pages.*
+
 - **Ball search is off** while the maintenance mode runs, so it doesn't
   start firing coils while you work.
 
@@ -110,6 +131,11 @@ machine has them), the ones the built-in modes add ([tilt](tilt.md)'s
 - **The volume comes first,** from 0 to 20 (full, by default). While it's
   being chosen, everything already playing (attract's music, say) plays at
   the choice, so you hear it before saving; both flippers put it back.
+![Choosing the volume](../../images/maintenance/adjustments_volume.png)
+
+*Choosing the volume: yellow while it's being changed, and everything
+playing already plays at 17.*
+
 - **Last, the resets,** each start, then start again (moving away cancels):
   - **RESET SETTINGS:** every setting back to its default;
   - **RESET HIGH SCORES:** the [high score](high-score.md) tables back to
@@ -117,15 +143,15 @@ machine has them), the ones the built-in modes add ([tilt](tilt.md)'s
 
 ## Audits
 
-One line each, as `vuk what audits` prints them. Every machine has:
+One line each, as `vuk what audits` prints them:
 
 - **the totals:** GAMES PLAYED, BALLS PLAYED, PLAY TIME and the AVERAGE
   GAME, counted as each game ends;
 - **the high scores,** each table's entries (with the
   [high score](high-score.md) mode).
 
-With an [`auditor:`](../../machine/settings-and-audits.md#the-auditor)
-section, then:
+Then the [auditor](../../machine/settings-and-audits.md#the-auditor)'s (on
+for every machine, unless `auditor: enabled: false`):
 
 - each audited event and its count;
 - each audited player variable's best value, average and players counted;
@@ -134,6 +160,11 @@ section, then:
 
 Last, **RESET AUDITS:** start, then start again, starts them all over (the
 totals too).
+
+![A missing switch in the audits](../../images/maintenance/audits_missing.png)
+
+*A switch that hasn't closed in 223 games, from the audits MPF kept: check
+it.*
 
 ## A game's own items
 

@@ -41,7 +41,8 @@ off without it (``vuk it``'s production config says so).
   mode), start twice each.
 - **Audits:** the totals (games and balls played, play time, the average
   game), the high scores, then the auditor's events, players and switches
-  that haven't closed in a while; the last line resets them (start twice).
+  that haven't closed in a while (unless ``auditor: enabled: false``); the
+  last line resets them (start twice).
 - Ball search is off while it runs.
 
 It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
@@ -583,7 +584,7 @@ class Maintenance(BuiltInMode, built_in=True):
             ("AVERAGE GAME", _duration(seconds / games if games else 0)),
             *self._high_scores(),
         ]
-        if not auditor.configured:
+        if not auditor.on:
             return lines
 
         lines += [

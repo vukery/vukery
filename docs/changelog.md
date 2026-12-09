@@ -4,7 +4,20 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.62<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.63<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.63 (2026-12-08)
+
+- **The auditor is on for every machine,** as in MPF, with MPF's defaults:
+  every switch, `game_started` and `game_ended`, the top 10 scores, and the
+  missing switches. An `auditor:` section only changes them;
+  `enabled: false` turns it off (the totals stay). A game migrated from MPF
+  keeps the `data/audits.yaml` MPF wrote: it's read as it is.
+- **Screenshots** of the maintenance mode in its
+  [page](modes/built-in/maintenance.md), from
+  [COMBAT](https://github.com/deathsave/combat) at 1280x720.
+  `scripts/maintenance_screenshots.py` draws them, for any machine, with the
+  media controller's own drawing.
 
 ## 0.0.62 (2026-12-08)
 

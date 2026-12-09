@@ -4,9 +4,11 @@
 Every machine keeps its **totals** (vukery's): games played, balls played, and
 how long its games took (``seconds``), counted when each game ends.
 
-With an ``auditor:`` section, it also counts during games (between its
-``enable_events`` and ``disable_events``, by default ``game_starting`` and
-``game_ended``):
+As in MPF, the auditor is on for every machine, with MPF's defaults (every
+switch, the ``game_started`` and ``game_ended`` events, the top 10 scores);
+an ``auditor:`` section changes them, and ``enabled: false`` turns it off
+(the totals stay). It counts during games (between its ``enable_events``
+and ``disable_events``, by default ``game_starting`` and ``game_ended``):
 
 - **switches:** how many times each switch went active, and how many games
   each has gone without closing (``missing_switches``: what's broken shows up
@@ -52,6 +54,7 @@ SETTINGS = frozenset(
         "missing_switch_min_games",
         "num_player_top_records",
         "reset_audit_events",
+        "enabled",
     }
 )
 LATER = {"audit_shots": "vukery has no shots yet"}
@@ -70,18 +73,19 @@ TOTALS = ("games", "balls", "seconds")
 
 
 class Auditor:
-    """``machine.auditor``. Without an ``auditor:`` section it keeps only the totals, and
-    ``audit()`` does nothing."""
+    """``machine.auditor``. With ``enabled: false`` it keeps only the totals, and ``audit()``
+    does nothing."""
 
-    def __init__(self, machine: Machine, config: dict[str, Any] | None) -> None:
+    def __init__(self, machine: Machine, config: dict[str, Any]) -> None:
         self.machine = machine
-        self.configured = config is not None
-        data = mapping(config, "auditor") if config is not None else {}
+        data = mapping(config, "auditor")
         for key, why in LATER.items():
             if key in data:
                 raise ConfigError(f"auditor: {key} isn't supported yet ({why})")
         if unknown := sorted(set(data) - SETTINGS):
             raise ConfigError(f"auditor: unknown setting(s): {', '.join(unknown)}")
+        # on, unless the game turns it off (vukery's setting: MPF drops the plugin)
+        self.on = bool(data.get("enabled", True))
         self.audit_kinds = list(names(data.get("audit"), "auditor: audit")) or list(CATEGORIES)
         if wrong := [kind for kind in self.audit_kinds if kind not in CATEGORIES]:
             raise ConfigError(
@@ -103,12 +107,14 @@ class Auditor:
                 "auditor: reset_audit_events",
             )
         )
-        self.events = list(names(data.get("events"), "auditor: events"))
-        self.player_vars = list(names(data.get("player"), "auditor: player"))
+        self.events = list(
+            names(data.get("events", "game_started, game_ended"), "auditor: events")
+        )
+        self.player_vars = list(names(data.get("player", "score"), "auditor: player"))
         self.autosave = bool(data.get("autosave", True))
         self.autosave_events = bool(data.get("autosave_events", True))
         self.missing_switch_min_games = int(data.get("missing_switch_min_games", 10))
-        self.top_records = int(data.get("num_player_top_records", 1))
+        self.top_records = int(data.get("num_player_top_records", 10))
         self.enabled = False
         self.audits: dict[str, dict[str, Any]] = {}
         self._game_started: float | None = None   # when the game being played started
@@ -141,7 +147,7 @@ class Auditor:
         events.add_handler("game_started", self._game_start)
         events.add_handler("ball_started", self._ball_start)
         events.add_handler("game_ended", self._game_end)
-        if not self.configured:
+        if not self.on:
             return
 
         for event in self.enable_events:
@@ -153,7 +159,7 @@ class Auditor:
         totals = self.audits.setdefault("totals", {})
         for name in TOTALS:
             totals.setdefault(name, 0)
-        if not self.configured:
+        if not self.on:
             return
 
         for category in (*CATEGORIES, "missing_switches"):
@@ -212,7 +218,7 @@ class Auditor:
     def audit(self, category: str, name: str, value: Any = None) -> None:
         """Count ``name`` in ``category`` once more (or set it to ``value``), while the auditor
         is on."""
-        if not (self.configured and self.enabled):
+        if not (self.on and self.enabled):
             return
         entries = self.audits.setdefault(category, {})
         entries[name] = int(entries.get(name, 0)) + 1 if value is None else value

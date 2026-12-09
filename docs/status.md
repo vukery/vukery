@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.62<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.63<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -33,7 +33,7 @@ rest of the docs never describe something as if it already works.
 | Ball search | Built: MPF's, on the playfield: the quiet timer, three phases, ball devices, autofire coils, drop targets and a game's own devices, giving up (new ball, end ball, end game), lost balls found again. | [Ball search](devices/ball-search.md) |
 | Credits, other built-in modes | Planned: credits (coins, pricing, the credit a match or a replay awards in credit play). | |
 | Maintenance | Built: the [maintenance mode](modes/built-in/maintenance.md), between games: start + both flippers (or service buttons), the switch, coil and light tests (grids with where each is wired; missing switches red; a game's switch sound), the adjustments page (with its resets) and the audits page (totals and high scores built in), and a game's own menu items; on by default in production and test, off in development (`maintenance: enabled`). | [Maintenance](modes/built-in/maintenance.md) |
-| Settings and audits | Built: MPF's `machine_vars:` (kept in `data/machine_vars.yaml`), `settings:` and `auditor:` (switches, events and player audits, missing switches, in `data/audits.yaml`), `vuk what audits`. Every machine has `volume`, `balls_per_game` and `free_play` settings, and keeps its totals (games, balls, play time). The maintenance mode changes settings (ADJUSTMENTS, with RESET SETTINGS and RESET HIGH SCORES) and shows the audits. | [Settings, machine variables and audits](machine/settings-and-audits.md) |
+| Settings and audits | Built: MPF's `machine_vars:` (kept in `data/machine_vars.yaml`), `settings:` and the auditor (on for every machine, as in MPF: switches, events and player audits, missing switches, in `data/audits.yaml`; MPF's file is read as is), `vuk what audits`. Every machine has `volume`, `balls_per_game` and `free_play` settings, and keeps its totals (games, balls, play time). The maintenance mode changes settings (ADJUSTMENTS, with RESET SETTINGS and RESET HIGH SCORES) and shows the audits. | [Settings, machine variables and audits](machine/settings-and-audits.md) |
 | Sound | Built: sounds from `assets/sounds/`, MPF's `sounds:`, `sound_pools:` and tracks; `play_sound` with MPF's `sound_player` options; mixed with priorities, queueing, stealing (a sound never waits behind itself; MPF's `simultaneous_limit`), loops and ducking; played by `vuk me` and by `vuk us`. Fades, markers and sounds in shows come later. | [Sound](media/sound.md) |
 | Video, sprite sheets | Planned. | |
 | `vuk me` dashboard | Built: a scrolling list of the game, switches, lights, coils and devices; the backbox, a pane per display, and the playfield; clicking switches; MPF's `keyboard:` keys for switches and events; dragging switches and lights into the backbox or onto the playfield; resizable panes; all saved to `config/dashboard.yaml` (`arrangement_lock`). Your own playfield and backbox pictures from `assets/images/`. Never fires coils. | [The dashboard](tools/dashboard.md) |

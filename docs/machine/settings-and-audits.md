@@ -106,31 +106,34 @@ removed, say) reads as the default, with a warning.
 
 ## The auditor
 
-**Every machine keeps its totals** in `data/audits.yaml`, with or without an
-`auditor:` section: `games` and `balls` played and `seconds` of play,
-counted as each game ends (a game cut short by a restart isn't). The
-maintenance mode's audits page and `vuk what audits` show them.
+**The auditor is on for every machine,** as in MPF, and keeps its counts in
+`data/audits.yaml`. An `auditor:` section only changes its defaults.
 
-With an `auditor:` section, vukery also counts what the machine does during games,
-from `game_starting` to `game_ended`:
+**The totals** (vukery's): `games` and `balls` played and `seconds` of play,
+counted as each game ends (a game cut short by a restart isn't).
+
+**MPF's audits,** from `game_starting` to `game_ended`:
 
 - **switches:** how many times each one went active, and how many games each
   has gone without closing. A switch that hasn't closed in a while is often a
   broken one.
-- **events:** how many times each event in `events:` was posted.
-- **player:** at the end of each game, for each player variable in `player:`,
-  the best values (`top`), the `average`, and the `total` number of players
-  counted.
+- **events:** how many times each event in `events:` was posted
+  (`game_started` and `game_ended` by default).
+- **player:** at the end of each game, for each player variable in `player:`
+  (`score` by default), the best values (`top`, 10 of them), the `average`,
+  and the `total` number of players counted.
 
 ```yaml
 auditor:
   events:
     - ball_started
     - game_ended
-  player:
-    - score
   num_player_top_records: 3
 ```
+
+`enabled: false` turns MPF's audits off; the totals are still kept. A game
+migrated from MPF keeps its `data/audits.yaml`: vukery reads it as it is
+(its `shots` are kept, though vukery doesn't count shots yet).
 
 Every setting, with its default, is in the
 [configuration reference](config-reference.md). Two switch tags leave a

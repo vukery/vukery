@@ -31,7 +31,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.0.62<!--/version-->, early.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.0.63<!--/version-->, early.** A game engine, scoring, displays, sound and the
 > FAST Nano are in, with four example games, and
 > [COMBAT](https://github.com/deathsave/combat) plays on it.
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).

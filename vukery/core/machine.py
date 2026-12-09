@@ -131,10 +131,7 @@ class Machine(Logs):
             # an operator's, starting from the game's
             game_balls = int(config.section("game").get("balls_per_game", 3))
             self.settings.add(balls_per_game(game_balls))
-            self.auditor = Auditor(
-                self,
-                config.section("auditor") if "auditor" in config.data else None,
-            )
+            self.auditor = Auditor(self, config.section("auditor"))
             self.platform = self._create_platform(hardware)
             displays = {
                 name: DisplayConfig.from_yaml(name, entry or {})

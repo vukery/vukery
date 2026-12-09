@@ -64,19 +64,22 @@ settings:
     machine_var: free_play        # the machine variable it's kept in (default: the setting's name)
     settingType: standard         # MPF's grouping of settings (default: standard)
 
-auditor:                          # what the machine has been doing, in data/audits.yaml (vuk what audits)
+# what the machine has been doing, in data/audits.yaml (vuk what audits); on for every machine, as
+# in MPF: this section only changes its defaults
+auditor:
+  enabled: true                   # false: only the totals (games, balls, play time) (default: true)
   audit: switches, events, player # what it keeps (default: all three)
   enable_events: game_starting    # when it counts from (default: game_starting)
   disable_events: game_ended      # and until (default: game_ended)
   save_events: ball_ended         # when it writes the file anyway (default: ball_ended)
   autosave: true                  # write soon after each change (default: true)
   autosave_events: true           # write soon after each audited event, even without autosave (default: true)
-  events:                         # events to count (default: none)
+  events:                         # events to count (default: game_started, game_ended)
     - ball_started
     - game_ended
-  player:                         # player variables to keep the best and average of, each game (default: none)
+  player:                         # player variables to keep the best and average of, each game (default: score)
     - score
-  num_player_top_records: 3       # how many best values it keeps (default: 1)
+  num_player_top_records: 3       # how many best values it keeps (default: 10)
   missing_switch_min_games: 10    # vuk what audits names switches that haven't closed in this many games (default: 10)
   reset_audit_events: auditor_reset, factory_reset   # start them over (default: these two)
 
