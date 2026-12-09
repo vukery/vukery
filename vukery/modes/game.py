@@ -57,7 +57,8 @@ class Game(BuiltInMode, built_in=True):
 
     @property
     def balls_per_game(self) -> int:
-        return int(self.machine.config.section("game").get("balls_per_game", 3))
+        """The operator's ``balls_per_game`` setting (the game's ``balls_per_game`` by default)."""
+        return int(self.machine.settings.get("balls_per_game"))
 
     @property
     def max_players(self) -> int:

@@ -77,7 +77,9 @@ maintenance:
   [`missing_switch_min_games`](../../machine/settings-and-audits.md#the-auditor)
   games (with an `auditor:` section): check it. Close any switch on the
   playfield and its cell turns green. With more than 36 switches, a flipper
-  turns the page.
+  turns the page. With a [`switch_sound`](#customizing), each switch that
+  closes plays it, so you hear it from the playfield without watching the
+  display.
 - **Coils:** a flipper moves to the next or previous coil (yellow), and
   start pulses it with its own pulse. The engine's
   [coil limits](../../devices/coils.md) apply, as everywhere. A flipper's
@@ -96,8 +98,9 @@ maintenance:
 ## Adjustments
 
 Each operator [setting](../../machine/settings-and-audits.md), in its `sort`
-order, with its value: the volume and free play (every machine has them),
-the ones the built-in modes add ([match](match.md)'s `match_percentage`,
+order, with its value: the volume, balls per game and free play (every
+machine has them), the ones the built-in modes add ([tilt](tilt.md)'s
+`warnings_to_tilt`, [match](match.md)'s `match_percentage`,
 [replay](replay.md)'s `replay_auto`), and the game's own `settings:`.
 
 - The flippers step through them.
@@ -107,19 +110,30 @@ the ones the built-in modes add ([match](match.md)'s `match_percentage`,
 - **The volume comes first,** from 0 to 20 (full, by default). While it's
   being chosen, everything already playing (attract's music, say) plays at
   the choice, so you hear it before saving; both flippers put it back.
+- **Last, the resets,** each start, then start again (moving away cancels):
+  - **RESET SETTINGS:** every setting back to its default;
+  - **RESET HIGH SCORES:** the [high score](high-score.md) tables back to
+    their `defaults` (with the high score mode).
 
 ## Audits
 
+One line each, as `vuk what audits` prints them. Every machine has:
+
+- **the totals:** GAMES PLAYED, BALLS PLAYED, PLAY TIME and the AVERAGE
+  GAME, counted as each game ends;
+- **the high scores,** each table's entries (with the
+  [high score](high-score.md) mode).
+
 With an [`auditor:`](../../machine/settings-and-audits.md#the-auditor)
-section, one line each, as `vuk what audits` prints them:
+section, then:
 
 - each audited event and its count;
 - each audited player variable's best value, average and players counted;
 - the switches that haven't closed in `missing_switch_min_games` games
   (broken? stuck?);
-- last, **RESET AUDITS:** start, then start again, starts them over.
 
-Without an `auditor:` section, the page says so.
+Last, **RESET AUDITS:** start, then start again, starts them all over (the
+totals too).
 
 ## A game's own items
 
@@ -131,19 +145,19 @@ the mode. What it returns, a short text, shows under the menu for
 from vukery.modes import Maintenance, MenuItem
 
 
-def clear_high_scores(mode):
-    mode.post("high_score_reset")
-    return "CLEARED"
+def knock(mode):
+    mode.machine.coils["c_knocker"].pulse()
+    return "KNOCKED"
 
 
 class CombatMaintenance(Maintenance):
-    items = (MenuItem("CLEAR HIGH SCORES", clear_high_scores),)
+    items = (MenuItem("FIRE KNOCKER", knock),)
 ```
 
 ## Customizing
 
-`modes/maintenance/mode.py` changes the look, `message_seconds` (2) and
-`items`:
+`modes/maintenance/mode.py` changes the look, `message_seconds` (2),
+`items` and `switch_sound` (none):
 
 ```python
 from vukery.modes import Maintenance
@@ -151,6 +165,7 @@ from vukery.modes import Maintenance
 
 class CombatMaintenance(Maintenance):
     message_seconds = 3
+    switch_sound = "bullet_ping_pool"   # the switch test plays it as each switch closes
 ```
 
 Its `look` has the six screens (`menu`, `switches`, `coils`, `lights`,
@@ -174,4 +189,5 @@ Its `look` has the six screens (`menu`, `switches`, `coils`, `lights`,
 | `service_mode_entered`, `service_mode_exited` | the same events |
 | switch, coil and light tests | the same three tests, as grids with where each is wired |
 | settings and audits menus | the adjustments and audits pages (and `vuk what audits`) |
+| factory reset, reset high scores | RESET SETTINGS and RESET HIGH SCORES, last in adjustments |
 | entering during a game ends it | it opens only between games |

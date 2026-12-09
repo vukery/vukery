@@ -126,7 +126,7 @@ def describe_settings():
 
     def it_lists_them_in_their_sort_order(game):
         expect([s.name for s in game.machine.settings.entries()]).to_equal(
-            ["balls", "volume", "free_play"],
+            ["balls", "volume", "balls_per_game", "free_play"],
         )
 
     @pytest.mark.parametrize(
@@ -193,12 +193,19 @@ def describe_the_auditor():
         game.post("auditor_reset")
         expect(_audits(game)["player"]["score"]["total"]).to_equal(0)
 
-    def it_keeps_nothing_without_an_auditor_section(tmp_path):
+    def it_keeps_only_the_totals_without_an_auditor_section(tmp_path):
         game = GameRig(basic_machine(tmp_path))
         try:
-            _play(game, 1)
+            game.start_game()
+            game.advance(60)
+            for _ in range(3):
+                game.drain()
             game.machine.stop()
-            expect((game.machine.data_dir / "audits.yaml").is_file()).to_be_false()
+            saved = yaml.safe_load((game.machine.data_dir / "audits.yaml").read_text())
+            expect(list(saved)).to_equal(["totals"])
+            expect(saved["totals"]["games"]).to_equal(1)
+            expect(saved["totals"]["balls"]).to_equal(3)
+            expect(saved["totals"]["seconds"]).to_be_greater_than(60)
         finally:
             game.stop()
 

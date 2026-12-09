@@ -96,6 +96,13 @@ def describe_tilt():
             expect(game).to_have_posted("tilt", times=1)
             expect(game).not_to_have_posted("tilt_warning_3")
 
+        def it_tilts_on_the_operators_warnings_to_tilt(game):
+            expect(game.machine.settings.get("warnings_to_tilt")).to_equal(3)   # the class's
+            game.machine.settings.set("warnings_to_tilt", 1)
+            game.start_game()
+            game.switch("s_plumb_bob")
+            expect(game).to_have_posted("tilt", times=1)
+
         def it_counts_one_warning_for_a_bob_that_swings_back_and_forth(game):
             game.start_game()
             game.switch("s_plumb_bob", times=3)                      # all within 0.3 s
@@ -193,6 +200,8 @@ def describe_customizing_it():
             rig.advance(1)
             rig.switch("s_bob")                          # the second warning tilts
             expect(rig).to_have_posted("tilt", times=1)
+            # the game's is the operator setting's default
+            expect(rig.machine.settings.get("warnings_to_tilt")).to_equal(2)
         finally:
             rig.stop()
 

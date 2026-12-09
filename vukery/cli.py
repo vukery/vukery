@@ -248,9 +248,7 @@ def _what_audits(game_dir: Path) -> int:
     file = game_dir / "data" / "audits.yaml"
     audits = read_yaml(file)
     if not audits:
-        print(
-            f"No audits yet ({file}): the auditor keeps them during games, with an auditor: section"
-        )
+        print(f"No audits yet ({file}): they're kept as games are played")
         return 0
     least = 10
     with suppress(Exception):   # the audits are worth reading even if the config doesn't load here
@@ -259,6 +257,14 @@ def _what_audits(game_dir: Path) -> int:
         least = int(
             load_game_config(game_dir).section("auditor").get("missing_switch_min_games", 10)
         )
+    if totals := audits.get("totals"):
+        games, seconds = int(totals.get("games", 0)), float(totals.get("seconds", 0))
+        average = seconds / games if games else 0
+        print("Totals:")
+        print(f"  {games:>8}  games")
+        print(f"  {int(totals.get('balls', 0)):>8}  balls")
+        print(f"  {seconds / 3600:>8.1f}  hours played (a game: {average / 60:.1f} minutes)")
+        print()
     for category, title in (("events", "Events"), ("switches", "Switches (times active)")):
         if entries := audits.get(category):
             print(f"{title}:")

@@ -216,6 +216,19 @@ VOLUME = Setting(
 )
 
 
+def balls_per_game(default: int) -> Setting:
+    """The built-in balls per game: 1 to 5, the game's ``balls_per_game`` by default."""
+    choices = sorted({1, 2, 3, 4, 5, default})
+    return Setting(
+        "balls_per_game",
+        "Balls per game",
+        20,
+        {n: str(n) for n in choices},
+        default,
+        "balls_per_game",
+    )
+
+
 class Settings:
     """``machine.settings``: operator settings, each kept in a machine variable."""
 
@@ -259,6 +272,12 @@ class Settings:
                 f"({', '.join(repr(v) for v in setting.values)})"
             )
         self._variables.set(setting.machine_var, value, persist=True)
+
+    def reset(self) -> None:
+        """Every setting back to its default (MPF's factory reset, for settings)."""
+        for setting in self._settings.values():
+            self._variables.set(setting.machine_var, setting.default, persist=True)
+        log.info("Settings reset to their defaults")
 
     def entries(self, setting_type: str = "standard") -> list[Setting]:
         """The settings of one type (MPF's ``settingType``), in their ``sort`` order."""

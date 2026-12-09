@@ -4,7 +4,25 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.60<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.61<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.61 (2026-12-08)
+
+Maintenance, ready for a machine on location. See
+[Maintenance](modes/built-in/maintenance.md).
+
+- **Resets:** RESET SETTINGS (every setting to its default, `settings.reset()`)
+  and RESET HIGH SCORES (with the high score mode, `reset()`), last in
+  ADJUSTMENTS, start twice each.
+- **More built-in settings:** `balls_per_game` (1 to 5, from
+  `game: balls_per_game`) on every machine, and `warnings_to_tilt` (1 to 5,
+  from the class's) with the tilt mode. The game plays the operator's.
+- **Totals on every machine:** games and balls played and play time, in
+  `data/audits.yaml`, with or without `auditor:`. The audits page shows
+  them, the average game and the high scores; `vuk what audits` prints the
+  totals.
+- **The switch test's sound:** a game's `switch_sound` plays as each switch
+  closes, to hear it from the playfield.
 
 ## 0.0.60 (2026-12-08)
 
