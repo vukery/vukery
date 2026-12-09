@@ -4,7 +4,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.63<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.64<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.64 (2026-12-08)
+
+- **Audits MPF kept count their games:** GAMES PLAYED starts from MPF's
+  `game_ended` count instead of 0. MPF didn't keep balls or play time, so
+  those games are `untimed` and the average game counts only the games
+  vukery timed.
+- The maintenance screenshots follow
+  [COMBAT](https://github.com/deathsave/combat)'s lights (its bumper caps are
+  on the GI, not lights).
 
 ## 0.0.63 (2026-12-08)
 

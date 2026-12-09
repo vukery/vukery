@@ -259,9 +259,13 @@ def _what_audits(game_dir: Path) -> int:
         )
     if totals := audits.get("totals"):
         games, seconds = int(totals.get("games", 0)), float(totals.get("seconds", 0))
-        average = seconds / games if games else 0
+        timed = games - int(totals.get("untimed", 0))      # games MPF counted weren't timed
+        average = seconds / timed if timed > 0 else 0
         print("Totals:")
-        print(f"  {games:>8}  games")
+        untimed = (
+            f" ({games - timed} from MPF, without their balls or time)" if timed < games else ""
+        )
+        print(f"  {games:>8}  games{untimed}")
         print(f"  {int(totals.get('balls', 0)):>8}  balls")
         print(f"  {seconds / 3600:>8.1f}  hours played (a game: {average / 60:.1f} minutes)")
         print()

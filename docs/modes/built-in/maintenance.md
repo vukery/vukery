@@ -110,8 +110,8 @@ one page, so the cells are bigger.*
 
 ![The light test, on the bonus multiplier](../../images/maintenance/lights.png)
 
-*The light test: `l_bonus_multiplier` blinks on the playfield. 109 lights
-take five pages.*
+*The light test: `l_bonus_multiplier` blinks on the playfield. 106 lights
+take four pages.*
 
 - **Ball search is off** while the maintenance mode runs, so it doesn't
   start firing coils while you work.

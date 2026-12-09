@@ -577,11 +577,13 @@ class Maintenance(BuiltInMode, built_in=True):
         auditor = self.machine.auditor
         totals = auditor.audits.get("totals", {})
         games, seconds = int(totals.get("games", 0)), float(totals.get("seconds", 0))
+        # games MPF counted weren't timed
+        timed = games - int(totals.get("untimed", 0))
         lines = [
             ("GAMES PLAYED", f"{games:,}"),
             ("BALLS PLAYED", f"{int(totals.get('balls', 0)):,}"),
             ("PLAY TIME", _duration(seconds)),
-            ("AVERAGE GAME", _duration(seconds / games if games else 0)),
+            ("AVERAGE GAME", _duration(seconds / timed if timed > 0 else 0)),
             *self._high_scores(),
         ]
         if not auditor.on:

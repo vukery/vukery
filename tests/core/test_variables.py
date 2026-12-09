@@ -260,6 +260,24 @@ def describe_the_auditor():
             expect(game.machine.auditor.get("events", "game_started")).to_equal(1210)
             expect(game.machine.auditor.missing_switches()).to_equal([("s_left_sling", 223)])
             expect(game.machine.auditor.get("shots", "gun_shot")).to_equal(2974)   # kept
+            expect(game.machine.auditor.get("totals", "games")).to_equal(0)   # no game_ended
+        finally:
+            game.stop()
+
+    def it_starts_the_games_from_mpfs_count(folder, tmp_path):
+        data = tmp_path / "data"
+        data.mkdir()
+        (data / "audits.yaml").write_text("events:\n  game_started: 1210\n  game_ended: 1080\n")
+        game = GameRig(folder, data_dir=data)
+        try:
+            game.start_game()
+            game.advance(100)
+            for _ in range(3):
+                game.drain()
+            totals = game.machine.auditor.audits["totals"]
+            expect(totals["games"]).to_equal(1081)
+            expect(totals["untimed"]).to_equal(1080)       # the average leaves them out
+            expect(totals["balls"]).to_equal(3)
         finally:
             game.stop()
 

@@ -2,7 +2,9 @@
 ``data/audits.yaml``.
 
 Every machine keeps its **totals** (vukery's): games played, balls played, and
-how long its games took (``seconds``), counted when each game ends.
+how long its games took (``seconds``), counted when each game ends. Audits MPF
+kept start the games from MPF's ``game_ended`` count; those games weren't timed
+(``untimed``), so the average game leaves them out.
 
 As in MPF, the auditor is on for every machine, with MPF's defaults (every
 switch, the ``game_started`` and ``game_ended`` events, the top 10 scores);
@@ -156,7 +158,11 @@ class Auditor:
             events.add_handler(event, self.disable)
 
     def _defaults(self) -> None:
-        totals = self.audits.setdefault("totals", {})
+        if "totals" not in self.audits:
+            # MPF's audits: its finished games, without their balls or time
+            ended = int(self.audits.get("events", {}).get("game_ended", 0))
+            self.audits["totals"] = {"games": ended, "untimed": ended} if ended else {}
+        totals = self.audits["totals"]
         for name in TOTALS:
             totals.setdefault(name, 0)
         if not self.on:

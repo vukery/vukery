@@ -110,7 +110,10 @@ removed, say) reads as the default, with a warning.
 `data/audits.yaml`. An `auditor:` section only changes its defaults.
 
 **The totals** (vukery's): `games` and `balls` played and `seconds` of play,
-counted as each game ends (a game cut short by a restart isn't).
+counted as each game ends (a game cut short by a restart isn't). Audits MPF
+kept start `games` from MPF's `game_ended` count; MPF didn't keep those
+games' balls or time, so they're `untimed`, and the average game leaves
+them out.
 
 **MPF's audits,** from `game_starting` to `game_ended`:
 

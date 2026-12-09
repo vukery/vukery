@@ -558,6 +558,24 @@ def describe_the_audits_page():
         finally:
             game.stop()
 
+    def it_counts_the_games_mpf_played_but_averages_only_the_timed_ones(tmp_path):
+        data = tmp_path / "data"
+        data.mkdir()
+        (data / "audits.yaml").write_text("events:\n  game_ended: 1080\n")
+        game = GameRig(basic_machine(tmp_path, example="display", edit=_lights), data_dir=data)
+        try:
+            game.start_game()
+            game.advance(125)
+            for _ in range(3):
+                game.drain()
+            _enter(game)
+            _pick(game, AUDITS)
+            expect(game.screen()[1:3]).to_equal(["GAMES PLAYED", "1,081"])
+            _to(game, "AVERAGE GAME")
+            expect(game.screen()[2]).to_start_with("2:")        # the one timed game
+        finally:
+            game.stop()
+
     def it_shows_mpfs_audits_without_an_auditor_section(game):
         game.start_game()
         for _ in range(3):
