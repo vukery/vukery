@@ -312,6 +312,7 @@ class Machine(Logs):
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
         self.events.add_handler("mode_attract_started", self._search_for_missing_balls)
+        self.events.add_handler("game_ended", self._balls_home_after_game)
 
     def fill_troughs(self) -> None:
         """Simulated: every ball starts in the trough, like MPF's smart_virtual platform. The
@@ -488,7 +489,15 @@ class Machine(Logs):
             )
         self.ball_search.lost_balls = 0
         self.playfield.available = 0
+        self.playfield.uncounted = 0
         self.playfield.balls = 0
+
+    def _balls_home_after_game(self, **_: Any) -> None:
+        """A game's over: with every ball home, none is out, whatever the counts say, so ball
+        search doesn't go on looking into attract and the next game."""
+        at_home = sum(d.balls for d in self._home())
+        if at_home >= self.balls_installed:
+            self._all_balls_home()
 
     def _search_for_missing_balls(self, **_: Any) -> None:
         """Attract: with ``machine: balls_installed``, look for balls the devices don't account
