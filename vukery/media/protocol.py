@@ -51,6 +51,9 @@ from typing import Any
 
 VERSION = 2  # 2: slides became scenes (vukery.media.scenes)
 DEFAULT_PORT = 5051
+# the longest message either end reads: a game's welcome holds all its scenes, past asyncio's
+# 64 KiB default
+LINE_LIMIT = 16 * 1024 * 1024
 
 
 def encode(message: dict[str, Any]) -> bytes:
