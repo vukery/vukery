@@ -76,17 +76,24 @@ self.machine.settings.label("free_play")           # "No"
 self.machine.settings.entries()                    # the standard settings, in sort order
 ```
 
-**Built in:** every machine has these two, unless `settings:` defines its
-own of the same name:
+**Built in:** every machine has these, unless `settings:` defines its own
+of the same name:
 
 - `volume`: how loud everything plays, `0` to `20` (full, the default),
   kept in MPF's `master_volume` machine variable from `0.0` to `1.0`
   (`settings.get("volume")` is `0.75` at 15). [Sound](../media/sound.md#how-sounds-are-mixed)
   multiplies every sound by it.
+- `balls_per_game`: `1` to `5`, the game's
+  [`game: balls_per_game`](../getting-started/writing-a-game.md) by
+  default. The game plays the setting's.
 - `free_play`: `0` Off, `1` On (on by default).
 
-**Settings the built-in modes add:** [match](../modes/built-in/match.md)
-adds `match_percentage`, and [replay](../modes/built-in/replay.md) adds
+`settings.reset()` puts every setting back to its default (the maintenance
+mode's RESET SETTINGS).
+
+**Settings the built-in modes add:** [tilt](../modes/built-in/tilt.md)
+adds `warnings_to_tilt`, [match](../modes/built-in/match.md) adds
+`match_percentage`, and [replay](../modes/built-in/replay.md) adds
 `replay_auto`, when they're listed in `modes:`. A game's own `settings:`
 entry of the same name takes the place of either. A mode of the game's own
 adds one with `self.machine.settings.add(Setting(...))` (from
@@ -97,7 +104,12 @@ removed, say) reads as the default, with a warning.
 
 ## The auditor
 
-With an `auditor:` section, vukery counts what the machine does during games,
+**Every machine keeps its totals** in `data/audits.yaml`, with or without an
+`auditor:` section: `games` and `balls` played and `seconds` of play,
+counted as each game ends (a game cut short by a restart isn't). The
+maintenance mode's audits page and `vuk what audits` show them.
+
+With an `auditor:` section, vukery also counts what the machine does during games,
 from `game_starting` to `game_ended`:
 
 - **switches:** how many times each one went active, and how many games each

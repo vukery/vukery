@@ -2,8 +2,10 @@
 machine's own buttons, between games."""
 
 import pytest
+import yaml
 
 from tests.helpers import basic_machine
+from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
 OFF = (0, 0, 0)
@@ -40,6 +42,15 @@ def _pick(game, item):
 
 
 TESTS, ADJUSTMENTS, AUDITS = 0, 1, 2       # their places in the menu, from 0
+
+
+def _to(game, line):
+    """Step through a page (right flipper) to a line."""
+    for _ in range(100):
+        if game.screen()[1] == line:
+            return
+        game.switch("s_right_flipper")
+    raise AssertionError(f"no line {line!r} on {game.screen()[0]}")
 SWITCHES, COILS, LIGHTS = 0, 1, 2          # and in the tests' menu
 
 
@@ -398,28 +409,30 @@ def describe_the_adjustments_page():
     def it_shows_each_setting_and_its_value(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)
-        expect(game.screen()).to_equal(["ADJUSTMENTS", "VOLUME", "20", "1/2"])
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "VOLUME", "20", "1/4"])
         game.switch("s_right_flipper")
-        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "ON", "2/2"])
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "BALLS PER GAME", "3", "2/4"])
+        game.switch("s_right_flipper")
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "ON", "3/4"])
 
     def it_changes_a_setting_and_keeps_it(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)
-        game.switch("s_right_flipper")                      # free play
+        _to(game, "FREE PLAY")
         game.switch("s_start")                              # change it
         game.switch("s_right_flipper")                      # On → Off
-        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "OFF", "2/2  START SAVES"])
+        expect(game.screen()).to_equal(["ADJUSTMENTS", "FREE PLAY", "OFF", "3/4  START SAVES"])
         expect(game.machine.settings.get("free_play")).to_equal(1)   # not yet
         game.switch("s_start")                              # saved
         expect(game.machine.settings.get("free_play")).to_equal(0)
-        expect(game.screen()[2:]).to_equal(["OFF", "2/2"])
+        expect(game.screen()[2:]).to_equal(["OFF", "3/4"])
         game.advance(1)
         expect(game.machine.variables.get("free_play")).to_equal(0)  # a machine variable: kept
 
     def it_leaves_a_setting_as_it_was_on_back(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)
-        game.switch("s_right_flipper")
+        _to(game, "FREE PLAY")
         game.switch("s_start")
         game.switch("s_left_flipper")
         _both_flippers(game)                                # back out of the change
@@ -427,6 +440,37 @@ def describe_the_adjustments_page():
         expect(game.screen()[2]).to_equal("ON")
         _both_flippers(game)                                # back to the menu
         expect(game.screen()[1]).to_equal("ADJUSTMENTS")
+
+    def it_plays_the_operators_balls_per_game(game):
+        game.machine.settings.set("balls_per_game", 1)
+        game.start_game()
+        game.drain()
+        expect(game.machine.game).to_be_none()
+
+    def it_resets_the_settings_on_start_twice(game):
+        game.machine.settings.set("free_play", 0)
+        game.machine.settings.set("volume", 0.5)
+        _enter(game)
+        _pick(game, ADJUSTMENTS)
+        _to(game, "RESET SETTINGS")
+        game.switch("s_start")
+        expect(game.screen()[2]).to_equal("START AGAIN TO RESET")
+        expect(game.machine.settings.get("free_play")).to_equal(0)   # not yet
+        game.switch("s_start")
+        expect(game.machine.settings.get("free_play")).to_equal(1)
+        expect(game.machine.settings.get("volume")).to_equal(1.0)
+        expect(game.screen()[2]).to_equal("START RESETS")
+
+    def it_leaves_a_reset_undone_on_a_move(game):
+        game.machine.settings.set("free_play", 0)
+        _enter(game)
+        _pick(game, ADJUSTMENTS)
+        _to(game, "RESET SETTINGS")
+        game.switch("s_start")
+        game.switch("s_left_flipper")                       # moved away: no
+        game.switch("s_right_flipper")
+        game.switch("s_start")
+        expect(game.machine.settings.get("free_play")).to_equal(0)
 
     def it_lists_the_settings_built_in_modes_add(tmp_path):
         def edit(config):
@@ -437,8 +481,8 @@ def describe_the_adjustments_page():
         try:
             _enter(game)
             _pick(game, ADJUSTMENTS)
-            game.switch("s_right_flipper", times=2)          # past the volume and free play
-            expect(game.screen()[1:4]).to_equal(["MATCH PERCENTAGE", "10%", "3/4"])
+            _to(game, "MATCH PERCENTAGE")
+            expect(game.screen()[1:4]).to_equal(["MATCH PERCENTAGE", "10%", "4/6"])
             game.switch("s_right_flipper")
             expect(game.screen()[1:3]).to_equal(["REPLAY AUTO PERCENTAGE", "10%"])
         finally:
@@ -465,7 +509,7 @@ def describe_the_volume():
         _pick(game, ADJUSTMENTS)
         game.switch("s_start")                              # change it
         game.switch("s_left_flipper", times=5)              # 20 → 15
-        expect(game.screen()[2:]).to_equal(["15", "1/2  START SAVES"])
+        expect(game.screen()[2:]).to_equal(["15", "1/4  START SAVES"])
         expect(_volumes(game)[-1]).to_equal(0.75)
         expect(game.machine.settings.get("volume")).to_equal(1.0)    # not yet
 
@@ -503,10 +547,23 @@ def _with_auditor(config):
 
 
 def describe_the_audits_page():
-    def it_says_so_without_an_auditor(game):
+    def it_shows_the_totals_without_an_auditor(game):
+        game.start_game()
+        game.advance(125)
+        for _ in range(3):
+            game.drain()
         _enter(game)
         _pick(game, AUDITS)
-        expect(game.screen()).to_equal(["AUDITS", "NO AUDITS", "ADD AN AUDITOR SECTION", "1/1"])
+        lines = [tuple(game.screen()[1:3])]
+        while lines[-1][0] != "RESET AUDITS":
+            game.switch("s_right_flipper")
+            lines.append(tuple(game.screen()[1:3]))
+        expect([name for name, _ in lines]).to_equal(
+            ["GAMES PLAYED", "BALLS PLAYED", "PLAY TIME", "AVERAGE GAME", "RESET AUDITS"]
+        )
+        expect(lines[0]).to_equal(("GAMES PLAYED", "1"))
+        expect(lines[1]).to_equal(("BALLS PLAYED", "3"))
+        expect(lines[2][1]).to_start_with("2:")             # two minutes and a bit
 
     def it_shows_the_counts_best_scores_and_missing_switches(tmp_path):
         game = GameRig(basic_machine(tmp_path, example="display", edit=_with_auditor))
@@ -517,6 +574,7 @@ def describe_the_audits_page():
                 game.drain()
             _enter(game)
             _pick(game, AUDITS)
+            _to(game, "BALL_STARTED")
             lines = [tuple(game.screen()[1:3])]
             while lines[-1][0] != "RESET AUDITS":           # step through to the last line
                 game.switch("s_right_flipper")
@@ -548,9 +606,88 @@ def describe_the_audits_page():
             expect(game.machine.auditor.get("events", "ball_started")).to_equal(3)
             game.switch("s_start")
             expect(game.machine.auditor.get("events", "ball_started")).to_equal(0)
-            expect(game.screen()[1]).to_equal("BALL_STARTED")
+            expect(game.machine.auditor.get("totals", "games")).to_equal(0)
+            expect(game.screen()[1]).to_equal("GAMES PLAYED")
         finally:
             game.stop()
+
+
+def describe_high_scores():
+    def _with_high_score(config):
+        _lights(config)
+        config["modes"] = ["high_score"]
+
+    def it_shows_them_in_the_audits_and_resets_them(tmp_path):
+        game = GameRig(basic_machine(tmp_path, example="display", edit=_with_high_score))
+        try:
+            high_score = game.mode("high_score")
+            high_score.tables["score"][0] = ("ACE", 999_000)
+            _enter(game)
+            _pick(game, AUDITS)
+            _to(game, "GRAND CHAMPION")
+            expect(game.screen()[2]).to_equal("ACE 999,000")
+            _both_flippers(game)                            # back to the menu, on AUDITS
+            game.switch("s_left_flipper")
+            game.switch("s_start")                          # ADJUSTMENTS
+            _to(game, "RESET HIGH SCORES")
+            game.switch("s_start", times=2)
+            expect(high_score.tables["score"][0]).to_equal(("VUK", 50_000))
+            saved = yaml.safe_load(high_score.file.read_text())
+            expect(saved["score"][0]).to_equal(["VUK", 50_000])
+        finally:
+            game.stop()
+
+    def it_has_no_reset_line_without_the_high_score_mode(game):
+        _enter(game)
+        _pick(game, ADJUSTMENTS)
+        game.switch("s_left_flipper")                       # the last line
+        expect(game.screen()[1]).to_equal("RESET SETTINGS")
+
+
+def describe_the_switch_sound():
+    MODE = """
+        from vukery.modes import Maintenance
+
+
+        class CombatMaintenance(Maintenance):
+            switch_sound = "{sound}"
+    """
+
+    def _with_sound(tmp_path, sound):
+        folder = basic_machine(
+            tmp_path,
+            example="display",
+            edit=_lights,
+            files={"modes/maintenance/mode.py": MODE.format(sound=sound)},
+        )
+        (folder / "assets" / "sounds").mkdir(parents=True, exist_ok=True)
+        (folder / "assets" / "sounds" / "click.wav").write_bytes(b"x")
+        return folder
+
+    def it_plays_as_each_switch_closes_in_the_switch_test(tmp_path):
+        game = GameRig(_with_sound(tmp_path, "click"))
+        try:
+            _enter(game)
+            _test(game, SWITCHES)
+            game.switch("s_target")
+            expect(game).to_have_played("click", times=1)
+            game.switch("s_target", state="inactive")                # opening doesn't
+            expect(game).to_have_played("click", times=1)
+        finally:
+            game.stop()
+
+    def it_is_quiet_elsewhere(tmp_path):
+        game = GameRig(_with_sound(tmp_path, "click"))
+        try:
+            _enter(game)
+            game.switch("s_target")
+            expect(game).not_to_have_played("click")
+        finally:
+            game.stop()
+
+    def it_explains_a_sound_it_doesnt_have(tmp_path):
+        with pytest.raises(ConfigError, match="switch_sound: no sound or sound pool named 'boop'"):
+            GameRig(_with_sound(tmp_path, "boop"))
 
 
 def describe_a_games_own_items():

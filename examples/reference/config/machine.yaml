@@ -50,7 +50,8 @@ machine_vars:                     # the machine's own values, not a player's (da
     persist: true                 # kept across restarts (default: true)
 
 # what an operator can change; each is kept in a machine variable. Every machine has volume
-# (0 to 20, kept in master_volume) and free_play, unless it defines its own.
+# (0 to 20, kept in master_volume), balls_per_game (from game: balls_per_game) and free_play,
+# unless it defines its own.
 settings:
   free_play:                      # the auditor reads this one: no_audit_free switches count only off free play
     label: Free play              # required: what a menu shows

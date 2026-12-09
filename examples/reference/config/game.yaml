@@ -49,7 +49,7 @@ ball_saves:
     debug: false                  # MPF's; vukery logs it under devices.ball_save.<name>
 
 game:
-  balls_per_game: 3               # default: 3
+  balls_per_game: 3               # default: 3; the operator's balls_per_game setting starts here
   max_players: 4                  # default: 4
 
 player_vars:                      # each player's variables and their starting values (default: 0)

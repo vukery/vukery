@@ -23,7 +23,8 @@ off without it (``vuk it``'s production config says so).
   1920x720), a page at a time. ``maintenance: columns`` and ``rows`` fix it.
   - **Switches:** white while open, green while closed, red when it hasn't
     closed in the auditor's ``missing_switch_min_games`` games (check it).
-    The flippers turn the pages.
+    The flippers turn the pages. A game's ``switch_sound`` plays as each one
+    closes, to hear it from the playfield.
   - **Coils:** the flippers pick one (yellow), start pulses it with its own
     pulse. The engine's coil limits apply, as everywhere. Flippers' hold
     coils aren't in it. A ball device's eject coil, with a ball in the
@@ -35,9 +36,12 @@ off without it (``vuk it``'s production config says so).
 - **Adjustments:** each operator setting (``settings.entries()``), its value;
   start changes it (the flippers choose, start saves, both flippers leave it
   as it was). The first is the machine's ``volume``: while it's being
-  chosen, everything already playing plays at the choice.
-- **Audits:** the auditor's events, players and switches that haven't
-  closed in a while; the last line resets them (start twice).
+  chosen, everything already playing plays at the choice. Then RESET
+  SETTINGS (to their defaults) and RESET HIGH SCORES (with the high score
+  mode), start twice each.
+- **Audits:** the totals (games and balls played, play time, the average
+  game), the high scores, then the auditor's events, players and switches
+  that haven't closed in a while; the last line resets them (start twice).
 - Ball search is off while it runs.
 
 It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
@@ -51,6 +55,7 @@ from typing import Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
 from vukery.modes.built_in import BuiltInMode
+from vukery.modes.high_score import HighScore
 
 COLUMNS, ROWS = 4, 9                       # a test's page without a display to size it by
 CELL_WIDTH, CELL_HEIGHT = 480, 80          # pixels: how big a cell is, about, by default
@@ -155,13 +160,15 @@ class MenuItem:
 
 
 RESET_AUDITS = "RESET AUDITS"
+RESET_SETTINGS = "RESET SETTINGS"          # every setting back to its default
+RESET_HIGH_SCORES = "RESET HIGH SCORES"
 MENUS = {"menu": "MAINTENANCE", "tests": "TESTS"}
 TESTS = ("switches", "coils", "lights")
 UP = {"tests": "menu", "adjustments": "menu", "audits": "menu"} | dict.fromkeys(TESTS, "tests")
 
 
 class Maintenance(BuiltInMode, built_in=True):
-    customizable = frozenset({"message_seconds", "items", "look"})
+    customizable = frozenset({"message_seconds", "items", "switch_sound", "look"})
     priority = 2_000_000           # above everything, tilt included, while it's in use
     start_on = ()                  # its door (below) starts it
     game_mode = False
@@ -178,6 +185,9 @@ class Maintenance(BuiltInMode, built_in=True):
 
     message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
     items: ClassVar[tuple[MenuItem, ...]] = ()     # the game's own menu items, after vukery's
+    # the switch test plays it as each switch closes (a sound or a pool), to hear it from the
+    # playfield
+    switch_sound: ClassVar[str | None] = None
     look: ClassVar[Look] = Look()
 
     def __init__(self, machine: Any):
@@ -190,12 +200,21 @@ class Maintenance(BuiltInMode, built_in=True):
         self.index: dict[str, int] = dict.fromkeys(pages, 0)
         # the value being chosen for a setting (None: not editing)
         self.editing: Any = None
-        self._confirming = False           # start pressed once on RESET AUDITS
+        self._confirming = False           # start pressed once on a RESET line
         self.all_on = False                # the light test: every light on
         self._blink_on = False
         self._handlers: list[Any] = []
         self._pressed: set[str] = set()    # flippers down since the last chord ended
         self._chord: set[str] = set()      # every flipper down in this chord
+
+        sounds = machine.sounds
+        if self.switch_sound is not None and not (
+            self.switch_sound in sounds.sounds or self.switch_sound in sounds.pools
+        ):
+            raise ConfigError(
+                f"{type(self).__name__}: switch_sound: no sound or sound pool named "
+                f"{self.switch_sound!r}"
+            )
 
         # each test's grid: (columns, rows)
         self.grids = {page: self._grid_size(len(self._things(page))) for page in TESTS}
@@ -401,6 +420,16 @@ class Maintenance(BuiltInMode, built_in=True):
                         self._go(target)
                     case (_, MenuItem() as item):
                         self._run(item)
+            case "adjustments" | "audits" as page if (reset := self._reset(page)) is not None:
+                if self._confirming:
+                    label, action = reset
+                    action()
+                    self.info_log("%s: done", label)
+                    if page == "audits":
+                        self.index["audits"] = 0
+                self._confirming = not self._confirming
+                self._try_volume()             # a settings reset may change the volume
+                self._refresh()
             case "adjustments" if self._entries("adjustments"):
                 if self.editing is None:
                     self.editing = self.machine.settings.get(self._setting().name)
@@ -409,13 +438,6 @@ class Maintenance(BuiltInMode, built_in=True):
                     self.info_log("Setting %s = %r", self._setting().name, self.editing)
                     self.editing = None
                 self._try_volume()
-                self._refresh()
-            case "audits" if self._entries("audits")[self.index["audits"]][0] == RESET_AUDITS:
-                if self._confirming:
-                    self.machine.auditor.reset()
-                    self.info_log("Audits reset")
-                    self.index["audits"] = 0
-                self._confirming = not self._confirming
                 self._refresh()
             case "lights" if self._things("lights"):
                 self.all_on = not self.all_on
@@ -511,24 +533,60 @@ class Maintenance(BuiltInMode, built_in=True):
     def _setting(self) -> Any:
         return self.machine.settings.entries()[self.index["adjustments"]]
 
+    def _resets(self, page: str) -> dict[str, Callable[[], None]]:
+        """The RESET lines at the end of the adjustments or audits page, and what each does."""
+        match page:
+            case "adjustments":
+                resets = {RESET_SETTINGS: self.machine.settings.reset}
+                if (high_score := self._high_score()) is not None:
+                    resets[RESET_HIGH_SCORES] = high_score.reset
+                return resets
+            case "audits":
+                return {RESET_AUDITS: self.machine.auditor.reset}
+            case _:
+                return {}
+
+    def _reset(self, page: str) -> tuple[str, Callable[[], None]] | None:
+        """The RESET line the page is on, if it's on one."""
+        entries = self._entries(page)
+        if not entries:
+            return None
+
+        label = entries[min(self.index[page], len(entries) - 1)][0]
+        action = self._resets(page).get(label)
+        return None if action is None else (label, action)
+
     def _entries(self, page: str) -> list[tuple[str, str]]:
-        """The adjustments or audits pages' lines: a name and its value."""
+        """The adjustments or audits pages' lines: a name and its value, then the RESET lines."""
         match page:
             case "adjustments":
                 settings = self.machine.settings
-                return [
+                lines = [
                     (s.label.upper(), settings.label(s.name).upper()) for s in settings.entries()
                 ]
             case "audits":
-                return self._audits()
+                lines = self._audits()
             case _:
                 return []
+        return [*lines, *((label, "") for label in self._resets(page))]
 
     def _audits(self) -> list[tuple[str, str]]:
+        """The totals every machine keeps, the high scores, then the auditor's (with an
+        ``auditor:`` section)."""
         auditor = self.machine.auditor
-        if not auditor.configured:
-            return [("NO AUDITS", "ADD AN AUDITOR SECTION")]
+        totals = auditor.audits.get("totals", {})
+        games, seconds = int(totals.get("games", 0)), float(totals.get("seconds", 0))
         lines = [
+            ("GAMES PLAYED", f"{games:,}"),
+            ("BALLS PLAYED", f"{int(totals.get('balls', 0)):,}"),
+            ("PLAY TIME", _duration(seconds)),
+            ("AVERAGE GAME", _duration(seconds / games if games else 0)),
+            *self._high_scores(),
+        ]
+        if not auditor.configured:
+            return lines
+
+        lines += [
             (event.upper(), f"{int(count):,}")
             for event, count in auditor.audits.get("events", {}).items()
         ]
@@ -543,7 +601,24 @@ class Maintenance(BuiltInMode, built_in=True):
             (f"{switch.upper()} MISSING", f"{games} GAMES")
             for switch, games in auditor.missing_switches()
         ]
-        return [*lines, (RESET_AUDITS, "")]
+        return lines
+
+    def _high_scores(self) -> list[tuple[str, str]]:
+        """Each high score table's entries: its label, and who and how much."""
+        high_score = self._high_score()
+        if high_score is None:
+            return []
+
+        return [
+            (label.upper(), f"{name} {value:,}")
+            for category, rows in high_score.tables.items()
+            for label, (name, value) in zip(high_score.categories[category], rows, strict=False)
+        ]
+
+    def _high_score(self) -> HighScore | None:
+        """The built-in high score mode (or a subclass), if the game has it."""
+        mode = self.machine.modes.modes.get("high_score")
+        return mode if isinstance(mode, HighScore) else None
 
     def _publish_entry(self, page: str) -> None:
         entries = self._entries(page)
@@ -556,7 +631,7 @@ class Maintenance(BuiltInMode, built_in=True):
         if page == "adjustments" and self.editing is not None:
             value = self._setting().values[self.editing].upper()
             color, hint = TITLE, "  START SAVES"
-        elif name == RESET_AUDITS:
+        elif name in self._resets(page):
             value = "START AGAIN TO RESET" if self._confirming else "START RESETS"
         self.publish(
             name=name,
@@ -672,9 +747,21 @@ class Maintenance(BuiltInMode, built_in=True):
         self.delay("blink", BLINK_SECONDS, self._blink)
 
     def switch_changed(self, name: str, state: int) -> None:
-        """The door saw a switch change: the switch test shows it."""
-        if self.inside and self.page == "switches":
-            self._publish_grid("switches")
+        """The door saw a switch change: the switch test shows it (and plays ``switch_sound`` as
+        one closes)."""
+        if not (self.inside and self.page == "switches"):
+            return
+
+        self._publish_grid("switches")
+        if state and self.switch_sound is not None:
+            self.play_sound(self.switch_sound)
+
+
+def _duration(seconds: float) -> str:
+    """``1:02:03`` (an hour or more) or ``2:03``."""
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{secs:02}" if hours else f"{minutes}:{secs:02}"
 
 
 class MaintenanceDoor:

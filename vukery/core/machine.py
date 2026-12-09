@@ -33,7 +33,7 @@ from vukery.core.log import Logs
 from vukery.core.modes import Mode, ModeController
 from vukery.core.shows import Shows, seconds
 from vukery.core.switches import SwitchConfig, SwitchController
-from vukery.core.variables import MachineVariables, Settings
+from vukery.core.variables import MachineVariables, Settings, balls_per_game
 from vukery.devices.ball_device import BallDevice, BallDeviceConfig
 from vukery.devices.ball_hold import BallHold, BallHoldConfig
 from vukery.devices.ball_save import BallSave, BallSaveConfig
@@ -128,6 +128,9 @@ class Machine(Logs):
                 lambda: self.data_dir,
             )
             self.settings = Settings(self.variables, config.section("settings"))
+            # an operator's, starting from the game's
+            game_balls = int(config.section("game").get("balls_per_game", 3))
+            self.settings.add(balls_per_game(game_balls))
             self.auditor = Auditor(
                 self,
                 config.section("auditor") if "auditor" in config.data else None,

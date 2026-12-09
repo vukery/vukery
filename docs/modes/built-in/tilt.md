@@ -56,12 +56,17 @@ class GrandPrixTilt(Tilt):
 
 | Setting | Default | MPF |
 |---|---|---|
-| `warnings_to_tilt` | `3` | `warnings_to_tilt` |
+| `warnings_to_tilt` | `3`: the default of the operator setting of the same name | `warnings_to_tilt` |
 | `multiple_hit_window` | `0.3` (seconds) | `multiple_hit_window` |
 | `settle_time` | `5` (seconds) | `settle_time` |
 | `reset_warnings_events` | `("ball_will_end",)` | `reset_warnings_events` |
 | `tilt_warning_switch_tag`, `tilt_switch_tag`, `slam_tilt_switch_tag` | `tilt_warning`, `tilt`, `slam_tilt` | the same |
 | `tilt_warnings_player_var` | `tilt_warnings` | the same |
+
+**An operator setting:** the mode adds `warnings_to_tilt` (1 to 5) to the
+[settings](../../machine/settings-and-audits.md), so an operator changes it
+in [maintenance](maintenance.md#adjustments). The class's `warnings_to_tilt`
+is its default.
 | `look` | vukery's screens | `slide_player`, `sound_player` |
 
 **The look** is a `Moment` for each warning in turn (the last one repeats)

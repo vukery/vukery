@@ -6,7 +6,8 @@ even between games, so a slam tilt is always caught.
 - A switch tagged ``tilt_warning`` (the plumb bob) gives the player a warning,
   unless it closes again within ``multiple_hit_window`` (one nudge can close
   it several times). The game posts ``tilt_warning_1``, ``tilt_warning_2``…
-- The warning that reaches ``warnings_to_tilt``, or a switch tagged
+- The warning that reaches ``warnings_to_tilt`` (an operator setting the mode
+  adds, the class's ``warnings_to_tilt`` by default), or a switch tagged
   ``tilt``, tilts the ball: ``tilt`` is posted, the ball ends (its modes stop,
   the flippers and slingshots go dead), and ``ball_ending`` is held until
   every ball in play has drained and the bob has been still for
@@ -22,6 +23,7 @@ below, with MPF's names (times in seconds), and its ``look``.
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
+from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
 
@@ -95,6 +97,17 @@ class Tilt(BuiltInMode, built_in=True):
 
     def __init__(self, machine: Any):
         super().__init__(machine)
+        # the operator's, starting from the game's warnings_to_tilt
+        machine.settings.add(
+            Setting(
+                "warnings_to_tilt",
+                "Warnings to tilt",
+                30,
+                {n: str(n) for n in sorted({1, 2, 3, 4, 5, self.warnings_to_tilt})},
+                self.warnings_to_tilt,
+                "warnings_to_tilt",
+            )
+        )
         self._handlers: list[Any] = []
         self._while_tilted: list[Any] = []
         self._last_warning: float | None = None       # when the last counted warning was
@@ -126,6 +139,11 @@ class Tilt(BuiltInMode, built_in=True):
         self.machine.events.remove_handlers([*self._handlers, *self._while_tilted])
         self._handlers, self._while_tilted = [], []
 
+    def warnings(self) -> int:
+        """How many warnings tilt: the operator's ``warnings_to_tilt`` setting (the class's
+        ``warnings_to_tilt`` by default)."""
+        return int(self.machine.settings.get("warnings_to_tilt"))
+
     def _playing(self) -> bool:
         game = self.machine.game
         return bool(game and game.player and not game.ending and not game.tilted)
@@ -146,14 +164,14 @@ class Tilt(BuiltInMode, built_in=True):
         player = self.machine.game.player
         warnings = int(player.get(self.tilt_warnings_player_var, 0) or 0) + 1
         setattr(player, self.tilt_warnings_player_var, warnings)
-        if warnings >= self.warnings_to_tilt:
+        if warnings >= self.warnings():
             self.tilt()
             return
-        self.info_log("Tilt warning %s of %s", warnings, self.warnings_to_tilt)
+        self.info_log("Tilt warning %s of %s", warnings, self.warnings())
         self.post(
             "tilt_warning",
             warnings=warnings,
-            warnings_remaining=self.warnings_to_tilt - warnings,
+            warnings_remaining=self.warnings() - warnings,
         )
         self.post(f"tilt_warning_{warnings}")
         if self.look.warnings:

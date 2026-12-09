@@ -1,7 +1,10 @@
 """The auditor (MPF: ``auditor:``): what a machine on location has been doing, kept in
 ``data/audits.yaml``.
 
-With an ``auditor:`` section, it counts during games (between its
+Every machine keeps its **totals** (vukery's): games played, balls played, and
+how long its games took (``seconds``), counted when each game ends.
+
+With an ``auditor:`` section, it also counts during games (between its
 ``enable_events`` and ``disable_events``, by default ``game_starting`` and
 ``game_ended``):
 
@@ -63,9 +66,12 @@ def missing_switches(audits: dict[str, Any], least: int) -> list[tuple[str, int]
     return sorted(found, key=lambda item: (-item[1], item[0]))
 
 
+TOTALS = ("games", "balls", "seconds")
+
+
 class Auditor:
-    """``machine.auditor``. Without an ``auditor:`` section it keeps nothing, and ``audit()``
-    does nothing."""
+    """``machine.auditor``. Without an ``auditor:`` section it keeps only the totals, and
+    ``audit()`` does nothing."""
 
     def __init__(self, machine: Machine, config: dict[str, Any] | None) -> None:
         self.machine = machine
@@ -105,6 +111,8 @@ class Auditor:
         self.top_records = int(data.get("num_player_top_records", 1))
         self.enabled = False
         self.audits: dict[str, dict[str, Any]] = {}
+        self._game_started: float | None = None   # when the game being played started
+        self._balls = 0                           # balls the game being played has started
         self._handlers: list[Handler] = []
         self._switches: set[str] = set()
         self._saver = Saver(
@@ -122,8 +130,6 @@ class Auditor:
 
     def start(self) -> None:
         """Load what was kept, and listen for its events (after the switches and settings exist)."""
-        if not self.configured:
-            return
         self.audits = {
             category: dict(mapping(entries, f"{self.file}: {category}"))
             for category, entries in read_yaml(self.file).items()
@@ -132,12 +138,24 @@ class Auditor:
         events = self.machine.events
         for event in self.reset_events:
             events.add_handler(event, self.reset)
+        events.add_handler("game_started", self._game_start)
+        events.add_handler("ball_started", self._ball_start)
+        events.add_handler("game_ended", self._game_end)
+        if not self.configured:
+            return
+
         for event in self.enable_events:
             events.add_handler(event, self.enable)
         for event in self.disable_events:
             events.add_handler(event, self.disable)
 
     def _defaults(self) -> None:
+        totals = self.audits.setdefault("totals", {})
+        for name in TOTALS:
+            totals.setdefault(name, 0)
+        if not self.configured:
+            return
+
         for category in (*CATEGORIES, "missing_switches"):
             self.audits.setdefault(category, {})
         settings = self.machine.settings
@@ -205,8 +223,6 @@ class Auditor:
 
     def reset(self, **_: Any) -> None:
         """Start the audits over."""
-        if not self.configured:
-            return
         log.info("Resetting audits")
         self.audits = {}
         self._defaults()
@@ -222,8 +238,29 @@ class Auditor:
 
     def save(self) -> None:
         """Write what's waiting to be written (when the machine stops)."""
-        if self.configured and self._saver.pending:
+        if self._saver.pending:
             self._saver.now()
+
+    # --- the totals
+
+    def _game_start(self, **_: Any) -> None:
+        self._game_started, self._balls = self.machine.clock.now(), 0
+
+    def _ball_start(self, **_: Any) -> None:
+        self._balls += 1
+
+    def _game_end(self, **_: Any) -> None:
+        """A game played: counted once it's over (a game cut short by a restart isn't)."""
+        if self._game_started is None:
+            return
+
+        totals = self.audits["totals"]
+        seconds = self.machine.clock.now() - self._game_started
+        totals["games"] = int(totals.get("games", 0)) + 1
+        totals["balls"] = int(totals.get("balls", 0)) + self._balls
+        totals["seconds"] = round(float(totals.get("seconds", 0)) + seconds, 1)
+        self._game_started = None
+        self._saver.soon()
 
     def _switch(self, name: str, state: int) -> None:
         if state and name in self._switches:

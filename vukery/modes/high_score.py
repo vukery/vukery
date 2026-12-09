@@ -192,6 +192,16 @@ class HighScore(BuiltInMode, built_in=True):
             + yaml.safe_dump(data, sort_keys=False)
         )
 
+    def reset(self) -> None:
+        """The tables back to their ``defaults`` (the maintenance mode's RESET HIGH SCORES)."""
+        self.tables = {
+            category: list(self.defaults.get(category, []))[: len(labels)]
+            for category, labels in self.categories.items()
+        }
+        self._save()
+        self._publish_tables()
+        self.info_log("High scores reset")
+
     def _publish_tables(self) -> None:
         values: dict[str, Any] = {}
         for category, rows in self.tables.items():
