@@ -8,6 +8,7 @@ import pytest
 from vukery.core.clock import RealClock
 from vukery.core.errors import ConfigError
 from vukery.core.machine import Machine
+from vukery.mc.app import connect
 from vukery.mc.state import MediaState
 from vukery.media import protocol
 from vukery.media.scenes import Scene, Text, build, scene
@@ -310,6 +311,34 @@ def describe_scene_functions():
     def it_explains_a_mistake(make, message):
         with pytest.raises(ConfigError, match=message):
             make()
+
+
+def describe_media_controller_connection():
+    def it_reads_a_welcome_longer_than_64_kib():   # a game's welcome holds all its scenes
+        scenes = {f"scene_{i}": {"actors": [], "padding": "x" * 1000} for i in range(100)}
+        welcome = {"type": "welcome", "displays": {"main": {}}, "scenes": scenes}
+
+        async def engine(reader, writer):
+            await reader.readline()                    # the hello
+            writer.write(protocol.encode(welcome))
+            writer.write(protocol.encode({"type": "bye"}))
+            await writer.drain()
+            writer.close()
+
+        async def scenario():
+            state = MediaState()
+            server = await asyncio.start_server(engine, "127.0.0.1", 0)
+            port = server.sockets[0].getsockname()[1]
+
+            await asyncio.wait_for(connect(state, port, ["main"], audio=False), timeout=5)
+            server.close()
+            return state
+
+        state = asyncio.run(scenario())
+
+        expect(len(protocol.encode(welcome))).to_be_greater_than(64 * 1024)
+        expect(len(state.scenes)).to_equal(100)
+        expect(state.engine_stopped).to_be(True)
 
 
 def describe_media_server():

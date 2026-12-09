@@ -4,7 +4,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.64<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.65<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.65 (2026-12-08)
+
+- **A media controller reads a welcome of any size:** a game's welcome holds
+  all its scenes, and past 64 KiB the media controller couldn't read it, so
+  it stayed on "waiting for the engine…" while the engine ran.
+  [COMBAT](https://github.com/deathsave/combat)'s restyled screens went
+  past it. Either end now reads messages up to 16 MiB, and a media
+  controller that loses the engine says why in the log, then connects again.
 
 ## 0.0.64 (2026-12-08)
 

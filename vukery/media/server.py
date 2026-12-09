@@ -412,7 +412,12 @@ class MediaServer(Logs):
             receive(message)
 
     async def serve(self) -> None:
-        self._server = await asyncio.start_server(self._connection, "127.0.0.1", self.port)
+        self._server = await asyncio.start_server(
+            self._connection,
+            "127.0.0.1",
+            self.port,
+            limit=protocol.LINE_LIMIT,
+        )
         self.info_log("Media controllers can connect on 127.0.0.1:%s", self.port)
 
     async def _connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:

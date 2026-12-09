@@ -246,7 +246,11 @@ async def connect(
     """
     while not state.engine_stopped:
         try:
-            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            reader, writer = await asyncio.open_connection(
+                "127.0.0.1",
+                port,
+                limit=protocol.LINE_LIMIT,
+            )
         except OSError:
             await asyncio.sleep(0.5)
             continue
@@ -262,11 +266,15 @@ async def connect(
         if link is not None:
             link["writer"] = writer
         log.info("Connected to the engine on port %s", port)
-        while line := await reader.readline():
-            message = protocol.decode(line)
-            state.apply(message)
-            if on_sound is not None and message.get("type") == "sound":
-                on_sound()
+        try:
+            while line := await reader.readline():
+                message = protocol.decode(line)
+                state.apply(message)
+                if on_sound is not None and message.get("type") == "sound":
+                    on_sound()
+        except (ConnectionError, ValueError) as e:
+            log.error("Lost the engine: %s", e)
+            await asyncio.sleep(0.5)   # then connect again
         state.connected = False
         if link is not None:
             link.pop("writer", None)
