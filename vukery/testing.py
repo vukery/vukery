@@ -39,6 +39,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.machine import Machine
 from vukery.core.modes import Mode
 from vukery.core.player import Player
+from vukery.core.serial_ports import GameSerialPort
 from vukery.core.switches import Switch
 from vukery.dashboard.state import DashboardState
 from vukery.devices.light import Light, parse_color
@@ -233,6 +234,11 @@ class GameRig:
             raise ConfigError(f"There's no light named {name!r}")
         return self.machine.lights[name]
 
+    def serial_port(self, name: str) -> GameSerialPort:
+        """One of the game's own boards: never opened in specs, it keeps what was written
+        (``written``)."""
+        return self.machine.serial_port(name)
+
     def switches(self, name: str) -> Switch:
         return self.machine.switches[name]
 
@@ -395,6 +401,25 @@ class Expectation:
             f"expected {sound!r} not to have been played, but it was ({count} time(s))"
         )
 
+    def to_have_written(self, data: bytes, times: int | None = None) -> None:
+        """A serial port was sent ``data`` in one write (``times``: exactly that many)."""
+        port = self._serial_port()
+        count = port.written.count(data)
+        match times:
+            case None:
+                assert count > 0, f"expected {data!r} written to {port.name}, got {port.written!r}"
+            case int():
+                assert count == times, (
+                    f"expected {data!r} written to {port.name} {times} time(s), got {count}"
+                )
+
+    def not_to_have_written(self, data: bytes) -> None:
+        port = self._serial_port()
+        count = port.written.count(data)
+        assert count == 0, (
+            f"expected {data!r} not written to {port.name}, but it was ({count} time(s))"
+        )
+
     def _mode(self) -> Mode:
         match self.value:
             case Mode() as mode:
@@ -415,6 +440,13 @@ class Expectation:
                 return switch
             case _:
                 raise TypeError(f"expected a switch, got {self.value!r}")
+
+    def _serial_port(self) -> GameSerialPort:
+        match self.value:
+            case GameSerialPort() as port:
+                return port
+            case _:
+                raise TypeError(f"expected a serial port, got {self.value!r}")
 
     def _rig(self) -> GameRig:
         match self.value:

@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from vukery.core import auditor, log, switches, variables
+from vukery.core import auditor, log, serial_ports, switches, variables
 from vukery.core import config as core_config
 from vukery.core.config import load_game_config
 from vukery.devices import ball_device, ball_hold, ball_save, ball_search, drop_target, multiball
@@ -75,6 +75,7 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("fast", "net"): set(fast_config.NET_SETTINGS),
     ("fast", "net", "io_loop", EACH): set(fast_config.IO_BOARD_SETTINGS),
     ("fast", "rgb"): set(fast_config.RGB_SETTINGS),
+    ("serial_ports", EACH): set(serial_ports.SETTINGS),
 }
 # sections that are lists, with no settings of their own
 LISTS = {"modes", "light_groups", "switch_groups"}

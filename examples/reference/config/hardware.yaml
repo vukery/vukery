@@ -1,0 +1,13 @@
+# reference: the game's own serial ports. The hardware platform and its
+# boards (hardware:, fast:) are in environments/production.yaml, since only
+# the real machine has them. vuk it --organize keeps each config section in
+# its file.
+
+# --- the game's own boards ---------------------------------------------------
+
+serial_ports:                     # boards vukery has no platform for; a mode writes to one by name:
+  score_displays:                 # self.serial_port("score_displays").write(b"...")
+    port: /dev/ttyUSB1            # the device (required). Opened in production, and in development
+                                  # only with --hardware; never in test, where specs read what was
+                                  # written (expect(port).to_have_written(b"...")).
+    baud: 115200                  # default: 115200

@@ -91,6 +91,15 @@ Sounds and sound pools.
 --8<-- "examples/reference/config/sounds.yaml"
 ```
 
+## `config/hardware.yaml`
+
+The game's own [serial ports](../hardware/serial-ports.md). The hardware
+platform and its boards are in `environments/production.yaml`, below.
+
+```yaml
+--8<-- "examples/reference/config/hardware.yaml"
+```
+
 ## `config/keyboard.yaml`
 
 Vuk me's keys.

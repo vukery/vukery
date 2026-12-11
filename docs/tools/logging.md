@@ -56,6 +56,7 @@ to everything under it, so `fast: debug` covers `fast.net`, `fast.rgb`,
 | `fast.switch` | Individual FAST switches |
 | `fast.driver` | Individual FAST drivers (coils) |
 | `fast.led` | FAST LEDs |
+| `serial_ports` | The game's own [serial ports](../hardware/serial-ports.md), one name each (`serial_ports.score_displays`): what's written, and at `debug` what the board sends back |
 
 More names are added as more of vukery is built.
 

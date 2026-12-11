@@ -40,6 +40,7 @@ from vukery.media.scenes import SceneFunction, scene_name
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
     from vukery.core.player import Player
+    from vukery.core.serial_ports import GameSerialPort
 
 __all__ = ["BLOCK", "Block", "Mode", "on"]
 
@@ -186,6 +187,11 @@ class Mode(Logs):
     def cancel_delay(self, name: str) -> None:
         if timer := self._delays.pop(name, None):
             timer.cancel()
+
+    def serial_port(self, name: str) -> GameSerialPort:
+        """One of the game's own boards, from ``serial_ports:``: ``write`` bytes to it. Whether
+        it really opens follows the environment, never the mode."""
+        return self.machine.serial_port(name)
 
     def show_scene(self, scene: Any, display: str | None = None, priority: int = 0) -> None:
         """Show one of the game's scenes (MPF: ``slide_player``): its function, or its name.
