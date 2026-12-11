@@ -1,7 +1,7 @@
 # Configuration reference
 
 !!! note "0.0.x"
-    Complete for vukery <!--version-->0.0.67<!--/version-->: every setting it takes is on this page. Its specs
+    Complete for vukery <!--version-->0.0.68<!--/version-->: every setting it takes is on this page. Its specs
     fail when vukery gains a setting this page doesn't show.
 
 Every config setting vukery supports, with its default and its choices, in
@@ -89,6 +89,15 @@ Sounds and sound pools.
 
 ```yaml
 --8<-- "examples/reference/config/sounds.yaml"
+```
+
+## `config/hardware.yaml`
+
+The game's own [serial ports](../hardware/serial-ports.md). The hardware
+platform and its boards are in `environments/production.yaml`, below.
+
+```yaml
+--8<-- "examples/reference/config/hardware.yaml"
 ```
 
 ## `config/keyboard.yaml`

@@ -4,7 +4,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.67<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.68<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.68 (2026-12-11)
+
+- **A game's own serial ports:** `serial_ports:` names a board vukery has no
+  platform for (a score display, a servo controller…), and a mode writes to
+  it with `self.serial_port("score_displays").write(b"...")`. The
+  environment decides whether the port really opens: never in `test`, where
+  specs check what was written (`expect(port).to_have_written(b"...")`),
+  with `--hardware` in `development`, and always in `production`. See
+  [Serial ports](hardware/serial-ports.md).
 
 ## 0.0.67 (2026-12-08)
 

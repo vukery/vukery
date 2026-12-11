@@ -31,6 +31,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.events import EventManager
 from vukery.core.log import Logs
 from vukery.core.modes import Mode, ModeController
+from vukery.core.serial_ports import GameSerialPort, serial_ports
 from vukery.core.shows import Shows, seconds
 from vukery.core.switches import SwitchConfig, SwitchController
 from vukery.core.variables import MachineVariables, Settings, balls_per_game
@@ -87,6 +88,7 @@ class Machine(Logs):
         self.config = config
         self.environment = config.environment
         self.production = config.environment == "production"
+        self.hardware = hardware
         self.is_shutting_down = False
         self.stopped_reason: str | None = None
         self.configure_logging("machine")
@@ -133,6 +135,8 @@ class Machine(Logs):
             self.settings.add(balls_per_game(game_balls))
             self.auditor = Auditor(self, config.section("auditor"))
             self.platform = self._create_platform(hardware)
+            # the game's own boards (serial_ports:), opened as the machine starts, or not
+            self.serial_ports = serial_ports(config.section("serial_ports"))
             displays = {
                 name: DisplayConfig.from_yaml(name, entry or {})
                 for name, entry in config.section("displays").items()
@@ -196,6 +200,26 @@ class Machine(Logs):
                     f"hardware: platform: {other!r} isn't supported (development, test or fast)"
                 )
 
+    def opens_serial_ports(self) -> bool:
+        """Whether the game's own serial ports really open: never in test, and in development
+        only with --hardware."""
+        match self.environment:
+            case "production":
+                return True
+            case "development":
+                return self.hardware
+            case _:
+                return False
+
+    def serial_port(self, name: str) -> GameSerialPort:
+        """A port from ``serial_ports:``, by name."""
+        try:
+            return self.serial_ports[name]
+        except KeyError:
+            known = ", ".join(self.serial_ports) or "none"
+            message = f"No serial port {name!r} in serial_ports: (it has: {known})"
+            raise ConfigError(message) from None
+
     def media_controllers(self) -> list[str]:
         """The displays that need a media controller: one per display in ``displays:``, or none.
 
@@ -219,6 +243,9 @@ class Machine(Logs):
     async def start(self) -> None:
         self.variables.load()   # data_dir is set by now (specs give a temporary one)
         await self.platform.initialize()
+        if self.opens_serial_ports():
+            for port in self.serial_ports.values():
+                await port.open(self)
         self._create_devices()
         self.auditor.start()
         dashboard.config(self)  # checks dashboard: playfield: names, whether or not vuk me runs
@@ -380,6 +407,8 @@ class Machine(Logs):
         if self.media is not None:
             self.media.stop()
         self.platform.stop()
+        for port in self.serial_ports.values():
+            port.close()
         self.events.stop()
 
     def adjust_score(self, points: float, source: str | None) -> int:

@@ -12,10 +12,10 @@
 #
 # The config is split over files, by convention: this file has the machine
 # as a whole, and switches.yaml, lights.yaml, coils.yaml, playfield.yaml,
-# game.yaml, media.yaml, sounds.yaml, keyboard.yaml and dashboard.yaml the
-# rest (vuk it --organize puts each section in its file). Every
-# config/*.yaml is merged, then config/environments/<VUK_ENV>.yaml on top.
-# The FAST hardware is in environments/production.yaml.
+# game.yaml, media.yaml, sounds.yaml, hardware.yaml, keyboard.yaml and
+# dashboard.yaml the rest (vuk it --organize puts each section in its file).
+# Every config/*.yaml is merged, then config/environments/<VUK_ENV>.yaml on
+# top. The FAST hardware is in environments/production.yaml.
 
 # --- modes ----------------------------------------------------------------
 
