@@ -235,9 +235,10 @@ Any actor (a text, or a placed scene with everything in it) can move and
 blink. Both start once it has made its entrance, and both keep going while it
 exits.
 
-**`.moves(x=, y=, seconds=1.0, repeat=False, back=False)`** moves it from
-where it's placed to `x`, `y` (fractions of its scene; leave one out to keep
-it). Moves are linear: the same speed all the way.
+**`.moves(x=, y=, seconds=1.0, repeat=False, back=False, arch=0.0, turns=False)`**
+moves it from where it's placed to `x`, `y` (fractions of its scene; leave one
+out to keep it). Moves are in a straight line, at the same speed all the way,
+unless you give them an `arch`.
 
 ```python
 # A scroll: from off the right edge to off the left edge, every 4 seconds
@@ -253,6 +254,16 @@ Text("vukery", y=0.45).moves(y=0.55, seconds=2, repeat=True, back=True)
 | `False` | `True` | goes there and comes back once |
 | `True` | `False` | moves, jumps back to the start, moves again |
 | `True` | `True` | goes there and back, forever |
+
+**`arch`** curves it up and over, as something thrown: it's how far above the
+straight line it gets halfway, as a fraction of its scene's height (below 0,
+it dips under). **`turns=True`** points an image the way it's going. Draw the
+picture pointing right.
+
+```python
+# A missile: in from the left, over the top, and down off the right
+Image("missile", x=-0.15, y=0.1, height=0.3).moves(x=1.15, seconds=1.8, arch=0.7, turns=True)
+```
 
 **`.blinks(every=0.5, times=None, fade=False)`** shows it for `every` seconds,
 then hides it for `every` seconds. With `times`, it blinks that many times
@@ -355,6 +366,7 @@ display. Pass a display name for another one.
 | `widget_player` | a scene placed inside the scene that's showing |
 | widget `animations:` (`move_in`, `move_out`) | `.enters(side)`, `.exits(side)` |
 | `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., repeat=True)` |
+| `animations:` on `x` and `y` together, for a curve | `.moves(..., arch=...)` |
 | `animations:` on `opacity` (pulsate, flash) | `.blinks(every=..., fade=True)`, or without `fade` for on and off |
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |

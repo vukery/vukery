@@ -11,7 +11,7 @@ from vukery.core.machine import Machine
 from vukery.mc.app import connect
 from vukery.mc.state import MediaState
 from vukery.media import protocol
-from vukery.media.scenes import Scene, Text, build, scene
+from vukery.media.scenes import Image, Scene, Text, build, scene
 from vukery.testing import expect
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "display"
@@ -236,6 +236,10 @@ def _at(state, clock, seconds):
     return _texts(state)
 
 
+def _angles(state):
+    return [picture.angle for picture in state.pictures("main")]
+
+
 def _showing(actor):
     """A media controller that has just shown a scene with ``actor`` in it."""
     clock = Clock()
@@ -269,6 +273,40 @@ def describe_animations():
             )
             expect(_at(state, clock, 2.25)).to_equal([("A", 0.5, 0.25)])
             expect(_at(state, clock, 3.75)).to_equal([("A", 0.5, 0.25)])
+
+        def it_arches_over_the_straight_line():
+            state, clock = _showing(Text("A", x=0.0, y=0.2).moves(x=1.0, seconds=4, arch=0.4))
+            expect(_at(state, clock, 0)).to_equal([("A", 0.0, 0.2)])
+            expect(_at(state, clock, 1)).to_equal([("A", 0.25, pytest.approx(0.5))])
+            expect(_at(state, clock, 2)).to_equal([("A", 0.5, pytest.approx(0.6))])   # the top
+            expect(_at(state, clock, 5)).to_equal([("A", 1.0, pytest.approx(0.2))])
+
+        def it_points_an_image_the_way_its_going():
+            # 800x480: 0.6 of the height is 288, as far as it goes sideways (0.36 of the width)
+            rising = Image("rocket", x=0.0, y=0.0).moves(x=0.36, y=0.6, seconds=2, turns=True)
+            state, clock = _showing(rising)
+            clock.time = 1
+            expect(_angles(state)).to_equal([pytest.approx(45)])
+
+        def it_turns_an_image_over_the_top_of_its_arch():
+            flight = Image("rocket", x=0.0).moves(x=1.0, seconds=2, arch=0.5, turns=True)
+            state, clock = _showing(flight)
+            angles = []
+            for seconds in (0, 1, 2):
+                clock.time = seconds
+                angles += _angles(state)
+            steepest = pytest.approx(50.19, abs=0.01)
+            expect([angles[0], angles[1], -angles[2]]).to_equal([steepest, 0, steepest])
+
+        def it_turns_an_image_around_to_come_back():
+            there_and_back = Image("rocket", x=0.0).moves(x=1.0, seconds=1, back=True, turns=True)
+            state, clock = _showing(there_and_back)
+            clock.time = 1.5
+            expect([abs(angle) for angle in _angles(state)]).to_equal([180])
+
+        def it_leaves_an_image_that_doesnt_turn_upright():
+            state, _ = _showing(Image("rocket", x=0.0).moves(x=1.0, seconds=2, arch=0.5))
+            expect(_angles(state)).to_equal([0])
 
         def it_starts_once_the_actor_has_entered():
             state, clock = _showing(

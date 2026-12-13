@@ -251,6 +251,7 @@ def _draw_page(
                 sprite = pyglet.sprite.Sprite(picture, x + item.x * width, y + item.y * height)
                 sprite.scale_x = item.width * width / picture.width
                 sprite.scale_y = item.height * height / picture.height
+                sprite.rotation = -item.angle      # pyglet's is clockwise
                 sprite.opacity = _alpha(item.opacity)
                 sprite.draw()
                 sprite.delete()

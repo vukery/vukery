@@ -7,6 +7,7 @@ the display, with entrances, exits, moves and blinks applied. That keeps all
 of it testable without a screen.
 """
 
+import math
 import string
 import time
 from collections import deque
@@ -68,7 +69,8 @@ class DrawRect:
 
 @dataclass(frozen=True)
 class DrawImage:
-    """An image, placed: its center and size in fractions of the display."""
+    """An image, placed: its center and size in fractions of the display, and how far it's turned
+    around its center, in degrees counterclockwise."""
 
     image: str
     x: float
@@ -76,6 +78,7 @@ class DrawImage:
     width: float
     height: float
     opacity: float = 1.0
+    angle: float = 0.0
 
 
 Draw = DrawText | DrawRect | DrawImage
@@ -145,20 +148,42 @@ def _progress(elapsed: float, move: dict[str, Any]) -> float:
     return min(max(elapsed / float(move["seconds"]), 0.0), 1.0)
 
 
-def _moved(actor: dict[str, Any], t: float) -> tuple[float, float]:
-    """Where an actor is ``t`` seconds into its move (from where it's placed)."""
-    x0, y0 = float(actor.get("x", 0.5)), float(actor.get("y", 0.5))
-    motion = actor.get("motion")
-    if not motion or t <= 0:
-        return x0, y0
-    seconds = float(motion["seconds"])
-    legs = t / seconds                      # how many moves' worth of time has passed
+def _leg(motion: dict[str, Any], t: float) -> tuple[float, bool]:
+    """How far along its move an actor is after ``t`` seconds (0 to 1), and whether it's on the
+    way back."""
+    legs = max(t, 0.0) / float(motion["seconds"])   # how many moves' worth of time has passed
     if motion.get("repeat"):
         legs %= 2 if motion.get("back") else 1
     elif legs >= (2 if motion.get("back") else 1):
         legs = 0.0 if motion.get("back") else 1.0
-    p = 2 - legs if legs > 1 else legs      # past 1: on the way back
-    return x0 + (float(motion["x"]) - x0) * p, y0 + (float(motion["y"]) - y0) * p
+    returning = legs > 1
+    return (2 - legs if returning else legs), returning
+
+
+def _moved(actor: dict[str, Any], t: float) -> tuple[float, float]:
+    """Where an actor is ``t`` seconds into its move (from where it's placed)."""
+    x0, y0 = float(actor.get("x", 0.5)), float(actor.get("y", 0.5))
+    motion = actor.get("motion")
+    if not motion:
+        return x0, y0
+    p, _ = _leg(motion, t)
+    over = 4 * float(motion.get("arch", 0.0)) * p * (1 - p)    # a parabola: all of it halfway
+    return x0 + (float(motion["x"]) - x0) * p, y0 + (float(motion["y"]) - y0) * p + over
+
+
+def _heading(actor: dict[str, Any], t: float, shape: float) -> float:
+    """The way an actor that turns is going, in degrees counterclockwise from the right. ``shape``:
+    its scene's width / height, as it looks on the display."""
+    motion = actor.get("motion")
+    if not motion or not motion.get("turns"):
+        return 0.0
+    p, returning = _leg(motion, t)
+    dx = (float(motion["x"]) - float(actor.get("x", 0.5))) * shape
+    climb = 4 * float(motion.get("arch", 0.0)) * (1 - 2 * p)
+    dy = float(motion["y"]) - float(actor.get("y", 0.5)) + climb
+    if returning:
+        dx, dy = -dx, -dy
+    return math.degrees(math.atan2(dy, dx))
 
 
 def _opacity(actor: dict[str, Any], t: float) -> float:
@@ -481,7 +506,8 @@ class MediaState:
                     known = mapping(self.images.get(name))
                     pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
                     w, h = image_box(actor, (width, height), pixels, self._aspect)
-                    out.append(DrawImage(name, x, y, w, h, seen))
+                    angle = _heading(actor, t, width * self._aspect / height)
+                    out.append(DrawImage(name, x, y, w, h, seen, angle))
                 case "scene":
                     inner = (
                         x,

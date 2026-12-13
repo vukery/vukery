@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.75<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.76<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.76 (2026-12-13)
+
+- **Things fly in an arch:** `.moves(x=1.15, seconds=1.8, arch=0.7, turns=True)`
+  curves an actor up and over on its way, and points an image the way it's
+  going. See [Scenes](media/scenes.md#animations-moves-and-blinks).
 
 ## 0.0.75 (2026-12-13)
 
