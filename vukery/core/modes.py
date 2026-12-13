@@ -36,7 +36,7 @@ from vukery.core.groups import Part
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
-from vukery.media.scenes import SceneFunction, scene_name
+from vukery.media.scenes import Move, SceneFunction, scene_name
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
@@ -198,14 +198,26 @@ class Mode(Logs):
         it really opens follows the environment, never the mode."""
         return self.machine.serial_port(name)
 
-    def show_scene(self, scene: Any, display: str | None = None, priority: int = 0) -> None:
+    def show_scene(
+        self,
+        scene: Any,
+        display: str | None = None,
+        priority: int = 0,
+        *,
+        enters: str | None = None,
+        enter_seconds: float = 0.3,
+    ) -> None:
         """Show one of the game's scenes (MPF: ``slide_player``): its function, or its name.
 
         ``display``: which display (MPF: ``target``); the first one by default.
         ``priority``: added to the mode's priority. The scene goes away when the mode stops.
+        ``enters``: the side it slides in from (``left``, ``right``, ``top`` or ``bottom``), pushing
+        out what was there as it looked just then (MPF: a ``push`` transition). The same scene can
+        push itself out: show it, then publish its new values.
         """
         if self.machine.media is not None:
-            self.machine.media.show(self, scene_name(scene), display, priority)
+            enter = Move(enters, enter_seconds) if enters else None
+            self.machine.media.show(self, scene_name(scene), display, priority, enter)
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         """The scenes this mode can show (its ``scenes``; a built-in mode may take them from its

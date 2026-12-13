@@ -76,6 +76,7 @@ class Base(Mode):
 |---|---|
 | `self.show_scene(score)` | Show a scene on the first display (its function, or its name) |
 | `self.show_scene(score, display="apron", priority=10)` | On another display (MPF: `target`), a bit higher |
+| `self.show_scene(score, enters="right")` | [Slide it in](#sliding-from-one-scene-to-the-next) (MPF: `transition`) |
 | `self.remove_scene(score)` | |
 
 ### `Scene`
@@ -194,6 +195,31 @@ Every actor (a text, or a placed scene with everything in it) can move:
 Sides are `left`, `right`, `top` and `bottom`. Entrances ease out, and exits
 ease in. While actors exit, they're drawn over the scene that replaced them;
 actors without an exit just disappear.
+
+### Sliding from one scene to the next
+
+`enters=` slides a whole scene in from a side, and it pushes the one that was
+there out the other way:
+
+```python
+self.show_scene(tip, enters="right")                      # in from the right, in 0.3 seconds
+self.show_scene(tip, enters="left", enter_seconds=0.5)    # in from the left, slower
+```
+
+The side is picked as you show it, so pages can follow the flippers: the next
+one from the right, the one before from the left. What's leaving stays as it
+looked, so **a scene can push itself out**: show it again, then publish its
+new values.
+
+```python
+self.show_scene(tip, enters="right")       # the old tip leaves with its own words
+self.publish(title="Grooveline Multiball")
+```
+
+- Without `enters`, a scene that's already there stays put, as ever.
+- If another scene comes while they're sliding, they carry on from where they
+  were. One shown without `enters` takes the display at once.
+- If a scene with a higher priority has the display, nothing slides.
 
 ### Animations: moves and blinks
 
@@ -317,6 +343,7 @@ display. Pass a display name for another one.
 | a widget per value, shown by condition | `Image("fuel-{player.level_fuel}")` |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |
 | `slide_player` `target:` | `display=` |
+| a slide's `transition:` (`push`, `direction`, `duration`) | `show_scene(..., enters=side, enter_seconds=...)`. MPF's `direction: left` moves left, so it's `enters="right"` |
 | `widget_player` | a scene placed inside the scene that's showing |
 | widget `animations:` (`move_in`, `move_out`) | `.enters(side)`, `.exits(side)` |
 | `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., repeat=True)` |

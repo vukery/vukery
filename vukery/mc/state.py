@@ -11,7 +11,7 @@ import string
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -79,6 +79,33 @@ class DrawImage:
 
 
 Draw = DrawText | DrawRect | DrawImage
+
+
+@dataclass(frozen=True)
+class Page:
+    """A whole scene as it's drawn now, and how far it's moved from its place, in displays. There's
+    one on a display, or more while one pushes another out."""
+
+    background: str
+    draws: tuple[Draw, ...]
+    dx: float = 0.0
+    dy: float = 0.0
+
+    def moved(self, dx: float, dy: float) -> Page:
+        return replace(self, dx=self.dx + dx, dy=self.dy + dy)
+
+    @property
+    def in_view(self) -> bool:
+        return abs(self.dx) < 1 and abs(self.dy) < 1
+
+
+@dataclass(frozen=True)
+class _Push:
+    """A scene sliding in from a side, and the pages it's pushing out, as they were."""
+
+    enter: dict[str, Any]
+    at: float
+    pages: tuple[Page, ...]
 
 
 def image_box(actor: dict[str, Any], region: tuple[float, float], pixels: tuple[float, float],
@@ -186,6 +213,7 @@ class MediaState:
         self.settled: set[str] = set()
         # display -> (scene, left, shown, settled)
         self.leaving: dict[str, tuple[str, float, float, bool]] = {}
+        self.pushes: dict[str, _Push] = {}             # displays with a scene sliding in
         self.players: dict[int, dict[str, Any]] = {}
         self.values: dict[str, dict[str, Any]] = {}   # what modes published: {high_score.initials}
         self.current: int | None = None
@@ -204,6 +232,7 @@ class MediaState:
                 self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
                 self.shown_at = dict.fromkeys(self.showing, self.now())
                 self.settled = set(self.showing)  # already in place: no entrances
+                self.pushes.clear()
                 players = mapping(message.get("players"))
                 self.players = {int(k): mapping(v) for k, v in players.items()}
                 self.current = message.get("player")
@@ -220,11 +249,17 @@ class MediaState:
                 self.connected = True
             case {"type": "show", "display": str() as display, "scene": scene}:
                 previous = self.showing.get(display)
-                if (
-                    previous
-                    and previous != scene
-                    and longest_exit(self.scenes.get(previous, {})) > 0
-                ):
+                enter = mapping(message.get("enter"))
+                if enter:
+                    # everything there goes with it, so nothing exits on its own
+                    pages = tuple(page for page in self.pages(display) if page.in_view)
+                    self.pushes[display] = _Push(enter, self.now(), pages)
+                    self.leaving.pop(display, None)
+                else:
+                    self.pushes.pop(display, None)
+
+                exits = longest_exit(self.scenes.get(previous or "", {})) > 0
+                if previous and previous != scene and exits and not enter:
                     self.leaving[display] = (
                         previous,
                         self.now(),
@@ -284,10 +319,35 @@ class MediaState:
             return default, 1.0
         return text[:6], int(text[6:] or "ff", 16) / 255
 
-    def draws(self, display: str, now: float | None = None) -> list[Draw]:
-        """Everything to draw on ``display`` now, in order: the scene, then any actors still
-        exiting."""
+    def pages(self, display: str, now: float | None = None) -> list[Page]:
+        """What to draw on ``display`` now: its scene, over any it's still pushing out."""
         now = self.now() if now is None else now
+        page = Page(self.background(display), tuple(self._scene_draws(display, now)))
+        push = self.pushes.get(display)
+        if push is None:
+            return [page]
+
+        progress = _progress(now - push.at, push.enter)
+        if progress >= 1:
+            del self.pushes[display]
+            return [page]
+
+        x, y = OFFSTAGE[push.enter["side"]]
+        done = _ease_out(progress)
+        left = 1 - done
+        leaving = [gone.moved(-x * done, -y * done) for gone in push.pages]
+        return [*leaving, page.moved(x * left, y * left)]
+
+    def draws(self, display: str, now: float | None = None) -> list[Draw]:
+        """Everything to draw on ``display`` now, in order, where it is now."""
+        return [
+            replace(item, x=item.x + page.dx, y=item.y + page.dy)
+            for page in self.pages(display, now)
+            for item in page.draws
+        ]
+
+    def _scene_draws(self, display: str, now: float) -> list[Draw]:
+        """The scene, then any actors still exiting the one before it."""
         result: list[Draw] = []
         size = mapping(self.displays.get(display))
         self._aspect = float(size.get("width", 800)) / float(size.get("height", 480) or 480)

@@ -65,7 +65,7 @@ so the protocol can grow. The protocol is version 2 (version 1 had slides).
 |---|---|---|
 | `hello` | the media controller | its `version`, the `displays` it draws, and whether it plays sound (`audio`) |
 | `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts and images by file, and the sounds still `playing` (to start them partway) |
-| `show` | the engine | the scene now on a display |
+| `show` | the engine | the scene now on a display, and the side it slides in from, if it does (`enter`) |
 | `player`, `turn` | the engine | a player's variables changed; whose turn it is (`null`: no game) |
 | `values` | the engine | a mode published values for scenes (`{<mode>.<key>}`) |
 | `sound` | the engine | `play` a sound (its file's name, track, volume, loops, priority, ducking, `simultaneous_limit`…, and an `id`), or `stop` / `stop_looping` one by `id` |
