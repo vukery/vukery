@@ -36,8 +36,10 @@ and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py`
   from that side when the scene appears; ``.exits("right")`` slides it out
   when the scene goes away. Sides: left, right, top, bottom.
 - **Animations:** ``.moves(x=-0.5, seconds=4, repeat=True)`` moves an actor
-  from where it's placed to another point; ``.blinks(every=0.25)`` turns it
-  off and on (``fade=True`` fades it instead). Both start once it has entered.
+  from where it's placed to another point; ``arch=0.6`` curves it up on the
+  way, and ``turns=True`` points an image the way it's going.
+  ``.blinks(every=0.25)`` turns an actor off and on (``fade=True`` fades it
+  instead). Both start once it has entered.
 - **Live values:** ``{player.score:,}`` is filled in by the media controller,
   with Python formatting, from the current player's variables.
 - **Fonts:** ``Text("TILT", font="stencil")`` or ``Scene(..., font="DejaVu Sans")``
@@ -115,6 +117,8 @@ class Motion:
     seconds: float
     repeat: bool = False
     back: bool = False   # there and back again, instead of jumping back to the start
+    arch: float = 0.0    # how far over the straight line it is halfway (below 0: under it)
+    turns: bool = False  # an image points the way it's going
 
     def __post_init__(self) -> None:
         if self.seconds <= 0:
@@ -162,13 +166,19 @@ class Actor:
         seconds: float = 1.0,
         repeat: bool = False,
         back: bool = False,
+        arch: float = 0.0,
+        turns: bool = False,
     ) -> Self:
         """Move from where it's placed to ``x``, ``y`` (fractions of its scene; either one may stay
         put).
 
         ``repeat``: keep moving (MPF's ``repeat: true``), jumping back to the start each time, or
         with ``back``, going there and back again. Without ``repeat`` it stays at the end (or,
-        with ``back``, back where it started)."""
+        with ``back``, back where it started).
+
+        ``arch``: curve up on the way, as something thrown does, to this far over the straight line
+        halfway (a fraction of its scene's height; below 0, under it). ``turns``: an image points
+        the way it's going, its right side first."""
         if x is None and y is None:
             raise ConfigError("moves() needs an x or a y to move to")
         return _with(
@@ -179,6 +189,8 @@ class Actor:
                 seconds,
                 repeat,
                 back,
+                arch,
+                turns,
             ),
         )
 

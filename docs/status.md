@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.75<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.76<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -12,7 +12,7 @@ rest of the docs never describe something as if it already works.
 | Testing games | Built: RSpec-style specs on virtual time with `GameRig` and `expect`. | [Testing a game](getting-started/testing.md) |
 | Examples | `examples/basic` (no media), `examples/display` (one display), `examples/dual_display` (two displays), `examples/lanes` (groups, a bank and a ladder) and `examples/reference` (every config setting). | [Examples](getting-started/examples.md) |
 | Config reference | Complete: every setting in one specced machine; specs fail when a setting isn't shown, and unknown settings are refused in every section. | [Configuration reference](machine/config-reference.md) |
-| Displays and scenes | Built: scenes of texts, images (`assets/images/`, PNG and JPEG) and nested scenes on any number of displays, full screen per monitor, scene priorities, scenes that push each other out, entrances and exits, moves and blinks, live player values (in texts, colors and image names), fonts (system fonts or `assets/fonts/`, per text, scene, mode or machine), the pyglet media controller, the media protocol (version 2). Sprite sheets, video and sound in scenes come later. | [Displays and scenes](media/scenes.md) |
+| Displays and scenes | Built: scenes of texts, images (`assets/images/`, PNG and JPEG) and nested scenes on any number of displays, full screen per monitor, scene priorities, scenes that push each other out, entrances and exits, moves (straight or arching) and blinks, live player values (in texts, colors and image names), fonts (system fonts or `assets/fonts/`, per text, scene, mode or machine), the pyglet media controller, the media protocol (version 2). Sprite sheets, video and sound in scenes come later. | [Displays and scenes](media/scenes.md) |
 | Shows | Built: `@show` functions in Python, as steps or a frames grid; lights, coils and events; MPF's `show_player` options. MPF's YAML shows, tokens and built-in shows work too. Sounds, scenes and shows inside a show come later. | [Shows](media/shows.md) |
 | Logging | Built and started by `vuk me` and `vuk us`: MPF's line format, one file per environment, per-component levels, `VUK_LOG`. | [Logging](tools/logging.md) |
 | FAST Nano: NET port | Built and tested against MPF's mock board: startup, switches, coils, hardware rules, firmware checks, reboot handling. Real serial ports (pyserial, Linux and macOS). Started on a real machine ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O boards): ports detected, boards registered, and games played at the shop. | [FAST hardware](hardware/fast.md) |
