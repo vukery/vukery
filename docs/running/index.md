@@ -62,11 +62,19 @@ That's all: a game needs no setup files of its own. `vuk on`:
 - keeps password prompts away:
   - **the lock screen:** Xubuntu's (`xfce4-screensaver`, or `light-locker` on
     older ones) no longer starts with the desktop;
+  - **"Authentication is required" windows:** neither the desktop's updater
+    nor the program that shows those windows starts. Update the machine from
+    a terminal (`sudo apt update && sudo apt upgrade`);
   - **the sign-in screen:** a login manager logs in by itself once, so if the
     display is slow to start, its sign-in screen stays up. When the game
     starts and finds it there for 10 seconds, it starts the login manager
     again, which logs in again. It tries up to three times a boot, and the
     game's journal says so ("At the sign-in screen: …").
+
+  A window asking for the **Wi-Fi** password or to unlock the **keyring** is
+  one to fix on the machine: the desktop logged in without a password, so it
+  can't read a Wi-Fi password saved for your user only. In the network's
+  settings (Wi-Fi Security), choose to store the password for all users.
 
 Then reboot once to see it all come up by itself.
 

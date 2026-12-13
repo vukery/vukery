@@ -184,18 +184,26 @@ def describe_setting_the_machine_up():   # a game needs no setup files of its ow
         expect(capsys.readouterr().out).to_contain("/etc/lightdm/lightdm.conf.d/50-vukery.conf")
 
 
-def describe_the_lock_screen():
-    def it_keeps_xubuntus_from_starting(ran):
+def describe_password_prompts():
+    def it_keeps_what_asks_for_one_from_starting(ran):
         service.on(GAME, run=ran.run, machine=XUBUNTU)
         written = {command[-1]: text for command, text in ran if command[0] == "tee"}
         autostart = "/home/unrared/.config/autostart"
-        expect(list(written)).to_equal(
-            [f"{autostart}/xfce4-screensaver.desktop", f"{autostart}/light-locker.desktop"]
-        )
+        for name in (
+            "xfce4-screensaver",
+            "light-locker",
+            "update-notifier",
+            "polkit-gnome-authentication-agent-1",
+        ):
+            expect(list(written)).to_contain(f"{autostart}/{name}.desktop")
         for text in written.values():
             expect(text).to_contain("Hidden=true")
 
-    def it_turns_xfces_off_if_something_else_starts_it():
+    def it_leaves_the_wifi_applet_alone(ran):      # it may hold the Wi-Fi password
+        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        expect([c for c, _ in ran if c[-1].endswith("nm-applet.desktop")]).to_equal([])
+
+    def it_turns_xfces_lock_off_if_something_else_starts_it():
         unit = XUBUNTU.unit()
         expect(unit).to_contain("-c xfce4-screensaver -p /lock/enabled -n -t bool -s false")
 
@@ -353,8 +361,7 @@ def describe_vuk_off():
                 "/etc/lightdm/lightdm.conf.d/50-vukery.conf",
                 "/etc/modprobe.d/vukery-legacy-opp.conf",
                 "/usr/local/lib/vukery-login.sh",
-                "/home/unrared/.config/autostart/xfce4-screensaver.desktop",
-                "/home/unrared/.config/autostart/light-locker.desktop",
+                *map(str, _machine().password_prompts),
             ]
         )
 

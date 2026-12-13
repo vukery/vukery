@@ -15,7 +15,8 @@ files of its own:
   cursor; with GDM (Ubuntu's), Wayland is turned off and GNOME's idle
   blanking and lock screen with it. With another login manager, it says to
   turn auto-login on in its settings;
-- **no password prompts:** Xfce's lock screens don't start, and when
+- **no password prompts:** Xubuntu's lock screens, updater and
+  "Authentication is required" windows don't start, and when
   auto-login didn't work (a login manager tries it once, so a display that
   was slow to start leaves its sign-in screen up), it's tried again, up to
   three times a boot, before the game starts.
@@ -48,8 +49,17 @@ LIGHTDM = Path("/etc/lightdm")
 AUTOLOGIN = LIGHTDM / "lightdm.conf.d" / "50-vukery.conf"
 LOGIN = Path("/usr/local/lib/vukery-login.sh")
 LOGIN_TRIES = Path("/run/vukery-login-tries")      # gone at the next boot
-# the lock screens Xubuntu starts with the desktop, by their file in /etc/xdg/autostart
-LOCK_SCREENS = ("xfce4-screensaver", "light-locker")
+# What Xubuntu starts with the desktop that can ask for a password, by its file in
+# /etc/xdg/autostart. Not nm-applet: a Wi-Fi password saved for one user needs it to connect.
+PASSWORD_PROMPTS = (
+    "xfce4-screensaver",                        # the lock screens
+    "light-locker",
+    "update-notifier",                          # what looks for updates
+    "gnome-software-service",
+    "polkit-gnome-authentication-agent-1",      # the "Authentication is required" windows
+    "xfce-polkit",
+    "lxpolkit",
+)
 XSESSIONS = Path("/usr/share/xsessions")
 GDM_CONF = Path("/etc/gdm3/custom.conf")
 GDM_BACKUP = GDM_CONF.with_name("custom.conf.vukery-backup")
@@ -93,10 +103,10 @@ class Service:
         return SYSTEMD / f"{self.name}.service"
 
     @property
-    def lock_screens(self) -> tuple[Path, ...]:
+    def password_prompts(self) -> tuple[Path, ...]:
         """The user's own autostart files, which count instead of the system's."""
         autostart = self.home / ".config" / "autostart"
-        return tuple(autostart / f"{name}.desktop" for name in LOCK_SCREENS)
+        return tuple(autostart / f"{name}.desktop" for name in PASSWORD_PROMPTS)
 
     def unit(self) -> str:
         return f"""# Made by `vuk on` (vukery). `vuk off` stops it; `vuk off --remove` removes it.
@@ -227,12 +237,12 @@ done
 """
 
 
-def no_lock_screen() -> str:
+def not_started() -> str:
     """An autostart file that keeps the system's one of the same name from starting."""
-    return """# Made by `vuk on` (vukery): no lock screen over the game.
+    return """# Made by `vuk on` (vukery): nothing that asks for a password over the game.
 [Desktop Entry]
 Type=Application
-Name=No lock screen
+Name=Not started
 Hidden=true
 """
 
@@ -340,8 +350,8 @@ def on(
         print(f"# {service.unit_path}\n{service.unit()}\n# {UDEV / UDEV_RULES}\n{udev_rules()}")
         if service.lightdm:
             print(f"# {AUTOLOGIN}\n{service.autologin()}")
-            for path in service.lock_screens:
-                print(f"# {path}\n{no_lock_screen()}")
+            for path in service.password_prompts:
+                print(f"# {path}\n{not_started()}")
         elif service.gdm:
             print(f"# {GDM_CONF}\n{service.gdm_autologin()}")
         print(f"# {LOGIN}\n{login()}")
@@ -367,11 +377,11 @@ def on(
             lambda: run(["sudo", "gpasswd", "-a", service.user, "autologin"], None),
             lambda: run(["sudo", "mkdir", "-p", str(AUTOLOGIN.parent)], None),
             lambda: _install(AUTOLOGIN, service.autologin(), run),
-            lambda: run(["mkdir", "-p", str(service.lock_screens[0].parent)], None),
+            lambda: run(["mkdir", "-p", str(service.password_prompts[0].parent)], None),
         ]
         steps += [
-            lambda path=path: run(["tee", str(path)], no_lock_screen())     # yours, not root's
-            for path in service.lock_screens
+            lambda path=path: run(["tee", str(path)], not_started())     # yours, not root's
+            for path in service.password_prompts
         ]
     elif service.gdm:                                       # Ubuntu's: auto-login, on Xorg
         steps += [
@@ -440,7 +450,7 @@ def off(
             str(AUTOLOGIN),
             str(BLACKLIST),
             str(LOGIN),
-            *map(str, service.lock_screens),
+            *map(str, service.password_prompts),
         ],
         ["sudo", "sh", "-c", f"[ ! -f {GDM_BACKUP} ] || mv {GDM_BACKUP} {GDM_CONF}"],
         ["sudo", "systemctl", "daemon-reload"],

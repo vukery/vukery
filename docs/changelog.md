@@ -8,8 +8,8 @@ The latest is **<!--version-->0.0.75<!--/version-->**. Check yours with `vuk --v
 
 ## 0.0.75 (2026-12-13)
 
-- **No password prompts on a machine:** `vuk on` keeps Xubuntu's lock screen
-  from starting. If the machine comes up at the sign-in screen instead of the
+- **No password prompts on a machine:** `vuk on` keeps Xubuntu's lock screen,
+  updater and "Authentication is required" windows from starting. If the machine comes up at the sign-in screen instead of the
   desktop, vukery tries the auto-login again before the game starts. Run
   `vuk on` once more on the machine, then reboot, to get it. See
   [From boot](running/index.md#from-boot-vuk-on).
