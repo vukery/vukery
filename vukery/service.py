@@ -14,7 +14,12 @@ files of its own:
   with no screen blanking: with lightdm (Xubuntu's), also with no mouse
   cursor; with GDM (Ubuntu's), Wayland is turned off and GNOME's idle
   blanking and lock screen with it. With another login manager, it says to
-  turn auto-login on in its settings.
+  turn auto-login on in its settings;
+- **no password prompts:** Xubuntu's lock screens, updater and
+  "Authentication is required" windows don't start, and when
+  auto-login didn't work (a login manager tries it once, so a display that
+  was slow to start leaves its sign-in screen up), it's tried again, up to
+  three times a boot, before the game starts.
 
 ``vuk off`` stops the game; ``vuk off --remove`` takes away all it installed
 (the group membership stays). They use ``sudo``, so they may ask for your
@@ -42,6 +47,19 @@ UDEV_RULES = "99-vukery.rules"
 BLACKLIST = Path("/etc/modprobe.d/vukery-legacy-opp.conf")
 LIGHTDM = Path("/etc/lightdm")
 AUTOLOGIN = LIGHTDM / "lightdm.conf.d" / "50-vukery.conf"
+LOGIN = Path("/usr/local/lib/vukery-login.sh")
+LOGIN_TRIES = Path("/run/vukery-login-tries")      # gone at the next boot
+# What Xubuntu starts with the desktop that can ask for a password, by its file in
+# /etc/xdg/autostart. Not nm-applet: a Wi-Fi password saved for one user needs it to connect.
+PASSWORD_PROMPTS = (
+    "xfce4-screensaver",                        # the lock screens
+    "light-locker",
+    "update-notifier",                          # what looks for updates
+    "gnome-software-service",
+    "polkit-gnome-authentication-agent-1",      # the "Authentication is required" windows
+    "xfce-polkit",
+    "lxpolkit",
+)
 XSESSIONS = Path("/usr/share/xsessions")
 GDM_CONF = Path("/etc/gdm3/custom.conf")
 GDM_BACKUP = GDM_CONF.with_name("custom.conf.vukery-backup")
@@ -84,6 +102,12 @@ class Service:
     def unit_path(self) -> Path:
         return SYSTEMD / f"{self.name}.service"
 
+    @property
+    def password_prompts(self) -> tuple[Path, ...]:
+        """The user's own autostart files, which count instead of the system's."""
+        autostart = self.home / ".config" / "autostart"
+        return tuple(autostart / f"{name}.desktop" for name in PASSWORD_PROMPTS)
+
     def unit(self) -> str:
         return f"""# Made by `vuk on` (vukery). `vuk off` stops it; `vuk off --remove` removes it.
 [Unit]
@@ -101,11 +125,15 @@ Environment=XAUTHORITY={self.xauthority}
 Environment=XDG_RUNTIME_DIR=/run/user/{self.uid}
 Environment=PULSE_SERVER=unix:/run/user/{self.uid}/pulse/native
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{self.uid}/bus
-# wait for the display, then keep the screen from blanking (X's, and GNOME's own)
+# as root: if the sign-in screen is up, auto-login didn't work, so try it again
+ExecStartPre=-+/bin/sh {LOGIN}
+# wait for the display, then keep the screen from blanking and locking (X's, GNOME's and Xfce's)
 ExecStartPre=/bin/sh -c 'until [ -S /tmp/.X11-unix/X0 ]; do sleep 1; done'
 ExecStartPre=-/usr/bin/xset s off -dpms s noblank
 ExecStartPre=-/usr/bin/gsettings set org.gnome.desktop.session idle-delay 0
 ExecStartPre=-/usr/bin/gsettings set org.gnome.desktop.screensaver lock-enabled false
+ExecStartPre=-/usr/bin/xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false
+ExecStartPre=-/usr/bin/xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false
 ExecStart={self.uv} run vuk us
 Restart=always
 RestartSec=3
@@ -173,6 +201,50 @@ xserver-command=X -nocursor -s 0 -dpms
         if section == "[daemon]":
             out += the_rest()
         return "\n".join(out) + "\n"
+
+
+def login(tries: Path = LOGIN_TRIES) -> str:
+    """The script that gets past a sign-in screen, run as root before the game starts.
+
+    A login manager logs in by itself once, as it starts. If the display fails then, its sign-in
+    screen stays up. Starting the login manager again logs in again. Three times a boot at most, so
+    you can still sign in by hand if auto-login is broken."""
+    return f"""# Made by `vuk on` (vukery): no sign-in screen in the way of the game.
+waited=0
+at_sign_in=0
+while [ "$waited" -lt 60 ]; do
+    session=$(loginctl show-seat seat0 --property=ActiveSession --value)
+    class=
+    [ -n "$session" ] && class=$(loginctl show-session "$session" --property=Class --value)
+    case "$class" in
+        user) exit 0 ;;
+        greeter) at_sign_in=$((at_sign_in + 1)) ;;
+        *) at_sign_in=0 ;;
+    esac
+    if [ "$at_sign_in" -ge 10 ]; then     # seconds: it isn't just passing by
+        if [ "$(cat {tries} 2>/dev/null | wc -l)" -ge 3 ]; then
+            echo "Still at the sign-in screen after 3 more tries: is auto-login set up?"
+            exit 0
+        fi
+        echo "At the sign-in screen: auto-login didn't work, so trying it again"
+        echo tried >> {tries}
+        systemctl restart display-manager
+        at_sign_in=0
+    fi
+    sleep 1
+    waited=$((waited + 1))
+done
+"""
+
+
+def not_started() -> str:
+    """An autostart file that keeps the system's one of the same name from starting."""
+    return """# Made by `vuk on` (vukery): nothing that asks for a password over the game.
+[Desktop Entry]
+Type=Application
+Name=Not started
+Hidden=true
+"""
 
 
 def udev_rules() -> str:
@@ -278,8 +350,11 @@ def on(
         print(f"# {service.unit_path}\n{service.unit()}\n# {UDEV / UDEV_RULES}\n{udev_rules()}")
         if service.lightdm:
             print(f"# {AUTOLOGIN}\n{service.autologin()}")
+            for path in service.password_prompts:
+                print(f"# {path}\n{not_started()}")
         elif service.gdm:
             print(f"# {GDM_CONF}\n{service.gdm_autologin()}")
+        print(f"# {LOGIN}\n{login()}")
         if service.legacy_boards:
             print(f"# {BLACKLIST}\n{blacklist()}")
         return 0
@@ -302,6 +377,11 @@ def on(
             lambda: run(["sudo", "gpasswd", "-a", service.user, "autologin"], None),
             lambda: run(["sudo", "mkdir", "-p", str(AUTOLOGIN.parent)], None),
             lambda: _install(AUTOLOGIN, service.autologin(), run),
+            lambda: run(["mkdir", "-p", str(service.password_prompts[0].parent)], None),
+        ]
+        steps += [
+            lambda path=path: run(["tee", str(path)], not_started())     # yours, not root's
+            for path in service.password_prompts
         ]
     elif service.gdm:                                       # Ubuntu's: auto-login, on Xorg
         steps += [
@@ -312,6 +392,7 @@ def on(
     if service.legacy_boards:
         steps.append(lambda: _install(BLACKLIST, blacklist(), run))
     steps += [
+        lambda: _install(LOGIN, login(), run),
         lambda: _install(service.unit_path, service.unit(), run),
         lambda: _install(UDEV / UDEV_RULES, udev_rules(), run),
         lambda: run(["sudo", "udevadm", "control", "--reload-rules"], None),
@@ -368,6 +449,8 @@ def off(
             str(UDEV / UDEV_RULES),
             str(AUTOLOGIN),
             str(BLACKLIST),
+            str(LOGIN),
+            *map(str, service.password_prompts),
         ],
         ["sudo", "sh", "-c", f"[ ! -f {GDM_BACKUP} ] || mv {GDM_BACKUP} {GDM_CONF}"],
         ["sudo", "systemctl", "daemon-reload"],

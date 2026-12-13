@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.74<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.75<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.75 (2026-12-13)
+
+- **No password prompts on a machine:** `vuk on` keeps Xubuntu's lock screen,
+  updater and "Authentication is required" windows from starting. If the machine comes up at the sign-in screen instead of the
+  desktop, vukery tries the auto-login again before the game starts. Run
+  `vuk on` once more on the machine, then reboot, to get it. See
+  [From boot](running/index.md#from-boot-vuk-on).
 
 ## 0.0.74 (2026-12-13)
 
