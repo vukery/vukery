@@ -22,8 +22,8 @@ class FuturamaBonus(Bonus):
     )
 ```
 
-As each ball ends (it holds `ball_ending` until it's done), unless the ball
-was tilted:
+As each ball ends (it holds `ball_ending` until it's done), once the ball's
+modes have stopped, unless the ball was tilted:
 
 1. `bonus_start`;
 2. each entry, `display_seconds` apart: its score times its player variable,

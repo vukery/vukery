@@ -23,7 +23,7 @@ sound is.
 
 import random
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,7 @@ SOUND_SETTINGS = {
 }
 STEALING_METHODS = ("oldest", "newest", "skip")
 DUCKING_SETTINGS = {"target", "attack", "attenuation", "release_point", "release"}
-TRACK_SETTINGS = {"volume", "simultaneous_sounds", "preload"}
+TRACK_SETTINGS = {"volume", "simultaneous_sounds", "preload", "ducking"}
 POOL_SETTINGS = {"sounds", "type", "track"}
 # the last three: pyglet picks these itself
 SYSTEM_SETTINGS = {"tracks", "buffer", "frequency", "channels"}
@@ -85,8 +85,10 @@ class Track:
     name: str
     volume: float = 0.5
     simultaneous_sounds: int = 8
-    # load its sounds when the media controller connects, not when first played
-    preload: bool = False
+    # load its sounds as the machine starts, not when first played
+    preload: bool = True
+    # what its sounds turn down while they play, unless they have their own
+    ducking: Ducking | None = None
 
 
 @dataclass(frozen=True)
@@ -147,6 +149,11 @@ class Sounds:
         }
         if not tracks:
             tracks = {"sfx": Track("sfx")}   # one track when none are configured
+        for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items():
+            where = f"sound_system: tracks: {name}: ducking"
+            if (ducking := mapping(entry, where).get("ducking")) is not None:
+                ducks = _ducking(mapping(ducking, where), where, tracks)
+                tracks[str(name)] = replace(tracks[str(name)], ducking=ducks)
         default_track = "sfx" if "sfx" in tracks else next(iter(tracks))
         folder = game_dir / "assets" / "sounds"
         files = _files(folder, tracks)
@@ -163,6 +170,10 @@ class Sounds:
                 tracks,
                 default_track,
             )
+        found = {
+            name: replace(sound, ducking=sound.ducking or tracks[sound.track].ducking)
+            for name, sound in found.items()
+        }
         loaded = cls(tracks, found, _numbered(found))
         for name, entry in pools.items():
             loaded.pools[str(name)] = _pool(
@@ -193,7 +204,15 @@ class Sounds:
     def to_data(self) -> dict[str, Any]:
         """What a media controller needs: the tracks, and each sound's file."""
         return {
-            "tracks": {name: asdict(track) for name, track in self.tracks.items()},
+            "tracks": {
+                name: {
+                    "name": track.name,
+                    "volume": track.volume,
+                    "simultaneous_sounds": track.simultaneous_sounds,
+                    "preload": track.preload,
+                }
+                for name, track in self.tracks.items()
+            },
             "sounds": {
                 name: {"file": sound.file, "track": sound.track}
                 for name, sound in self.sounds.items()
@@ -211,7 +230,7 @@ def _track(name: str, data: dict[str, Any]) -> Track:
         name,
         _volume(data.get("volume", 0.5), f"{where}: volume"),
         limit,
-        bool(data.get("preload", False)),
+        bool(data.get("preload", True)),
     )
 
 

@@ -197,7 +197,7 @@ class Tilt(BuiltInMode, built_in=True):
         self._show(self.look.tilt)
         events = self.machine.events
         self._while_tilted = [
-            events.add_handler("ball_ending", self._hold_ball_ending, priority=-1)
+            events.add_handler("ball_ending", self._hold_ball_ending, priority=-2)
         ]
         for device in self.machine.ball_devices.values():
             if "drain" in device.config.tags:

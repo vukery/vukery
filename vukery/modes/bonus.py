@@ -11,8 +11,8 @@ entries in a subclass (``modes/bonus/mode.py``)::
             Entry("bonus_caps", lambda mode: mode.player.slurm_caps_total * 25, label="SLURM CAPS"),
         )
 
-As each ball ends (``ball_ending``, which it holds until it's done), unless the
-ball was tilted:
+As each ball ends (``ball_ending``, which it holds until it's done), once the
+ball's modes have stopped, unless the ball was tilted:
 
 1. ``bonus_start``;
 2. each entry, ``display_seconds`` apart: its score (points, or a function of
@@ -87,6 +87,7 @@ class Bonus(BuiltInMode, built_in=True):
     )
     priority = 500                     # as MPF's
     start_on = "ball_ending"
+    start_priority = -502              # once the ball's modes have stopped (0), so at -1
     use_wait_queue = True              # the ball ends once the bonus is done
     stop_on_ball_end = False
 

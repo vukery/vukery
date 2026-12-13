@@ -64,7 +64,8 @@ self.machine.ball_holds["missile_hold"].is_holding("bd_missile")   # a ball held
 - **Resetting:** on `reset_events` (by default `machine_reset_phase_3`,
   `ball_starting`, `ball_will_end`, `service_mode_entered`) it releases
   everything. Those balls don't count as drains, and the ball doesn't end
-  until they've drained.
+  until they've drained. The ball's modes have stopped by then, so nothing a
+  ball hits on its way home starts anything.
 - **On and off:** enabled on `ball_started` and disabled on
   `ball_will_end` (MPF's machine-wide defaults), unless `enable_events` and
   `disable_events` say otherwise. A disabled hold keeps what it has.

@@ -644,6 +644,12 @@ class BallDevice(Logs):
             assert isinstance(next_hop, BallDevice)
             next_hop._queue_hops(rest[1:], player_controlled)
 
+    def forget_requests(self) -> None:
+        """Drop the ejects still waiting for a ball to become available."""
+        if self._requests:
+            self.info_log("%s ball(s) asked for never came", len(self._requests))
+        self._requests.clear()
+
     def _serve_requests(self, **_: Any) -> None:
         """A ball became available somewhere: serve the oldest request waiting for one."""
         if self._requests and (self.available > 0 or self._find_available_ball()):

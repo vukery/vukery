@@ -105,7 +105,8 @@ sound_pools:
 |---|---|---|
 | `volume` | `0.5` | 0.0 to 1.0, or decibels: `-6db` |
 | `simultaneous_sounds` | `8` | how many sounds it plays at once |
-| `preload` | `false` | load its sounds when the media controller connects, so their first play isn't late |
+| `preload` | `true` | load its sounds as the machine starts, so their first play isn't late |
+| `ducking` | none | what its sounds turn down while they play: a sound's [`ducking`](#ducking) settings, for the whole track |
 
 Without tracks, there's one: `sfx`. A sound plays on `sfx` unless it says
 otherwise (or on the first track, if there's no `sfx`). `buffer`,

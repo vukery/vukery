@@ -4,7 +4,29 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.71<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.72<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.72 (2026-12-12)
+
+- **The machine loads before it plays:** every display says "brace for
+  vukery…" as the machine starts, for 3 seconds at least, while its sounds
+  and pictures load. Nothing is decoded in the middle of a game, so scenes
+  come up at once and callouts play on time, one after another. A track's
+  `preload` is now on by default. See [Displays](media/displays.md).
+- **Ducking for a whole track:** `ducking` on a track in `sound_system:`
+  turns the music down under every callout, as in MPF. See
+  [Sound](media/sound.md#tracks-sound_system-tracks).
+- **Multiballs and ball holds add up:**
+    - a multiball that needs more balls than the trough has takes them from
+      the [ball holds](devices/ball-holds.md);
+    - a multiball is over with the player's ball, however that ended;
+    - a ball that was asked for and never came isn't served during the next
+      ball;
+    - the ball's modes stop before the [bonus](modes/built-in/bonus.md)
+      starts and before the game waits for held balls to come home, so a ball
+      still rolling can't score or start anything.
+- **`start_priority`** on a mode, as in MPF: when it starts among an event's
+  handlers. See [Modes](modes/index.md#settings).
 
 ## 0.0.71 (2026-12-12)
 

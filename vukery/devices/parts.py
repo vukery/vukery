@@ -73,7 +73,6 @@ class Multiball(Part[MultiballDevice]):
             "ball_locks": list(_names(ball_locks)),
             "enable_events": [],
             "disable_events": [],
-            "reset_events": [],
         }
         self.with_mode = with_mode
         self.device_name = name
@@ -82,16 +81,17 @@ class Multiball(Part[MultiballDevice]):
         machine = mode.machine
         name = self.device_name or mode.name
         config = MultiballConfig.from_yaml(name, self.settings, machine.ball_devices)
-        device = MultiballDevice(config, machine)
-        device.enable()
-        return _add(machine.multiballs, name, device, "multiball")
+        return _add(machine.multiballs, name, MultiballDevice(config, machine), "multiball")
 
     def mode_started(self, mode: Mode) -> None:
+        device = self.__get__(mode, type(mode))
+        device.enable()
         if self.with_mode:
-            self.__get__(mode, type(mode)).start()
+            device.start()
 
     def mode_stopped(self, mode: Mode) -> None:
         device = self.__get__(mode, type(mode))
+        device.disable()
         if device.shoot_again:
             device.stop()
 
