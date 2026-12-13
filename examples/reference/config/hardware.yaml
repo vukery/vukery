@@ -1,5 +1,5 @@
 # reference: the game's own serial ports. The hardware platform and its
-# boards (hardware:, fast:) are in environments/production.yaml, since only
+# boards (hardware:, fast:, cobrapin:) are in environments/production.yaml, since only
 # the real machine has them. vuk it --organize keeps each config section in
 # its file.
 

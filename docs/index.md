@@ -31,7 +31,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.0.69<!--/version-->, early.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.0.70<!--/version-->, early.** A game engine, scoring, displays, sound and the
 > FAST Nano are in, with four example games, and
 > [COMBAT](https://github.com/deathsave/combat) plays on it.
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).
@@ -63,7 +63,8 @@ a great choice.
 ## Hardware
 
 FAST Nano first (it runs [COMBAT](https://github.com/deathsave/combat)),
-with CobraPin to follow.
+then [CobraPin](https://github.com/vukery/vukery/blob/main/docs/hardware/cobrapin.md), and
+older OPP boards as legacy hardware (built, not yet run on real boards).
 
 ## Docs
 

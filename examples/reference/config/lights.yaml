@@ -7,7 +7,7 @@
 lights:
   l_shoot_again:
     number: 3-24                  # FAST Nano: LED port 3, LED 24 (both from 1); or a plain index: 151
-    subtype: led                  # led (the default; the only one vukery supports)
+    subtype: led                  # led (the default); CobraPin also has incand (a lamp) and matrix
     default_on_color: ff8800      # the color for on() (default: ffffff); hex or MPF's names (orange…)
     fade_ms: 100                  # the default fade (default: none)
     platform_settings: {}         # MPF's; accepted, FAST has none for lights

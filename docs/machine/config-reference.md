@@ -1,7 +1,7 @@
 # Configuration reference
 
 !!! note "0.0.x"
-    Complete for vukery <!--version-->0.0.69<!--/version-->: every setting it takes is on this page. Its specs
+    Complete for vukery <!--version-->0.0.70<!--/version-->: every setting it takes is on this page. Its specs
     fail when vukery gains a setting this page doesn't show.
 
 Every config setting vukery supports, with its default and its choices, in
@@ -14,10 +14,10 @@ vukery really accepts:
   the files below. A setting vukery doesn't list is refused when the
   machine starts, with its name.
 - **Real:** the specs start the machine with this config and play a game;
-  the FAST section is parsed too.
+  the FAST and CobraPin sections are parsed too.
 
 The pages for each part (the [devices](../devices/coils.md),
-[FAST](../hardware/fast.md), [sound](../media/sound.md),
+[FAST](../hardware/fast.md), [CobraPin](../hardware/cobrapin.md), [sound](../media/sound.md),
 [logging](../tools/logging.md)…) explain how the settings work. Names are
 MPF's, so an MPF machine config mostly carries over; sections that hold
 game logic in MPF (`variable_player`, `slide_player`…) are Python in vukery,

@@ -6,7 +6,7 @@ Startup, in order:
 
 1. load the config (shared files, then the environment's);
 2. create the platform for ``hardware: platform:`` (``development`` and
-   ``test`` by default; ``fast`` needs ``--hardware`` outside production);
+   ``test`` by default; ``fast`` and ``cobrapin`` need ``--hardware`` outside production);
 3. connect to the hardware, then create switches, coils, lights, ball
    devices, flippers and autofire coils;
 4. load the built-in modes (attract, game, and the optional ones listed in ``modes:``) and
@@ -184,20 +184,29 @@ class Machine(Logs):
         match name, self.environment:
             case "development" | "test", _:
                 return SimulatedPlatform(self, simulate_balls=name == "development")
-            case "fast", "test":
+            case "fast" | "cobrapin", "test":
                 raise ConfigError(
-                    "The test environment never uses real hardware (hardware: platform: fast)"
+                    f"The test environment never uses real hardware (hardware: platform: {name})"
                 )
-            case "fast", "development" if not hardware:
+            case "fast" | "cobrapin", "development" if not hardware:
                 raise ConfigError("Real hardware in development needs --hardware")
             case "fast", _:
                 from vukery.platforms.fast.config import FastConfig
                 from vukery.platforms.fast.fast import FastHardwarePlatform
 
                 return FastHardwarePlatform(self, FastConfig.from_yaml(self.config.section("fast")))
+            case "cobrapin", _:
+                from vukery.platforms.cobrapin.cobrapin import CobraPinPlatform
+                from vukery.platforms.cobrapin.config import CobraPinConfig
+
+                return CobraPinPlatform(
+                    self,
+                    CobraPinConfig.from_yaml(self.config.section("cobrapin")),
+                )
             case other, _:
                 raise ConfigError(
-                    f"hardware: platform: {other!r} isn't supported (development, test or fast)"
+                    f"hardware: platform: {other!r} isn't supported "
+                    "(development, test, fast or cobrapin)"
                 )
 
     def opens_serial_ports(self) -> bool:

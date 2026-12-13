@@ -5,7 +5,10 @@ files of its own:
 
 - **the service:** ``vuk us`` in production, as you, once the display is up,
   with the screen kept from blanking, started again if it stops;
-- **udev rules:** ModemManager leaves the FAST boards' serial ports alone;
+- **udev rules:** ModemManager leaves the FAST and CobraPin boards'
+  serial ports alone;
+- **legacy OPP boards** (``cobrapin: chains:`` with ``opp: true``): Linux's
+  driver for a USB thermometer with the same ID is kept from taking them;
 - **the serial ports:** you join the ``dialout`` group (if you aren't in it);
 - **auto-login:** the machine logs you in to the desktop at boot, on Xorg,
   with no screen blanking: with lightdm (Xubuntu's), also with no mouse
@@ -27,11 +30,16 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from vukery.platforms.fast.fast_defines import USB_IDS
+from vukery.core.config import load_game_config
+from vukery.core.errors import VukeryError
+from vukery.platforms.cobrapin.config import CobraPinConfig
+from vukery.platforms.cobrapin.protocol import USB_IDS as COBRAPIN_USB_IDS
+from vukery.platforms.fast.fast_defines import USB_IDS as FAST_USB_IDS
 
 SYSTEMD = Path("/etc/systemd/system")
 UDEV = Path("/etc/udev/rules.d")
 UDEV_RULES = "99-vukery.rules"
+BLACKLIST = Path("/etc/modprobe.d/vukery-legacy-opp.conf")
 LIGHTDM = Path("/etc/lightdm")
 AUTOLOGIN = LIGHTDM / "lightdm.conf.d" / "50-vukery.conf"
 XSESSIONS = Path("/usr/share/xsessions")
@@ -57,6 +65,7 @@ class Service:
     sessions: tuple[str, ...] = ()      # the desktop sessions it has (/usr/share/xsessions)
     broken_lightdm_conf: bool = False   # /etc/lightdm/lightdm.conf links to a file that's gone
     gdm_conf: str | None = None         # /etc/gdm3/custom.conf, when the machine logs in with GDM
+    legacy_boards: bool = False         # cobrapin: chains: with opp: true
 
     @property
     def gdm(self) -> bool:
@@ -167,17 +176,38 @@ xserver-command=X -nocursor -s 0 -dpms
 
 
 def udev_rules() -> str:
-    """Keep ModemManager off the FAST boards' serial ports (it probes new ports with AT
-    commands)."""
+    """Keep ModemManager off the FAST and CobraPin boards' serial ports (it probes new ports with
+    AT commands)."""
     lines = [
         "# Made by `vuk on` (vukery): ModemManager leaves the pinball boards' serial ports alone."
     ]
-    for (vid, pid), (_, description) in USB_IDS.items():
+    boards = {usb_id: description for usb_id, (_, description) in FAST_USB_IDS.items()}
+    boards |= COBRAPIN_USB_IDS
+    for (vid, pid), description in boards.items():
         lines.append(
             f'# {description}\nSUBSYSTEM=="tty", ATTRS{{idVendor}}=="{vid:04x}", '
             f'ATTRS{{idProduct}}=="{pid:04x}", ENV{{ID_MM_DEVICE_IGNORE}}="1"'
         )
     return "\n".join(lines) + "\n"
+
+
+def blacklist() -> str:
+    """Keep the kernel's cytherm driver (a USB thermometer's) off legacy OPP boards: it claims the
+    same USB ID, and then they have no serial port."""
+    return (
+        "# Made by `vuk on` (vukery): legacy OPP boards have the same USB ID as a thermometer.\n"
+        "blacklist cytherm\n"
+    )
+
+
+def has_legacy_boards(game_dir: Path) -> bool:
+    """Whether the machine's config has a chain of legacy OPP boards. A config that doesn't load
+    counts as none: the game says what's wrong with it when it starts."""
+    try:
+        section = load_game_config(game_dir, env="production").section("cobrapin")
+        return bool(section) and any(c.opp for c in CobraPinConfig.from_yaml(section).chains)
+    except VukeryError:
+        return False
 
 
 def for_this_user(game_dir: Path) -> Service:
@@ -204,6 +234,7 @@ def for_this_user(game_dir: Path) -> Service:
         sessions=sessions,
         broken_lightdm_conf=conf.is_symlink() and not conf.exists(),
         gdm_conf=gdm_conf,
+        legacy_boards=has_legacy_boards(game_dir),
     )
 
 
@@ -249,6 +280,8 @@ def on(
             print(f"# {AUTOLOGIN}\n{service.autologin()}")
         elif service.gdm:
             print(f"# {GDM_CONF}\n{service.gdm_autologin()}")
+        if service.legacy_boards:
+            print(f"# {BLACKLIST}\n{blacklist()}")
         return 0
     if (refused := _linux_only("on")) is not None:
         return refused
@@ -276,6 +309,8 @@ def on(
             lambda: run(["sudo", "cp", "-n", str(GDM_CONF), str(GDM_BACKUP)], None),
             lambda: _install(GDM_CONF, service.gdm_autologin(), run),
         ]
+    if service.legacy_boards:
+        steps.append(lambda: _install(BLACKLIST, blacklist(), run))
     steps += [
         lambda: _install(service.unit_path, service.unit(), run),
         lambda: _install(UDEV / UDEV_RULES, udev_rules(), run),
@@ -325,7 +360,15 @@ def off(
         return code
     for command in (
         ["sudo", "systemctl", "disable", "--now", service.name],
-        ["sudo", "rm", "-f", str(service.unit_path), str(UDEV / UDEV_RULES), str(AUTOLOGIN)],
+        [
+            "sudo",
+            "rm",
+            "-f",
+            str(service.unit_path),
+            str(UDEV / UDEV_RULES),
+            str(AUTOLOGIN),
+            str(BLACKLIST),
+        ],
         ["sudo", "sh", "-c", f"[ ! -f {GDM_BACKUP} ] || mv {GDM_BACKUP} {GDM_CONF}"],
         ["sudo", "systemctl", "daemon-reload"],
         ["sudo", "udevadm", "control", "--reload-rules"],

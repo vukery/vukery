@@ -74,6 +74,11 @@ def describe_the_service():
             'ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6011", ENV{ID_MM_DEVICE_IGNORE}="1"'
         )
 
+    def it_keeps_modemmanager_off_cobrapin_and_legacy_boards():
+        rules = service.udev_rules()
+        expect(rules).to_contain('ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740"')
+        expect(rules).to_contain('ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="0002"')
+
 
 def describe_vuk_on():
     def it_installs_the_files_then_starts_the_service(ran):
@@ -89,6 +94,19 @@ def describe_vuk_on():
             ]
         )
         expect(ran[0][1]).to_contain("ExecStart=")                   # the unit, as tee's input
+
+    def describe_legacy_opp_boards():
+        BLACKLIST = ["sudo", "tee", "/etc/modprobe.d/vukery-legacy-opp.conf"]
+
+        def it_keeps_the_thermometer_driver_off_them(ran):
+            service.on(GAME, run=ran.run, machine=_machine(legacy_boards=True))
+            expect(ran[0][0]).to_equal(BLACKLIST)
+            expect(ran[0][1]).to_contain("blacklist cytherm")
+
+        def it_knows_from_the_machines_config():
+            expect(service.has_legacy_boards(GAME)).to_be_false()
+            expect(service.has_legacy_boards(GAME / "nothing_here")).to_be_false()
+            expect(service.has_legacy_boards(GAME.parent / "reference")).to_be_true()
 
     def it_stops_at_the_first_command_that_fails(ran):
         def failing(command, text=None):
@@ -241,6 +259,7 @@ def describe_vuk_off():
                 "/etc/systemd/system/vukery-basic.service",
                 "/etc/udev/rules.d/99-vukery.rules",
                 "/etc/lightdm/lightdm.conf.d/50-vukery.conf",
+                "/etc/modprobe.d/vukery-legacy-opp.conf",
             ]
         )
 

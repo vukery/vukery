@@ -1,0 +1,147 @@
+# CobraPin hardware
+
+!!! note "0.0.x"
+    Built and tested against mock boards that answer with what a real
+    machine's boards sent. It hasn't run on real boards yet: try a new
+    machine with the coils' power off first.
+
+vukery runs **CobraPin** boards, and the **older OPP boards** (the Cypress
+ones) as legacy hardware, on their own or together in one machine. Its
+support is ported from MPF's `opp` platform.
+
+## Config
+
+```yaml
+hardware:
+  platform: cobrapin
+
+cobrapin:
+  ports: auto             # or a device: /dev/ttyACM0
+```
+
+With more than one serial port, `chains:` gives each a name, which starts
+the numbers of everything on it:
+
+```yaml
+cobrapin:
+  chains:
+    0:
+      port: auto
+      opp: true           # legacy OPP boards
+    1: auto               # a CobraPin
+```
+
+| Setting | Default | |
+|---|---|---|
+| `ports` | | The serial port, or `auto`. With `chains:`, it can be left out. |
+| `chains` | chain `0` on the one port | A name for each chain of boards, with its port: just the port, or `port:` and `opp:` |
+| `baud` | `115200` | |
+| `poll_hz` | `100` | How many times a second the switches are read, at most |
+| `incand_update_hz` | `25` | How many times a second legacy boards' lamps are updated |
+| `debug` | `false` | Log every serial message. The same as `cobrapin: debug` in [logging](../tools/logging.md) |
+
+**`auto` finds the board by its USB ID:** legacy boards on a chain with
+`opp: true`, a CobraPin on one without. There's no need for udev rules that
+name the ports. With two boards of the same kind (a CobraPin main board has a
+port for each of its processors), `auto` can't tell them apart: give each
+chain its link in `/dev/serial/by-id/`. Those always name the same board,
+where `/dev/ttyACM0` and `/dev/ttyACM1` can change places from one boot to
+the next.
+
+## Legacy OPP boards: `opp: true`
+
+Boards with firmware older than 2.1.0.0, such as the original Cypress ones,
+run as legacy hardware. vukery asks for `opp: true` on their chain, so the
+config says what's there, and stops at startup if it's missing. They're the
+same to the game, except that:
+
+- lamps are only on or off: any brightness is on, and a fade to off stays on
+  until it ends;
+- a coil always pulses at full power (`default_pulse_power` needs firmware
+  2.3.0.5).
+
+The oldest firmware vukery runs is 0.2.0.0. Every board on a chain needs the
+same version.
+
+On Linux, the kernel's `cytherm` driver (a USB thermometer) claims the same
+USB ID as the Cypress boards, and then they have no serial port.
+[`vuk on`](../running/index.md#from-boot-vuk-on) keeps it away from them (it
+counts from the next boot). Without `vuk on`:
+
+```console
+echo "blacklist cytherm" | sudo tee /etc/modprobe.d/blacklist-cytherm.conf
+```
+
+## Numbers
+
+A number is **chain-board-number**. Boards count from 0 along the chain:
+
+```yaml
+switches:
+  s_trough1:
+    number: 1-0-24        # chain 1, board 0, input 24
+coils:
+  c_trough_eject:
+    number: 1-0-4         # chain 1, board 0, coil 4
+lights:
+  l_shoot_again:
+    number: 1-0-0         # the first LED
+  l_bonus_1:
+    number: 0-2-8         # a lamp
+    subtype: incand
+```
+
+With one chain, the chain can be left out (`0-24`), and so can board 0
+(`24`).
+
+| | Numbers on a board |
+|---|---|
+| Inputs | 0 to 31, 8 per wing |
+| Coils | 0 to 15, 4 per wing (8 on an eight-coil wing, from 8 × the wing's place) |
+| Lamps (`subtype: incand`) | 0 to 31, 8 per wing |
+| LEDs | from 0 along the strip |
+
+vukery reads what each board has at startup, and refuses a number that isn't
+there. The message lists the ones that are.
+
+## Coils and rules
+
+`platform_settings: recycle_factor` (1 to 7, default 2) is how long a coil
+rests after a pulse fired by a rule, in pulses.
+
+In a hardware rule (a flipper, a slingshot, a pop bumper) the board fires the
+coil by itself:
+
+- the switch and the coil have to be on the same board;
+- an NC switch can't fire a coil;
+- an EOS switch can't end a pulse, so flippers need `use_eos: false`.
+
+The game can fire a coil that has a rule, too. Setting a coil up stops it,
+so after a pulse that's not the rule's own, vukery waits for it to end before
+the rule comes back. Meanwhile the switch fires that pulse.
+
+Timed enables aren't available on these boards. A pulse is 255 ms at most.
+
+## Safety
+
+- **There's no watchdog.** If vukery stops, crashes or is restarted, it turns
+  every coil off, as it stops or as it starts again. But if the computer
+  itself freezes or loses power while a coil is held on, nothing tells the
+  board to let go. Hold coils at the lowest power that works, and fuse them.
+- **No rules left over:** the boards keep their rules when vukery stops, so
+  it clears every one on every board as it starts, and its own as it stops.
+- **Before vukery runs,** a board may fire coils by itself: its saved setup can
+  let the input next to a coil fire it. vukery never changes what's saved on
+  a board.
+- **If the boards go quiet** for 2 seconds, or a port is unplugged, vukery
+  stops the machine.
+
+## Coming from MPF
+
+- `platform: opp` and the `opp:` section become `cobrapin`. The settings in
+  it and the switch, coil and light numbers are unchanged.
+- Add `opp: true` to the chain of any board with firmware older than 2.1.0.0.
+- `opp_coils:` settings (`recycle_factor`) are the same, in
+  `platform_settings:`.
+- Not built: the switch matrix, the lamp matrix, servos, and delayed pulses
+  (kickbacks). On legacy boards, `subtype: matrix` means `incand`, as in MPF.

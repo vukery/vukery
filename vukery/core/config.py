@@ -28,6 +28,7 @@ DEFAULT_ENVIRONMENT = "development"
 SUPPORTED_SECTIONS = {
     "hardware",
     "fast",
+    "cobrapin",
     "serial_ports",
     "switches",
     "coils",
@@ -93,7 +94,7 @@ CONFIG_FILES: dict[str, tuple[str, str]] = {
             "the hardware platform and its boards (or in environments/production.yaml), and the "
             "game's own serial ports"
         ),
-        "hardware fast serial_ports",
+        "hardware fast cobrapin serial_ports",
     ),
     "keyboard.yaml": ("vuk me's keys", "keyboard"),
     "dashboard.yaml": ("vuk me's layout (vuk me writes this file)", "dashboard"),

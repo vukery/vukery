@@ -13,11 +13,12 @@
   your system's Python doesn't matter.
 - **FFmpeg**, for video and sound in the media controller
   (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu).
-- For FAST hardware: the controller connected over USB.
+- For real hardware: the [FAST](../hardware/fast.md) or
+  [CobraPin](../hardware/cobrapin.md) boards connected over USB.
 
 ## Install the `vuk` command
 
-The latest version is **<!--version-->0.0.69<!--/version-->** ([what's new](../changelog.md)).
+The latest version is **<!--version-->0.0.70<!--/version-->** ([what's new](../changelog.md)).
 
 ```console
 uv tool install "vukery @ git+https://github.com/vukery/vukery"
@@ -28,7 +29,7 @@ That installs the latest from `main`. To install one version and stay on it,
 name its tag:
 
 ```console
-uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.69"
+uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.70"
 ```
 
 `vuk what` prints:

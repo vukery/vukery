@@ -6,7 +6,8 @@
     runs this way on its FAST Nano.
 
 This section is about the machine itself: its environments, running it from
-boot, its [hardware](../hardware/fast.md), the
+boot, its hardware ([FAST](../hardware/fast.md) or
+[CobraPin](../hardware/cobrapin.md)), the
 [settings and audits](../machine/settings-and-audits.md) it keeps, and its
 [logs](../tools/logging.md). Working on it from its own buttons is the
 [maintenance mode](../modes/built-in/maintenance.md).
@@ -21,13 +22,13 @@ boot, its [hardware](../hardware/fast.md), the
 - **test** is what `vuk you` always uses. It never touches hardware, and
   writes no log files.
 - **production** runs the real machine. It needs a `hardware: platform:`
-  (`fast`), and won't start without one.
+  (`fast` or `cobrapin`), and won't start without one.
 
 **Each environment has its own config on top of the shared one:** every
 `config/*.yaml` is merged, then `config/environments/<env>.yaml` (or every
 file in a `config/environments/<env>/` folder) over it. A new machine's
-`production.yaml` is where its hardware goes: the `fast:` section, ports and
-boards. Game code never asks which environment it's in.
+`production.yaml` is where its hardware goes: the `fast:` or `cobrapin:`
+section, ports and boards. Game code never asks which environment it's in.
 
 ## From boot: `vuk on`
 
@@ -44,7 +45,9 @@ That's all: a game needs no setup files of its own. `vuk on`:
   keeps the screen from blanking, and starts the game again three seconds
   after it stops;
 - installs udev rules (`99-vukery.rules`) so ModemManager doesn't probe the
-  FAST boards' serial ports at boot;
+  FAST or CobraPin boards' serial ports at boot;
+- with [legacy OPP boards](../hardware/cobrapin.md#legacy-opp-boards-opp-true),
+  keeps the kernel's thermometer driver off them;
 - adds you to the `dialout` group for the serial ports, if you aren't in it
   (it counts from the next login);
 - logs you in to the desktop at boot, on Xorg, with no screen blanking:
