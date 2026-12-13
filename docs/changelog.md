@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.68<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.69<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.69 (2026-12-12)
+
+- **Music that stops is closed:** each long sound (music, an ambience) left
+  its `ffmpeg` processes running after it stopped, so a machine played all
+  evening gathered hundreds of them and used more and more memory. The media
+  controller now closes a sound's stream when the sound stops.
 
 ## 0.0.68 (2026-12-11)
 
