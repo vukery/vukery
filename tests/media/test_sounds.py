@@ -160,7 +160,28 @@ def describe_sounds():
                 _base(game).play_sound("in_turn")
             expect(game.sounds()).to_equal(["ping_1", "ping_2", "ping_1"])
 
+    def describe_changing_the_volume():
+        def it_changes_what_the_mode_is_playing(game):
+            _base(game).play_sound("base_bgm", loops=-1)
+            _base(game).play_sound("boom")
+            _base(game).set_sound_volume("base_bgm", 0.9)
+            expect([m["volume"] for m in _sent(game, "set_volume")]).to_equal([0.9])
+            # for a media controller that connects late
+            bgm = next(m for m in game.machine.media.playing() if m["sound"] == "base_bgm")
+            expect(bgm["volume"]).to_equal(0.9)
+
+        def it_changes_nothing_that_isnt_playing(game):
+            _base(game).set_sound_volume("base_bgm", 0.9)
+            expect(_sent(game, "set_volume")).to_equal([])
+
     def describe_stopping():
+        def it_still_stops_a_loop_after_hundreds_of_sounds(game):
+            _base(game).play_sound("base_bgm", loops=-1)
+            for _ in range(300):
+                _base(game).play_sound("boom")
+            _base(game).stop_sound("base_bgm")
+            expect(len(_sent(game, "stop"))).to_equal(1)
+
         def it_stops_a_sound_or_a_pools_by_name(game):
             _base(game).play_sound("pings")
             _base(game).play_sound("base_bgm")

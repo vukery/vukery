@@ -161,7 +161,7 @@ See [Multiballs](../devices/multiballs.md),
 | `self.show_scene(scene, display=None, priority=0)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
-| `self.play_sound(name, ...)` / `self.stop_sound(name)` | see [Sound](../media/sound.md) |
+| `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |
 | `self.stop()` | stop the mode |
 | `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
 | `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops |

@@ -269,6 +269,12 @@ class Mode(Logs):
         if self.machine.media is not None:
             self.machine.media.stop_sound(self, sound)
 
+    def set_sound_volume(self, sound: str, volume: float) -> None:
+        """Change how loud a sound (or a pool's) this mode played is, as it plays: 0.0 to 1.0, in
+        place of its own volume."""
+        if self.machine.media is not None:
+            self.machine.media.set_sound_volume(self, sound, volume)
+
     def play_show(
         self,
         show: str | Show | Callable[..., Show],
@@ -318,9 +324,21 @@ class Mode(Logs):
         own = f"{self.name}.{key}"
         return own if own in self.machine.shows.shows else key
 
-    def remove_scene(self, scene: Any) -> None:
+    def remove_scene(
+        self,
+        scene: Any,
+        *,
+        exits: str | None = None,
+        exit_seconds: float = 0.3,
+    ) -> None:
+        """Take a scene off the display.
+
+        ``exits``: the side it slides out to, with what's under it right behind it. So a scene that
+        came in from the right goes back with ``exits="right"``.
+        """
         if self.machine.media is not None:
-            self.machine.media.remove(self, scene_name(scene))
+            leave = Move(exits, exit_seconds) if exits else None
+            self.machine.media.remove(self, scene_name(scene), leave)
 
     # --- hooks for subclasses
 

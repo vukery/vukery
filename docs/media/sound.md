@@ -55,6 +55,10 @@ class Base(Mode):
 name). **When a mode stops, its sounds stop** or finish the loop they're on,
 as each sound's `mode_end_action` says, and its delayed sounds don't play.
 
+`self.set_sound_volume("base_bgm", 0.8)` changes how loud it is while it
+plays, in place of its own volume (0.0 to 1.0): a loop that builds as the
+player gets closer. The next time it's played, it has its own again.
+
 ## Settings (YAML)
 
 Only a sound that needs a setting (its volume, ducking, a priority…) is listed, in MPF's sections

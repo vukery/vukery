@@ -237,6 +237,16 @@ def describe_mixer():
         mixer.handle({"action": "stop", "id": sound})
         expect(_now(mixer, clock, 100)).to_equal([])
 
+    def it_changes_a_sounds_volume_as_it_plays():
+        mixer, clock = _mixer()
+        song = _play(mixer, "song", "music", loops=-1, volume=0.5)
+        waiting = _play(mixer, "callout", "music", volume=0.5)
+        for sound in (song, waiting):
+            mixer.handle({"action": "set_volume", "id": sound, "volume": 0.8})
+        expect(_now(mixer, clock, 12)).to_equal(["song"])            # and it keeps looping
+        expect(mixer.volume(mixer.playing[0])).to_equal(0.8 * 0.5)   # times its track's
+        expect(mixer.queued[0].volume).to_equal(0.8)
+
     def it_ignores_messages_it_doesnt_know():
         mixer, _ = _mixer()
         mixer.handle({"action": "pause", "id": 1})

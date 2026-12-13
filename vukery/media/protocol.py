@@ -37,6 +37,7 @@ The engine decides what's shown; media controllers only render.
        {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name": "ping",
         "track": "sfx", ...}
        {"type": "sound", "action": "stop", "id": 7}   # or stop_looping: finish the loop it's on
+       {"type": "sound", "action": "set_volume", "id": 7, "volume": 0.6}   # as it plays
        {"type": "volume", "volume": 0.75}             # how loud everything plays, 0.0 to 1.0
        {"type": "bye"}                                # the engine is stopping
 
