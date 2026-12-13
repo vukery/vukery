@@ -1,8 +1,9 @@
 # CobraPin hardware
 
 !!! note "0.0.x"
-    Built and tested against mock boards that answer with what a real
-    machine's boards sent. It hasn't run on real boards yet: try a new
+    Built against mock boards, and now running on a real machine with four
+    legacy boards and a CobraPin: the boards, switches and a launched ball.
+    Not every coil and lamp there has been checked yet, so try a new
     machine with the coils' power off first.
 
 vukery runs **CobraPin** boards, and the **older OPP boards** (the Cypress

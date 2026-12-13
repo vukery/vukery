@@ -12,6 +12,13 @@ The latest is **<!--version-->0.0.71<!--/version-->**. Check yours with `vuk --v
   text can. `Image("fuel-{player.level_fuel}")` shows `fuel-0`, `fuel-1` or
   `fuel-2` as the level changes. See
   [Displays and scenes](media/scenes.md#values-from-modes).
+- **Maintenance in a plain font:** its pages no longer take the game's font
+  (`media: font:`), which can be hard to read there. Set `font` in
+  `modes/maintenance/mode.py` to choose one. Any mode or text can ask for
+  the plain one with `font="default"`. See
+  [Fonts](media/scenes.md#fonts).
+- `machine.ball_holds["..."].is_holding("bd_...")` says whether a ball hold
+  has a ball in that device.
 
 ## 0.0.70 (2026-12-12)
 

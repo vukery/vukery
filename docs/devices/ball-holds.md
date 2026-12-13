@@ -24,6 +24,7 @@ From code:
 
 ```python
 self.machine.ball_holds["missile_hold"].release_one()
+self.machine.ball_holds["missile_hold"].is_holding("bd_missile")   # a ball held in that device
 ```
 
 ## How it works

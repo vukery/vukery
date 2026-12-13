@@ -256,6 +256,10 @@ def describe_the_media_controllers_fonts():
             FontBook(add_file=print, have_font=lambda _: False).family(_state(font="Gone"), "Gone")
         ).to_be_none()
 
+    def it_skips_media_font_for_the_default():
+        book, _ = _book()
+        expect(book.family(_state(font="stencil"), "default")).to_be_none()
+
     def it_falls_back_when_a_font_file_wont_load(caplog):
         def broken(path):
             raise OSError("bad file")

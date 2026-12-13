@@ -152,6 +152,10 @@ machine's own come first.
 4. the machine's: `media: font:` in the config (`vuk it --font NAME` sets it);
 5. the media controller's default.
 
+`"default"` names the last one, skipping the machine's: plain text, however
+fancy the game's own font is. [Maintenance](../modes/built-in/maintenance.md#customizing)
+uses it.
+
 ```yaml
 media:
   font: DejaVu Sans

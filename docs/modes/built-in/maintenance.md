@@ -188,7 +188,9 @@ class CombatMaintenance(Maintenance):
 ## Customizing
 
 `modes/maintenance/mode.py` changes the look, `message_seconds` (2),
-`items` and `switch_sound` (none):
+`items`, `switch_sound` (none) and `font`. Its pages are for reading, so
+they use the media controller's plain font and not the game's
+(`media: font:`), unless you set one:
 
 ```python
 from vukery.modes import Maintenance
@@ -196,6 +198,7 @@ from vukery.modes import Maintenance
 
 class CombatMaintenance(Maintenance):
     message_seconds = 3
+    font = "DejaVu Sans"
     switch_sound = "bullet_ping_pool"   # the switch test plays it as each switch closes
 ```
 
