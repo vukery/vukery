@@ -19,7 +19,10 @@ from vukery.media.fonts import DEFAULT
 
 log = get_logger("mc")
 FRAME_SECONDS = 1 / 60
-WAITING = "brace for vukery…"   # on every display (and vuk me) until the engine says hello
+# on every display as the machine starts, until it's ready (and in vuk me, until the engine answers)
+WAITING = "brace for vukery…"
+WAITING_AT_LEAST = 3.0          # seconds, so it can be read
+WAITING_AT_MOST = 30.0          # for sounds and pictures to load: then the rest load as they play
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -92,6 +95,16 @@ class ImageBook:
             self._loaded[name] = self._find(state, name)
         return self._loaded[name]
 
+    def load_next(self, state: MediaState) -> bool:
+        """Load one more of the machine's pictures. False once they all are."""
+        name = next((name for name in state.images if name not in self._loaded), None)
+        if name is None:
+            return False
+        picture = self.image(state, name)
+        if hasattr(picture, "get_texture"):
+            picture.get_texture()        # onto the graphics card too
+        return True
+
     def _find(self, state: MediaState, name: str) -> Any:
         known = state.images.get(name)
         if known is None:
@@ -105,6 +118,32 @@ class ImageBook:
         # placed by its center
         picture.anchor_x, picture.anchor_y = picture.width // 2, picture.height // 2
         return picture
+
+
+class Boot:
+    """The machine starting: every display says "brace for vukery…" until the engine has answered
+    and its sounds and pictures are loaded, so nothing's late in the first game.
+
+    It's for the start only. Later, an engine that went away brings it back until it answers."""
+
+    def __init__(self, state: MediaState, images: ImageBook, audio: Any = None) -> None:
+        self.state, self.images, self.audio = state, images, audio
+        self._started = state.now()
+        self._loaded = False
+
+    def waiting(self) -> bool:
+        """Load a little more, and say whether to keep waiting."""
+        if self._loaded or not self.state.connected:
+            return not self.state.connected
+        pictures = self.images.load_next(self.state)
+        sounds = self.audio is not None and self.audio.loading
+
+        waited = self.state.now() - self._started
+        self._loaded = waited >= WAITING_AT_LEAST and not (pictures or sounds)
+        if waited >= WAITING_AT_MOST and not self._loaded:
+            log.warning("Still loading sounds and pictures after %d s: carrying on", waited)
+            self._loaded = True
+        return not self._loaded
 
 
 def pixel_ratio(window: Any) -> float:
@@ -123,6 +162,7 @@ def draw_scene(
     pixel_ratio: float = 1.0,
     fonts: FontBook | None = None,
     images: ImageBook | None = None,
+    waiting: bool = False,
 ) -> None:
     """Draw ``display``'s scene into a rect, in window units: nested scenes' backgrounds and
     every text, with entrances, exits, moves and blinks where they are now.
@@ -131,7 +171,7 @@ def draw_scene(
     off there. ``pixel_ratio`` is framebuffer pixels per window unit (``pixel_ratio(window)``),
     since clipping works in framebuffer pixels. The display windows use the whole window; the vuk
     me dashboard draws into a pane per display. ``fonts`` and ``images`` keep the fonts and
-    pictures they found between frames."""
+    pictures they found between frames. ``waiting``: the machine's still starting, so say that."""
     from pyglet import gl
 
     gl.glEnable(gl.GL_SCISSOR_TEST)
@@ -142,9 +182,27 @@ def draw_scene(
         round(height * pixel_ratio),
     )
     try:
+        if waiting or not state.connected:
+            _draw_waiting(x, y, width, height)
+            return
         _draw_scene(state, display, x, y, width, height, fonts or FontBook(), images or ImageBook())
     finally:
         gl.glDisable(gl.GL_SCISSOR_TEST)
+
+
+def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
+    """In the plain font: it's every machine's, and the game's hasn't loaded yet."""
+    import pyglet
+
+    pyglet.shapes.Rectangle(x, y, width, height, color=(0, 0, 0)).draw()
+    pyglet.text.Label(
+        WAITING,
+        font_size=max(int(height * 0.04), 8),
+        x=int(x + width / 2),
+        y=int(y + height / 2),
+        anchor_x="center",
+        anchor_y="center",
+    ).draw()
 
 
 def _draw_scene(
@@ -160,17 +218,6 @@ def _draw_scene(
     import pyglet
 
     pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(state.background(display))).draw()
-    if not state.connected:
-        pyglet.text.Label(
-            WAITING,
-            font_name=fonts.family(state, state.font),
-            font_size=max(int(height * 0.04), 8),
-            x=int(x + width / 2),
-            y=int(y + height / 2),
-            anchor_x="center",
-            anchor_y="center",
-        ).draw()
-        return
     for item in state.draws(display):
         match item:
             case DrawRect():
@@ -210,6 +257,7 @@ def draw(
     display: str,
     fonts: FontBook | None = None,
     images: ImageBook | None = None,
+    waiting: bool = False,
 ) -> None:
     """Draw ``display``'s scene filling ``window``.
 
@@ -228,6 +276,7 @@ def draw(
         pixel_ratio(window),
         fonts,
         images,
+        waiting,
     )
 
 
@@ -308,6 +357,7 @@ def run(
     windows: dict[str, Any] = {}
     fonts = FontBook()
     images = ImageBook()
+    boot = Boot(state, images, sound)
     screens = pyglet.display.get_display().get_screens()
     for name in names:
         size = display_configs[name]
@@ -333,9 +383,10 @@ def run(
             pyglet.clock.tick()
             if sound is not None:
                 sound.frame()
+            waiting = boot.waiting()
             for name, window in windows.items():
                 window.dispatch_events()
-                draw(window, state, name, fonts, images)
+                draw(window, state, name, fonts, images, waiting)
                 window.flip()
             await asyncio.sleep(FRAME_SECONDS)
 

@@ -179,17 +179,46 @@ def describe_audio():
         audio.frame()
         expect(source.deleted).to_be_false()
 
-    def it_loads_the_sounds_of_preload_tracks_when_it_connects(pyglet, tmp_path):
-        state, _ = _connected(tmp_path)
-        state.apply(
-            {
-                **_welcome(state),
-                "tracks": {"sfx": {"volume": 0.5, "simultaneous_sounds": 8, "preload": True}},
-            }
-        )
-        audio = Audio(state)
-        audio.frame()
-        expect(list(audio._static)).to_equal(["boom"])
+    def describe_loading():
+        def _with_songs(tmp_path, monkeypatch, **track):
+            from vukery.mc import decode
+
+            state, _ = _connected(tmp_path)
+            for name in ("ping", "song"):
+                (tmp_path / f"{name}.ogg").write_bytes(b"x" * (1 if name == "ping" else 2_000_000))
+                state.sound_files[name] = {"file": str(tmp_path / f"{name}.ogg"), "track": "sfx"}
+            state.tracks["sfx"] |= track
+            monkeypatch.setattr(decode, "decoded", lambda _file: b"audio")
+            monkeypatch.setattr(decode, "duration", lambda _file: 81.1)
+            monkeypatch.setattr(decode, "memory_source", lambda _data: Source("ping.ogg"))
+            return state
+
+        def _wait(audio):
+            for future in list(audio._loading.values()):
+                future.result()
+            audio.frame()
+
+        def it_decodes_short_sounds_and_measures_long_ones(pyglet, tmp_path, monkeypatch):
+            audio = Audio(_with_songs(tmp_path, monkeypatch))
+            expect(audio.loading).to_be_true()
+            audio.frame()
+            _wait(audio)
+            expect(audio.loading).to_be_false()
+            expect(list(audio._static)).to_equal(["ping"])
+            expect(audio._lengths["song"]).to_equal(81.1)
+
+        def it_plays_one_thats_still_loading(pyglet, tmp_path, monkeypatch):
+            state = _with_songs(tmp_path, monkeypatch)
+            audio = Audio(state)
+            _play(state, 1, sound="ping")
+            audio.frame()
+            expect(list(audio.players)).to_equal([1])
+
+        def it_leaves_a_track_for_later_when_told_to(pyglet, tmp_path, monkeypatch):
+            audio = Audio(_with_songs(tmp_path, monkeypatch, preload=False))
+            audio.frame()
+            expect(audio.loading).to_be_false()
+            expect(audio._static).to_equal({})
 
     def it_picks_up_whats_already_playing_when_it_connects(pyglet, tmp_path):
         state, clock = _connected(tmp_path)

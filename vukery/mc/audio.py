@@ -6,8 +6,14 @@ playing sound. Sounds are decoded by ``vukery.mc.decode`` (the ffmpeg
 command for anything but .wav). A sound that can't be decoded is logged and
 skipped; if the machine has no working sound output at all, that's logged
 once and it stays quiet: the displays keep going.
+
+Short sounds are decoded as soon as the engine says which there are, a few
+at a time on threads, and long ones have their length read: decoding a
+sound as it's played makes it late, and holds up the displays. ``loading``
+is true until they're done.
 """
 
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +25,7 @@ from vukery.mc.state import MediaState
 log = get_logger("mc.audio")
 # files bigger than this (music) stream from disk; smaller ones are decoded once
 STREAM_BYTES = 1_000_000
+DECODERS = 4
 
 
 class Audio:
@@ -30,8 +37,16 @@ class Audio:
         self._static: dict[str, Any] = {}
         self._lengths: dict[str, float | None] = {}
         self._unplayable: set[str] = set()   # couldn't be decoded: logged once, then skipped
+        # being loaded: a short sound's audio, or a long one's length
+        self._loading: dict[str, Future[bytes] | Future[float | None]] = {}
+        self._decoders: ThreadPoolExecutor | None = None
         self._tracks: Any = None
         self.broken = False
+
+    @property
+    def loading(self) -> bool:
+        """The machine's sounds aren't all loaded yet (or the engine hasn't said which)."""
+        return not self.broken and (self.mixer is None or bool(self._loading))
 
     def frame(self) -> None:
         """Catch up with the engine's messages and the clock."""
@@ -52,6 +67,7 @@ class Audio:
             while self.state.sound_messages:
                 self.mixer.handle(self.state.sound_messages.popleft())
             self.mixer.update()
+            self._collect()
             playing = {sound.id: sound for sound in self.mixer.playing}
             for sound_id in [i for i in self.players if i not in playing]:
                 self._stop(sound_id)
@@ -85,24 +101,53 @@ class Audio:
         return player
 
     def _preload(self) -> None:
-        """Load the sounds on tracks with ``preload`` now, so their first play isn't late."""
+        """Start loading the sounds (but for tracks with ``preload: false``)."""
+        self._decoders = self._decoders or ThreadPoolExecutor(DECODERS, "decode")
+        for sound, entry in self.state.sound_files.items():
+            track = self.state.tracks.get(str(entry.get("track")), {})
+            known = sound in self._static or sound in self._lengths or sound in self._loading
+            file = self._file(sound)
+            if known or not track.get("preload", True) or not decode.uses_ffmpeg(file):
+                continue
+
+            long = Path(file).stat().st_size > STREAM_BYTES
+            self._loading[sound] = (
+                self._decoders.submit(decode.duration, file)
+                if long
+                else self._decoders.submit(decode.decoded, file)
+            )
+
+    def _collect(self) -> None:
+        """Keep what's finished loading."""
+        for sound in [name for name, future in self._loading.items() if future.done()]:
+            self._loaded(sound)
+
+    def _loaded(self, sound: str) -> None:
+        """Wait for a sound that's loading, and keep it."""
+        future = self._loading.pop(sound)
         try:
-            for sound, entry in self.state.sound_files.items():
-                if (
-                    self.state.tracks.get(str(entry.get("track")), {}).get("preload")
-                    and Path(str(entry["file"])).stat().st_size <= STREAM_BYTES
-                ):  # music streams anyway
-                    self._source(sound)
-                    self._length(sound)
-        except Exception:
-            log.exception("Couldn't preload sounds; carrying on without sound")
-            self.broken = True
+            result = future.result()
+        except (OSError, decode.SoundDecodeError) as e:
+            self._cant_play(sound, e)
+            return
+        match result:
+            case bytes():
+                self._static[sound] = decode.memory_source(result)
+                self._lengths[sound] = self._static[sound].duration
+            case _:
+                self._lengths[sound] = result
+
+    def _cant_play(self, sound: str, error: Exception) -> None:
+        log.warning("Can't play %s: %s", sound, error)
+        self._unplayable.add(sound)
 
     def _file(self, sound: str) -> str:
         return str(self.state.sound_files[sound]["file"])
 
     def _source(self, sound: str, loop: bool = False) -> Any:
         """A pyglet source for the sound, or None if it can't be decoded (logged once)."""
+        if sound in self._loading:
+            self._loaded(sound)
         if sound in self._unplayable:
             return None
         import pyglet
@@ -116,17 +161,18 @@ class Audio:
                 return pyglet.media.load(file)
             if sound not in self._static:
                 self._static[sound] = (
-                    decode.memory_source(file)
+                    decode.memory_source(decode.decoded(file))
                     if decode.uses_ffmpeg(file)
                     else pyglet.media.load(file, streaming=False)
                 )
             return self._static[sound]
         except (OSError, decode.SoundDecodeError) as e:
-            log.warning("Can't play %s: %s", sound, e)
-            self._unplayable.add(sound)
+            self._cant_play(sound, e)
             return None
 
     def _length(self, sound: str) -> float | None:
+        if sound in self._loading:
+            self._loaded(sound)
         if sound not in self._lengths:
             file = self._file(sound)
             if sound in self._static:

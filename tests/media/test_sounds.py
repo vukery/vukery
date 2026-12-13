@@ -70,7 +70,7 @@ def describe_sounds():
     def it_tells_media_controllers_the_tracks_and_files(game):
         welcome = game.messages[0]
         expect(welcome["tracks"]["sfx"]).to_equal(
-            {"name": "sfx", "volume": 0.6, "simultaneous_sounds": 6, "preload": False}
+            {"name": "sfx", "volume": 0.6, "simultaneous_sounds": 6, "preload": True}
         )
         expect(welcome["sounds"]["base_bgm"]["file"]).to_contain("music.ogg")
 
@@ -194,6 +194,19 @@ def describe_sounds_by_where_they_are():
         sounds = game.machine.sounds.sounds
         expect(sounds["theme"].track).to_equal("music")
         expect(sounds["boom"].track).to_equal("sfx")
+        game.stop()
+
+    def it_ducks_for_a_whole_track(tmp_path):
+        def ducking(config):
+            duck = {"target": "music", "attenuation": 0.2}
+            tracks = {"music": {}, "sfx": {}, "voice": {"ducking": duck}}
+            config["sound_system"] = {"tracks": tracks}
+
+        files = {"assets/sounds/voice/hi.ogg": "x", "assets/sounds/boom.ogg": "x"}
+        game = GameRig(basic_machine(tmp_path, edit=ducking, files=files))
+        sounds = game.machine.sounds.sounds
+        expect(sounds["hi"].ducking.attenuation).to_equal(0.2)
+        expect(sounds["boom"].ducking).to_be_none()
         game.stop()
 
     def it_makes_a_pool_of_numbered_files(tmp_path):

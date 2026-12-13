@@ -61,7 +61,7 @@ def describe_decoding():
 
     @needs_ffmpeg
     def it_makes_a_source_any_number_of_players_can_play(tone):
-        source = decode.memory_source(str(tone / "tone.flac"))
+        source = decode.memory_source(decode.decoded(str(tone / "tone.flac")))
         expect(source.duration).to_be_close_to(2.0, within=0.05)
         expect(_peak(source.get_queue_source().get_audio_data(50_000).data)).to_be_greater_than(
             10_000

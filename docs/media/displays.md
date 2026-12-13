@@ -39,9 +39,10 @@ displays:
 `width` and `height` give the display's shape; full screen, the scene fills
 the monitor.
 
-Until the engine answers, each display says "brace for vukery…". If it stays
-there while the engine runs, the media controller couldn't read what the
-engine sent it: its log says why.
+As the machine starts, each display says "brace for vukery…" while its sounds
+and pictures load, for 3 seconds at least. If it stays there while the engine
+runs, the media controller couldn't read what the engine sent it: its log
+says why.
 
 `vuk us` runs each display as its own process. To restart one, or to look
 at one at its configured size in a window, run it by hand:

@@ -26,7 +26,12 @@ sound_system:
     sfx:
       volume: 0.8
       simultaneous_sounds: 8
-      preload: true               # decode its sounds at start, not on first play (default: false)
+      preload: true               # load its sounds as the machine starts, not on first play (default: true)
     voice:
       volume: 1.0
       simultaneous_sounds: 1
+      ducking:                    # what its sounds turn down while they play (default: none); a
+        target: music             # sound with its own ducking uses that. See sounds.yaml for each
+        attack: 0.1s
+        attenuation: -16db
+        release: 0.5s

@@ -99,9 +99,8 @@ def audio_format() -> Any:
     return AudioFormat(channels=CHANNELS, sample_size=SAMPLE_BITS, sample_rate=SAMPLE_RATE)
 
 
-def memory_source(file: str) -> Any:
-    """A short sound, decoded once: pyglet can play it on any number of players at once."""
-    data = decoded(file)   # first: no ffmpeg, no pyglet needed
+def memory_source(data: bytes) -> Any:
+    """A short sound, already ``decoded``: pyglet can play it on any number of players at once."""
     from pyglet.media.codecs.base import StaticSource
 
     class Decoded(StaticSource):
