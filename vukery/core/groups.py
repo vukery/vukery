@@ -44,7 +44,7 @@ unlit lights show what's under them (a show, or off).
 
 from collections.abc import Sequence
 from functools import partial
-from typing import TYPE_CHECKING, Any, overload
+from typing import TYPE_CHECKING, Any, cast, overload
 
 from vukery.core.errors import ConfigError
 from vukery.core.events import Handler
@@ -83,7 +83,7 @@ def _switches(mode: Mode, names: Names, where: str) -> list[str]:
     return listed
 
 
-class Part[R: Running]:
+class Part[R]:
     """Something declared on a mode that runs with it: one per mode instance
     (``mode.<attribute>``)."""
 
@@ -109,6 +109,13 @@ class Part[R: Running]:
 
     def bind(self, mode: Mode) -> R:
         raise NotImplementedError
+
+    def mode_started(self, mode: Mode) -> None:
+        """Its mode has started."""
+        cast(Any, self.__get__(mode, type(mode))).start()
+
+    def mode_stopped(self, mode: Mode) -> None:
+        cast(Any, self.__get__(mode, type(mode))).stop()
 
 
 class Running:

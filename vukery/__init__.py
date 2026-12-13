@@ -3,6 +3,9 @@
 Game code needs only this::
 
     from vukery import BLOCK, Award, Bank, Ladder, Mode, Score, on
+    from vukery import BallHold, BallSave, Multiball
+
+Its scenes are written with ``vukery.media.scenes``, and its shows with ``vukery.shows``.
 """
 
 import tomllib
@@ -13,6 +16,7 @@ from vukery.core.events import BLOCK
 from vukery.core.groups import Bank, Ladder
 from vukery.core.modes import Mode, on
 from vukery.core.scoring import Award, Score
+from vukery.devices.parts import BallHold, BallSave, Multiball
 
 
 def _version() -> str:
@@ -31,4 +35,16 @@ def _version() -> str:
 
 __version__ = _version()
 
-__all__ = ["BLOCK", "Award", "Bank", "Ladder", "Mode", "Score", "__version__", "on"]
+__all__ = [
+    "BLOCK",
+    "Award",
+    "BallHold",
+    "BallSave",
+    "Bank",
+    "Ladder",
+    "Mode",
+    "Multiball",
+    "Score",
+    "__version__",
+    "on",
+]

@@ -46,7 +46,8 @@ reset.
 |---|---|---|
 | `entries` | (required) | `Entry(event, score, player_variable=None, label="", reset=False, skip_if_zero=True, skip_if_negative=False)` |
 | `display_seconds` | `2.0` | between steps |
-| `hurry_up_event` | `"flipper_cancel"` | speeds the rest up… |
+| `skip_if_zero` | `False` | no bonus at all when every entry is worth nothing |
+| `hurry_up_event` | `"flipper_cancel"` | speeds the rest up… (posted by both flippers pressed together, during a game) |
 | `hurry_up_seconds` | `0.5` | …to this |
 | `end_bonus_event` | `None` | wait for this event to end, instead of `display_seconds` after the total |
 | `keep_multiplier` | `False` | or a function of the mode |

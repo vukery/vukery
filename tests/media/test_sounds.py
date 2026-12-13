@@ -181,6 +181,43 @@ def describe_sounds():
             expect(game).not_to_have_played("callout")
 
 
+def describe_sounds_by_where_they_are():
+    def _rig(tmp_path, *names):
+        files = {f"assets/sounds/{name}": "not really audio" for name in names}
+        return GameRig(basic_machine(tmp_path, edit=_tracks_only, files=files))
+
+    def _tracks_only(config):
+        config["sound_system"] = {"tracks": {"music": {}, "sfx": {}, "voice": {}}}
+
+    def it_takes_the_track_from_the_folder(tmp_path):
+        game = _rig(tmp_path, "music/theme.ogg", "boom.ogg")
+        sounds = game.machine.sounds.sounds
+        expect(sounds["theme"].track).to_equal("music")
+        expect(sounds["boom"].track).to_equal("sfx")
+        game.stop()
+
+    def it_makes_a_pool_of_numbered_files(tmp_path):
+        game = _rig(tmp_path, "rev1.ogg", "rev2.ogg", "lap-1.ogg", "lap-2.ogg", "intro1.ogg")
+        pools = game.machine.sounds.pools
+        expect(pools["rev"].sounds).to_equal(("rev1", "rev2"))
+        expect(pools["lap"].sounds).to_equal(("lap-1", "lap-2"))
+        expect(list(pools)).not_to_contain("intro")          # one isn't a pool
+        game.stop()
+
+    def it_leaves_a_sound_with_the_pools_name_alone(tmp_path):
+        game = _rig(tmp_path, "rev.ogg", "rev1.ogg", "rev2.ogg")
+        expect(list(game.machine.sounds.pools)).not_to_contain("rev")
+        game.stop()
+
+    def it_refuses_a_folder_that_isnt_a_track(tmp_path):
+        with pytest.raises(ConfigError, match="a folder there is a track's"):
+            _rig(tmp_path, "loud/boom.ogg")
+
+    def it_refuses_two_sounds_by_one_name(tmp_path):
+        with pytest.raises(ConfigError, match="two sounds named boom"):
+            _rig(tmp_path, "voice/boom.ogg", "sfx/boom.ogg")
+
+
 def describe_sound_config():
     @pytest.mark.parametrize(
         ("edit", "message"),

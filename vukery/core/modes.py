@@ -35,6 +35,7 @@ from vukery.core.events import BLOCK, Block, Handler
 from vukery.core.groups import Part
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
+from vukery.core.shows import Show
 from vukery.media.scenes import SceneFunction, scene_name
 
 if TYPE_CHECKING:
@@ -116,6 +117,8 @@ class Mode(Logs):
     scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
     # for its scenes' texts that don't name a font (default: media: font:)
     font: ClassVar[str | None] = None
+    # the player variables it keeps, and what each starts a game as
+    player_vars: ClassVar[dict[str, Any]] = {}
     scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -254,7 +257,7 @@ class Mode(Logs):
 
     def play_show(
         self,
-        name: str,
+        show: str | Show | Callable[..., Show],
         *,
         priority: int = 0,
         speed: float = 1.0,
@@ -267,12 +270,13 @@ class Mode(Logs):
         events_when_looped: tuple[str, ...] = (),
         events_when_completed: tuple[str, ...] = (),
     ) -> Any:
-        """Play a show (MPF: show_player). ``name`` is one of this mode's (``bumper_flash``) or
-        another mode's (``flash_score.bumper_flash``). Its priority is added to the mode's; the
-        same ``key`` (the show's name by default) replaces what's playing under it. It stops
-        when this mode stops. Returns the running show (stop, pause, resume, advance)."""
+        """Play a show (MPF: show_player): a ``@show`` function (``lap_chaser``), called first if it
+        takes something (``lap_chaser(LIME)``), or a YAML show by name. Its priority is added to
+        the mode's; the same ``key`` (the show's name by default) replaces what's playing under
+        it. It stops when this mode stops. Returns the running show (stop, pause, resume,
+        advance)."""
         return self.machine.shows.play(
-            name,
+            show,
             self,
             priority=priority,
             speed=speed,
@@ -286,9 +290,15 @@ class Mode(Logs):
             events_when_completed=events_when_completed,
         )
 
-    def stop_show(self, key: str | None = None) -> None:
-        """Stop one of this mode's shows (by key, which is its name unless you gave one), or all."""
-        self.machine.shows.stop(self.name, None if key is None else self._show_key(key))
+    def stop_show(self, key: str | Callable[..., Show] | None = None) -> None:
+        """Stop one of this mode's shows (its function, or its ``key`` if you gave one), or all."""
+        match key:
+            case None:
+                self.machine.shows.stop(self.name)
+            case str():
+                self.machine.shows.stop(self.name, self._show_key(key))
+            case _:
+                self.machine.shows.stop(self.name, key.__name__)
 
     def _show_key(self, key: str) -> str:
         own = f"{self.name}.{key}"
@@ -328,7 +338,7 @@ class Mode(Logs):
         self.active = True
         self._add_hooks()
         for part in self._parts():
-            getattr(self, part).start()
+            inspect.getattr_static(type(self), part).mode_started(self)
         self.info_log("Started (priority %s)", self.priority)
         self.events.post(f"mode_{self.name}_started", callback=lambda: self.mode_start(**kwargs))
 
@@ -346,7 +356,8 @@ class Mode(Logs):
         for name in list(self._delays):
             self.cancel_delay(name)
         for part in self._parts():
-            getattr(self, part).stop()   # banks and ladders give their lights back too
+            # banks and ladders give their lights back too
+            inspect.getattr_static(type(self), part).mode_stopped(self)
         self.machine.shows.stop(self.name)  # a mode's shows stop with it, giving their lights back
         self.events.post_queue(f"mode_{self.name}_stopping", callback=lambda: self._stopped(kwargs))
 
@@ -490,7 +501,7 @@ class Mode(Logs):
 
     @classmethod
     def _parts(cls) -> list[str]:
-        """The banks and ladders declared on the mode (their attribute names)."""
+        """The parts declared on the mode, banks and multiballs and such (their attribute names)."""
         return [
             name for name in dir(cls) if isinstance(inspect.getattr_static(cls, name, None), Part)
         ]

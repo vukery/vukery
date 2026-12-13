@@ -7,7 +7,31 @@
     period, `replace_balls_in_play` and `source_playfield` aren't supported
     yet.
 
-A multiball puts more balls in play. [COMBAT](https://github.com/deathsave/combat)'s starts when its multiball
+A multiball puts more balls in play.
+
+## On a mode
+
+Most belong to a mode, so declare it there:
+
+```python
+from vukery import Mode, Multiball
+
+
+class Grooveline(Mode):
+    start_on = "grooveline_lit"
+    stop_on = "multiball_grooveline_ended"
+
+    multiball = Multiball(ball_count=2, shoot_again=10)
+```
+
+It starts as the mode does, and stops giving balls back as it stops; `with_mode=False` leaves
+that to the mode. It's named after the mode (give a second one a `name=`),
+and it's the device itself: `self.multiball.stop()`.
+Times are in seconds.
+
+## In the config
+
+[COMBAT](https://github.com/deathsave/combat)'s starts when its multiball
 mode does:
 
 ```yaml

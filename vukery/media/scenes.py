@@ -63,14 +63,15 @@ VALUE = re.compile(r"\{[A-Za-z_][\w.]*\}")
 
 
 def _color(value: str) -> str:
-    """6 hex digits (``ffcc00``), or a value a mode publishes (``{tilt.color}``), read as it's
-    drawn."""
+    """6 hex digits (``ffcc00``), 8 with how solid it is (``000000cc``: MPF's alpha), or a value a
+    mode publishes (``{tilt.color}``), read as it's drawn."""
     if VALUE.fullmatch(value):
         return value
     text = value.lstrip("#")
-    if len(text) != 6 or any(c not in "0123456789abcdefABCDEF" for c in text):
+    if len(text) not in (6, 8) or any(c not in "0123456789abcdefABCDEF" for c in text):
         raise ConfigError(
-            f"Not a color: {value!r} (use 6 hex digits, e.g. 'ffcc00', or a value: '{{mode.name}}')"
+            f"Not a color: {value!r} (use 6 hex digits, e.g. 'ffcc00', 8 to see through it, e.g. "
+            "'000000cc', or a value: '{mode.name}')"
         )
     return text.lower()
 

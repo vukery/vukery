@@ -1,0 +1,178 @@
+"""Multiballs, ball saves and ball holds that belong to a mode, declared on it like its scoring::
+
+    from vukery import BallHold, BallSave, Mode, Multiball
+
+    class Grooveline(Mode):
+        start_on = "grooveline_lit"
+        stop_on = "multiball_grooveline_ended"
+
+        multiball = Multiball(ball_count=2, shoot_again=10)
+
+Each runs with its mode: the multiball starts as the mode does, and stops giving balls back when
+it stops; a ball save is on while it runs; a ball hold keeps balls while it runs, then lets them go.
+With ``with_mode=False`` the mode says when instead::
+
+    def pot_hole_lit(self):
+        self.lock.enable()
+
+On the mode, each is its device (``self.multiball.stop()``, ``self.lock.balls_held``). It's named
+after the mode, so its events are too (``multiball_grooveline_ended``). A mode with two of a kind
+gives each a ``name``.
+
+Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``ball_save`` and
+``ball_hold`` in this package.
+"""
+
+from typing import TYPE_CHECKING
+
+from vukery.core.errors import ConfigError
+from vukery.core.groups import Part
+from vukery.devices.ball_hold import BallHold as BallHoldDevice
+from vukery.devices.ball_hold import BallHoldConfig
+from vukery.devices.ball_save import BallSave as BallSaveDevice
+from vukery.devices.ball_save import BallSaveConfig
+from vukery.devices.multiball import Multiball as MultiballDevice
+from vukery.devices.multiball import MultiballConfig
+
+if TYPE_CHECKING:
+    from vukery.core.modes import Mode
+
+
+def _add[D](devices: dict[str, D], name: str, device: D, kind: str) -> D:
+    if name in devices:
+        raise ConfigError(f"There are two {kind}s named {name!r}: give one a name=")
+    devices[name] = device
+    return device
+
+
+def _names(names: str | tuple[str, ...]) -> tuple[str, ...]:
+    return (names,) if isinstance(names, str) else tuple(names)
+
+
+class Multiball(Part[MultiballDevice]):
+    """``ball_count`` balls in play (or that many more, with ``adds=True``). A drained one comes
+    back for ``shoot_again`` seconds, and it ends with one ball left."""
+
+    def __init__(
+        self,
+        ball_count: int,
+        shoot_again: float = 10.0,
+        hurry_up_time: float = 0.0,
+        grace_period: float = 0.0,
+        adds: bool = False,
+        ball_locks: str | tuple[str, ...] = (),
+        with_mode: bool = True,
+        name: str = "",
+    ) -> None:
+        self.settings = {
+            "ball_count": ball_count,
+            "ball_count_type": "add" if adds else "total",
+            "shoot_again": f"{shoot_again}s",
+            "hurry_up_time": f"{hurry_up_time}s",
+            "grace_period": f"{grace_period}s",
+            "ball_locks": list(_names(ball_locks)),
+            "enable_events": [],
+            "disable_events": [],
+            "reset_events": [],
+        }
+        self.with_mode = with_mode
+        self.device_name = name
+
+    def bind(self, mode: Mode) -> MultiballDevice:
+        machine = mode.machine
+        name = self.device_name or mode.name
+        config = MultiballConfig.from_yaml(name, self.settings, machine.ball_devices)
+        device = MultiballDevice(config, machine)
+        device.enable()
+        return _add(machine.multiballs, name, device, "multiball")
+
+    def mode_started(self, mode: Mode) -> None:
+        if self.with_mode:
+            self.__get__(mode, type(mode)).start()
+
+    def mode_stopped(self, mode: Mode) -> None:
+        device = self.__get__(mode, type(mode))
+        if device.shoot_again:
+            device.stop()
+
+
+class BallSave(Part[BallSaveDevice]):
+    """A drained ball comes back for ``active_time`` seconds, counted from when the save comes on,
+    or from a ``timer_start_events`` event. ``balls_to_save=-1`` is any number of balls."""
+
+    def __init__(
+        self,
+        active_time: float = 0.0,
+        hurry_up_time: float = 0.0,
+        grace_period: float = 0.0,
+        balls_to_save: int = 1,
+        only_last_ball: bool = False,
+        auto_launch: bool = True,
+        eject_delay: float = 0.0,
+        timer_start_events: str | tuple[str, ...] = (),
+        with_mode: bool = True,
+        name: str = "",
+    ) -> None:
+        self.settings = {
+            "active_time": active_time,
+            "hurry_up_time": f"{hurry_up_time}s",
+            "grace_period": f"{grace_period}s",
+            "balls_to_save": balls_to_save,
+            "only_last_ball": only_last_ball,
+            "auto_launch": auto_launch,
+            "eject_delay": f"{eject_delay}s",
+            "timer_start_events": list(_names(timer_start_events)),
+        }
+        self.with_mode = with_mode
+        self.device_name = name
+
+    def bind(self, mode: Mode) -> BallSaveDevice:
+        machine = mode.machine
+        name = self.device_name or mode.name
+        device = BallSaveDevice(BallSaveConfig.from_yaml(name, self.settings), machine)
+        return _add(machine.ball_saves, name, device, "ball save")
+
+    def mode_started(self, mode: Mode) -> None:
+        if self.with_mode:
+            self.__get__(mode, type(mode)).enable()
+
+    def mode_stopped(self, mode: Mode) -> None:
+        self.__get__(mode, type(mode)).disable()
+
+
+class BallHold(Part[BallHoldDevice]):
+    """Keeps the balls that land in ``hold_devices``, up to ``balls_to_hold`` (as many as fit, by
+    default), until they're released."""
+
+    def __init__(
+        self,
+        hold_devices: str | tuple[str, ...],
+        balls_to_hold: int | None = None,
+        priority: int = 0,
+        with_mode: bool = True,
+        name: str = "",
+    ) -> None:
+        self.settings = {
+            "hold_devices": list(_names(hold_devices)),
+            "balls_to_hold": balls_to_hold,
+            "priority": priority,
+            "enable_events": [],
+        }
+        self.with_mode = with_mode
+        self.device_name = name
+
+    def bind(self, mode: Mode) -> BallHoldDevice:
+        machine = mode.machine
+        name = self.device_name or mode.name
+        config = BallHoldConfig.from_yaml(name, self.settings, machine.ball_devices)
+        return _add(machine.ball_holds, name, BallHoldDevice(config, machine), "ball hold")
+
+    def mode_started(self, mode: Mode) -> None:
+        if self.with_mode:
+            self.__get__(mode, type(mode)).enable()
+
+    def mode_stopped(self, mode: Mode) -> None:
+        device = self.__get__(mode, type(mode))
+        device.disable()
+        if device.balls_held:
+            device.release_all()

@@ -1,0 +1,123 @@
+"""Multiballs, ball saves and ball holds declared on a mode, and its player variables."""
+
+import pytest
+
+from tests.helpers import basic_machine
+from vukery.core.errors import ConfigError
+from vukery.testing import GameRig, expect
+
+MODE = """
+    from vukery import BallHold, BallSave, Mode, Multiball
+
+
+    class Frenzy(Mode):
+        start_on = "frenzy"
+        stop_on = ("multiball_frenzy_ended", "frenzy_over")
+        player_vars = {{"frenzies": 3}}
+
+        {parts}
+"""
+
+
+def _rig(tmp_path, parts):
+    def devices(config):
+        config["switches"]["s_lock"] = {"number": 60}
+        config["coils"]["c_lock"] = {"number": 20}
+        config["ball_devices"]["bd_lock"] = {
+            "ball_switches": "s_lock",
+            "eject_coil": "c_lock",
+            "eject_timeouts": "1s",
+        }
+
+    files = {"modes/frenzy/mode.py": MODE.format(parts=parts)}
+    return GameRig(basic_machine(tmp_path, edit=devices, files=files))
+
+
+def _start(game):
+    game.start_game()
+    game.settle()
+    game.post("frenzy")
+
+
+def describe_a_multiball():
+    def it_starts_with_its_mode(tmp_path):
+        game = _rig(tmp_path, "multiball = Multiball(ball_count=2, shoot_again=10)")
+        _start(game)
+        expect(game).to_have_posted("multiball_frenzy_started")
+        expect(game.game.balls_in_play).to_equal(2)
+        expect(game.mode("frenzy").multiball.shoot_again).to_be_true()
+        game.stop()
+
+    def it_stops_giving_balls_back_with_its_mode(tmp_path):
+        game = _rig(tmp_path, "multiball = Multiball(ball_count=2, shoot_again=10)")
+        _start(game)
+        game.post("frenzy_over")
+        expect(game.machine.multiballs["frenzy"].shoot_again).to_be_false()
+        game.stop()
+
+    def it_can_wait_for_the_mode_to_start_it(tmp_path):
+        game = _rig(tmp_path, "multiball = Multiball(ball_count=2, with_mode=False)")
+        _start(game)
+        expect(game.game.balls_in_play).to_equal(1)
+        game.mode("frenzy").multiball.start()
+        expect(game.game.balls_in_play).to_equal(2)
+        game.stop()
+
+
+def describe_a_ball_save():
+    def it_is_on_while_its_mode_runs(tmp_path):
+        game = _rig(tmp_path, "save = BallSave(balls_to_save=-1)")
+        _start(game)
+        expect(game.machine.ball_saves["frenzy"].enabled).to_be_true()
+        game.drain()
+        expect(game.game.balls_in_play).to_equal(1)
+        game.post("frenzy_over")
+        expect(game.machine.ball_saves["frenzy"].enabled).to_be_false()
+        game.stop()
+
+    def it_can_wait_for_the_mode(tmp_path):
+        game = _rig(tmp_path, "save = BallSave(active_time=5, with_mode=False)")
+        _start(game)
+        expect(game.mode("frenzy").save.enabled).to_be_false()
+        game.stop()
+
+
+def describe_a_ball_hold():
+    def it_lets_its_balls_go_with_its_mode(tmp_path):
+        game = _rig(tmp_path, 'hold = BallHold("bd_lock")')
+        _start(game)
+        game.switch("s_lock", state="active")
+        game.advance(1)
+        expect(game.mode("frenzy").hold.balls_held).to_equal(1)
+        game.post("frenzy_over")
+        expect(game.machine.ball_holds["frenzy"].balls_held).to_equal(0)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+        game.stop()
+
+    def it_can_wait_for_the_mode(tmp_path):
+        game = _rig(tmp_path, 'hold = BallHold("bd_lock", with_mode=False)')
+        _start(game)
+        expect(game.mode("frenzy").hold.enabled).to_be_false()
+        game.stop()
+
+
+def describe_naming_them():
+    def it_takes_a_name_for_a_second_one(tmp_path):
+        game = _rig(
+            tmp_path,
+            'first = BallSave()\n        second = BallSave(name="late")',
+        )
+        expect(sorted(game.machine.ball_saves)).to_equal(["frenzy", "late"])
+        game.stop()
+
+    def it_refuses_two_by_the_same_name(tmp_path):
+        with pytest.raises(ConfigError, match="two ball saves named 'frenzy'"):
+            _rig(tmp_path, "first = BallSave()\n        second = BallSave()")
+
+
+def describe_a_modes_player_variables():
+    def it_starts_each_player_with_them(tmp_path):
+        game = _rig(tmp_path, "pass")
+        game.start_game(players=2)
+        expect([player.frenzies for player in game.game.players]).to_equal([3, 3])
+        game.stop()

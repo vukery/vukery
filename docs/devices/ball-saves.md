@@ -9,6 +9,33 @@
 A ball save gives a drained ball back for a while. As in MPF, it's a device:
 a game can have several, each switched on by its own events.
 
+## On a mode
+
+Most belong to a mode, so declare it there:
+
+```python
+from vukery import BallSave, Mode
+
+
+class Pit(Mode):
+    start_on = "ball_starting"
+
+    ball_save = BallSave(
+        active_time=10,
+        hurry_up_time=5,
+        grace_period=2,
+        timer_start_events="sw_playfield_active",
+    )
+```
+
+It's on while the mode runs; `with_mode=False` leaves
+that to the mode. It's named after the mode (give a second one a `name=`),
+and it's the device itself: `self.ball_save.enable()`.
+Times are in seconds.
+
+## In the config
+
+
 ```yaml
 ball_saves:
   default:

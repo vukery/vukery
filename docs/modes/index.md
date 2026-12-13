@@ -38,14 +38,14 @@ A mode is a folder, and its main file is always `mode.py`.
   its settings (priority, `start_on`…) and its scoring table.
 - **Bigger parts go in files next to it,** imported with a relative import:
   - its scenes in `scenes.py`;
-  - its shows, as YAML files (see [Shows](../media/shows.md));
+  - its shows in `shows.py` (see [Shows](../media/shows.md));
   - helper code in a module of its own.
 
 ```text
 modes/base/
   mode.py       the Mode class: settings, scoring table, rules
   scenes.py     @scene functions
-  lane_sweep.yaml  a show
+  shows.py      @show functions
 ```
 
 ```python
@@ -62,8 +62,7 @@ class Base(Mode):
     scenes = (score,)
 ```
 
-- **Any Python file name works;** `scenes.py` is a convention. Every
-  `.yaml` file in the folder is a show.
+- **Any Python file name works;** `scenes.py` and `shows.py` are conventions.
 - **A small mode can stay in one file,** as in `examples/basic`. Both ways
   load the same.
 - **Every folder in `modes/` is a mode**, so each needs a `mode.py`; vukery
@@ -83,6 +82,7 @@ Settings are class attributes:
 | `stop_on_ball_end` | `True` | Stops at the end of each ball | `stop_on_ball_end` |
 | `use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |
 | `scoring` | `{}` | What the mode scores (see [Scoring](#scoring)) | `variable_player` |
+| `player_vars` | `{}` | The player variables it keeps, and what each starts a game as: `{"ramps": 0}` | `player_vars` |
 | `scenes` | `()` | The `@scene` functions the mode can show (see [Displays and scenes](../media/scenes.md)) | `slides` / `slide_player` |
 | `name` | from the class | `HoleScore` → `hole_score` | the mode's folder name |
 
@@ -129,6 +129,25 @@ A method can take several decorators. A switch can have a handler and a
 scoring entry in the same mode. [Banks and ladders](groups.md),
 declared on a mode like its `scoring`, light inserts for each player.
 
+## Multiballs, ball saves and ball holds
+
+A mode declares its own, like its `scoring`, and each runs with it:
+
+```python
+from vukery import Mode, Multiball
+
+
+class Grooveline(Mode):
+    start_on = "grooveline_lit"
+    stop_on = "multiball_grooveline_ended"
+
+    multiball = Multiball(ball_count=2, shoot_again=10)
+```
+
+See [Multiballs](../devices/multiballs.md),
+[Ball saves](../devices/ball-saves.md) and
+[Ball holds](../devices/ball-holds.md).
+
 ## What a mode can do
 
 | | |
@@ -140,7 +159,7 @@ declared on a mode like its `scoring`, light inserts for each player.
 | `self.cancel_delay("name")` | |
 | `self.show_scene(scene, display=None, priority=0)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
-| `self.play_show(name, ...)` / `self.stop_show(key=None)` | see [Shows](../media/shows.md) |
+| `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` | see [Sound](../media/sound.md) |
 | `self.stop()` | stop the mode |
 | `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
@@ -149,12 +168,11 @@ declared on a mode like its `scoring`, light inserts for each player.
 **Player variables** are plain attributes: `self.player.ramps += 1`. Each
 change posts `player_<name>` with `value`, `prev_value`, `change` and
 `player_num`. `self.player.get("ramps", 0)` reads one that might not be set
-yet. Starting values can go in config:
+yet. The mode that keeps them says what each starts a game as:
 
-```yaml
-player_vars:
-  ramps:
-    initial_value: 0
+```python
+class Ramps(Mode):
+    player_vars = {"ramps": 0, "ramp_value": 5000}
 ```
 
 ## Built-in modes

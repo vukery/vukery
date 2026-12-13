@@ -90,6 +90,17 @@ for every text in it, and in the scenes inside it, that doesn't name its own
 at `x`, `y`, and it's `width` and `height` of its parent, as fractions. Its
 actors are placed in it in turn, so everything scales together.
 
+#### See-through colors
+
+Two more hex digits on a color say how solid it is, from `00` (clear) to `ff` (solid), as in MPF.
+A scene with a see-through background dims or tints what's drawn before it:
+
+```python
+dimmed = Scene(Text("JACKPOT", size=0.3), background="000000cc")   # cc: 80% black
+
+return Scene(Image("explosion"), dimmed.placed())
+```
+
 ### `Text`
 
 | Setting | Default | |
@@ -97,7 +108,7 @@ actors are placed in it in turn, so everything scales together.
 | `text` | (required) | May include live values, see below |
 | `x`, `y` | `0.5`, `0.5` | Where its anchor point goes, as a fraction of its scene (0,0 is bottom-left) |
 | `size` | `0.1` | Height as a fraction of its scene's height |
-| `color` | `"ffffff"` | Six hex digits |
+| `color` | `"ffffff"` | Six hex digits, or eight to [see through it](#see-through-colors) |
 | `anchor` | `"center"` | `left`, `center` or `right` |
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
 
@@ -269,7 +280,7 @@ Image("fuel-{player.level_fuel}", x=0.12, y=0.14)   # fuel-0, fuel-1 or fuel-2
 While there's no image by that name, nothing is drawn there. At startup,
 vukery checks that at least one image in `assets/images/` fits the name.
 
-For colors, until the value holds 6 hex digits, the text is white and the scene has no
+For colors, until the value holds 6 (or 8) hex digits, the text is white and the scene has no
 background. The [maintenance mode](../modes/built-in/maintenance.md)'s switch
 test colors its slots this way.
 

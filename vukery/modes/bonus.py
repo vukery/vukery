@@ -79,6 +79,7 @@ class Bonus(BuiltInMode, built_in=True):
             "hurry_up_event",
             "end_bonus_event",
             "keep_multiplier",
+            "skip_if_zero",
             "rounding_value",
             "rounding_direction",
             "look",
@@ -100,6 +101,7 @@ class Bonus(BuiltInMode, built_in=True):
     hurry_up_event: ClassVar[str | None] = "flipper_cancel"
     end_bonus_event: ClassVar[str | None] = None
     keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
+    skip_if_zero: ClassVar[bool] = False      # no bonus at all when every entry is worth nothing
     rounding_value: ClassVar[int | None] = None
     rounding_direction: ClassVar[str] = "up"
     look: ClassVar[Look] = Look()
@@ -140,6 +142,11 @@ class Bonus(BuiltInMode, built_in=True):
             return
         if game.tilted:
             self.debug_log("Tilted: no bonus")
+            self._reset_variables()
+            self.stop()
+            return
+        if self.skip_if_zero and not any(self._worth(entry)[0] for entry in self.entries):
+            self.debug_log("Nothing earned: no bonus")
             self._reset_variables()
             self.stop()
             return
@@ -189,11 +196,7 @@ class Bonus(BuiltInMode, built_in=True):
     def _next_entry(self) -> None:
         while self._left:
             entry = self._left.pop(0)
-            hits = (
-                int(self._player.get(entry.player_variable, 0) or 0) if entry.player_variable else 1
-            )
-            points = entry.score(self) if callable(entry.score) else entry.score
-            score = self._rounded(points * hits)
+            score, hits = self._worth(entry)
             if (score == 0 and entry.skip_if_zero) or (score < 0 and entry.skip_if_negative):
                 continue
             self._total += score
@@ -209,6 +212,12 @@ class Bonus(BuiltInMode, built_in=True):
             self._then(self._next_entry)
             return
         self._subtotal()
+
+    def _worth(self, entry: Entry) -> tuple[int, int]:
+        """What an entry pays now, and how many times over."""
+        hits = int(self._player.get(entry.player_variable, 0) or 0) if entry.player_variable else 1
+        points = entry.score(self) if callable(entry.score) else entry.score
+        return self._rounded(points * hits), hits
 
     def _rounded(self, score: int) -> int:
         if not self.rounding_value or not (remainder := score % self.rounding_value):

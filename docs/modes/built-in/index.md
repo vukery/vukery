@@ -46,7 +46,7 @@ be replaced, only customized.
 |---|---|---|
 | `attract` | core | nothing yet |
 | `game` | core | nothing yet (balls and players are in `game:`) |
-| [`bonus`](bonus.md) | optional | `entries`, `display_seconds`, `hurry_up_event`, `hurry_up_seconds`, `end_bonus_event`, `keep_multiplier`, `rounding_value`, `rounding_direction`, `look` |
+| [`bonus`](bonus.md) | optional | `entries`, `display_seconds`, `hurry_up_event`, `hurry_up_seconds`, `end_bonus_event`, `keep_multiplier`, `skip_if_zero`, `rounding_value`, `rounding_direction`, `look` |
 | [`high_score`](high-score.md) | optional | `categories`, `defaults`, `enter_initials_seconds`, `award_seconds`, `look` |
 | [`match`](match.md) | optional | `non_match_number_step`, `match_seconds`, `look` |
 | [`replay`](replay.md) | optional | `replay_score`, `levels`, `adjust_games`, `award_seconds`, `look` |

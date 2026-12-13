@@ -1,5 +1,7 @@
-"""Shows: lights, coils and events over time, as YAML files in the folder of the mode they belong
-to.
+"""The show engine: lights, coils and events over time.
+
+A game writes its shows in Python (``vukery.shows``). This plays them, and
+also reads MPF's YAML shows from the folder of the mode they belong to.
 
 ``modes/flash_score/bumper_flash.yaml`` is the show ``flash_score.bumper_flash``.
 Its own mode plays it as ``bumper_flash``; any other mode by the full name.
@@ -42,6 +44,7 @@ each light's stack under its own key, so stopping it shows what was
 underneath. A mode's shows stop when the mode stops.
 """
 
+import inspect
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -99,7 +102,8 @@ class LightChange:
 class Step:
     duration: float   # seconds; -1 holds until the show is stopped or advanced
     lights: tuple[LightChange, ...] = ()
-    coils: tuple[tuple[str, str], ...] = ()   # (coil, "pulse" / "enable" / "disable")
+    # (coil, "pulse" / "enable" / "disable", or how many ms to pulse it)
+    coils: tuple[tuple[str, str | int], ...] = ()
     events: tuple[str, ...] = ()
     columns: tuple[str, ...] = ()   # a frame: the lights and groups its columns are, in order
     width: int = 0                  # a frame: how many columns its row has
@@ -149,11 +153,21 @@ class Show:
         self.name = name
         self.data = data
         self.tokens = _tokens_in(data)
+        self.made: tuple[Step, ...] | None = None     # a Python show's steps
         self._cache: dict[str, tuple[Step, ...]] = {}
         if not isinstance(data, (list, dict)) or not data:
             raise ConfigError(
                 f"show {name}: expected frames (every, lights, colors, frames) or a list of steps"
             )
+
+    @classmethod
+    def of(cls, name: str, steps: tuple[Step, ...]) -> Show:
+        """A show from its steps (what ``@show`` makes)."""
+        if not steps:
+            raise ConfigError(f"show {name}: it has no steps")
+        show = cls(name, [{}])
+        show.made = steps
+        return show
 
     @classmethod
     def load(cls, name: str, path: Path) -> Show:
@@ -169,6 +183,8 @@ class Show:
                 f"show {self.name}: no token named {', '.join(unknown)} "
                 f"(its tokens: {', '.join(sorted(self.tokens)) or 'none'})"
             )
+        if self.made is not None:
+            return self.made
         cache_key = repr(sorted(tokens.items()))
         if cache_key not in self._cache:
             data = _replace(self.data, tokens)
@@ -446,9 +462,18 @@ class RunningShow:
                     light.color(change.color, change.fade_ms, self.priority, self.context)
                 self._lit.add(light.name)
         for coil, action in step.coils:
-            getattr(self.machine.coils[coil], action)()
+            match action:
+                case int():
+                    self.machine.coils[coil].pulse(action)
+                case _:
+                    getattr(self.machine.coils[coil], action)()
         for event in step.events:
             self.machine.events.post(event)
+
+
+def _required(function: Callable[..., Any]) -> bool:
+    parameters = inspect.signature(function).parameters.values()
+    return any(parameter.default is parameter.empty for parameter in parameters)
 
 
 class Shows:
@@ -468,6 +493,14 @@ class Shows:
                 show = Show.load(f"{mode}.{path.stem}", path)
                 self.check(show)
                 self.shows[show.name] = show
+
+    def check_functions(self, module: Any) -> None:
+        """Check the ``@show`` functions a mode's file uses, as it loads. One that needs arguments
+        is checked when it's played."""
+        used = cast(dict[str, Any], vars(module))
+        for value in list(used.values()):
+            if getattr(value, "_vukery_show", False) and not _required(value):
+                self.check(value())
 
     def check(self, show: Show) -> None:
         """Check everything that doesn't depend on tokens: lights, coils, frame widths."""
@@ -501,7 +534,7 @@ class Shows:
 
     def play(
         self,
-        name: str,
+        name: str | Show | Callable[..., Show],
         mode: Mode,
         *,
         priority: int = 0,
@@ -515,7 +548,15 @@ class Shows:
         events_when_looped: tuple[str, ...] = (),
         events_when_completed: tuple[str, ...] = (),
     ) -> RunningShow:
-        show = self.find(name, mode.name)
+        match name:
+            case str():
+                show = self.find(name, mode.name)
+            case Show():
+                show = name
+                self.check(show)
+            case _:
+                show = name()
+                self.check(show)
         steps = self._expanded(show, show.steps(show_tokens))
         key = key or show.name
         self.stop(mode.name, key)  # the same key replaces what's playing under it (MPF)

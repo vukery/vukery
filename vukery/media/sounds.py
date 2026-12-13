@@ -1,7 +1,11 @@
 """Sounds: what the machine can play, from ``assets/sounds/`` and MPF's sound sections.
 
 - **Every file in ``assets/sounds/``** is a sound, named by its file name
-  without the extension (``assets/sounds/explosion.ogg`` is ``explosion``).
+  without the extension (``assets/sounds/explosion.ogg`` is ``explosion``). In
+  a folder named for a track, it plays on that track
+  (``assets/sounds/music/theme.ogg``).
+- **Numbered files are a pool:** ``rev1.ogg`` and ``rev2.ogg`` are the pool
+  ``rev``, which plays one of them at random.
 - **``sounds:``** gives a sound settings, or a name of its own for a file
   (MPF's section: ``file``, ``track``, ``volume``, ``priority``, ``loops``,
   ``max_queue_time``, ``simultaneous_limit``, ``stealing_method``,
@@ -18,6 +22,7 @@ sound is.
 """
 
 import random
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +31,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import mapping
 
+NUMBERED = re.compile(r"(.*[^-_\d])[-_]?\d+")      # rev1, rev-1 or rev_1: one of the pool rev
 AUDIO_FILES = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".aac")
 MODE_END_ACTIONS = ("stop", "stop_looping")
 POOL_TYPES = ("random", "sequence")
@@ -143,12 +149,11 @@ class Sounds:
             tracks = {"sfx": Track("sfx")}   # one track when none are configured
         default_track = "sfx" if "sfx" in tracks else next(iter(tracks))
         folder = game_dir / "assets" / "sounds"
-        files = (
-            {p.stem: p for p in sorted(folder.iterdir()) if p.suffix.lower() in AUDIO_FILES}
-            if folder.is_dir()
-            else {}
-        )
-        found = {name: Sound(name, str(path), default_track) for name, path in files.items()}
+        files = _files(folder, tracks)
+        found = {
+            name: Sound(name, str(path), _track_of(path, folder, default_track))
+            for name, path in files.items()
+        }
         for name, entry in sounds.items():
             found[str(name)] = _sound(
                 str(name),
@@ -158,7 +163,7 @@ class Sounds:
                 tracks,
                 default_track,
             )
-        loaded = cls(tracks, found, {})
+        loaded = cls(tracks, found, _numbered(found))
         for name, entry in pools.items():
             loaded.pools[str(name)] = _pool(
                 str(name),
@@ -210,6 +215,42 @@ def _track(name: str, data: dict[str, Any]) -> Track:
     )
 
 
+def _files(folder: Path, tracks: dict[str, Track]) -> dict[str, Path]:
+    """The audio files in ``assets/sounds/`` and in its folders (one for each track), by name."""
+    files: dict[str, Path] = {}
+    if not folder.is_dir():
+        return files
+    for path in sorted([*folder.iterdir(), *folder.glob("*/*")]):
+        if path.suffix.lower() not in AUDIO_FILES:
+            continue
+        if path.parent != folder and path.parent.name not in tracks:
+            raise ConfigError(
+                f"assets/sounds/{path.parent.name}/: a folder there is a track's, and there's none "
+                f"by that name (sound_system: tracks: {', '.join(tracks)})"
+            )
+        if path.stem in files and path.parent != files[path.stem].parent:
+            raise ConfigError(f"assets/sounds/: there are two sounds named {path.stem}")
+        files[path.stem] = path
+    return files
+
+
+def _track_of(path: Path, folder: Path, default_track: str) -> str:
+    return default_track if path.parent == folder else path.parent.name
+
+
+def _numbered(sounds: dict[str, Sound]) -> dict[str, Pool]:
+    """The pools numbered sounds make: ``rev1`` and ``rev2`` are ``rev``."""
+    members: dict[str, list[str]] = {}
+    for name in sounds:
+        if match := NUMBERED.fullmatch(name):
+            members.setdefault(match[1], []).append(name)
+    return {
+        name: Pool(name, tuple(numbered), (1,) * len(numbered))
+        for name, numbered in members.items()
+        if len(numbered) > 1 and name not in sounds
+    }
+
+
 def _sound(
     name: str,
     data: dict[str, Any],
@@ -229,7 +270,7 @@ def _sound(
         path = files[name]
     else:
         raise ConfigError(f"{where}: no file named {name} in assets/sounds/ (or give it a file:)")
-    track = str(data.get("track", default_track))
+    track = str(data.get("track", _track_of(path, folder, default_track)))
     if track not in tracks:
         raise ConfigError(
             f"{where}: no track named {track!r} (sound_system: tracks: {', '.join(tracks)})"
