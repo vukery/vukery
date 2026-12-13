@@ -71,6 +71,7 @@ def _jsonable(value: Any) -> bool:
 
 STATE_SECONDS = 1 / 20  # how often dashboards are told what changed
 MAX_REMEMBERED = 200    # sounds remembered per mode, for media controllers that connect late
+OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 _UNSET = object()
 
 
@@ -172,8 +173,9 @@ class MediaServer(Logs):
         )
         self._update(display, scene, enter)
 
-    def remove(self, mode: Mode, scene: str | None = None) -> None:
-        """Remove one of a mode's scenes, or all of them."""
+    def remove(self, mode: Mode, scene: str | None = None, leave: Move | None = None) -> None:
+        """Remove one of a mode's scenes, or all of them. ``leave``: how it goes, if it's the one on
+        top: what's under it comes in from the other side."""
         touched = {
             s.display for s in self._stack if s.mode == mode.name and scene in (None, s.scene)
         }
@@ -181,13 +183,20 @@ class MediaServer(Logs):
             s for s in self._stack if not (s.mode == mode.name and scene in (None, s.scene))
         ]
         for display in touched:
-            self._update(display)
+            if leave is not None and self.showing.get(display) == scene:
+                below = self._top(display)
+                self._update(display, below, Move(OPPOSITE[leave.side], leave.seconds))
+            else:
+                self._update(display)
+
+    def _top(self, display: str) -> str | None:
+        candidates = [s for s in self._stack if s.display == display]
+        return max(candidates, key=lambda s: (s.priority, s.order)).scene if candidates else None
 
     def _update(self, display: str, scene: str | None = None, enter: Move | None = None) -> None:
         """Tell media controllers if the display's scene changed. ``enter``: how ``scene`` comes in,
         if it's the one on top (then it comes in again, even if it was there already)."""
-        candidates = [s for s in self._stack if s.display == display]
-        top = max(candidates, key=lambda s: (s.priority, s.order)).scene if candidates else None
+        top = self._top(display)
         pushes = enter is not None and scene == top
         if self.showing.get(display) == top and not pushes:
             return
@@ -255,8 +264,9 @@ class MediaServer(Logs):
         played = _Played(next(self._sound_ids), name, sound, message, self.machine.clock.now())
         mine = self._sounds.setdefault(mode.name, [])
         mine.append(played)
-        # a mode that runs for hours plays thousands; the old ones are long over
-        del mine[:-MAX_REMEMBERED]
+        # a mode that runs for hours plays thousands; the old ones are long over, but for the ones
+        # that loop until they're stopped
+        mine[:-MAX_REMEMBERED] = [p for p in mine[:-MAX_REMEMBERED] if p.message["loops"] < 0]
         self._send(played.message)
 
     def stop_sound(self, mode: Mode, name: str) -> None:
@@ -265,6 +275,15 @@ class MediaServer(Logs):
         for played in [p for p in mine if name in (p.name, p.sound.name)]:
             mine.remove(played)
             self._send({"type": "sound", "action": "stop", "id": played.id})
+
+    def set_sound_volume(self, mode: Mode, name: str, volume: float) -> None:
+        """Change how loud what a mode played under ``name`` (a sound, or a pool) is."""
+        for played in self._sounds.get(mode.name, []):
+            if name in (played.name, played.sound.name):
+                played.message["volume"] = volume     # for one that connects late
+                self._send(
+                    {"type": "sound", "action": "set_volume", "id": played.id, "volume": volume}
+                )
 
     def stop_sounds(self, mode: Mode) -> None:
         """A mode stopped: its sounds stop, or finish the loop they're on (``mode_end_action``)."""

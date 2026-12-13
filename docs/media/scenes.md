@@ -77,7 +77,7 @@ class Base(Mode):
 | `self.show_scene(score)` | Show a scene on the first display (its function, or its name) |
 | `self.show_scene(score, display="apron", priority=10)` | On another display (MPF: `target`), a bit higher |
 | `self.show_scene(score, enters="right")` | [Slide it in](#sliding-from-one-scene-to-the-next) (MPF: `transition`) |
-| `self.remove_scene(score)` | |
+| `self.remove_scene(score)` | Take it off (`exits="right"`: [slide it out](#sliding-from-one-scene-to-the-next)) |
 
 ### `Scene`
 
@@ -214,6 +214,14 @@ new values.
 ```python
 self.show_scene(tip, enters="right")       # the old tip leaves with its own words
 self.publish(title="Grooveline Multiball")
+```
+
+`exits=` slides one back out, with what's under it right behind it. A scene
+that came in from the right goes back the way it came:
+
+```python
+self.show_scene(tip, enters="right")       # over the mode's own scene
+self.remove_scene(tip, exits="right")      # and back (exit_seconds=, as above)
 ```
 
 - Without `enters`, a scene that's already there stays put, as ever.

@@ -107,6 +107,12 @@ class Mixer:
                 self.stop(sound_id)
             case {"action": "stop_looping", "id": int() as sound_id}:
                 self.stop_looping(sound_id)
+            case {
+                "action": "set_volume",
+                "id": int() as sound_id,
+                "volume": int() | float() as volume,
+            }:
+                self.set_volume(sound_id, float(volume))
             case _:
                 pass
 
@@ -182,6 +188,11 @@ class Mixer:
                         self._ducks[sound.id].release_at,
                         end - float(sound.ducking.get("release_point", 0)),
                     )
+
+    def set_volume(self, sound_id: int, volume: float) -> None:
+        for sound in (*self.playing, *self.queued):
+            if sound.id == sound_id:
+                sound.volume = volume
 
     # --- reading
 

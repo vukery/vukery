@@ -477,6 +477,29 @@ def describe_showing_a_scene_that_slides_in():
         shown = {"type": "show", "display": "main", "scene": "start_screen", "enter": enter}
         expect(_shows(rig)).to_equal([shown])
 
+    def it_goes_back_the_way_it_came(rig):
+        mode = rig.mode("start_screen")
+        mode.show_scene("score", enters="right", priority=1)
+        rig.messages.clear()
+
+        mode.remove_scene("score", exits="right")     # what's under it follows it out
+        enter = {"side": "left", "seconds": 0.3}
+        shown = {"type": "show", "display": "main", "scene": "start_screen", "enter": enter}
+        expect(_shows(rig)).to_equal([shown])
+
+    def it_slides_out_to_an_empty_display(rig):
+        rig.mode("start_screen").remove_scene("start_screen", exits="top", exit_seconds=1)
+        enter = {"side": "bottom", "seconds": 1}
+        shown = {"type": "show", "display": "main", "scene": None, "enter": enter}
+        expect(_shows(rig)).to_equal([shown])
+
+    def it_moves_nothing_when_the_scene_that_goes_is_covered(rig):
+        mode = rig.mode("start_screen")
+        mode.show_scene("score", priority=1)
+        rig.messages.clear()
+        mode.remove_scene("start_screen", exits="right")
+        expect(_shows(rig)).to_equal([])
+
     def it_waits_under_a_higher_scene(rig):
         rig.mode("start_screen").show_scene("score", enters="left", priority=-1)
         expect(_shows(rig)).to_equal([])
