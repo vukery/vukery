@@ -58,7 +58,15 @@ That's all: a game needs no setup files of its own. `vuk on`:
     (`vuk off --remove` puts it back). The service also turns off GNOME's
     idle blanking and lock screen;
   - with another login manager, it says to turn on auto-login in its
-    settings.
+    settings;
+- keeps password prompts away:
+  - **the lock screen:** Xubuntu's (`xfce4-screensaver`, or `light-locker` on
+    older ones) no longer starts with the desktop;
+  - **the sign-in screen:** a login manager logs in by itself once, so if the
+    display is slow to start, its sign-in screen stays up. When the game
+    starts and finds it there for 10 seconds, it starts the login manager
+    again, which logs in again. It tries up to three times a boot, and the
+    game's journal says so ("At the sign-in screen: …").
 
 Then reboot once to see it all come up by itself.
 

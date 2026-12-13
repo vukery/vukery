@@ -1,6 +1,7 @@
 """vuk on and vuk off: the game as a systemd service. Nothing is installed: the commands are
 recorded."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -85,6 +86,7 @@ def describe_vuk_on():
         expect(service.on(GAME, run=ran.run, machine=_machine())).to_equal(0)
         expect([command for command, _ in ran]).to_equal(
             [
+                ["sudo", "tee", "/usr/local/lib/vukery-login.sh"],
                 ["sudo", "tee", "/etc/systemd/system/vukery-basic.service"],
                 ["sudo", "tee", "/etc/udev/rules.d/99-vukery.rules"],
                 ["sudo", "udevadm", "control", "--reload-rules"],
@@ -93,7 +95,7 @@ def describe_vuk_on():
                 ["sudo", "systemctl", "restart", "vukery-basic"],
             ]
         )
-        expect(ran[0][1]).to_contain("ExecStart=")                   # the unit, as tee's input
+        expect(ran[1][1]).to_contain("ExecStart=")                   # the unit, as tee's input
 
     def describe_legacy_opp_boards():
         BLACKLIST = ["sudo", "tee", "/etc/modprobe.d/vukery-legacy-opp.conf"]
@@ -182,6 +184,96 @@ def describe_setting_the_machine_up():   # a game needs no setup files of its ow
         expect(capsys.readouterr().out).to_contain("/etc/lightdm/lightdm.conf.d/50-vukery.conf")
 
 
+def describe_the_lock_screen():
+    def it_keeps_xubuntus_from_starting(ran):
+        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        written = {command[-1]: text for command, text in ran if command[0] == "tee"}
+        autostart = "/home/unrared/.config/autostart"
+        expect(list(written)).to_equal(
+            [f"{autostart}/xfce4-screensaver.desktop", f"{autostart}/light-locker.desktop"]
+        )
+        for text in written.values():
+            expect(text).to_contain("Hidden=true")
+
+    def it_turns_xfces_off_if_something_else_starts_it():
+        unit = XUBUNTU.unit()
+        expect(unit).to_contain("-c xfce4-screensaver -p /lock/enabled -n -t bool -s false")
+
+    def it_leaves_your_autostart_alone_without_lightdm(ran):
+        service.on(GAME, run=ran.run, machine=UBUNTU)
+        expect([c for c, _ in ran if c[0] in ("tee", "mkdir")]).to_equal([])
+
+
+def describe_the_sign_in_screen():
+    @pytest.fixture
+    def sign_in(tmp_path):
+        """Runs the script with stand-ins for the system's commands. ``screens`` is who has the
+        screen, a second at a time (the last one stays); ``works_after`` is how many restarts of
+        the login manager it takes to log in. Returns what it says and how often it restarted."""
+        commands = tmp_path / "bin"
+        commands.mkdir()
+        restarts, seconds = tmp_path / "restarts", tmp_path / "seconds"
+        script = tmp_path / "login.sh"
+        script.write_text(service.login(tries=tmp_path / "tries"))
+
+        def command(name, text):
+            path = commands / name
+            path.write_text(f"#!/bin/sh\n{text}\n")
+            path.chmod(0o755)
+
+        def run(*screens, works_after=99):
+            restarts.write_text("")
+            seconds.write_text("")
+            (tmp_path / "screens").write_text("\n".join(screens) + "\n")
+            command("sleep", f"echo . >> {seconds}")
+            command("systemctl", f'echo "$@" >> {restarts}')
+            command(
+                "loginctl",
+                f"""
+                second=$(($(wc -l < {seconds}) + 1))
+                screen=$(sed -n "${{second}}p" {tmp_path}/screens)
+                [ -n "$screen" ] || screen=$(tail -1 {tmp_path}/screens)
+                [ "$(wc -l < {restarts})" -ge {works_after} ] && screen=user
+                [ "$screen" = none ] && exit 0
+                [ "$1" = show-seat ] && echo 1 || echo "$screen"
+                """,
+            )
+            done = subprocess.run(
+                ["/bin/sh", str(script)],
+                env={"PATH": f"{commands}:/usr/bin:/bin"},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            return done.stdout, restarts.read_text().splitlines()
+
+        return run
+
+    def it_is_checked_as_root_before_the_game_starts(ran):
+        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        expect([c for c, _ in ran]).to_contain(["sudo", "tee", "/usr/local/lib/vukery-login.sh"])
+        unit = XUBUNTU.unit()
+        expect(unit).to_contain("ExecStartPre=-+/bin/sh /usr/local/lib/vukery-login.sh")
+
+    def it_does_nothing_once_logged_in(sign_in):
+        expect(sign_in("user")).to_equal(("", []))
+
+    def it_waits_for_a_login_thats_on_its_way(sign_in):
+        expect(sign_in("none", "none", "greeter", "greeter", "user")).to_equal(("", []))
+
+    def it_tries_the_login_again_when_its_stuck_there(sign_in):
+        said, restarts = sign_in("none", "greeter", works_after=1)
+        expect(restarts).to_equal(["restart display-manager"])
+        expect(said).to_contain("trying it again")
+
+    def it_gives_up_after_three_tries_a_boot(sign_in):
+        said, restarts = sign_in("greeter")
+        expect(len(restarts)).to_equal(3)
+        expect(said).to_contain("is auto-login set up?")
+        _, more = sign_in("greeter")                # the game starting again, the same boot
+        expect(more).to_equal([])
+
+
 def describe_on_ubuntu():   # GDM, as on Glowfly's and Fallout's machines
     def _settings(text):
         return [line for line in text.splitlines() if line and not line.startswith("#")]
@@ -260,6 +352,9 @@ def describe_vuk_off():
                 "/etc/udev/rules.d/99-vukery.rules",
                 "/etc/lightdm/lightdm.conf.d/50-vukery.conf",
                 "/etc/modprobe.d/vukery-legacy-opp.conf",
+                "/usr/local/lib/vukery-login.sh",
+                "/home/unrared/.config/autostart/xfce4-screensaver.desktop",
+                "/home/unrared/.config/autostart/light-locker.desktop",
             ]
         )
 
