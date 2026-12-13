@@ -26,6 +26,7 @@ class Audio:
         self.state = state
         self.mixer: Mixer | None = None
         self.players: dict[int, Any] = {}
+        self._streams: dict[int, Any] = {}   # the sources only one player uses: closed with it
         self._static: dict[str, Any] = {}
         self._lengths: dict[str, float | None] = {}
         self._unplayable: set[str] = set()   # couldn't be decoded: logged once, then skipped
@@ -53,7 +54,7 @@ class Audio:
             self.mixer.update()
             playing = {sound.id: sound for sound in self.mixer.playing}
             for sound_id in [i for i in self.players if i not in playing]:
-                self.players.pop(sound_id).delete()
+                self._stop(sound_id)
             for sound_id, sound in playing.items():
                 player = self.players.get(sound_id) or self._start(sound)
                 if player is not None:
@@ -70,6 +71,8 @@ class Audio:
         source = self._source(sound.sound, loop=loops)
         if source is None:
             return None
+        if source is not self._static.get(sound.sound):
+            self._streams[sound.id] = source
         player = pyglet.media.Player()
         player.queue(source)
         # the mixer decides when a looping sound has played enough
@@ -142,7 +145,17 @@ class Audio:
                 log.warning("Can't tell how long %s is; it plays until it's stopped", sound)
         return self._lengths[sound]
 
+    def _stop(self, sound_id: int) -> None:
+        """Stop a sound, and close its stream: pyglet's player leaves that open, and its ffmpeg
+        running."""
+        player = self.players.pop(sound_id, None)
+        if player is not None:
+            player.delete()   # first: nothing reads the stream after this
+
+        stream = self._streams.pop(sound_id, None)
+        if stream is not None:
+            stream.delete()
+
     def _stop_all(self) -> None:
-        for player in self.players.values():
-            player.delete()
-        self.players = {}
+        for sound_id in [*self.players, *self._streams]:
+            self._stop(sound_id)

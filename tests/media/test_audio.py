@@ -38,6 +38,10 @@ class Player:
 class Source:
     def __init__(self, file, streaming=True):
         self.file, self.streaming, self.duration = file, streaming, 2.0
+        self.deleted = False
+
+    def delete(self):
+        self.deleted = True
 
 
 @pytest.fixture
@@ -134,6 +138,46 @@ def describe_audio():
         audio.frame()
         expect(player.deleted).to_be_true()
         expect(audio.players).to_equal({})
+
+    def it_closes_a_streams_source_when_the_sound_ends(pyglet, tmp_path, monkeypatch):
+        from vukery.mc import audio as audio_module
+
+        monkeypatch.setattr(audio_module, "STREAM_BYTES", 0)   # everything streams
+        state, clock = _connected(tmp_path)
+        audio = Audio(state)
+        _play(state, 1)
+        audio.frame()
+        stream = audio.players[1].queued
+        expect(stream.deleted).to_be_false()
+
+        clock.time = 2.0
+        audio.frame()
+        expect(stream.deleted).to_be_true()   # its ffmpeg would run on otherwise
+
+    def it_closes_every_stream_when_the_engine_starts_over(pyglet, tmp_path, monkeypatch):
+        from vukery.mc import audio as audio_module
+
+        monkeypatch.setattr(audio_module, "STREAM_BYTES", 0)
+        state, _ = _connected(tmp_path)
+        audio = Audio(state)
+        _play(state, 1, loops=-1)
+        audio.frame()
+        stream = audio.players[1].queued
+
+        state.apply({**_welcome(state), "tracks": {"sfx": {"volume": 0.5}}})
+        audio.frame()
+        expect(stream.deleted).to_be_true()
+
+    def it_keeps_a_short_sounds_source_for_its_next_play(pyglet, tmp_path):
+        state, clock = _connected(tmp_path)
+        audio = Audio(state)
+        _play(state, 1)
+        audio.frame()
+        source = audio.players[1].queued
+
+        clock.time = 2.0
+        audio.frame()
+        expect(source.deleted).to_be_false()
 
     def it_loads_the_sounds_of_preload_tracks_when_it_connects(pyglet, tmp_path):
         state, _ = _connected(tmp_path)
