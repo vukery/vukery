@@ -187,3 +187,7 @@ vukery/platforms/cobrapin/leds.py
 vukery/platforms/cobrapin/switches.py
     from: mpf/platforms/opp/opp_switch.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
     permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_switch.py
+
+vukery/platforms/cobrapin/cobrapin.py
+    from: mpf/platforms/opp/opp.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp.py
