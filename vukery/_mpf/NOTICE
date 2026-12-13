@@ -175,3 +175,7 @@ vukery/platforms/cobrapin/chain.py
 vukery/platforms/cobrapin/coils.py
     from: mpf/platforms/opp/opp_coil.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
     permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_coil.py
+
+vukery/platforms/cobrapin/lamps.py
+    from: mpf/platforms/opp/opp_incand.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_incand.py
