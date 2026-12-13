@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any, cast
 
 from vukery.core.log import get_logger
-from vukery.mc.state import DrawImage, DrawRect, DrawText, MediaState
+from vukery.mc.state import DrawImage, DrawRect, DrawText, MediaState, Page
 from vukery.media import protocol
 from vukery.media.fonts import DEFAULT
 
@@ -174,20 +174,36 @@ def draw_scene(
     pictures they found between frames. ``waiting``: the machine's still starting, so say that."""
     from pyglet import gl
 
+    fonts, images = fonts or FontBook(), images or ImageBook()
     gl.glEnable(gl.GL_SCISSOR_TEST)
-    gl.glScissor(
-        int(x * pixel_ratio),
-        int(y * pixel_ratio),
-        round(width * pixel_ratio),
-        round(height * pixel_ratio),
-    )
+    _clip(x, y, width, height, pixel_ratio)
     try:
         if waiting or not state.connected:
             _draw_waiting(x, y, width, height)
             return
-        _draw_scene(state, display, x, y, width, height, fonts or FontBook(), images or ImageBook())
+        for page in state.pages(display):
+            left, bottom = x + page.dx * width, y + page.dy * height
+            # the part of the page that's on the display: nothing in it spills onto another page
+            visible_left, visible_bottom = max(left, x), max(bottom, y)
+            _clip(
+                visible_left,
+                visible_bottom,
+                min(left, x) + width - visible_left,
+                min(bottom, y) + height - visible_bottom,
+                pixel_ratio,
+            )
+            _draw_page(state, page, left, bottom, width, height, fonts, images)
     finally:
         gl.glDisable(gl.GL_SCISSOR_TEST)
+
+
+def _clip(x: float, y: float, width: float, height: float, pixel_ratio: float) -> None:
+    """Draw only inside a rect, given in window units. Rects that touch leave no gap."""
+    from pyglet import gl
+
+    left, right = round(x * pixel_ratio), round((x + width) * pixel_ratio)
+    bottom, top = round(y * pixel_ratio), round((y + height) * pixel_ratio)
+    gl.glScissor(left, bottom, max(right - left, 0), max(top - bottom, 0))
 
 
 def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
@@ -205,9 +221,9 @@ def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
     ).draw()
 
 
-def _draw_scene(
+def _draw_page(
     state: MediaState,
-    display: str,
+    page: Page,
     x: float,
     y: float,
     width: float,
@@ -217,8 +233,8 @@ def _draw_scene(
 ) -> None:
     import pyglet
 
-    pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(state.background(display))).draw()
-    for item in state.draws(display):
+    pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(page.background)).draw()
+    for item in page.draws:
         match item:
             case DrawRect():
                 pyglet.shapes.Rectangle(

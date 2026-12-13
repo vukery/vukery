@@ -18,7 +18,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
 from vukery.media import dashboard, fonts, images, protocol
-from vukery.media.scenes import Scene, images_in
+from vukery.media.scenes import Move, Scene, images_in
 from vukery.media.sounds import Sound
 
 if TYPE_CHECKING:
@@ -145,7 +145,14 @@ class MediaServer(Logs):
             data["font"] = font
         self.scenes[name] = data
 
-    def show(self, mode: Mode, scene: str, display: str | None = None, priority: int = 0) -> None:
+    def show(
+        self,
+        mode: Mode,
+        scene: str,
+        display: str | None = None,
+        priority: int = 0,
+        enter: Move | None = None,
+    ) -> None:
         if not self.displays:
             return  # running for the dashboard only, with no displays to show scenes on
         if scene not in self.scenes:
@@ -163,7 +170,7 @@ class MediaServer(Logs):
         self._stack.append(
             _Shown(scene, display, mode.priority + priority, mode.name, next(self._order))
         )
-        self._update(display)
+        self._update(display, scene, enter)
 
     def remove(self, mode: Mode, scene: str | None = None) -> None:
         """Remove one of a mode's scenes, or all of them."""
@@ -176,12 +183,20 @@ class MediaServer(Logs):
         for display in touched:
             self._update(display)
 
-    def _update(self, display: str) -> None:
+    def _update(self, display: str, scene: str | None = None, enter: Move | None = None) -> None:
+        """Tell media controllers if the display's scene changed. ``enter``: how ``scene`` comes in,
+        if it's the one on top (then it comes in again, even if it was there already)."""
         candidates = [s for s in self._stack if s.display == display]
         top = max(candidates, key=lambda s: (s.priority, s.order)).scene if candidates else None
-        if self.showing.get(display) != top:
-            self.showing[display] = top
-            self._send({"type": "show", "display": display, "scene": top})
+        pushes = enter is not None and scene == top
+        if self.showing.get(display) == top and not pushes:
+            return
+
+        self.showing[display] = top
+        message: dict[str, Any] = {"type": "show", "display": display, "scene": top}
+        if enter is not None and pushes:
+            message["enter"] = asdict(enter)
+        self._send(message)
 
     # --- values for scenes
 

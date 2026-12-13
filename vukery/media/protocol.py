@@ -26,6 +26,10 @@ The engine decides what's shown; media controllers only render.
 3. Then, as things change::
 
        {"type": "show", "display": "main", "scene": "score"}      # the scene now on a display
+       # it slides in from a side, and pushes out what was there, as it looked just then. It may be
+       # the scene that's there already
+       {"type": "show", "display": "main", "scene": "tip",
+        "enter": {"side": "right", "seconds": 0.3}}
        {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables
        {"type": "turn", "number": 2}               # whose turn it is (null: no game)
        # for scenes: {high_score.initials}

@@ -161,6 +161,76 @@ def describe_scenes():
         expect(_texts(state)).to_equal([("HERE", 0.5, 0.5)])
 
 
+def _enter(state, scene, side):
+    enter = {"side": side, "seconds": 1}
+    state.apply({"type": "show", "display": "main", "scene": scene, "enter": enter})
+
+
+def describe_a_scene_that_pushes_another_out():
+    @pytest.fixture
+    def clock():
+        return Clock()
+
+    @pytest.fixture
+    def state(clock):
+        state = MediaState(now=clock)
+        state.apply(welcome(Scene(Text("{tips.title}")), values={"tips": {"title": "ONE"}}))
+        state.scenes["next"] = Scene(Text("NEXT"), background="ff0000").to_data()
+        return state
+
+    @pytest.mark.parametrize(
+        ("side", "old", "new"),
+        [
+            ("right", (-0.25, 0.5), (0.75, 0.5)),
+            ("left", (1.25, 0.5), (0.25, 0.5)),
+            ("top", (0.5, -0.25), (0.5, 0.75)),
+            ("bottom", (0.5, 1.25), (0.5, 0.25)),
+        ],
+    )
+    def it_slides_both_the_same_way(state, clock, side, old, new):
+        _enter(state, "next", side)
+        clock.time = 0.5   # eased: three quarters of the way already
+        expect(_texts(state)).to_equal([("ONE", *old), ("NEXT", *new)])
+        clock.time = 1.0
+        expect(_texts(state)).to_equal([("NEXT", 0.5, 0.5)])
+        expect(state.pushes).to_equal({})
+
+    def it_takes_the_backgrounds_along(state, clock):
+        _enter(state, "next", "right")
+        clock.time = 0.5
+        pages = [(page.background, page.dx) for page in state.pages("main")]
+        expect(pages).to_equal([("000000", -0.75), ("ff0000", 0.25)])
+
+    def it_can_push_itself_out_with_its_old_values(state, clock):
+        _enter(state, "score", "right")
+        state.apply({"type": "values", "mode": "tips", "values": {"title": "TWO"}})
+        clock.time = 0.5
+        expect(_texts(state)).to_equal([("ONE", -0.25, 0.5), ("TWO", 0.75, 0.5)])
+
+    def it_carries_on_from_where_it_was_when_another_comes(state, clock):
+        _enter(state, "next", "right")
+        clock.time = 0.5
+        _enter(state, "score", "right")
+        # nothing jumps: they move on from here
+        places = [("ONE", -0.25, 0.5), ("NEXT", 0.75, 0.5), ("ONE", 1.5, 0.5)]
+        expect(_texts(state)).to_equal(places)
+        clock.time = 1.5
+        expect(_texts(state)).to_equal([("ONE", 0.5, 0.5)])
+
+    def it_makes_way_at_once_for_a_scene_that_doesnt_slide(state, clock):
+        _enter(state, "next", "right")
+        clock.time = 0.5
+        state.apply({"type": "show", "display": "main", "scene": "score"})
+        expect(_texts(state)).to_equal([("ONE", 0.5, 0.5)])
+
+    def it_takes_actors_with_exits_along(state, clock):
+        state.scenes["bye"] = Scene(Text("BYE").exits("top", seconds=1)).to_data()
+        state.apply({"type": "show", "display": "main", "scene": "bye"})
+        _enter(state, "next", "right")
+        clock.time = 0.5
+        expect(_texts(state)).to_equal([("BYE", -0.25, 0.5), ("NEXT", 0.75, 0.5)])
+
+
 def _at(state, clock, seconds):
     clock.time = seconds
     return _texts(state)
@@ -380,6 +450,40 @@ def describe_media_server():
             loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
             loop.run_until_complete(asyncio.sleep(0))
             loop.close()
+
+
+def describe_showing_a_scene_that_slides_in():
+    @pytest.fixture
+    def rig():
+        from vukery.testing import GameRig
+
+        rig = GameRig(EXAMPLE)
+        rig.messages = []
+        rig.machine.media.attach(rig.messages.append)
+        rig.messages.clear()
+        yield rig
+        rig.stop()
+
+    def _shows(rig):
+        return [message for message in rig.messages if message["type"] == "show"]
+
+    def it_says_so_even_for_the_scene_thats_there(rig):
+        mode = rig.mode("start_screen")
+        mode.show_scene("start_screen")
+        expect(_shows(rig)).to_equal([])
+
+        mode.show_scene("start_screen", enters="left", enter_seconds=0.5)
+        enter = {"side": "left", "seconds": 0.5}
+        shown = {"type": "show", "display": "main", "scene": "start_screen", "enter": enter}
+        expect(_shows(rig)).to_equal([shown])
+
+    def it_waits_under_a_higher_scene(rig):
+        rig.mode("start_screen").show_scene("score", enters="left", priority=-1)
+        expect(_shows(rig)).to_equal([])
+
+    def it_refuses_a_side_there_isnt(rig):
+        with pytest.raises(ConfigError, match="not 'sideways'"):
+            rig.mode("start_screen").show_scene("start_screen", enters="sideways")
 
 
 def describe_scene_mistakes():
