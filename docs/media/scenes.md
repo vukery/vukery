@@ -118,7 +118,7 @@ def attract():
 
 | Setting | Default | |
 |---|---|---|
-| `image` | (required) | A file in `assets/images/`, by name |
+| `image` | (required) | A file in `assets/images/`, by name; it may hold [live values](#values-from-modes) |
 | `x`, `y` | `0.5`, `0.5` | Where its center goes, as a fraction of its scene |
 | `width`, `height` | as big as fits | Fractions of its scene. Give one and the other follows the image's proportions; give both to stretch it |
 
@@ -255,7 +255,17 @@ Scene(Text("{lanes.label}", color="{lanes.text_color}"), background="{lanes.lit}
 self.publish(lit="00c000", text_color="000000")   # in the lanes mode
 ```
 
-Until the value holds 6 hex digits, the text is white and the scene has no
+**Images from values:** an image's name can hold any live value, so the
+picture changes with it:
+
+```python
+Image("fuel-{player.level_fuel}", x=0.12, y=0.14)   # fuel-0, fuel-1 or fuel-2
+```
+
+While there's no image by that name, nothing is drawn there. At startup,
+vukery checks that at least one image in `assets/images/` fits the name.
+
+For colors, until the value holds 6 hex digits, the text is white and the scene has no
 background. The [maintenance mode](../modes/built-in/maintenance.md)'s switch
 test colors its slots this way.
 
@@ -289,6 +299,7 @@ display. Pass a display name for another one.
 | `slides:` | a `@scene` function returning a `Scene` |
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
 | `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
+| a widget per value, shown by condition | `Image("fuel-{player.level_fuel}")` |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |
 | `slide_player` `target:` | `display=` |
 | `widget_player` | a scene placed inside the scene that's showing |

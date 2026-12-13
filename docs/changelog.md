@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.70<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.71<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.71 (2026-12-12)
+
+- **Images that follow a value:** an image's name can hold live values, as a
+  text can. `Image("fuel-{player.level_fuel}")` shows `fuel-0`, `fuel-1` or
+  `fuel-2` as the level changes. See
+  [Displays and scenes](media/scenes.md#values-from-modes).
 
 ## 0.0.70 (2026-12-12)
 

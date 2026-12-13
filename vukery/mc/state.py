@@ -260,6 +260,15 @@ class MediaState:
         scene = self.scenes.get(self.showing.get(display) or "")
         return self._color(scene.get("background"), None) or "000000" if scene else "000000"
 
+    def _fill(self, text: str) -> str:
+        """Text with its live values filled in: ``{player.score:,}``, ``{high_score.initials}``."""
+        return _FORMATTER.format(
+            text,
+            **self._modes(),
+            player=self._player(),
+            players=self._players(),
+        )
+
     def _color(self, value: Any, default: str | None) -> str | None:
         """A color as drawn: hex, or a published value (``{maintenance.background}``) that holds
         one. A value that isn't a color (yet) gives ``default``."""
@@ -267,12 +276,7 @@ class MediaState:
             return default
         text = str(value)
         if text.startswith("{"):
-            text = _FORMATTER.format(
-                text,
-                **self._modes(),
-                player=self._player(),
-                players=self._players(),
-            )
+            text = self._fill(text)
         text = text.lstrip("#").lower()
         return text if len(text) == 6 and all(c in "0123456789abcdef" for c in text) else default
 
@@ -389,12 +393,7 @@ class MediaState:
             y = cy + (ay - 0.5) * height + dy
             match actor.get("type"):
                 case "text":
-                    text = _FORMATTER.format(
-                        str(actor["text"]),
-                        **self._modes(),
-                        player=self._player(),
-                        players=self._players(),
-                    )
+                    text = self._fill(str(actor["text"]))
                     out.append(
                         DrawText(
                             text,
@@ -408,10 +407,16 @@ class MediaState:
                         )
                     )
                 case "image":
-                    known = mapping(self.images.get(str(actor.get("image"))))
+                    name = str(actor["image"])
+                    if "{" in name:
+                        name = self._fill(name)
+                        if name not in self.images:
+                            continue             # no picture for that value (yet)
+
+                    known = mapping(self.images.get(name))
                     pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
                     w, h = image_box(actor, (width, height), pixels, self._aspect)
-                    out.append(DrawImage(str(actor["image"]), x, y, w, h, seen))
+                    out.append(DrawImage(name, x, y, w, h, seen))
                 case "scene":
                     inner = (
                         x,

@@ -31,6 +31,7 @@ and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py`
   without being cut off or stretched; give ``width`` or ``height`` (fractions
   of the scene) and the other follows its proportions; give both to stretch
   it. Actors are drawn in order, so an image listed first is a backdrop.
+  Its name can follow a live value: ``Image("fuel-{player.level_fuel}")``.
 - **Entrances and exits:** ``.enters("left", seconds=0.3)`` slides an actor in
   from that side when the scene appears; ``.exits("right")`` slides it out
   when the scene goes away. Sides: left, right, top, bottom.
@@ -244,7 +245,8 @@ class Image(Actor):
     """A picture from ``assets/images/``, by file name, its center at ``x``, ``y``.
 
     ``width`` and ``height`` are fractions of its scene. Neither: as big as fits, in proportion.
-    One: the other keeps its proportions. Both: stretched to that.
+    One: the other keeps its proportions. Both: stretched to that. The name can hold live values,
+    as a text can: ``fuel-{player.level_fuel}``.
     """
 
     image: str = ""

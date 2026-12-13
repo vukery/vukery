@@ -141,6 +141,40 @@ def describe_placing_an_image():
             [DrawImage("logo", 0.25, 0.5, 1.0, 1.0), DrawImage("logo", 0.75, 0.5, 0.5, 0.5)]
         )
 
+    def describe_a_name_with_live_values():
+        def _state():
+            state = MediaState()
+            fuel = Scene(Image("fuel-{player.fuel}")).to_data()
+            state.apply(
+                {
+                    "type": "welcome",
+                    "displays": {"main": {"width": 800, "height": 400}},
+                    "scenes": {"s": fuel},
+                    "showing": {"main": "s"},
+                    "images": {
+                        "fuel-0": {"file": "/m/fuel-0.png", "width": 200, "height": 100},
+                        "fuel-1": {"file": "/m/fuel-1.png", "width": 100, "height": 100},
+                    },
+                }
+            )
+            state.apply({"type": "turn", "number": 1})
+            return state
+
+        def it_follows_the_value():
+            state = _state()
+            state.apply({"type": "player", "number": 1, "vars": {"fuel": 0}})
+            expect(state.pictures("main")).to_equal([DrawImage("fuel-0", 0.5, 0.5, 1.0, 1.0)])
+
+            state.apply({"type": "player", "number": 1, "vars": {"fuel": 1}})
+            expect(state.pictures("main")).to_equal([DrawImage("fuel-1", 0.5, 0.5, 0.5, 1.0)])
+
+        def it_draws_nothing_without_an_image_for_it():
+            state = _state()
+            expect(state.pictures("main")).to_equal([])
+
+            state.apply({"type": "player", "number": 1, "vars": {"fuel": 7}})
+            expect(state.pictures("main")).to_equal([])
+
 
 def describe_images_in_a_game():
     def _machine(tmp_path, shows="logo"):
@@ -172,6 +206,24 @@ def describe_images_in_a_game():
     def it_refuses_a_scene_with_an_image_it_doesnt_have(tmp_path):
         with pytest.raises(ConfigError, match="shows image 'logos', which isn't in assets/images/"):
             GameRig(_machine(tmp_path, shows="logos"))
+
+    def it_takes_a_name_with_live_values_that_some_image_fits(tmp_path):
+        rig = GameRig(_machine(tmp_path, shows="lo{player.ball}"))
+        try:
+            expect(rig.images()).to_equal([])    # no game: there's no ball yet
+        finally:
+            rig.stop()
+
+    @pytest.mark.parametrize(
+        ("name", "message"),
+        [
+            ("gauge-{player.ball}", "nothing in assets/images/ fits that"),
+            ("logo-{player.ball", "which isn't a name"),
+        ],
+    )
+    def it_refuses_a_name_with_live_values_that_none_fits(tmp_path, name, message):
+        with pytest.raises(ConfigError, match=message):
+            GameRig(_machine(tmp_path, shows=name))
 
     def it_refuses_a_scene_with_an_image_it_cant_read(tmp_path):
         folder = _machine(tmp_path, shows="broken")

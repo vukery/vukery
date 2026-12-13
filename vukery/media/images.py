@@ -6,7 +6,10 @@ itself (so nothing here needs pyglet), and tells media controllers where the
 files are and how big they are, so an image keeps its proportions.
 """
 
+import re
+import string
 import struct
+from collections.abc import Iterable
 from pathlib import Path
 
 from vukery.core.assets import IMAGE_FILES
@@ -79,11 +82,30 @@ def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
     return found
 
 
+def _check_name_from_values(name: str, readable: Iterable[str], where: str) -> None:
+    """``fuel-{player.level_fuel}`` is only known as it's drawn, but some image has to fit it."""
+    try:
+        parts = list(string.Formatter().parse(name))
+    except ValueError as e:
+        raise ConfigError(f"{where} shows image {name!r}, which isn't a name: {e}") from e
+
+    pattern = "".join(
+        re.escape(text) + ("" if value is None else ".+")
+        for text, value, _, _ in parts
+    )
+    if not any(re.fullmatch(pattern, image) for image in readable):
+        raise ConfigError(f"{where} shows image {name!r}, but nothing in assets/images/ fits that")
+
+
 def check(game_dir: Path, wanted: set[str], where: str) -> None:
     """Refuse images a scene shows that aren't in ``assets/images/``, or that vukery can't read."""
     readable = to_data(game_dir)
     files = machine_images(game_dir)
     for name in sorted(wanted - set(readable)):
+        if "{" in name:
+            _check_name_from_values(name, readable, where)
+            continue
+
         if name in files:
             raise ConfigError(
                 f"{where} shows image {name!r}, but assets/images/{files[name].name} "

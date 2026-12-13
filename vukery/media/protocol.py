@@ -19,6 +19,8 @@ The engine decides what's shown; media controllers only render.
    A scene or text may have a ``font``: one of ``fonts`` by name, or a system font.
    An ``image`` actor names one of ``images``; its ``width`` and ``height`` (fractions
    of its scene) are optional, and the image keeps its proportions when one is missing.
+   Its name may hold live values, as a text may (``fuel-{player.level_fuel}``): fill them in
+   as it's drawn, and draw nothing while no image has that name.
 
 3. Then, as things change::
 
