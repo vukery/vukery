@@ -16,7 +16,7 @@ hardware:
   platform: cobrapin
 
 cobrapin:
-  ports: /dev/ttyACM0
+  ports: auto             # or a device: /dev/ttyACM0
 ```
 
 With more than one serial port, `chains:` gives each a name, which starts
@@ -26,23 +26,27 @@ the numbers of everything on it:
 cobrapin:
   chains:
     0:
-      port: /dev/ttyACM0
+      port: auto
       opp: true           # legacy OPP boards
-    1: /dev/ttyACM1       # a CobraPin
+    1: auto               # a CobraPin
 ```
 
 | Setting | Default | |
 |---|---|---|
-| `ports` | | The serial port. With `chains:`, it can be left out. |
+| `ports` | | The serial port, or `auto`. With `chains:`, it can be left out. |
 | `chains` | chain `0` on the one port | A name for each chain of boards, with its port: just the port, or `port:` and `opp:` |
 | `baud` | `115200` | |
 | `poll_hz` | `100` | How many times a second the switches are read, at most |
 | `incand_update_hz` | `25` | How many times a second legacy boards' lamps are updated |
 | `debug` | `false` | Log every serial message. The same as `cobrapin: debug` in [logging](../tools/logging.md) |
 
-Linux can number `/dev/ttyACM0` and `/dev/ttyACM1` either way round from one
-boot to the next. The links in `/dev/serial/by-id/` always name the same
-board.
+**`auto` finds the board by its USB ID:** legacy boards on a chain with
+`opp: true`, a CobraPin on one without. There's no need for udev rules that
+name the ports. With two boards of the same kind (a CobraPin main board has a
+port for each of its processors), `auto` can't tell them apart: give each
+chain its link in `/dev/serial/by-id/`. Those always name the same board,
+where `/dev/ttyACM0` and `/dev/ttyACM1` can change places from one boot to
+the next.
 
 ## Legacy OPP boards: `opp: true`
 
@@ -60,8 +64,9 @@ The oldest firmware vukery runs is 0.2.0.0. Every board on a chain needs the
 same version.
 
 On Linux, the kernel's `cytherm` driver (a USB thermometer) claims the same
-USB ID as the Cypress boards. If `/dev/ttyACM0` doesn't appear, keep it from
-loading:
+USB ID as the Cypress boards, and then they have no serial port.
+[`vuk on`](../running/index.md#from-boot-vuk-on) keeps it away from them (it
+counts from the next boot). Without `vuk on`:
 
 ```console
 echo "blacklist cytherm" | sudo tee /etc/modprobe.d/blacklist-cytherm.conf
@@ -111,6 +116,10 @@ coil by itself:
 - an NC switch can't fire a coil;
 - an EOS switch can't end a pulse, so flippers need `use_eos: false`.
 
+The game can fire a coil that has a rule, too. Setting a coil up stops it,
+so after a pulse that's not the rule's own, vukery waits for it to end before
+the rule comes back. Meanwhile the switch fires that pulse.
+
 Timed enables aren't available on these boards. A pulse is 255 ms at most.
 
 ## Safety
@@ -121,6 +130,9 @@ Timed enables aren't available on these boards. A pulse is 255 ms at most.
   board to let go. Hold coils at the lowest power that works, and fuse them.
 - **No rules left over:** the boards keep their rules when vukery stops, so
   it clears every one on every board as it starts, and its own as it stops.
+- **Before vukery runs,** a board may fire coils by itself: its saved setup can
+  let the input next to a coil fire it. vukery never changes what's saved on
+  a board.
 - **If the boards go quiet** for 2 seconds, or a port is unplugged, vukery
   stops the machine.
 

@@ -8,6 +8,7 @@ Changes from MPF:
 - It's ``Chain``, with a ``Board`` for each board: what its wings are, its firmware and its inputs.
 - Replies are read by their length, so a 0xFF inside one isn't taken for its end, and a question
   that gets a garbled answer is asked again.
+- ``port: auto`` finds the port by its USB ID.
 - The chain polls its own inputs, and stops the machine if the boards go quiet.
 """
 
@@ -18,12 +19,13 @@ from dataclasses import dataclass
 from vukery.core.errors import HardwareError
 from vukery.core.log import Logs
 from vukery.platforms.cobrapin import protocol
-from vukery.platforms.cobrapin.config import ChainConfig, CobraPinConfig
+from vukery.platforms.cobrapin.config import AUTO, ChainConfig, CobraPinConfig
 from vukery.platforms.interfaces import PlatformHost, SerialPort
 
 REPLY_SECONDS = 0.5           # to answer a question while connecting
 ATTEMPTS = 3                  # a garbled answer: ask again
 SYNC_ATTEMPTS = 20
+ENDS = 16                     # a half-sent message swallows some
 QUIET_SECONDS = 0.05          # nothing more is on its way
 POLL_SECONDS = 0.1            # to answer a poll of the inputs
 SILENT_SECONDS = 2.0          # no answer for this long: the boards are gone
@@ -47,6 +49,7 @@ class Board:
     has_leds: bool = False
     firmware: int = 0
     raw_inputs: int = 0       # as last read: a 0 is a closed switch
+    all_closed: bool = False  # the last answer said so, for the first time
 
     @property
     def card(self) -> int:
@@ -134,6 +137,8 @@ class Chain(Logs):
 
     async def connect(self) -> None:
         """Open the port, and find out which boards are there and what's on them."""
+        if self.port_name == AUTO:
+            self.port_name = self._find_port()
         try:
             self._port = await self.host.open_serial(self.port_name, self.config.baud)
         except OSError as e:
@@ -164,6 +169,30 @@ class Chain(Logs):
                 board.lamps.bit_count(),
                 ", LEDs" if board.has_leds else "",
             )
+
+    def _find_port(self) -> str:
+        """The one port with this chain's kind of board on it, that no other chain names."""
+        wanted = protocol.LEGACY_USB_ID if self.legacy else protocol.COBRAPIN_USB_ID
+        kind = protocol.USB_IDS[wanted]
+        named = {chain.port for chain in self.config.chains}
+        found = [
+            port.device
+            for port in self.host.list_serial_ports()
+            if (port.vid, port.pid) == wanted and port.device not in named
+        ]
+        match found:
+            case [device]:
+                self.info_log("Found a %s on %s", kind, device)
+                return device
+            case []:
+                raise HardwareError(
+                    f"CobraPin chain {self.name}: port: auto found no {kind}. Is it connected?"
+                )
+            case _:
+                raise HardwareError(
+                    f"CobraPin chain {self.name}: port: auto found several of this kind "
+                    f"({', '.join(found)}): name each chain's port, from /dev/serial/by-id/"
+                )
 
     def _check_firmware(self) -> None:
         versions = {board.firmware for board in self.boards.values()}
@@ -209,7 +238,7 @@ class Chain(Logs):
         """Send ENDs until the boards answer with just that: nothing half-sent is in the way."""
         for _ in range(SYNC_ATTEMPTS):
             self._buffer.clear()
-            self.send(bytes((protocol.END,)))
+            self.send(bytes((protocol.END,)) * ENDS)
             try:
                 heard = await self._read(1) + await self._rest()
             except TimeoutError:
@@ -351,6 +380,17 @@ class Chain(Logs):
             self._inputs_read(board, int.from_bytes(reply[2:6]))
 
     def _inputs_read(self, board: Board, raw: int) -> None:
+        self._waiting_for.discard(board.card)
+        if not self._waiting_for:
+            self._answered.set()
+
+        # Reading the inputs empties them, so a board asked twice at once answers all zeros: every
+        # switch closed. That's believed only when the next answer says it too.
+        if not raw and board.raw_inputs & board.inputs and not board.all_closed:
+            board.all_closed = True
+            return
+        board.all_closed = False
+
         changed = (board.raw_inputs ^ raw) & board.inputs
         board.raw_inputs = raw
 
@@ -359,10 +399,6 @@ class Chain(Logs):
             if number in self.switches:
                 state = board.closed(index) ^ int(self.switches[number])
                 self.host.switch_changed(self.platform, number, state)
-
-        self._waiting_for.discard(board.card)
-        if not self._waiting_for:
-            self._answered.set()
 
     def _lost(self, why: str) -> None:
         if not self.host.is_shutting_down:

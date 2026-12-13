@@ -10,9 +10,11 @@ Changes from MPF: only what vukery sends or reads, as plain numbers, and ``messa
 command with its CRC.
 """
 
-USB_IDS = {                    # (vendor, product)
-    (0x0483, 0x5740): "CobraPin (an STM32 virtual COM port)",
-    (0x04B4, 0x0002): "OPP board, legacy (a Cypress USB-serial bridge)",
+COBRAPIN_USB_ID = (0x0483, 0x5740)     # (vendor, product): STMicro's own, for a virtual COM port
+LEGACY_USB_ID = (0x04B4, 0x0002)
+USB_IDS = {
+    COBRAPIN_USB_ID: "CobraPin board",
+    LEGACY_USB_ID: "legacy OPP board",
 }
 
 # --- commands: each message is a board's address, a command, its data and a CRC

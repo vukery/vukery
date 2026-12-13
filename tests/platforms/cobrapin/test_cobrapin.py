@@ -8,6 +8,7 @@ import pytest
 
 from tests.platforms.cobrapin.rig import COBRAPIN, GRAND_PRIX, CobraPinRig
 from vukery.core.errors import ConfigError, HardwareError
+from vukery.platforms.interfaces import SerialPortInfo
 from vukery.testing import expect
 
 ALL_OFF = "20 07 00 00 00 ff"     # the CobraPin's eight coils
@@ -55,6 +56,37 @@ def describe_connecting():
         with pytest.raises(HardwareError, match="can't open the port"):
             rigs({"ports": "missing"})
 
+    def describe_port_auto():
+        AUTO = {"chains": {"0": {"port": "auto", "opp": True}, "1": "auto"}}
+        COBRA = SerialPortInfo("cobra", 0x0483, 0x5740)
+        LEGACY = SerialPortInfo("legacy", 0x04B4, 0x0002)
+        OTHER = SerialPortInfo("display", 0x2341, 0x0043)
+
+        def it_finds_each_kind_of_board_by_its_usb_id(rigs):
+            rig = rigs(AUTO, start=False)
+            rig.host.serial_ports = [OTHER, COBRA, LEGACY]
+            rig.start()
+            info = rig.platform.get_info_string()
+            expect(info).to_contain("Chain 0: legacy (legacy OPP)")
+            expect(info).to_contain("Chain 1: cobra")
+
+        def it_leaves_out_ports_other_chains_name(rigs):
+            rig = rigs({"chains": {"0": "other_cobra", "1": "auto"}}, start=False)
+            rig.host.boards["other_cobra"] = rig.cobra
+            rig.host.serial_ports = [SerialPortInfo("other_cobra", 0x0483, 0x5740), COBRA]
+            rig.start()
+            expect(rig.platform.get_info_string()).to_contain("Chain 1: cobra")
+
+        def it_says_when_there_is_none(rigs):
+            with pytest.raises(HardwareError, match="found no CobraPin board"):
+                rigs({"ports": "auto"})
+
+        def it_says_when_there_are_several(rigs):
+            rig = rigs({"ports": "auto"}, start=False)
+            rig.host.serial_ports = [COBRA, SerialPortInfo("cobra2", 0x0483, 0x5740)]
+            with pytest.raises(HardwareError, match="several of this kind \\(cobra, cobra2\\)"):
+                rig.start()
+
     def describe_legacy_boards():
         def it_refuses_them_until_the_config_says_opp(rigs):
             with pytest.raises(HardwareError, match="set opp: true on chain 0"):
@@ -97,6 +129,16 @@ def describe_switches():
         rig.settle(0.3)
         expect(rig.host.switch_events).to_equal([("s_open", 1)])
         expect(rig.host.stopped).to_be_none()
+
+    # Reading a board's inputs empties them: asked twice at once, it answers all zeros.
+    def it_doesnt_believe_every_switch_closed_until_it_hears_it_twice(rig):
+        rig.cobra.blanks = 1
+        rig.settle()
+        expect(rig.host.switch_events).to_equal([])
+
+        rig.cobra.blanks = 10
+        rig.settle()
+        expect(rig.host.switch_events[0]).to_equal(("s_open", 1))
 
     def it_tells_the_chains_apart(rigs):
         rig = rigs(
@@ -199,8 +241,8 @@ def describe_safety():
         told = rig.cobra.heard
         expect(told).to_contain("20 17 08 84")            # input 8 no longer fires coil 4
         expect(told).to_contain("20 17 1f 87")
-        # a coil the config doesn't name: no rule from the input next to it either
-        expect(told).to_contain("20 14 07 02 0a 00")
+        # a coil the config doesn't name is blanked: no rule from the input next to it either
+        expect(told).to_contain("20 14 07 00 00 00")
 
     def it_turns_coils_and_rules_off_as_it_stops(rig):
         rig.platform.set_pulse_on_hit_rule(rig.switches["s_own"], rig.driver("c_own"))
@@ -242,16 +284,64 @@ def describe_rules():
     def it_holds_a_flipper_until_the_button_opens(rig):
         coil = rig.driver("c_flipper", hold=True)
         rig.platform.set_pulse_on_hit_and_enable_and_release_rule(rig.switches["s_other"], coil)
-        expect(rig.told(rig.cobra)).to_equal(["20 14 05 20 0a 06", "20 17 10 05"])
-
-    def it_goes_back_to_the_rule_after_a_pulse_from_the_game(rig):
-        coil = rig.driver("c_sling", recycle=True)
-        rig.platform.set_pulse_on_hit_rule(rig.switches["s_own"], coil)
-        rig.told(rig.cobra)
-        rig.coils["c_sling"].pulse(50)
+        # off first: a kick still waiting in the board would hold it on
         expect(rig.told(rig.cobra)).to_equal(
-            ["20 14 04 03 32 00", "20 07 00 10 00 10", "20 14 04 03 17 20"]
+            ["20 07 00 00 00 20", "20 14 05 20 0a 06", "20 17 10 05"]
         )
+
+    # Setting a coil up stops it, so its rule can't come back until the pulse is over.
+    def describe_firing_a_coil_that_has_a_rule_from_the_game():
+        @pytest.fixture
+        def sling(rig):
+            coil = rig.driver("c_sling", recycle=True)
+            rig.platform.set_pulse_on_hit_rule(rig.switches["s_own"], coil)
+            rig.told(rig.cobra)
+            return rig.coils["c_sling"]
+
+        @pytest.fixture
+        def flipper(rig):
+            coil = rig.driver("c_flipper", hold=True)
+            button = rig.switches["s_other"]
+            rig.platform.set_pulse_on_hit_and_enable_and_release_rule(button, coil)
+            rig.told(rig.cobra)
+            return rig.coils["c_flipper"]
+
+        def it_only_kicks_when_the_rule_is_the_same_pulse(rig, sling):
+            sling.pulse()
+            rig.settle()
+            expect(rig.told(rig.cobra)).to_equal(["20 07 00 10 00 10"])
+
+        def it_lets_another_pulse_finish_before_the_rule_comes_back(rig, sling):
+            sling.pulse(50)
+            rig.settle(0.04)
+            expect(rig.told(rig.cobra)).to_equal(["20 14 04 03 32 00", "20 07 00 10 00 10"])
+            rig.settle(0.06)
+            expect(rig.told(rig.cobra)).to_equal(["20 14 04 03 17 20"])
+
+        def it_pulses_a_flipper_without_the_flag_that_would_end_it_at_once(rig, flipper):
+            flipper.pulse()
+            expect(rig.told(rig.cobra)).to_equal(["20 14 05 02 0a 00", "20 07 00 20 00 20"])
+            rig.settle()
+            expect(rig.told(rig.cobra)).to_equal(["20 07 00 00 00 20", "20 14 05 20 0a 06"])
+
+        def it_holds_until_the_game_lets_go(rig, flipper):
+            flipper.enable()
+            rig.settle()
+            expect(rig.told(rig.cobra)).to_equal(
+                ["20 07 00 00 00 20", "20 14 05 00 0a 06", "20 07 00 20 00 20"]
+            )
+            flipper.disable()
+            expect(rig.told(rig.cobra)).to_equal(
+                ["20 07 00 00 00 20", "20 07 00 00 00 20", "20 14 05 20 0a 06"]
+            )
+
+        def it_forgets_the_rule_if_its_cleared_meanwhile(rig, sling):
+            sling.pulse(30)
+            coil = rig.driver("c_sling", recycle=True)
+            rig.platform.clear_hw_rule(rig.switches["s_own"], coil)
+            rig.told(rig.cobra)
+            rig.settle()
+            expect(rig.told(rig.cobra)).to_equal([])
 
     def it_lets_two_switches_fire_one_coil(rig):
         coil = rig.driver("c_sling", recycle=True)

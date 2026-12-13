@@ -54,6 +54,7 @@ class MockBoards:
         self.queue: list[bytes] = []
         self.silent = False
         self.garble = 0                  # spoil this many answers
+        self.blanks = 0                  # answer this many reads with zeros
 
     def read(self, count: int) -> bytes:
         return self.queue.pop(0)
@@ -90,6 +91,9 @@ class MockBoards:
                 body = self.wings[card]
             case protocol.GET_FIRMWARE:
                 body = self.firmware[card]
+            case _ if self.blanks:
+                self.blanks -= 1
+                body = bytes(4)
             case _:
                 body = self.inputs[card].to_bytes(4)
         reply = protocol.message(0x20 + card, command, *body)

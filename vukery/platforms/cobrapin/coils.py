@@ -6,6 +6,10 @@
 
 Changes from MPF:
 - One class, built from its ``Board``. No delayed pulses (kickbacks) and no timed enable.
+- A pulse from the game is left to finish before the coil's rule is put back: setting a coil up
+  stops it, whatever it was doing (the firmware's digital_upd_sol_cfg).
+- Before a setup that can hold, the coil is told to be off: a kick still waiting in the board
+  would otherwise hold it on.
 - Clearing a rule also turns the coil off, in case its switch is held at that moment.
 - ``forget_rules`` clears what a board may still have from before, for coils the config doesn't
   name too.
@@ -22,7 +26,7 @@ from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSetting
 PLATFORM_SETTINGS = frozenset({"recycle_factor"})
 DEFAULT_RECYCLE_FACTOR = 2    # how long it rests after a pulse, in pulses
 MAX_RECYCLE_FACTOR = 7
-DEFAULT_PULSE_MS = 10         # for a coil the config doesn't name
+SETTLE_MS = 20                # after a pulse ends, before its coil is set up again
 HOLD_STEPS = 16
 PULSE_STEPS = 32
 
@@ -54,6 +58,7 @@ class CobraPinCoil:
         self.recycle_factor = recycle_factor
         self.rule: Setup | None = None        # what its switches do
         self._sent: Setup | None = None       # what the board was last told
+        self._held = False                    # by the game
 
         resting_power = config.default_hold_power
         self.resting = Setup(
@@ -70,25 +75,53 @@ class CobraPinCoil:
     # --- firing it from the game
 
     def pulse(self, pulse_settings: PulseSettings) -> None:
-        self._fire(Setup(pulse_settings))
+        """Pulse it. If its switches fire it too, their rule comes back once the pulse is over."""
+        if self._rule_does(pulse_settings):
+            self._switch(on=True)
+            return
+
+        setup = Setup(pulse_settings)
+        self._fire(setup)
+        if self.rule is not None:
+            self.board.chain.host.call_later(
+                f"cobrapin_coil_{self.number}",
+                pulse_settings.duration + SETTLE_MS,
+                self._pulse_over,
+            )
 
     def enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings) -> None:
+        """Pulse it, then hold it on until ``disable``."""
         self._fire(Setup(pulse_settings, hold_power=hold_settings.power))
+        self._held = True
 
     def timed_enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings) -> None:
         raise HardwareError(f"Coil {self.config.name}: CobraPin boards have no timed enable")
 
     def disable(self) -> None:
         self._switch(on=False)
+        self._held = False
+        if self.rule is not None and self._sent != self.rule:
+            self._set_up(self.rule)
+
+    def _pulse_over(self) -> None:
+        if self.rule is not None and not self._held:
+            self._set_up(self.rule)
+
+    def _rule_does(self, pulse: PulseSettings) -> bool:
+        """Whether its rule is this very pulse, so there's nothing to set up. A pulse that letting
+        go can end isn't: with no switch held, it would end at once."""
+        rule = self.rule
+        if rule is None or rule != self._sent:
+            return False
+        return rule.pulse == pulse and not rule.hold_power and not rule.can_cancel
 
     def _fire(self, setup: Setup) -> None:
         self._check_pulse_power(setup.pulse.power)
         if self.rule is not None:
-            setup = replace(setup, inputs=self.rule.inputs, can_cancel=self.rule.can_cancel)
+            setup = replace(setup, inputs=self.rule.inputs)
+        self._held = False
         self._set_up(setup)
         self._switch(on=True)
-        if self.rule is not None:
-            self._set_up(self.rule)           # back to what its switches do
 
     def _switch(self, on: bool) -> None:
         mask = protocol.two_bytes(1 << self.index)
@@ -145,6 +178,8 @@ class CobraPinCoil:
     def _set_up(self, setup: Setup) -> None:
         if setup == self._sent:
             return
+        if setup.hold_power:
+            self._switch(on=False)
         self._set_pulse_power(setup.pulse.power)
         self._sent = setup
 
@@ -208,8 +243,9 @@ def coils_off(board: Board) -> bytes:
 def forget_rules(board: Board, coil: int, configured: bool) -> bytes:
     """No switch on a board fires a coil by itself.
 
-    A coil the config names has been set up already. Any other is set up here, without a rule:
-    the input next to it is part of a coil's setup, not only of the board's mapping.
+    A coil the config names has been set up already. Any other is blanked here, as OPP's interface
+    document says to: the input next to it is part of a coil's setup, not only of the board's
+    mapping.
     """
     messages = [
         protocol.message(
@@ -222,13 +258,6 @@ def forget_rules(board: Board, coil: int, configured: bool) -> bytes:
     ]
     if not configured:
         messages.append(
-            protocol.message(
-                board.address,
-                protocol.CONFIGURE_COIL,
-                coil,
-                protocol.PULSE_ONLY,
-                DEFAULT_PULSE_MS,
-                0,
-            )
+            protocol.message(board.address, protocol.CONFIGURE_COIL, coil, 0, 0, 0)
         )
     return b"".join((*messages, bytes((protocol.END,))))

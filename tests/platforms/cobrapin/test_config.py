@@ -25,6 +25,12 @@ def describe_cobrapin_config():
         )
         expect([chain.opp for chain in config.chains]).to_equal([True, False])
 
+    def it_finds_one_of_each_kind_with_port_auto():
+        chains = {0: {"port": "auto", "opp": True}, 1: "auto"}
+        expect(len(CobraPinConfig.from_yaml({"chains": chains}).chains)).to_equal(2)
+        with pytest.raises(ConfigError, match="one of each"):
+            CobraPinConfig.from_yaml({"chains": {0: "auto", 1: "auto"}})
+
     def it_has_mpfs_defaults():
         config = CobraPinConfig.from_yaml({"ports": "/dev/a"})
         defaults = (config.baud, config.poll_hz, config.incand_update_hz, config.debug)

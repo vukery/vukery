@@ -14,6 +14,7 @@ from vukery.core.yaml_values import mapping, names
 # Every setting each part of cobrapin: takes; anything else is refused.
 SETTINGS = frozenset({"ports", "chains", "baud", "poll_hz", "incand_update_hz", "debug"})
 CHAIN_SETTINGS = frozenset({"port", "opp"})
+AUTO = "auto"                 # a port: found by its USB ID
 
 
 @dataclass(frozen=True)
@@ -73,10 +74,13 @@ def _chains(data: dict[str, Any]) -> tuple[ChainConfig, ...]:
         case _:
             pass
 
-    used = [chain.port for chain in chains]
+    used = [(chain.port, chain.opp if chain.port == AUTO else None) for chain in chains]
     if len(set(used)) < len(used):
-        raise ConfigError("cobrapin: chains: two chains are on the same port")
-    if extra := sorted(set(ports) - set(used)):
+        raise ConfigError(
+            "cobrapin: chains: two chains are on the same port (port: auto finds one of each "
+            "kind: for two of the same, name their ports)"
+        )
+    if extra := sorted(set(ports) - {chain.port for chain in chains}):
         raise ConfigError(f"cobrapin: ports: {', '.join(extra)} isn't in chains:")
     return chains
 
