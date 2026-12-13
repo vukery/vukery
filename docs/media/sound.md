@@ -16,6 +16,15 @@ sounds once, into memory, and long ones (music, over 1 MB) as they play. A
 long sound that loops (`loops: -1`) goes around without a gap. `vuk what` says whether
 `ffmpeg` is there; without it, only `.wav` sounds play.
 
+**A folder names the track:** `assets/sounds/music/theme.ogg` plays on the
+`music` track. Files directly in `assets/sounds/` play on `sfx`, or the first
+track if there's no `sfx`.
+
+**Numbered files are a pool:** with `rev1.ogg`, `rev2.ogg` and `rev3.ogg`,
+`self.play_sound("rev")` plays one of them at random.
+
+So most sounds need no configuration at all.
+
 ## Playing a sound
 
 A mode plays a sound, or one of a pool's (MPF: `sound_player`):
@@ -48,8 +57,8 @@ as each sound's `mode_end_action` says, and its delayed sounds don't play.
 
 ## Settings (YAML)
 
-Sound settings are asset settings, so they're YAML, in MPF's sections and with
-MPF's names.
+Only a sound that needs a setting (its volume, ducking, a priority…) is listed, in MPF's sections
+and with MPF's names.
 
 ```yaml
 sound_system:

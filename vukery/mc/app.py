@@ -15,6 +15,7 @@ from typing import Any, cast
 from vukery.core.log import get_logger
 from vukery.mc.state import DrawImage, DrawRect, DrawText, MediaState
 from vukery.media import protocol
+from vukery.media.fonts import DEFAULT
 
 log = get_logger("mc")
 FRAME_SECONDS = 1 / 60
@@ -35,8 +36,8 @@ class FontBook:
 
     A name is a machine's own font (``assets/fonts/``, added to pyglet the first time it's
     used) or a system font. One that's neither falls back to ``media: font:``, then the
-    default, with one warning per name. ``add_file`` and ``have_font`` are pyglet's,
-    unless given (in specs).
+    default, with one warning per name; ``"default"`` is pyglet's default. ``add_file`` and
+    ``have_font`` are pyglet's, unless given (in specs).
     """
 
     def __init__(self, add_file: Callable[[str], Any] | None = None,
@@ -49,7 +50,7 @@ class FontBook:
         self._families: dict[str, str | None] = {}
 
     def family(self, state: MediaState, name: str | None) -> str | None:
-        if name is None:
+        if name is None or (name == DEFAULT and name not in state.fonts):
             return None
         if name not in self._families:
             self._families[name] = self._find(state, name)

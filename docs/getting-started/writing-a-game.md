@@ -57,7 +57,13 @@ smaller examples do.
 
 ## The machine (YAML)
 
-YAML describes the machine. Sections and settings are MPF's:
+**YAML is for what you configure:** the hardware, the displays, sounds that
+need a setting, and what an operator can change. What the game does is
+Python: its rules, and its shows, multiballs, ball saves, ball holds and
+player variables, each on the mode it belongs to. (MPF's sections for those
+devices work too, so a game can move over a piece at a time.)
+
+Sections and settings are MPF's:
 
 ```yaml
 switches:

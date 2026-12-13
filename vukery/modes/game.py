@@ -14,6 +14,8 @@ Events, in order (``(queue)`` events can be held by any handler)::
 
 Adding a player: ``player_add_request`` (boolean, can be refused) →
 ``player_will_add`` → ``player_adding`` (queue) → ``player_added``.
+
+Both flippers at once: ``flipper_cancel``.
 """
 
 import asyncio
@@ -181,6 +183,17 @@ class Game(BuiltInMode, built_in=True):
         if self._ball_over:
             self._ball_over.set()
 
+    # --- both flippers
+
+    @on.event("sw_left_flipper")
+    @on.event("sw_right_flipper")
+    def flipper_pressed(self, **_: Any) -> None:
+        """Both flipper buttons down post ``flipper_cancel``, as MPF's ``both_flippers`` combo:
+        what hurries up the bonus."""
+        sides = [self.machine.switches.tagged(f"{side}_flipper") for side in ("left", "right")]
+        if all(any(switch.state for switch in switches) for switches in sides):
+            self.post("flipper_cancel")
+
     # --- players
 
     @on.event("sw_start")
@@ -194,8 +207,10 @@ class Game(BuiltInMode, built_in=True):
             self.machine.create_task(self._add_player())
 
     def _initial_player_vars(self) -> dict[str, Any]:
-        """From ``player_vars:`` (MPF: ``initial_value`` per variable)."""
+        """The modes' ``player_vars``, and the config's (MPF: ``initial_value`` per variable)."""
         initial: dict[str, Any] = {}
+        for mode in self.machine.modes.modes.values():
+            initial |= mode.player_vars
         for name, spec in self.machine.config.section("player_vars").items():
             match spec:
                 case {"initial_value": value}:

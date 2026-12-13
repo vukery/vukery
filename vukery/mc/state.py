@@ -257,24 +257,32 @@ class MediaState:
     # --- reading
 
     def background(self, display: str) -> str:
+        """The color behind the display's scene. A see-through one shows the black under it."""
         scene = self.scenes.get(self.showing.get(display) or "")
-        return self._color(scene.get("background"), None) or "000000" if scene else "000000"
+        color, solid = self._color(scene.get("background") if scene else None, "000000")
+        rgb = bytes.fromhex(color)
+        return bytes(round(part * solid) for part in rgb).hex()
 
-    def _color(self, value: Any, default: str | None) -> str | None:
-        """A color as drawn: hex, or a published value (``{maintenance.background}``) that holds
-        one. A value that isn't a color (yet) gives ``default``."""
-        if value is None:
-            return default
-        text = str(value)
+    def _fill(self, text: str) -> str:
+        """Text with its live values filled in: ``{player.score:,}``, ``{high_score.initials}``."""
+        return _FORMATTER.format(
+            text,
+            **self._modes(),
+            player=self._player(),
+            players=self._players(),
+        )
+
+    def _color(self, value: Any, default: str) -> tuple[str, float]:
+        """A color as drawn, and how solid it is (0 to 1): 6 or 8 hex digits, or a published value
+        (``{maintenance.background}``) that holds them. A value that isn't a color (yet) gives
+        ``default``."""
+        text = "" if value is None else str(value)
         if text.startswith("{"):
-            text = _FORMATTER.format(
-                text,
-                **self._modes(),
-                player=self._player(),
-                players=self._players(),
-            )
+            text = self._fill(text)
         text = text.lstrip("#").lower()
-        return text if len(text) == 6 and all(c in "0123456789abcdef" for c in text) else default
+        if len(text) not in (6, 8) or any(c not in "0123456789abcdef" for c in text):
+            return default, 1.0
+        return text[:6], int(text[6:] or "ff", 16) / 255
 
     def draws(self, display: str, now: float | None = None) -> list[Draw]:
         """Everything to draw on ``display`` now, in order: the scene, then any actors still
@@ -356,10 +364,10 @@ class MediaState:
         """
         cx, cy, width, height = region
         font = scene.get("font") or font
-        if not top and (background := self._color(scene.get("background"), None)):
-            out.append(
-                DrawRect(cx - width / 2, cy - height / 2, width, height, background, opacity)
-            )
+        background, solid = self._color(scene.get("background"), "")
+        if background and not top:
+            left, bottom = cx - width / 2, cy - height / 2
+            out.append(DrawRect(left, bottom, width, height, background, opacity * solid))
         for actor in scene.get("actors", []):
             entrance = (
                 float(actor["enter"]["seconds"]) if "enter" in actor and clock.entering else 0.0
@@ -389,29 +397,31 @@ class MediaState:
             y = cy + (ay - 0.5) * height + dy
             match actor.get("type"):
                 case "text":
-                    text = _FORMATTER.format(
-                        str(actor["text"]),
-                        **self._modes(),
-                        player=self._player(),
-                        players=self._players(),
-                    )
+                    text = self._fill(str(actor["text"]))
+                    color, solid = self._color(actor.get("color"), "ffffff")
                     out.append(
                         DrawText(
                             text,
                             x,
                             y,
                             float(actor.get("size", 0.1)) * height,
-                            self._color(actor.get("color"), "ffffff") or "ffffff",
+                            color,
                             str(actor.get("anchor", "center")),
-                            seen,
+                            seen * solid,
                             actor.get("font") or font,
                         )
                     )
                 case "image":
-                    known = mapping(self.images.get(str(actor.get("image"))))
+                    name = str(actor["image"])
+                    if "{" in name:
+                        name = self._fill(name)
+                        if name not in self.images:
+                            continue             # no picture for that value (yet)
+
+                    known = mapping(self.images.get(name))
                     pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
                     w, h = image_box(actor, (width, height), pixels, self._aspect)
-                    out.append(DrawImage(str(actor["image"]), x, y, w, h, seen))
+                    out.append(DrawImage(name, x, y, w, h, seen))
                 case "scene":
                     inner = (
                         x,

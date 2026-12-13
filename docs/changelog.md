@@ -4,7 +4,44 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.70<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.71<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.71 (2026-12-12)
+
+- **Less YAML:** YAML is for what you configure. What belongs to a mode can
+  now be Python, next to it:
+    - **Shows:** a `@show` function in `shows.py` yields its steps, takes
+      arguments, and is played by its name in the code:
+      `self.play_show(spell_grand("00e9ff"))`. See [Shows](media/shows.md).
+    - **Multiballs, ball saves and ball holds** are declared on the mode, as
+      its `scoring` is, and run with it: `multiball = Multiball(ball_count=2)`.
+      See [Multiballs](devices/multiballs.md#on-a-mode).
+    - **Player variables:** `player_vars = {"ramps": 0}` on the mode that
+      keeps them.
+
+    MPF's YAML for each still works.
+- **Sounds need less configuration:** a file in `assets/sounds/music/` plays
+  on the `music` track, and `rev1.ogg` and `rev2.ogg` are the pool `rev`.
+  See [Sound](media/sound.md#sound-files).
+- **Images that follow a value:** an image's name can hold live values, as a
+  text can. `Image("fuel-{player.level_fuel}")` shows `fuel-0`, `fuel-1` or
+  `fuel-2` as the level changes. See
+  [Displays and scenes](media/scenes.md#values-from-modes).
+- **See-through colors:** two more digits on a scene's background (or a
+  text's color) say how solid it is, as in MPF. `background="000000cc"`
+  dims the picture behind a scene by 80%. See
+  [See-through colors](media/scenes.md#see-through-colors).
+- **Maintenance in a plain font:** its pages no longer take the game's font
+  (`media: font:`), which can be hard to read there. Set `font` in
+  `modes/maintenance/mode.py` to choose one. Any mode or text can ask for
+  the plain one with `font="default"`. See
+  [Fonts](media/scenes.md#fonts).
+- **Both flippers hurry up the bonus:** pressing both during a game posts
+  MPF's `flipper_cancel`, which the [bonus](modes/built-in/bonus.md) goes
+  faster on. Until now a game had to post it.
+- The bonus can be left out when nothing was earned: `skip_if_zero = True`.
+- `machine.ball_holds["..."].is_holding("bd_...")` says whether a ball hold
+  has a ball in that device.
 
 ## 0.0.70 (2026-12-12)
 

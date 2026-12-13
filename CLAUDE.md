@@ -35,11 +35,16 @@ think one is wrong, say so instead of working around it.
 
   Change the copied code only in later commits. Never hand-copy MPF code,
   and never copy from a local `site-packages`.
-- **No game logic in YAML.** YAML describes the machine (hardware,
-  devices, settings, asset settings, where each light and switch physically
-  sits, in `config/dashboard.yaml`) and **shows**, which are timed data:
-  YAML files in the root of the folder of the mode they belong to.
-  Conditions, rules and scenes are Python.
+- **YAML is only for configurable things:** the hardware, displays, sound
+  tracks, a sound that needs a setting, keyboard, operator settings, and
+  where each light and switch physically sits (`config/dashboard.yaml`).
+  Everything a game does is Python, in the mode it belongs to: rules,
+  scenes, shows (`@show` functions in `shows.py`), multiballs, ball saves,
+  ball holds and player variables. MPF's YAML for those still loads, so a
+  game can move over a piece at a time; never write new ones that way.
+- **Migrations are rewrites.** A game moving from MPF is written as if it
+  had been made in vukery: the MPF version says how it should behave, never
+  how the code is laid out.
 - **No `CustomCode`.** Anything that hooks into the machine is a `Mode`,
   named for what it does (`HoleScore`, not `Custom`). Always-on code uses
   `game_mode = False`. Customize a built-in mode by subclassing it.
@@ -118,11 +123,12 @@ think one is wrong, say so instead of working around it.
     file there;
   - `modes/<name>/`, one folder per mode: `mode.py` holds the class and
     whatever configures it (settings, the scoring table); bigger parts go
-    in files next to it (`scenes.py`, helper modules, shows). One file is
+    in files next to it (`scenes.py`, `shows.py`, helper modules). One file is
     allowed (only `examples/basic` does it). `modes/vukery/` is reserved for
     game-specific overrides and monkey patches;
   - `assets/{sounds,images,videos,fonts}/`, where assets are named by file
-    name without the extension.
+    name without the extension. A folder in `sounds/` is a track's, and
+    numbered sounds (`rev1`, `rev2`) are a pool (`rev`).
 - **Modular:** build one implementation, but keep a clean plug-in
   boundary (entry points) for media controllers, platforms and mode
   libraries.

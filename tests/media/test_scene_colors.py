@@ -40,3 +40,22 @@ def describe_colors_from_values():
     def it_still_refuses_a_color_that_is_neither():
         with pytest.raises(ConfigError, match="Not a color"):
             Text("X", color="{lanes lit}")
+
+
+def describe_colors_to_see_through():
+    def it_takes_how_solid_it_is_from_the_last_two_digits():
+        draws = _state({"lit": "00000080", "text": "ffffff00"}).draws("main")
+        behind, text = draws
+        expect(behind.color).to_equal("000000")
+        expect(behind.opacity).to_be_close_to(0.5, within=0.01)
+        expect(text.opacity).to_equal(0)
+
+    def it_shows_the_black_under_a_displays_own_background():
+        state = MediaState()
+        state.scenes = {"s": Scene(background="ff800080").to_data()}
+        state.showing = {"main": "s"}
+        expect(state.background("main")).to_equal("804000")
+
+    def it_refuses_seven_digits():
+        with pytest.raises(ConfigError, match="Not a color"):
+            Scene(background="0000000")

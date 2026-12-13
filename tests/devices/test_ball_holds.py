@@ -103,6 +103,14 @@ def describe_a_ball_hold():
         expect(game.machine.ball_holds["lock_hold"].balls_held).to_equal(0)
 
 
+def describe_where_a_ball_is_held():
+    def it_names_the_device(game):
+        hold = game.machine.ball_holds["lock_hold"]
+        expect(hold.is_holding("bd_lock")).to_be_false()
+        _lock(game, "s_lock1")
+        expect(hold.is_holding("bd_lock")).to_be_true()
+
+
 def describe_resetting():
     def it_releases_everything_when_the_ball_ends(game):
         _lock(game, "s_lock1")

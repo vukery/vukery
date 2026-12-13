@@ -136,6 +136,15 @@ def describe_the_bonus():
         game.advance(0.5)
         expect(game.times_posted("bonus_modes")).to_equal(1)
 
+    def it_hurries_up_with_both_flippers(game):
+        _scored(game)
+        game.drain()
+        game.switch("s_left_flipper", state="active")
+        expect(game).not_to_have_posted("flipper_cancel")
+        game.switch("s_right_flipper", state="active")
+        expect(game.times_posted("flipper_cancel")).to_equal(1)
+        expect(game.times_posted("bonus_ramps")).to_equal(1)
+
     def it_gives_nothing_after_a_tilt_but_still_resets(game):   # MPF: testBonusTilted
         _scored(game)
         game.game.tilted = True
@@ -147,6 +156,19 @@ def describe_the_bonus():
 
 
 def describe_customizing_it():
+    def it_skips_a_bonus_worth_nothing(tmp_path):
+        game = _rig(tmp_path, settings="""
+        skip_if_zero = True
+        entries = (Entry("bonus_ramps", 1000, player_variable="ramps", reset=True),)""")
+        _scored(game, ramps=0)
+        game.drain()
+        expect(game).not_to_have_posted("bonus_start")
+        expect(game.game.player.ball).to_equal(2)      # straight to the next ball
+        game.player.ramps = 1
+        game.drain()
+        expect(game).to_have_posted("bonus_start")
+        game.stop()
+
     # MPF: testBonusNoKeepMultiplier
     def it_puts_the_multiplier_back_to_1_without_keep_multiplier(tmp_path):
         rig = _rig(tmp_path, keep="False")

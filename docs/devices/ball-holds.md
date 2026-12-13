@@ -6,8 +6,34 @@
     events with delays. Specced with MPF's ball hold scenarios.
     `source_playfield` isn't supported yet.
 
-A ball hold keeps balls that land in its [ball devices](ball-devices.md),
-and lets them go on events. [COMBAT](https://github.com/deathsave/combat) kicks the missile out a second after it
+A ball hold keeps balls that land in its [ball devices](ball-devices.md)
+until it lets them go.
+
+## On a mode
+
+Most belong to a mode, so declare it there:
+
+```python
+from vukery import BallHold, Mode
+
+
+class Locks(Mode):
+    start_on = "ball_starting"
+
+    pot_hole = BallHold("bd_pot_hole", with_mode=False)
+
+    def light_the_lock(self):
+        self.pot_hole.enable()
+```
+
+It holds balls while the mode runs, and lets them go as it stops;
+`with_mode=False` leaves the holding to the mode. It's named after the mode
+(give a second one a `name=`), and it's the device itself:
+`self.pot_hole.release_one()`.
+
+## In the config
+
+[COMBAT](https://github.com/deathsave/combat) kicks the missile out a second after it
 lands:
 
 ```yaml
@@ -24,6 +50,7 @@ From code:
 
 ```python
 self.machine.ball_holds["missile_hold"].release_one()
+self.machine.ball_holds["missile_hold"].is_holding("bd_missile")   # a ball held in that device
 ```
 
 ## How it works

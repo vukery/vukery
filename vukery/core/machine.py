@@ -266,6 +266,8 @@ class Machine(Logs):
             self.fill_troughs()
         self._load_modes()
         self.shows.load(self.config.game_dir, list(self.modes.modes))
+        for mode in self.modes.modes.values():
+            self.shows.check_functions(sys.modules[type(mode).__module__])
         if self.media is not None:
             for mode in self.modes.modes.values():
                 for function in mode.scene_functions():

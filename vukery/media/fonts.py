@@ -12,6 +12,9 @@ Where a text gets its font, first found: the ``Text``'s ``font``, its scene's
 none, the media controller's default. A name that isn't found anywhere falls
 back the same way, with a warning in the log.
 
+``font = "default"`` (``DEFAULT``) asks for the media controller's default by name, skipping
+``media: font:``: plain text, whatever the game's own font looks like. Maintenance does.
+
 Family names are read from the font files themselves (their ``name``
 table), so nothing here needs pyglet: the engine and ``vuk what`` use it too.
 """
@@ -24,6 +27,7 @@ from pathlib import Path
 
 from vukery.core.errors import ConfigError
 
+DEFAULT = "default"                  # the media controller's own font
 FONT_FILES = (".ttf", ".otf", ".ttc", ".otc")
 TYPOGRAPHIC_FAMILY, FAMILY = 16, 1   # name IDs: "Helvetica Neue" (16), "Helvetica Neue Light" (1)
 

@@ -54,6 +54,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
+from vukery.media.fonts import DEFAULT
 from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
 from vukery.modes.built_in import BuiltInMode
 from vukery.modes.high_score import HighScore
@@ -170,6 +171,8 @@ UP = {"tests": "menu", "adjustments": "menu", "audits": "menu"} | dict.fromkeys(
 
 class Maintenance(BuiltInMode, built_in=True):
     customizable = frozenset({"message_seconds", "items", "switch_sound", "look"})
+    # plain text, not the game's font (media: font:): these are pages to read
+    font = DEFAULT
     priority = 2_000_000           # above everything, tilt included, while it's in use
     start_on = ()                  # its door (below) starts it
     game_mode = False

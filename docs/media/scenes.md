@@ -90,6 +90,17 @@ for every text in it, and in the scenes inside it, that doesn't name its own
 at `x`, `y`, and it's `width` and `height` of its parent, as fractions. Its
 actors are placed in it in turn, so everything scales together.
 
+#### See-through colors
+
+Two more hex digits on a color say how solid it is, from `00` (clear) to `ff` (solid), as in MPF.
+A scene with a see-through background dims or tints what's drawn before it:
+
+```python
+dimmed = Scene(Text("JACKPOT", size=0.3), background="000000cc")   # cc: 80% black
+
+return Scene(Image("explosion"), dimmed.placed())
+```
+
 ### `Text`
 
 | Setting | Default | |
@@ -97,7 +108,7 @@ actors are placed in it in turn, so everything scales together.
 | `text` | (required) | May include live values, see below |
 | `x`, `y` | `0.5`, `0.5` | Where its anchor point goes, as a fraction of its scene (0,0 is bottom-left) |
 | `size` | `0.1` | Height as a fraction of its scene's height |
-| `color` | `"ffffff"` | Six hex digits |
+| `color` | `"ffffff"` | Six hex digits, or eight to [see through it](#see-through-colors) |
 | `anchor` | `"center"` | `left`, `center` or `right` |
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
 
@@ -118,7 +129,7 @@ def attract():
 
 | Setting | Default | |
 |---|---|---|
-| `image` | (required) | A file in `assets/images/`, by name |
+| `image` | (required) | A file in `assets/images/`, by name; it may hold [live values](#values-from-modes) |
 | `x`, `y` | `0.5`, `0.5` | Where its center goes, as a fraction of its scene |
 | `width`, `height` | as big as fits | Fractions of its scene. Give one and the other follows the image's proportions; give both to stretch it |
 
@@ -151,6 +162,10 @@ machine's own come first.
    subclass can set it too);
 4. the machine's: `media: font:` in the config (`vuk it --font NAME` sets it);
 5. the media controller's default.
+
+`"default"` names the last one, skipping the machine's: plain text, however
+fancy the game's own font is. [Maintenance](../modes/built-in/maintenance.md#customizing)
+uses it.
 
 ```yaml
 media:
@@ -255,7 +270,17 @@ Scene(Text("{lanes.label}", color="{lanes.text_color}"), background="{lanes.lit}
 self.publish(lit="00c000", text_color="000000")   # in the lanes mode
 ```
 
-Until the value holds 6 hex digits, the text is white and the scene has no
+**Images from values:** an image's name can hold any live value, so the
+picture changes with it:
+
+```python
+Image("fuel-{player.level_fuel}", x=0.12, y=0.14)   # fuel-0, fuel-1 or fuel-2
+```
+
+While there's no image by that name, nothing is drawn there. At startup,
+vukery checks that at least one image in `assets/images/` fits the name.
+
+For colors, until the value holds 6 (or 8) hex digits, the text is white and the scene has no
 background. The [maintenance mode](../modes/built-in/maintenance.md)'s switch
 test colors its slots this way.
 
@@ -289,6 +314,7 @@ display. Pass a display name for another one.
 | `slides:` | a `@scene` function returning a `Scene` |
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
 | `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
+| a widget per value, shown by condition | `Image("fuel-{player.level_fuel}")` |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |
 | `slide_player` `target:` | `display=` |
 | `widget_player` | a scene placed inside the scene that's showing |

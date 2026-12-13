@@ -765,3 +765,15 @@ def describe_a_games_own_items():
             expect(game.screen()[3]).to_equal("DONE")
         finally:
             game.stop()
+
+
+def describe_its_font():
+    def it_is_plain_whatever_the_games_is(tmp_path):
+        def fancy(config):
+            config.setdefault("media", {})["font"] = "Brush Script"
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=fancy))
+        _enter(game)
+        fonts = {text.font for text in game.display.texts("main")}
+        expect(fonts).to_equal({"default"})
+        game.stop()

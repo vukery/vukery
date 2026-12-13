@@ -2,60 +2,157 @@
 
 !!! note "0.0.x"
     Shows drive lights, coils and events over time. Sounds, scenes and other
-    shows inside a show come later, and so do effects computed from where
-    lights sit on the playfield.
+    shows inside a show come later.
 
-A show is a YAML file in the folder of the mode it belongs to:
-`modes/flash_score/bumper_flash.yaml` is the show `flash_score.bumper_flash`.
-Its own mode plays it by its short name; another mode uses the full name.
+A show is a Python function marked `@show`, in `shows.py` next to the mode
+it belongs to, as scenes are in `scenes.py`. It yields its steps:
 
 ```python
-class FlashScore(Mode):
-    def mode_start(self, **_):
-        self.play_show("bumper_flash", loops=-1, show_tokens={"color": "ffffff"})
+# modes/grand_prix/shows.py
+from vukery.shows import HOLD, frames, show, step
+
+
+@show
+def spell_grand(color):
+    """GRAND, a letter at a time, with a chime for each."""
+    yield step(0.5, lights={"grand_letters": "off"})
+    for letter in ("l_grand1", "l_grand2", "l_grand3", "l_grand4", "l_grand5"):
+        yield step(0.2, lights={letter: color}, coils="c_chime1")
+    yield step(HOLD)
 ```
 
-## Two ways to write one
+The mode plays it, with what it takes, and stops it by its function:
+
+```python
+from .shows import spell_grand
+
+
+class GrandPrix(Mode):
+    def mode_start(self, **_):
+        self.play_show(spell_grand("00e9ff"), speed=2)
+
+    @on.switch("s_hole")
+    def hole(self):
+        self.stop_show(spell_grand)
+```
+
+A show that takes nothing doesn't need the call: `self.play_show(sweep)`.
+
+### A step
+
+`step(seconds=1.0, lights=None, coils=(), events=(), fade=0)`:
+
+| | |
+|---|---|
+| `seconds` | how long until the next step. `HOLD` lasts until the show is stopped |
+| `lights` | each light's (or light group's) color: `{"l_match": "ffcc00"}`, or `"on"` or `"off"` |
+| `fade` | seconds its lights take to get there |
+| `coils` | one to pulse, several, or each with how many ms: `{"c_shaker": 60}`. `"enable"` and `"disable"` work too. Coils keep their limits: a show can't pulse longer than the coil allows |
+| `events` | an event or several, posted as the step runs |
 
 ### Frames: a grid over lights
 
-Most shows light a set of lights in a pattern. A **frames** show draws it as
-a grid: one row per moment, one column per light.
+A picture is often clearer than a loop. `frames` makes the steps from a
+grid: a row for each moment, and a column for each light.
 
-```yaml
-# modes/hole_score/lane_sweep.yaml
-every: 0.15s                  # each row lasts this long
-lights: hole_score_lanes      # a light group (or a light, or a list): its lights are the columns
-colors:
-  R: ff0000
-  O: ff8000
-  Y: ffff00
-frames: |
-  R.........
-  RR........
-  RRO.......
-  RROO......
-  RROOO.....
-  RROOOY....
+```python
+@show
+def lane_sweep():
+    return frames(
+        """
+        R.........
+        RR........
+        RRO.......
+        RROO......
+        """,
+        lights="hole_score_lanes",      # a light group, a light, or a list of them
+        every=0.15,
+        colors={"R": "ff0000", "O": "ff8000"},
+    )
 ```
 
 | In a row | Means |
 |---|---|
-| a letter | on, in that letter's color from `colors:` |
+| a letter | on, in that letter's color from `colors` |
 | `.` | off |
 | `-` | leave this light alone |
 | a space | nothing: use spaces to line columns up |
 
-- **Columns follow the order of the lights,** and a light group stands for
-  its lights in the group's order. `lights: [bumper1_ring, bumper2_ring]`
-  makes the first ring's lights the first columns.
-- **A row must have one mark per light;** vukery says which row doesn't.
-- **To hold a frame longer,** repeat the row.
+Columns follow the order of the lights, and a light group stands for its
+lights in the group's order. To hold a frame longer, repeat the row.
 
-### Steps: MPF's show format
+### For everyday use
 
-For coils, events, fades or timing by hand, a show is MPF's list of steps,
-and MPF shows copy over:
+| | |
+|---|---|
+| `flash(lights, color="on", every=0.25)` | on, then off, over and over |
+| `lit(lights, color="on")` | on while it plays |
+| `unlit(lights)` | off, over whatever is below it |
+
+```python
+from vukery.shows import flash
+
+self.play_show(flash("l_multiball"))
+self.play_show(flash("shoot_again", "ff8000", every=0.1), key="hurry")   # a key, for a second one
+```
+
+## Playing a show
+
+`self.play_show(show, ...)` takes MPF's `show_player` options:
+
+| Option | Default | |
+|---|---|---|
+| `priority` | `0` | added to the mode's priority |
+| `speed` | `1.0` | `2` plays twice as fast |
+| `loops` | `-1` | how many times to repeat; `-1` forever, `0` plays once |
+| `start_step` | `1` | where to start; negative counts from the end |
+| `show_tokens` | none | values for a YAML show's [tokens](#tokens) |
+| `key` | the show's name | playing again under the same key replaces the running show |
+| `events_when_played`, `events_when_stopped`, `events_when_looped`, `events_when_completed` | none | events to post |
+
+It returns the running show: `stop()`, `pause()`, `resume()` and
+`advance()`. `self.stop_show(lane_sweep)` stops one of the mode's shows
+(`self.stop_show("hurry")` if you gave it a `key`), and `self.stop_show()`
+stops them all.
+
+**A show only borrows its lights.** Each light keeps a stack of colors by
+priority, as in MPF. A show puts its colors on that stack under its own
+key, so:
+- a higher-priority show covers a lower one, and the lower one shows again
+  when it stops;
+- when a show stops, its lights go back to whatever was there before;
+- **a mode's shows stop when the mode stops.**
+
+## Light groups
+
+Shows (and modes) work on **light groups**: ordered lists of lights in
+`lights.yaml`.
+
+```yaml
+light_groups:
+  hole_score_lanes: l_lane_1, l_lane_2, l_lane_3   # or a list
+```
+
+A group does what a light does: `self.machine.light_groups["hole_score_lanes"].color("ff0000")`.
+Switch groups, and banks and ladders that light a group's lights for each
+player, are in [Groups, banks and ladders](../modes/groups.md).
+
+## Checked as the machine starts
+
+vukery checks every show a mode uses when the machine starts (one that takes
+arguments, as it's played), and stops with a clear message for:
+- a light, group or coil that doesn't exist;
+- a frame row with the wrong number of columns, or a letter with no color;
+- a time it can't read;
+- a section it doesn't support yet (`sounds:`, `slides:`, `widgets:`,
+  `shows:`).
+
+## MPF's YAML shows
+
+A `.yaml` file in a mode's folder is a show too, so an MPF game's shows work
+while you move them to Python. `modes/flash_score/bumper_flash.yaml` is
+`self.play_show("bumper_flash")` in its own mode, and
+`"flash_score.bumper_flash"` in another.
 
 ```yaml
 # modes/match/match_chimes.yaml
@@ -81,7 +178,7 @@ and MPF shows copy over:
   limits: a show can't pulse harder or longer than the coil allows.
 - **`events:`** takes an event or a list, posted when the step runs.
 
-## Tokens
+### Tokens
 
 `(name)` anywhere in a show is a **token**, filled in when the show plays.
 That works in names and in values:
@@ -97,77 +194,21 @@ That works in names and in values:
 self.play_show("lit", show_tokens={"lights": "hole_score_lanes", "color": "00ff00"})
 ```
 
-A token can be a whole light group, so one show works for any set of lights.
-Playing a show with a token it doesn't have is an error.
+A token can be a whole light group. Playing a show with a token it doesn't
+have is an error. In Python, a token is an argument.
 
-## Playing a show
-
-`self.play_show(name, ...)` takes MPF's `show_player` options:
-
-| Option | Default | |
-|---|---|---|
-| `priority` | `0` | added to the mode's priority |
-| `speed` | `1.0` | `2` plays twice as fast |
-| `loops` | `-1` | how many times to repeat; `-1` forever, `0` plays once |
-| `start_step` | `1` | where to start; negative counts from the end |
-| `show_tokens` | none | values for the show's tokens |
-| `key` | the show's name | playing again under the same key replaces the running show |
-| `events_when_played`, `events_when_stopped`, `events_when_looped`, `events_when_completed` | none | events to post |
-
-It returns the running show: `stop()`, `pause()`, `resume()` and
-`advance()`. `self.stop_show("lane_sweep")` stops one of the mode's shows by
-key, and `self.stop_show()` stops them all.
-
-**A show only borrows its lights.** Each light keeps a stack of colors by
-priority, as in MPF. A show puts its colors on that stack under its own
-key, so:
-- a higher-priority show covers a lower one, and the lower one shows again
-  when it stops;
-- when a show stops, its lights go back to whatever was there before;
-- **a mode's shows stop when the mode stops.**
-
-## MPF's built-in shows
-
-`on`, `off`, `led_color`, `flash` and `flash_color` work as in MPF, with the
-tokens `lights` (a light or a group) and `color`:
-
-```python
-self.play_show("flash_color", speed=4, show_tokens={"lights": "shoot_again", "color": "ff8000"})
-```
-
-## Light groups
-
-Shows (and modes) work on **light groups**: ordered lists of lights in
-`lights.yaml`.
-
-```yaml
-light_groups:
-  hole_score_lanes: l_lane_1, l_lane_2, l_lane_3   # or a list
-```
-
-A group does what a light does: `self.machine.light_groups["hole_score_lanes"].color("ff0000")`.
-Switch groups, and banks and ladders that light a group's lights for each
-player, are in [Groups, banks and ladders](../modes/groups.md).
-
-## Checked as the machine starts
-
-vukery loads every show when the machine starts, and stops with a clear
-message for:
-- a light, group or coil that doesn't exist;
-- a frame row with the wrong number of columns, or a letter with no color;
-- a time it can't read;
-- a section it doesn't support yet (`sounds:`, `slides:`, `widgets:`,
-  `shows:`).
+MPF's `on`, `off`, `led_color`, `flash` and `flash_color` work by name, with
+the tokens `lights` and `color`.
 
 ## Coming from MPF
 
 | MPF | vukery |
 |---|---|
-| `shows/bumper_flash.yaml` | `modes/<mode>/bumper_flash.yaml`, a show belongs to a mode |
-| `show_player: event: show_name` | `self.play_show("show_name")` in a handler |
+| `shows/bumper_flash.yaml` | a `@show` function in `modes/<mode>/shows.py`: a show belongs to a mode |
+| `show_player: event: show_name` | `self.play_show(show_name)` in a handler |
 | `show_player` options | the same names on `play_show` |
-| `show_tokens` | `show_tokens=`, and tokens can be whole light groups |
-| `(light1)` … `(light5)` tokens for a list of lights | one token naming a light group |
+| `show_tokens` | the function's arguments, which can be whole light groups |
+| `(light1)` … `(light5)` tokens for a list of lights | one argument naming a light group |
 | a light listed in every step | a `frames` grid over a light group |
 | light tags in shows | light groups |
 | `light_player` | a show, or `light.color(...)` in Python |

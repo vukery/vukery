@@ -185,6 +185,10 @@ class BallHold(Logs):
     def is_full(self) -> bool:
         return self.remaining_space == 0
 
+    def is_holding(self, device: str) -> bool:
+        """It holds a ball in this ball device."""
+        return any(held_in.name == device for held_in, _ in self._queue)
+
     def _hold(self, hold_device: BallDevice, unclaimed_balls: int = 0, **_: Any) -> dict[str, Any]:
         if self.is_full() or unclaimed_balls <= 0:
             return {"unclaimed_balls": unclaimed_balls}
