@@ -12,6 +12,13 @@ The latest is **<!--version-->0.0.73<!--/version-->**. Check yours with `vuk --v
   slides the whole scene in from that side and pushes the old one out, as
   MPF's `push` transition does. A scene can push itself out, to turn pages.
   See [Scenes](media/scenes.md#sliding-from-one-scene-to-the-next).
+- **CobraPin and legacy OPP flippers recover:** those boards drop a garbled
+  message without saying so, which could leave a flipper dead for a whole
+  ball. vukery now says which switches fire which coils again every second.
+  See [CobraPin hardware](hardware/cobrapin.md#coils-and-rules).
+- **A slingshot that's firing as the ball ends** isn't set up again in the
+  middle of its pulse, which could leave it on.
+- **The log says when each flipper goes on and off.**
 
 ## 0.0.72 (2026-12-12)
 

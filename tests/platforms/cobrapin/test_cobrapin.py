@@ -8,6 +8,7 @@ import pytest
 
 from tests.platforms.cobrapin.rig import COBRAPIN, GRAND_PRIX, CobraPinRig
 from vukery.core.errors import ConfigError, HardwareError
+from vukery.platforms.cobrapin import cobrapin
 from vukery.platforms.interfaces import SerialPortInfo
 from vukery.testing import expect
 
@@ -250,7 +251,6 @@ def describe_safety():
         rig.stop()
         told = rig.told(rig.cobra)
         expect(told[0]).to_equal("20 17 08 84")
-        expect(told[1]).to_equal("20 14 04 02 17 20")     # no longer fired by the input next to it
         expect(told[-1]).to_equal(ALL_OFF)
 
 
@@ -277,9 +277,8 @@ def describe_rules():
         expect(rig.told(rig.cobra)).to_equal(["20 14 04 03 17 20", "20 17 08 04"])
 
         rig.platform.clear_hw_rule(rig.switches["s_own"], coil)
-        expect(rig.told(rig.cobra)).to_equal(
-            ["20 17 08 84", "20 14 04 02 17 20", "20 07 00 00 00 10"]
-        )
+        # it isn't set up again: if it's firing, the board would leave it on
+        expect(rig.told(rig.cobra)).to_equal(["20 17 08 84", "20 07 00 00 00 10"])
 
     def it_holds_a_flipper_until_the_button_opens(rig):
         coil = rig.driver("c_flipper", hold=True)
@@ -289,7 +288,32 @@ def describe_rules():
             ["20 07 00 00 00 20", "20 14 05 20 0a 06", "20 17 10 05"]
         )
 
-    # Setting a coil up stops it, so its rule can't come back until the pulse is over.
+    def describe_a_message_that_gets_lost():
+        @pytest.fixture(autouse=True)
+        def often(monkeypatch):
+            monkeypatch.setattr(cobrapin, "REPEAT_SECONDS", 0.05)
+
+        def it_says_which_switch_fires_the_coil_again_and_nothing_else(rig):
+            coil = rig.driver("c_flipper", hold=True)
+            button = rig.switches["s_other"]
+            rig.platform.set_pulse_on_hit_and_enable_and_release_rule(button, coil)
+            rig.told(rig.cobra)
+            rig.settle(0.12)
+            expect(set(rig.told(rig.cobra))).to_equal({"20 17 10 05"})
+
+        def it_says_a_cleared_rule_is_gone_again(rig):
+            coil = rig.driver("c_sling", recycle=True)
+            rig.platform.set_pulse_on_hit_rule(rig.switches["s_own"], coil)
+            rig.platform.clear_hw_rule(rig.switches["s_own"], coil)
+            rig.told(rig.cobra)
+            rig.settle(0.12)
+            expect(set(rig.told(rig.cobra))).to_equal({"20 17 08 84"})
+
+        def it_has_nothing_to_repeat_without_rules(rig):
+            rig.settle(0.12)
+            expect(rig.told(rig.cobra)).to_equal([])
+
+    # A coil that's set up while it's on may stay on, so its rule waits for the pulse to end.
     def describe_firing_a_coil_that_has_a_rule_from_the_game():
         @pytest.fixture
         def sling(rig):
@@ -349,7 +373,7 @@ def describe_rules():
         rig.platform.set_pulse_on_hit_rule(rig.switches["s_other"], coil)
         rig.told(rig.cobra)
         rig.platform.clear_hw_rule(rig.switches["s_own"], coil)
-        expect(rig.told(rig.cobra)).to_equal(["20 17 08 84", "20 14 04 02 17 20"])
+        expect(rig.told(rig.cobra)).to_equal(["20 17 08 84"])
 
     def it_refuses_an_nc_switch(rig):
         with pytest.raises(ConfigError, match="an NC switch can't fire a coil"):

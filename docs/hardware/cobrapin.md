@@ -117,9 +117,18 @@ coil by itself:
 - an NC switch can't fire a coil;
 - an EOS switch can't end a pulse, so flippers need `use_eos: false`.
 
-The game can fire a coil that has a rule, too. Setting a coil up stops it,
-so after a pulse that's not the rule's own, vukery waits for it to end before
-the rule comes back. Meanwhile the switch fires that pulse.
+**The boards don't confirm what they're told,** and one that gets a garbled
+message (a coil firing nearby can do it) drops it. So vukery says which
+switches fire which coils again every second. A flipper whose rule got lost
+works again within that second.
+
+The game can fire a coil that has a rule, too. A coil shouldn't be set up
+while it's on, so after a pulse that's not the rule's own, vukery waits for it
+to end before the rule comes back. Meanwhile the switch fires that pulse.
+
+The log says when each flipper goes on and off, and warns when a board's
+answer is garbled or missing (`cobrapin.<chain>`). Look there first if a
+flipper ever goes dead.
 
 Timed enables aren't available on these boards. A pulse is 255 ms at most.
 

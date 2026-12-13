@@ -46,6 +46,7 @@ from vukery.platforms.interfaces import (
 )
 
 MAX_LEDS = 0x1000 // 3
+REPEAT_SECONDS = 1.0          # between saying which switches fire which coils
 BREATHER = 0.02               # between the messages that clear a coil's rules, as the boards start
 
 
@@ -111,6 +112,7 @@ class CobraPinPlatform(Logs):
         self._updates = [
             self.host.schedule_interval(self._update_lights, 1 / UPDATE_HZ),
             self.host.schedule_interval(self._update_lamps, 1 / self.config.incand_update_hz),
+            self.host.schedule_interval(self._repeat_mappings, REPEAT_SECONDS),
         ]
 
     def stop(self) -> None:
@@ -285,6 +287,14 @@ class CobraPinPlatform(Logs):
 
     def clear_hw_rule(self, switch: SwitchSettings, coil: DriverSettings) -> None:
         coil.hw_driver.remove_rule(switch.hw_switch.index)
+
+    def _repeat_mappings(self) -> None:
+        """Say which switches fire which coils again, in case a board didn't get it: a flipper
+        would be dead for the rest of the ball. The boards don't confirm anything."""
+        for chain in self.chains.values():
+            mine = [coil for coil in self.coils.values() if coil.board.chain is chain]
+            if mappings := b"".join(coil.mappings() for coil in mine):
+                chain.send(mappings + bytes((protocol.END,)))
 
     # --- lights
 

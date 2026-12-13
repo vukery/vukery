@@ -302,6 +302,7 @@ class Flipper(_Rule):
                 self._driver(self.hold_coil, hold=True),
             )
         self.enabled = True
+        self.info_log("On")
 
     def disable(self) -> None:
         """Clear every rule it set, as MPF's does: the button's and EOS's on the main coil, the
@@ -319,6 +320,7 @@ class Flipper(_Rule):
                 self._driver(self.hold_coil, hold=True),
             )
         self.enabled = False
+        self.info_log("Off")
 
     def driven(self) -> set[str]:
         """The coils its rules hold on right now (for vuk me): the hold coil while the button is

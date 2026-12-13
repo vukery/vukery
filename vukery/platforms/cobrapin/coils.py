@@ -6,8 +6,13 @@
 
 Changes from MPF:
 - One class, built from its ``Board``. No delayed pulses (kickbacks) and no timed enable.
-- A pulse from the game is left to finish before the coil's rule is put back: setting a coil up
-  stops it, whatever it was doing (the firmware's digital_upd_sol_cfg).
+- A pulse from the game is left to finish before the coil's rule is put back: a board that's told
+  how to fire a coil forgets what the coil was doing (the firmware's digital_upd_sol_cfg), and
+  some versions leave it on.
+- Clearing a rule only takes its switch away, for the same reason: the coil may be firing. The
+  game sets the coil up again before it fires it.
+- The boards drop a garbled message without saying so, so which switches fire a coil is said again
+  regularly (``mappings``). That's safe whatever the coil is doing; setting it up isn't.
 - Before a setup that can hold, the coil is told to be off: a kick still waiting in the board
   would otherwise hold it on.
 - Clearing a rule also turns the coil off, in case its switch is held at that moment.
@@ -59,6 +64,7 @@ class CobraPinCoil:
         self.rule: Setup | None = None        # what its switches do
         self._sent: Setup | None = None       # what the board was last told
         self._held = False                    # by the game
+        self._mapped: dict[int, bool] = {}    # the switches it's had a rule for: fire it now?
 
         resting_power = config.default_hold_power
         self.resting = Setup(
@@ -139,30 +145,35 @@ class CobraPinCoil:
         self._check_pulse_power(rule.pulse.power)
         self.rule = replace(rule, inputs=inputs | {switch})
         self._set_up(self.rule)
-        self._map(switch, self.index)
+        self._map(switch, fires=True)
 
     def remove_rule(self, switch: int) -> None:
         if self.rule is None or switch not in self.rule.inputs:
             return
-        self._map(switch, self.index | protocol.UNMAP)
+        self._map(switch, fires=False)
         inputs = self.rule.inputs - {switch}
 
         if inputs:
             self.rule = replace(self.rule, inputs=inputs)
-            self._set_up(self.rule)
             return
         self.rule = None
-        self._set_up(replace(self.resting, recycle=True))
         self.disable()
 
     def remove_rules(self) -> None:
         for switch in sorted(self.rule.inputs) if self.rule is not None else ():
             self.remove_rule(switch)
 
-    def _map(self, switch: int, coil: int) -> None:
-        self._send(
-            protocol.message(self.board.address, protocol.MAP_INPUT_TO_COIL, switch, coil)
-        )
+    def _map(self, switch: int, fires: bool) -> None:
+        self._mapped[switch] = fires
+        self._send(self._mapping(switch, fires))
+
+    def _mapping(self, switch: int, fires: bool) -> bytes:
+        coil = self.index if fires else self.index | protocol.UNMAP
+        return protocol.message(self.board.address, protocol.MAP_INPUT_TO_COIL, switch, coil)
+
+    def mappings(self) -> bytes:
+        """Which switches fire it and which don't any more, to say again."""
+        return b"".join(self._mapping(switch, fires) for switch, fires in self._mapped.items())
 
     # --- telling the board
 
