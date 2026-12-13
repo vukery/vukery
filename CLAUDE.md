@@ -56,7 +56,9 @@ think one is wrong, say so instead of working around it.
 - **Environments are enforced in code:**
   - `test` never opens serial ports or touches hardware;
   - `development` needs `--hardware` to touch hardware;
-  - `production` refuses to start without coil limits and the watchdog;
+  - `production` refuses to start without coil limits and the watchdog
+    (CobraPin and legacy OPP boards have no watchdog: there it starts with a
+    warning);
   - the simulated platforms are named `development` and `test`, never
     "virtual" or "smart_virtual";
   - game code never branches on the environment.
