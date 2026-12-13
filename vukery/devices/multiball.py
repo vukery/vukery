@@ -4,7 +4,9 @@ while.
 As MPF's multiball device. ``start()`` (or a ``start_events`` event), while
 it's enabled, puts balls in play: up to ``ball_count`` in all
 (``ball_count_type: total``, the default) or ``ball_count`` more (``add``).
-They come from its ``ball_locks`` devices first, then from the trough.
+They come from its ``ball_locks`` devices first, then from the trough. If the
+trough doesn't have enough, ball holds let go of theirs: a multiball never
+asks for more balls than there are.
 
 For ``shoot_again`` (10s by default; 0: not at all), a ball that drains is
 given back, with ``hurry_up_time`` and ``grace_period`` as a ball save's.
@@ -161,9 +163,18 @@ class Multiball(Logs):
         self.enabled = False
 
     def reset(self) -> None:
+        """Start the ball afresh: one that was still running when the last ball ended is over."""
         self.disable()
         self.shoot_again = False
         self.balls_added_live = 0
+        self.balls_live_target = 0
+        for timer in self._timers.values():
+            timer.cancel()
+        self._timers = {}
+        for handler in (self._shoot_again_handler, self._count_handler):
+            if handler is not None:
+                self.machine.events.remove_handler(handler)
+        self._shoot_again_handler = self._count_handler = None
 
     # --- starting
 
@@ -195,6 +206,7 @@ class Multiball(Logs):
             if balls:
                 self.machine.playfield.add_ball(balls, source_device=lock)
                 added += balls
+        added += self._from_holds(self.balls_added_live - added)
         if self.balls_added_live > added:
             self.machine.playfield.add_ball(self.balls_added_live - added)
         if self.config.shoot_again <= 0:
@@ -207,6 +219,17 @@ class Multiball(Logs):
             )
             self._start_timers()
         self.machine.events.post(f"multiball_{self.name}_started", balls=self.balls_live_target)
+
+    def _from_holds(self, balls: int) -> int:
+        """Held balls come out for the ones the trough doesn't have. How many did."""
+        trough = self.machine.trough()
+        short = balls - (trough.available if trough is not None else 0)
+        released = 0
+        for hold in self.machine.ball_holds.values():
+            if released >= short:
+                break
+            released += hold.release(short - released)
+        return released
 
     def _start_timers(self) -> None:
         self.machine.events.post(f"ball_save_{self.name}_timer_start")

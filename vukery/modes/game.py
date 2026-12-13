@@ -145,6 +145,7 @@ class Game(BuiltInMode, built_in=True):
         ball_over.clear()
         # MPF: the ball waits in the plunger lane for the player
         if self.machine.trough() is not None:
+            self.machine.playfield.forget_requests()     # the last ball's
             self.machine.playfield.add_ball(player_controlled=True)
             self.balls_in_play = 1
         await events.post_async("ball_started", **info)

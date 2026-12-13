@@ -52,12 +52,15 @@ self.machine.multiballs["multi_bombs"].start()
 
 - **Starting**, while it's enabled: up to `ball_count` balls in all
   (`ball_count_type: total`, the default), or `ball_count` more (`add`).
-  They come from its `ball_locks` devices first, then from the trough.
+  They come from its `ball_locks` devices first, then from the trough. If the
+  trough doesn't have enough, [ball holds](ball-holds.md) let go of theirs, so
+  a multiball never waits for a ball the machine doesn't have.
 - **Shoot again:** for `shoot_again` (10s by default; `0`: not at all), a
   ball that drains is given back, with `hurry_up_time` and `grace_period`
   as a [ball save](ball-saves.md)'s. `stop_events` end it early.
 - **The end:** after shoot again, each drain is a ball lost, and the
-  multiball ends when one ball is left.
+  multiball ends when one ball is left, or with the player's ball, however
+  that ended.
 - **On and off:** enabled on `ball_started` and disabled on
   `ball_will_end`, unless `enable_events` and `disable_events` say
   otherwise.

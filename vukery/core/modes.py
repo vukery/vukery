@@ -110,6 +110,8 @@ class Mode(Logs):
     priority: ClassVar[int] = 100
     start_on: ClassVar[str | tuple[str, ...]] = ()
     stop_on: ClassVar[str | tuple[str, ...]] = ()
+    # added to its priority where it waits in line to start on an event (a queue event's, say)
+    start_priority: ClassVar[int] = 0
     game_mode: ClassVar[bool] = True  # stops when the game ends; can only run during a game
     stop_on_ball_end: ClassVar[bool] = True
     # started by a queue event (game_ending…): hold it until the mode stops
@@ -542,7 +544,7 @@ class ModeController:
             mode.stop(**kwargs)
 
         for event in _start_events(mode):
-            events.add_handler(event, start, priority=mode.priority + 1)
+            events.add_handler(event, start, priority=mode.priority + mode.start_priority + 1)
         for event in _stop_events(mode):
             # stop handlers run before start handlers on the same event (MPF: stop_priority + 1)
             events.add_handler(event, stop, priority=mode.priority + 2)

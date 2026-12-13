@@ -78,6 +78,7 @@ Settings are class attributes:
 | `priority` | `100` | Higher runs first and can block lower (see [Priority](#priority)) | `mode: priority` |
 | `start_on` | none | Event name, or a tuple of names, that start the mode | `start_events` |
 | `stop_on` | none | Event name(s) that stop it | `stop_events` |
+| `start_priority` | `0` | Added to its priority for when it starts among an event's handlers. `ball_ending` stops the ball's modes at 0, so a mode that starts below that comes after them | `start_priority` |
 | `game_mode` | `True` | Only runs during a game, and stops when it ends | `game_mode` |
 | `stop_on_ball_end` | `True` | Stops at the end of each ball | `stop_on_ball_end` |
 | `use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |

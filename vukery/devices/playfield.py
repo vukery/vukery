@@ -171,6 +171,11 @@ class Playfield(Logs):
         assert not isinstance(source, Playfield)
         return source
 
+    def forget_requests(self) -> None:
+        """Nobody's waiting for a ball any more: what was asked for and never came."""
+        for device in self.machine.ball_devices.values():
+            device.forget_requests()
+
     def add_ball(
         self,
         balls: int = 1,

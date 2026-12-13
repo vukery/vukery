@@ -255,7 +255,7 @@ class BallHold(Logs):
             events = self.machine.events
             self._draining = [
                 events.add_handler("ball_drain", self._released_drained, priority=10000),
-                events.add_handler("ball_ending", self._hold_ball_ending, priority=10000),
+                events.add_handler("ball_ending", self._hold_ball_ending, priority=-2),
             ]
         self._released += released
 
