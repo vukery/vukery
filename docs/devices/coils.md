@@ -37,7 +37,7 @@ coils:
 | `default_timed_enable_ms` | `0` | How long a timed enable holds |
 | `pulse_with_timed_enable` | `false` | Make every pulse a timed enable |
 | `default_recycle` | none | FAST: use `platform_settings: recycle_ms` instead |
-| `platform_settings` | | FAST: `recycle_ms`, `pwm2_ms` |
+| `platform_settings` | | FAST: `recycle_ms`, `pwm2_ms`. [CobraPin](../hardware/cobrapin.md): `recycle_factor` |
 
 ## Starting points by use
 

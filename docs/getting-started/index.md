@@ -13,7 +13,8 @@
   your system's Python doesn't matter.
 - **FFmpeg**, for video and sound in the media controller
   (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu).
-- For FAST hardware: the controller connected over USB.
+- For real hardware: the [FAST](../hardware/fast.md) or
+  [CobraPin](../hardware/cobrapin.md) boards connected over USB.
 
 ## Install the `vuk` command
 

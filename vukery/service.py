@@ -5,7 +5,8 @@ files of its own:
 
 - **the service:** ``vuk us`` in production, as you, once the display is up,
   with the screen kept from blanking, started again if it stops;
-- **udev rules:** ModemManager leaves the FAST boards' serial ports alone;
+- **udev rules:** ModemManager leaves the FAST and CobraPin boards'
+  serial ports alone;
 - **the serial ports:** you join the ``dialout`` group (if you aren't in it);
 - **auto-login:** the machine logs you in to the desktop at boot, on Xorg,
   with no screen blanking: with lightdm (Xubuntu's), also with no mouse
@@ -27,7 +28,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from vukery.platforms.fast.fast_defines import USB_IDS
+from vukery.platforms.cobrapin.protocol import USB_IDS as COBRAPIN_USB_IDS
+from vukery.platforms.fast.fast_defines import USB_IDS as FAST_USB_IDS
 
 SYSTEMD = Path("/etc/systemd/system")
 UDEV = Path("/etc/udev/rules.d")
@@ -167,12 +169,14 @@ xserver-command=X -nocursor -s 0 -dpms
 
 
 def udev_rules() -> str:
-    """Keep ModemManager off the FAST boards' serial ports (it probes new ports with AT
-    commands)."""
+    """Keep ModemManager off the FAST and CobraPin boards' serial ports (it probes new ports with
+    AT commands)."""
     lines = [
         "# Made by `vuk on` (vukery): ModemManager leaves the pinball boards' serial ports alone."
     ]
-    for (vid, pid), (_, description) in USB_IDS.items():
+    boards = {usb_id: description for usb_id, (_, description) in FAST_USB_IDS.items()}
+    boards |= COBRAPIN_USB_IDS
+    for (vid, pid), description in boards.items():
         lines.append(
             f'# {description}\nSUBSYSTEM=="tty", ATTRS{{idVendor}}=="{vid:04x}", '
             f'ATTRS{{idProduct}}=="{pid:04x}", ENV{{ID_MM_DEVICE_IGNORE}}="1"'

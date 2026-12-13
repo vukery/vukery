@@ -8,19 +8,43 @@ from vukery.core.machine import Machine
 from vukery.testing import GameRig, expect
 
 
-def _fast(config):
-    config["hardware"] = {"platform": "fast"}
+def _on(platform):
+    def edit(config):
+        config["hardware"] = {"platform": platform}
+
+    return edit
+
+
+REAL_PLATFORMS = ("fast", "cobrapin")
 
 
 def describe_the_machine():
     def describe_platforms():
-        def it_never_uses_hardware_in_test(tmp_path):
+        @pytest.mark.parametrize("platform", REAL_PLATFORMS)
+        def it_never_uses_hardware_in_test(tmp_path, platform):
             with pytest.raises(ConfigError, match="never uses real hardware"):
-                Machine.from_folder(basic_machine(tmp_path, edit=_fast), env="test")
+                Machine.from_folder(basic_machine(tmp_path, edit=_on(platform)), env="test")
 
-        def it_needs_dash_dash_hardware_in_development(tmp_path):
+        @pytest.mark.parametrize("platform", REAL_PLATFORMS)
+        def it_needs_dash_dash_hardware_in_development(tmp_path, platform):
             with pytest.raises(ConfigError, match="needs --hardware"):
-                Machine.from_folder(basic_machine(tmp_path, edit=_fast), env="development")
+                Machine.from_folder(
+                    basic_machine(tmp_path, edit=_on(platform)),
+                    env="development",
+                )
+
+        def it_makes_the_cobrapin_platform(tmp_path):
+            def edit(config):
+                config["hardware"] = {"platform": "cobrapin"}
+                config["cobrapin"] = {"ports": "/dev/ttyACM0"}
+
+            machine = Machine.from_folder(
+                basic_machine(tmp_path, edit=edit),
+                env="development",
+                hardware=True,
+            )
+            machine.loop.close()
+            expect(repr(machine.platform)).to_equal("<CobraPinPlatform /dev/ttyACM0>")
 
         def it_names_platforms_it_doesnt_know(tmp_path):
             def edit(config):

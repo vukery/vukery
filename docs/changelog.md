@@ -6,6 +6,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 
 The latest is **<!--version-->0.0.69<!--/version-->**. Check yours with `vuk --version`.
 
+## Not released yet
+
+- **CobraPin hardware**, and older OPP boards as legacy hardware:
+  `hardware: platform: cobrapin`, with MPF's `opp:` settings under
+  `cobrapin:` and `opp: true` on a chain of legacy boards. Switches, coils,
+  hardware rules, LEDs and lamps, tested against mock boards; not run on
+  real ones yet. See [CobraPin hardware](hardware/cobrapin.md).
+
 ## 0.0.69 (2026-12-12)
 
 - **Music that stops is closed:** each long sound (music, an ambience) left

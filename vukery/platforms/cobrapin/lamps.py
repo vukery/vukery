@@ -2,90 +2,73 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_incand.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""Support for incandescent wings in OPP."""
-import logging
+"""Lamps on legacy boards (``opp: true``, firmware before 2.1.0.0): on or off.
 
-from mpf.platforms.interfaces.light_platform_interface import LightPlatformSoftwareFade
-from mpf.platforms.opp.opp_modern_lights import OPPModernLightChannel
+Changes from MPF: the lamp follows its fade from the platform's regular update, instead of a task
+for each lamp.
+"""
 
-from mpf.platforms.opp.opp_rs232_intf import OppRs232Intf
+from vukery.platforms.cobrapin import protocol
+from vukery.platforms.cobrapin.chain import Board
+from vukery.platforms.interfaces import LightPlatformInterface
 
-
-class OPPIncandCard:
-
-    """An incandescent wing card."""
-
-    __slots__ = ["log", "addr", "chain_serial", "old_state", "new_state", "card_num", "machine", "hardware_fade_ms",
-                 "mask"]
-
-    # pylint: disable-msg=too-many-arguments
-    def __init__(self, chain_serial, addr, mask, machine):
-        """Initialize OPP incandescent card."""
-        self.log = logging.getLogger('OPPIncand {} on {}'.format(addr, chain_serial))
-        self.addr = addr
-        self.chain_serial = chain_serial
-        self.old_state = None
-        self.new_state = 0
-        self.mask = mask
-        self.machine = machine
-        self.card_num = str(addr - ord(OppRs232Intf.CARD_ID_GEN2_CARD))
-        self.hardware_fade_ms = int(1 / machine.config['mpf']['default_light_hw_update_hz'] * 1000)
-
-        self.log.debug("Creating OPP Incand at hardware address: 0x%02x", addr)
-
-    def configure_software_fade_incand(self, number):
-        """Configure traditional incand."""
-        return OPPIncand(self, number, self.hardware_fade_ms, self.machine.clock.loop)
-
-    def configure_modern_fade_incand(self, number, light_system):
-        """Configure modern incand with fade."""
-        return OPPModernLightChannel(self.chain_serial, int(self.card_num), int(number) + 0x1000, light_system)
-
-    def is_valid_light_number(self, number):
-        """Check if incand light exists in hardware."""
-        return ((1 << int(number)) & self.mask) != 0
+ALWAYS = -1.0                 # a fade's target time, when there's no fade
 
 
-class OPPIncand(LightPlatformSoftwareFade):
+class LegacyLamp(LightPlatformInterface):
+    """One lamp. The board can't dim it, so it's on at any brightness above 0."""
 
-    """A driver of an incandescent wing card."""
+    def __init__(self, board: Board, index: int):
+        super().__init__(board.label(index))
+        self.board = board
+        self.index = index
+        self._from = 0.0
+        self._to = 0.0
+        self._until = ALWAYS
 
-    __slots__ = ["incand_card", "index"]
+    def set_fade(
+        self,
+        start_brightness: float,
+        start_time: float,
+        target_brightness: float,
+        target_time: float,
+    ) -> None:
+        self._from, self._to, self._until = start_brightness, target_brightness, target_time
 
-    def __init__(self, incand_card, number, hardware_fade_ms, loop):
-        """Initialize Incandescent wing card driver."""
-        super().__init__(number, loop, hardware_fade_ms)
-        self.incand_card = incand_card  # type: OPPIncandCard
-        self.index = int(number)
-        self.number = incand_card.chain_serial + "-" + \
-            incand_card.card_num + '-' + str(number)
+    def is_on(self, now: float) -> bool:
+        fading = now < self._until
+        return self._to > 0 or (fading and self._from > 0)
 
-    def set_brightness(self, brightness: float):
-        """Enable (turns on) this driver.
+    def get_successor_number(self) -> str:
+        return self.board.label(self.index + 1)
 
-        Args:
-        ----
-            brightness: brightness 0 (off) to 255 (on) for this incandescent light. OPP only supports on (>0) or off.
-        """
-        curr_bit = 1 << self.index
-        if brightness == 0:
-            self.incand_card.new_state &= ~curr_bit
-        else:
-            self.incand_card.new_state |= curr_bit
+    def __lt__(self, other: LegacyLamp) -> bool:
+        return (self.board.address, self.index) < (other.board.address, other.index)
 
-    def get_board_name(self):
-        """Return OPP chain and addr."""
-        return "OPP {} Board {}".format(str(self.incand_card.chain_serial), "0x%02x" % self.incand_card.addr)
 
-    def is_successor_of(self, other):
-        """Return true if the other light has the previous index and is on the same card."""
-        return self.incand_card == other.incand_card and self.index == self.index + 1
+class LegacyLamps:
+    """A legacy board's lamps, sent together when one changes."""
 
-    def get_successor_number(self):
-        """Return next index on node."""
-        return "{}-{}-{}".format(self.incand_card.chain_serial, self.incand_card.addr, self.index + 1)
+    def __init__(self, board: Board):
+        self.board = board
+        self.lamps: dict[int, LegacyLamp] = {}
+        self._sent: int | None = None
 
-    def __lt__(self, other):
-        """Order lights by their order on the hardware."""
-        return ((self.incand_card.chain_serial, self.incand_card.addr, self.index) <
-                (other.incand_card.chain_serial, other.incand_card.addr, other.index))
+    def lamp(self, index: int) -> LegacyLamp:
+        return self.lamps.setdefault(index, LegacyLamp(self.board, index))
+
+    def update(self, now: float) -> None:
+        lit = sum(1 << index for index, lamp in self.lamps.items() if lamp.is_on(now))
+        if lit == self._sent:
+            return
+        self._sent = lit
+        self.board.chain.send(all_lamps(self.board, lit))
+
+
+def all_lamps(board: Board, lit: int) -> bytes:
+    return protocol.message(
+        board.address,
+        protocol.SET_LAMPS,
+        protocol.LAMPS_ON_OFF,
+        *lit.to_bytes(4),
+    )

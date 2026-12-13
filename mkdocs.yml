@@ -62,6 +62,7 @@ nav:
   - Running a machine:
       - running/index.md
       - FAST hardware: hardware/fast.md
+      - CobraPin hardware: hardware/cobrapin.md
       - Serial ports: hardware/serial-ports.md
       - Settings and audits: machine/settings-and-audits.md
       - Logging: tools/logging.md

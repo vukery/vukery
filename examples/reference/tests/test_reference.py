@@ -7,7 +7,7 @@
 - **Every choice is named:** settings with a fixed set of values list them
   in a comment.
 - **It loads:** the machine starts and plays with this config, so every
-  setting shown is real; the production config (FAST) parses too.
+  setting shown is real; the production config (FAST and CobraPin) parses too.
 """
 
 from collections.abc import Iterator
@@ -25,6 +25,8 @@ from vukery.devices.light import LightConfig
 from vukery.devices.rules import AutofireCoil, Flipper
 from vukery.media import dashboard, keyboard, sounds
 from vukery.media.server import DisplayConfig
+from vukery.platforms.cobrapin import coils as cobrapin_coils
+from vukery.platforms.cobrapin import config as cobrapin_config
 from vukery.platforms.fast import config as fast_config
 from vukery.platforms.fast.fast import COIL_PLATFORM_SETTINGS, SWITCH_PLATFORM_SETTINGS
 from vukery.testing import GameRig, expect
@@ -75,6 +77,8 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("fast", "net"): set(fast_config.NET_SETTINGS),
     ("fast", "net", "io_loop", EACH): set(fast_config.IO_BOARD_SETTINGS),
     ("fast", "rgb"): set(fast_config.RGB_SETTINGS),
+    ("cobrapin",): set(cobrapin_config.SETTINGS),
+    ("cobrapin", "chains", EACH): set(cobrapin_config.CHAIN_SETTINGS),
     ("serial_ports", EACH): set(serial_ports.SETTINGS),
 }
 # sections that are lists, with no settings of their own
@@ -91,6 +95,8 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "mode_end_action": sounds.MODE_END_ACTIONS,
     "sound pool type": sounds.POOL_TYPES,
     "FAST controller": fast_config.CONTROLLERS,
+    "CobraPin coil platform_settings": tuple(cobrapin_coils.PLATFORM_SETTINGS),
+    "light subtype": ("led", "incand", "matrix"),
     "logging level": tuple(log.LEVELS),
 }
 
@@ -168,3 +174,6 @@ def describe_the_reference_config():
 
             expect(boards).to_equal(["io3208", "io0804"])
             expect(core_config.load_game_config(GAME, env="production").platform).to_equal("fast")
+
+            cobrapin = cobrapin_config.CobraPinConfig.from_yaml(merged["cobrapin"])
+            expect([chain.opp for chain in cobrapin.chains]).to_equal([True, False])

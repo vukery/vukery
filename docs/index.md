@@ -63,7 +63,8 @@ a great choice.
 ## Hardware
 
 FAST Nano first (it runs [COMBAT](https://github.com/deathsave/combat)),
-with CobraPin to follow.
+then [CobraPin](https://github.com/vukery/vukery/blob/main/docs/hardware/cobrapin.md), and
+older OPP boards as legacy hardware (built, not yet run on real boards).
 
 ## Docs
 

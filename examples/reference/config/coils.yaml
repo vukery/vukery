@@ -11,7 +11,7 @@ coils:
     max_pulse_ms: 40              # vukery refuses longer pulses (default: the platform's maximum)
     max_pulse_power: 1.0          # 0.0 to 1.0 (default: 1.0)
     default_recycle: true         # wait after a pulse before it can fire again (default: the platform's)
-    platform_settings:            # FAST only
+    platform_settings:            # FAST's; CobraPin's is recycle_factor: 2 (its wait in pulses, 1 to 7)
       recycle_ms: 100             # the wait, in ms
   c_left_flipper_main:
     number: 1

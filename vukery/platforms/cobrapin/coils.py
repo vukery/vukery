@@ -2,266 +2,233 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_coil.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""OPP solenoid wings."""
-import logging
-from collections import namedtuple
+"""Coils, and the rules that let a board fire one by itself when a switch closes.
 
-from typing import Optional, Dict
+Changes from MPF:
+- One class, built from its ``Board``. No delayed pulses (kickbacks) and no timed enable.
+- Clearing a rule also turns the coil off, in case its switch is held at that moment.
+- ``forget_rules`` clears what a board may still have from before, for coils the config doesn't
+  name too.
+- A pulse at less than full power is refused when the firmware can't do it.
+"""
 
-from mpf.platforms.interfaces.driver_platform_interface import DriverPlatformInterface, PulseSettings, HoldSettings
+from dataclasses import dataclass, replace
 
-from mpf.platforms.opp.opp_rs232_intf import OppRs232Intf
+from vukery.core.errors import ConfigError, HardwareError
+from vukery.platforms.cobrapin import protocol
+from vukery.platforms.cobrapin.chain import Board, numbers
+from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSettings
 
-MYPY = False
-if MYPY:    # pragma: no cover
-    from mpf.platforms.opp.opp import OppHardwarePlatform
+PLATFORM_SETTINGS = frozenset({"recycle_factor"})
+DEFAULT_RECYCLE_FACTOR = 2    # how long it rests after a pulse, in pulses
+MAX_RECYCLE_FACTOR = 7
+DEFAULT_PULSE_MS = 10         # for a coil the config doesn't name
+HOLD_STEPS = 16
+PULSE_STEPS = 32
 
-SwitchRule = namedtuple("SwitchRule", ["pulse_settings", "hold_settings", "recycle", "can_cancel", "delay_ms"])
+
+@dataclass(frozen=True)
+class Setup:
+    """How a board is set to fire a coil."""
+
+    pulse: PulseSettings
+    hold_power: float = 0.0   # 0: only a pulse
+    recycle: bool = False     # rest after each pulse
+    can_cancel: bool = False  # letting go of the switch ends the pulse
+    inputs: frozenset[int] = frozenset()      # which switches fire it, by themselves
 
 
-class OPPSolenoid(DriverPlatformInterface):
+class CobraPinCoil:
+    """One coil."""
 
-    """Driver of an OPP solenoid card."""
+    def __init__(
+        self,
+        board: Board,
+        index: int,
+        config: DriverConfig,
+        recycle_factor: int = DEFAULT_RECYCLE_FACTOR,
+    ):
+        self.board = board
+        self.index = index
+        self.config = config
+        self.recycle_factor = recycle_factor
+        self.rule: Setup | None = None        # what its switches do
+        self._sent: Setup | None = None       # what the board was last told
 
-    __slots__ = ["sol_card", "log", "switch_rule", "_switches", "_config_state", "platform_settings", "switches"]
+        resting_power = config.default_hold_power
+        self.resting = Setup(
+            PulseSettings(config.default_pulse_power, config.default_pulse_ms),
+            hold_power=resting_power,
+        )
+        self._check_pulse_power(config.default_pulse_power)
+        self._set_up(self.resting)
 
-    def __init__(self, sol_card, number):
-        """Initialize OPP solenoid driver."""
-        super().__init__({}, number)
-        self.sol_card = sol_card        # type: OPPSolenoidCard
-        self.log = sol_card.log
-        self.switch_rule = None         # type: SwitchRule
-        self.switches = []
-        self._config_state = None
-        self.platform_settings = dict()     # type: Dict
+    @property
+    def number(self) -> str:
+        return self.board.label(self.index)
 
-    def get_board_name(self):
-        """Return OPP chain and addr."""
-        return "OPP {} Board {}".format(str(self.sol_card.chain_serial), "0x%02x" % self.sol_card.addr)
+    # --- firing it from the game
 
-    def get_minimum_off_time(self, recycle):
-        """Return minimum off factor.
+    def pulse(self, pulse_settings: PulseSettings) -> None:
+        self._fire(Setup(pulse_settings))
 
-        The hardware applies this factor to pulse_ms to prevent the coil from burning.
-        """
-        if not recycle:
-            return 0
-        if self.platform_settings['recycle_factor']:
-            if self.platform_settings['recycle_factor'] > 7:
-                raise AssertionError("Maximum recycle_factor allowed is 7")
-            return self.platform_settings['recycle_factor']
+    def enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings) -> None:
+        self._fire(Setup(pulse_settings, hold_power=hold_settings.power))
 
-        # default to two times pulse_ms
-        return 2
+    def timed_enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings) -> None:
+        raise HardwareError(f"Coil {self.config.name}: CobraPin boards have no timed enable")
 
-    def _kick_coil(self, sol_int, on):
-        mask = 1 << sol_int
-        msg = bytearray()
-        msg.append(self.sol_card.addr)
-        msg.extend(OppRs232Intf.KICK_SOL_CMD)
-        if on:
-            msg.append((mask >> 8) & 0xff)
-            msg.append(mask & 0xff)
-        else:
-            msg.append(0)
-            msg.append(0)
-        msg.append((mask >> 8) & 0xff)
-        msg.append(mask & 0xff)
-        msg.extend(OppRs232Intf.calc_crc8_whole_msg(msg))
-        msg.extend(OppRs232Intf.EOM_CMD)
-        cmd = bytes(msg)
-        if self.sol_card.platform.debug:
-            self.log.debug("Triggering solenoid driver: %s", "".join(" 0x%02x" % b for b in cmd))
-        self.sol_card.platform.send_to_processor(self.sol_card.chain_serial, cmd)
+    def disable(self) -> None:
+        self._switch(on=False)
 
-    def disable(self):
-        """Disable (turns off) this driver."""
-        _, _, solenoid = self.number.split("-")
-        sol_int = int(solenoid)
-        if self.sol_card.platform.debug:
-            self.log.debug("Disabling solenoid %s", self.number)
-        self._kick_coil(sol_int, False)
+    def _fire(self, setup: Setup) -> None:
+        self._check_pulse_power(setup.pulse.power)
+        if self.rule is not None:
+            setup = replace(setup, inputs=self.rule.inputs, can_cancel=self.rule.can_cancel)
+        self._set_up(setup)
+        self._switch(on=True)
+        if self.rule is not None:
+            self._set_up(self.rule)           # back to what its switches do
 
-    def enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings):
-        """Enable (turns on) this driver."""
-        self.reconfigure_driver(pulse_settings, hold_settings, False)
+    def _switch(self, on: bool) -> None:
+        mask = protocol.two_bytes(1 << self.index)
+        value = mask if on else (0, 0)
+        self._send(protocol.message(self.board.address, protocol.FIRE_COILS, *value, *mask))
 
-        _, _, solenoid = self.number.split("-")
-        sol_int = int(solenoid)
-        if self.sol_card.platform.debug:
-            self.log.debug("Enabling solenoid %s", self.number)
-        self._kick_coil(sol_int, True)
+    # --- letting its switches fire it
 
-        # restore rule if there was one
-        self.apply_switch_rule()
+    def add_rule(self, switch: int, rule: Setup) -> None:
+        """Fire from ``switch`` (an input on the same board) as well."""
+        inputs = self.rule.inputs if self.rule is not None else frozenset[int]()
+        if self.rule is not None and replace(rule, inputs=inputs) != self.rule:
+            raise ConfigError(f"Coil {self.config.name}: its two switches want different pulses")
 
-    def pulse(self, pulse_settings: PulseSettings):
-        """Pulse this driver."""
-        # reconfigure driver
-        self.reconfigure_driver(pulse_settings, None, False)
+        self._check_pulse_power(rule.pulse.power)
+        self.rule = replace(rule, inputs=inputs | {switch})
+        self._set_up(self.rule)
+        self._map(switch, self.index)
 
-        _, _, solenoid = self.number.split("-")
-        sol_int = int(solenoid)
-        if self.sol_card.platform.debug:
-            self.log.debug("Pulsing solenoid %s", self.number)
-        self._kick_coil(sol_int, True)
-
-        # restore rule if there was one
-        self.apply_switch_rule()
-
-    def timed_enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings):
-        """Pulse and enable the coil for an explicit duration."""
-        raise NotImplementedError
-
-    def remove_switch_rule(self):
-        """Remove switch rule."""
-        self.switch_rule = None
-        self.reconfigure_driver(
-            PulseSettings(
-                duration=self.config.default_pulse_ms if self.config.default_pulse_ms is not None else 10,
-                power=self.config.default_pulse_power),
-            HoldSettings(power=self.config.default_hold_power),
-            True)
-
-    # pylint: disable-msg=too-many-arguments
-    def set_switch_rule(self, pulse_settings: PulseSettings, hold_settings: Optional[HoldSettings], recycle: bool,
-                        can_cancel: bool, delay_ms: int):
-        """Set and apply a switch rule."""
-        new_rule = SwitchRule(pulse_settings, hold_settings, recycle, can_cancel, delay_ms)
-        if self.switch_rule and self.switch_rule != new_rule:
-            raise AssertionError("Cannot set two rule with different driver settings in opp. Old: {} New: {}".format(
-                self.switch_rule, new_rule))
-        self.switch_rule = new_rule
-        self.apply_switch_rule()
-
-    def apply_switch_rule(self):
-        """(Re-)Apply a configured switch rule if there is one."""
-        if self.switch_rule:
-            self.reconfigure_driver(self.switch_rule.pulse_settings, self.switch_rule.hold_settings,
-                                    self.switch_rule.recycle)
-
-    def reconfigure_driver(self, pulse_settings: PulseSettings, hold_settings: Optional[HoldSettings],
-                           recycle: bool = False):
-        """Reconfigure a driver."""
-        new_config_state = (pulse_settings, hold_settings, recycle, bool(self.switch_rule))
-
-        # if config would not change do nothing
-        if new_config_state == self._config_state:
+    def remove_rule(self, switch: int) -> None:
+        if self.rule is None or switch not in self.rule.inputs:
             return
+        self._map(switch, self.index | protocol.UNMAP)
+        inputs = self.rule.inputs - {switch}
 
-        if self.sol_card.platform.min_version[self.sol_card.chain_serial] >= 0x02030005:
-            if self._config_state is None:
-                self.reconfigure_pulse_pwm(pulse_settings)
-            else:
-                if self._config_state[0].power != pulse_settings.power:
-                    self.reconfigure_pulse_pwm(pulse_settings)
+        if inputs:
+            self.rule = replace(self.rule, inputs=inputs)
+            self._set_up(self.rule)
+            return
+        self.rule = None
+        self._set_up(replace(self.resting, recycle=True))
+        self.disable()
 
-        self._config_state = new_config_state
+    def remove_rules(self) -> None:
+        for switch in sorted(self.rule.inputs) if self.rule is not None else ():
+            self.remove_rule(switch)
 
-        # If hold is 0, set the auto clear bit
-        if not hold_settings or not hold_settings.power:
-            cmd = ord(OppRs232Intf.CFG_SOL_AUTO_CLR)
-            hold = 0
-        else:
-            cmd = 0
-            hold = int(hold_settings.power * 16)
-            if hold >= 16:
-                if self.sol_card.platform.min_version[self.sol_card.chain_serial] >= 0x00020000:
-                    # set flag for full power
-                    cmd += ord(OppRs232Intf.CFG_SOL_ON_OFF)
-                    hold = 0
-                else:
-                    hold = 15
-            if self.switch_rule and self.switch_rule.delay_ms:
-                raise AssertionError("Cannot use hold and delayed pulses in OPP.")
+    def _map(self, switch: int, coil: int) -> None:
+        self._send(
+            protocol.message(self.board.address, protocol.MAP_INPUT_TO_COIL, switch, coil)
+        )
 
-        minimum_off = self.get_minimum_off_time(recycle)
-        _, _, solenoid = self.number.split('-')
+    # --- telling the board
 
-        # Before version 0.2.0.0 set solenoid input wasn't available.
-        # CFG_SOL_USE_SWITCH was used to enable/disable a solenoid.  This
-        # will work as long as switches are added using _add_switch_coil_mapping
-        if self.switch_rule:
-            if self.sol_card.platform.min_version[self.sol_card.chain_serial] < 0x00020000 or \
-               str(((int(solenoid) & 0x0c) << 1) | (int(solenoid) & 0x03)) in \
-                    [switch.split('-')[2] for switch in self.switches]:
-                # Either old firmware or
-                # ff driver is using matching switch set CFG_SOL_USE_SWITCH
-                # in case config happens after set switch command
-                cmd += ord(OppRs232Intf.CFG_SOL_USE_SWITCH)
+    def _check_pulse_power(self, power: float) -> None:
+        if power < 1 and self.board.firmware < protocol.PULSE_POWER_FIRMWARE:
+            needed = protocol.firmware_name(protocol.PULSE_POWER_FIRMWARE)
+            mine = protocol.firmware_name(self.board.firmware)
+            raise ConfigError(
+                f"Coil {self.config.name}: a pulse at {power} power needs firmware {needed} "
+                f"(its board has {mine}, which always pulses at full power)"
+            )
 
-            if self.switch_rule.can_cancel:
-                cmd += ord(OppRs232Intf.CFG_SOL_CAN_CANCEL)
+    def _set_up(self, setup: Setup) -> None:
+        if setup == self._sent:
+            return
+        self._set_pulse_power(setup.pulse.power)
+        self._sent = setup
 
-            if self.switch_rule.delay_ms:
-                cmd += ord(OppRs232Intf.CFG_SOL_DLY_KICK)
+        flags, hold = self._hold(setup.hold_power)
+        if self._own_input in setup.inputs:
+            flags |= protocol.OWN_INPUT
+        if setup.inputs and setup.can_cancel:
+            flags |= protocol.CAN_CANCEL
+        rest = self.recycle_factor if setup.recycle else 0
 
-        pulse_len = pulse_settings.duration
+        self._send(
+            protocol.message(
+                self.board.address,
+                protocol.CONFIGURE_COIL,
+                self.index,
+                flags,
+                setup.pulse.duration,
+                hold | rest << 4,
+            )
+        )
 
-        msg = bytearray()
-        msg.append(self.sol_card.addr)
-        msg.extend(OppRs232Intf.CFG_IND_SOL_CMD)
-        msg.append(int(solenoid))
-        msg.append(cmd)
-        msg.append(pulse_len)
-        if self.switch_rule and self.switch_rule.delay_ms:
-            msg.append(int(self.switch_rule.delay_ms / 2))
-        else:
-            msg.append(hold + (minimum_off << 4))
-        msg.extend(OppRs232Intf.calc_crc8_whole_msg(msg))
-        msg.extend(OppRs232Intf.EOM_CMD)
-        final_cmd = bytes(msg)
+    @property
+    def _own_input(self) -> int:
+        """The input next to it on its wing."""
+        return (self.index & 0x0C) << 1 | self.index & 0x03
 
-        if self.sol_card.platform.debug:
-            self.log.debug("Writing individual config: %s on %s", "".join(" 0x%02x" % b for b in final_cmd),
-                           self.sol_card.chain_serial)
-        self.sol_card.platform.send_to_processor(self.sol_card.chain_serial, final_cmd)
+    @staticmethod
+    def _hold(power: float) -> tuple[int, int]:
+        """The flags and the 16ths for a hold power."""
+        if not power:
+            return protocol.PULSE_ONLY, 0
+        steps = int(power * HOLD_STEPS)
+        return (protocol.FULL_HOLD, 0) if steps >= HOLD_STEPS else (0, steps)
 
-    def reconfigure_pulse_pwm(self, pulse_settings: PulseSettings):
-        """Send a new configuration for pulse PWM on this coil."""
-        pwm_val = int((pulse_settings.power * 32) - 1)
-        if pwm_val < 0:
-            pwm_val = 0
+    def _set_pulse_power(self, power: float) -> None:
+        if self.board.firmware < protocol.PULSE_POWER_FIRMWARE:
+            return
+        if self._sent is not None and self._sent.pulse.power == power:
+            return
+        steps = max(int(power * PULSE_STEPS) - 1, 0)
+        self._send(
+            protocol.message(self.board.address, protocol.SET_PULSE_POWER, steps, self.index)
+        )
 
-        _, _, solenoid = self.number.split('-')
-
-        msg = bytearray()
-        msg.append(self.sol_card.addr)
-        msg.extend(OppRs232Intf.CFG_SOL_KICK_PWM)
-        msg.append(pwm_val)
-        msg.append(int(solenoid))
-        msg.extend(OppRs232Intf.calc_crc8_whole_msg(msg))
-        msg.extend(OppRs232Intf.EOM_CMD)
-        final_cmd = bytes(msg)
-
-        if self.sol_card.platform.debug:
-            self.log.debug("Writing pulse power config: %s on %s", "".join(" 0x%02x" % b for b in final_cmd),
-                           self.sol_card.chain_serial)
-        self.sol_card.platform.send_to_processor(self.sol_card.chain_serial, final_cmd)
+    def _send(self, data: bytes) -> None:
+        self.board.chain.send(data + bytes((protocol.END,)))
 
 
-class OPPSolenoidCard:
+def coils_off(board: Board) -> bytes:
+    """Every coil on a board off, now."""
+    off = protocol.message(
+        board.address,
+        protocol.FIRE_COILS,
+        0,
+        0,
+        *protocol.two_bytes(board.coils),
+    )
+    return off + bytes((protocol.END,))
 
-    """OPP solenoid card."""
 
-    __slots__ = ["log", "chain_serial", "addr", "mask", "platform", "state", "card_num"]
+def forget_rules(board: Board, coil: int, configured: bool) -> bytes:
+    """No switch on a board fires a coil by itself.
 
-    # pylint: disable-msg=too-many-arguments
-    def __init__(self, chain_serial, addr, mask, sol_dict, platform):
-        """Initialize OPP solenoid card."""
-        self.log = logging.getLogger('OPPSolenoid {} on {}'.format(addr, chain_serial))
-        self.chain_serial = chain_serial
-        self.addr = addr
-        self.mask = mask
-        self.platform = platform    # type: OppHardwarePlatform
-        self.state = 0
-        self.card_num = str(addr - ord(OppRs232Intf.CARD_ID_GEN2_CARD))
-
-        self.log.debug("Creating OPP Solenoid at hardware address: 0x%02x", addr)
-
-        for index in range(0, 16):
-            if ((1 << index) & mask) != 0:
-                number = chain_serial + '-' + self.card_num + '-' + str(index)
-                opp_sol = OPPSolenoid(self, number)
-                opp_sol.config = {}
-                sol_dict[number] = opp_sol
+    A coil the config names has been set up already. Any other is set up here, without a rule:
+    the input next to it is part of a coil's setup, not only of the board's mapping.
+    """
+    messages = [
+        protocol.message(
+            board.address,
+            protocol.MAP_INPUT_TO_COIL,
+            switch,
+            coil | protocol.UNMAP,
+        )
+        for switch in numbers(board.inputs)
+    ]
+    if not configured:
+        messages.append(
+            protocol.message(
+                board.address,
+                protocol.CONFIGURE_COIL,
+                coil,
+                protocol.PULSE_ONLY,
+                DEFAULT_PULSE_MS,
+                0,
+            )
+        )
+    return b"".join((*messages, bytes((protocol.END,))))

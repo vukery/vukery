@@ -14,10 +14,10 @@ vukery really accepts:
   the files below. A setting vukery doesn't list is refused when the
   machine starts, with its name.
 - **Real:** the specs start the machine with this config and play a game;
-  the FAST section is parsed too.
+  the FAST and CobraPin sections are parsed too.
 
 The pages for each part (the [devices](../devices/coils.md),
-[FAST](../hardware/fast.md), [sound](../media/sound.md),
+[FAST](../hardware/fast.md), [CobraPin](../hardware/cobrapin.md), [sound](../media/sound.md),
 [logging](../tools/logging.md)…) explain how the settings work. Names are
 MPF's, so an MPF machine config mostly carries over; sections that hold
 game logic in MPF (`variable_player`, `slide_player`…) are Python in vukery,

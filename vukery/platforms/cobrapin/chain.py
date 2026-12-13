@@ -2,236 +2,384 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_serial_communicator.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""OPP serial communicator."""
+"""One serial port, and the chain of boards behind it.
+
+Changes from MPF:
+- It's ``Chain``, with a ``Board`` for each board: what its wings are, its firmware and its inputs.
+- Replies are read by their length, so a 0xFF inside one isn't taken for its end, and a question
+  that gets a garbled answer is asked again.
+- The chain polls its own inputs, and stops the machine if the boards go quiet.
+"""
+
 import asyncio
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-from mpf.platforms.opp.opp_rs232_intf import OppRs232Intf
+from vukery.core.errors import HardwareError
+from vukery.core.log import Logs
+from vukery.platforms.cobrapin import protocol
+from vukery.platforms.cobrapin.config import ChainConfig, CobraPinConfig
+from vukery.platforms.interfaces import PlatformHost, SerialPort
 
-from mpf.platforms.base_serial_communicator import BaseSerialCommunicator, HEX_FORMAT
+REPLY_SECONDS = 0.5           # to answer a question while connecting
+ATTEMPTS = 3                  # a garbled answer: ask again
+SYNC_ATTEMPTS = 20
+QUIET_SECONDS = 0.05          # nothing more is on its way
+POLL_SECONDS = 0.1            # to answer a poll of the inputs
+SILENT_SECONDS = 2.0          # no answer for this long: the boards are gone
+REPLY = 7                     # bytes: address, command, 4 of data, CRC
+INPUTS_PER_BOARD = 32
 
-MYPY = False
-if MYPY:    # pragma: no cover
-    from mpf.platforms.opp.opp import OppHardwarePlatform   # pylint: disable-msg=cyclic-import,unused-import
 
-# Minimum firmware versions needed for this module
-MIN_FW = 0x00000100
-BAD_FW_VERSION = 0x01020304
+class _Garbled(Exception):
+    """An answer that didn't make sense."""
 
 
-class OPPSerialCommunicator(BaseSerialCommunicator):
+@dataclass
+class Board:
+    """One board: the inputs, coils and lights its wings give it."""
 
-    """Manages a Serial connection to the first processor in a OPP serial chain."""
+    chain: Chain
+    address: int
+    inputs: int = 0           # bit masks: which of them it has
+    coils: int = 0
+    lamps: int = 0
+    has_leds: bool = False
+    firmware: int = 0
+    raw_inputs: int = 0       # as last read: a 0 is a closed switch
 
-    __slots__ = ["part_msg", "chain_serial", "_lost_synch"]
+    @property
+    def card(self) -> int:
+        return self.address - protocol.FIRST_BOARD
 
-    # pylint: disable=too-many-arguments
-    def __init__(self, platform: "OppHardwarePlatform", port, baud, overwrite_serial) -> None:
-        """Initialize Serial Connection to OPP Hardware."""
-        self.part_msg = b""
-        self.chain_serial = overwrite_serial    # type: str
-        self._lost_synch = False
+    @property
+    def fades_lamps(self) -> bool:
+        return self.firmware >= protocol.FADING_FIRMWARE
 
-        super().__init__(platform, port, baud)
-        self.platform = platform    # hint the right type
+    def label(self, index: int) -> str:
+        return f"{self.chain.name}-{self.card}-{index}"
 
-    async def _read_id(self):
-        msg = bytearray([0x20, 0x00, 0x00, 0x00, 0x00, 0x00])
-        msg.extend(OppRs232Intf.calc_crc8_whole_msg(msg))
-        msg.extend(OppRs232Intf.EOM_CMD)
-        self.send(bytes(msg))
+    def switch_number(self, index: int) -> int:
+        return (self.chain.index << 16) | (self.card << 8) | index
 
-        resp = await self.read(8)
-        if resp[7] != ord(OppRs232Intf.EOM_CMD):
-            raise AssertionError("Failed to read ID from {}. Missing EOM.".format(self.port))
+    def closed(self, index: int) -> int:
+        return 0 if self.raw_inputs >> index & 1 else 1
 
-        if ord(OppRs232Intf.calc_crc8_whole_msg(resp[0:6])) != resp[6]:
-            raise AssertionError("Failed to read ID from {}. Wrong CRC.".format(self.port))
+    def read_wings(self, wings: bytes) -> list[str]:
+        """Take in what its four wings are. Returns the ones vukery doesn't support."""
+        unsupported: list[str] = []
+        for wing, kind in enumerate(wings):
+            eight, four = 8 * wing, 4 * wing   # a wing's first input or lamp, and its first coil
+            match kind:
+                case protocol.COILS_AND_INPUTS:
+                    self.coils |= 0x0F << four
+                    self.inputs |= 0x0F << eight
+                case protocol.COILS:
+                    self.coils |= 0xFF << eight
+                case protocol.INPUTS:
+                    self.inputs |= 0xFF << eight
+                case protocol.LAMPS | protocol.HIGH_SIDE_LAMPS:
+                    self.lamps |= 0xFF << eight
+                case protocol.LEDS:
+                    self.has_leds = True
+                    self.inputs |= 0xEF << eight
+                case protocol.LEDS_AND_COILS:
+                    self.has_leds = True
+                    self.coils |= 0x0F << four
+                    self.inputs |= 0x0E << eight
+                case _ if kind in protocol.UNSUPPORTED_WINGS:
+                    unsupported.append(protocol.UNSUPPORTED_WINGS[kind])
+                case _:
+                    pass   # nothing plugged in
+        return unsupported
 
-        if resp[0] != 0x20:
-            raise AssertionError("Failed to read ID from {}. Wrong Board ID.".format(self.port))
 
-        if resp[1] != 0:
-            raise AssertionError("Failed to read ID from {}. Wrong CMD.".format(self.port))
+def numbers(mask: int) -> list[int]:
+    """The bits that are set."""
+    return [index for index in range(mask.bit_length()) if mask >> index & 1]
 
-        return (resp[2] << 24) + (resp[3] << 16) + (resp[4] << 8) + resp[5]
 
-    async def _identify_connection(self):
-        """Identify which processor this serial connection is talking to."""
-        # keep looping and wait for an ID response
-        count = 0
-        # read and discard all messages in buffer
-        self.send(OppRs232Intf.EOM_CMD)
-        await asyncio.sleep(.01)
-        await self.read(1000)
+class Chain(Logs):
+    """A chain of boards on one serial port."""
+
+    def __init__(
+        self,
+        host: PlatformHost,
+        platform: object,
+        config: CobraPinConfig,
+        chain: ChainConfig,
+        index: int,
+    ):
+        self.host = host
+        self.platform = platform
+        self.config = config
+        self.name = chain.name
+        self.port_name = chain.port
+        self.legacy = chain.opp
+        self.index = index
+        self.boards: dict[int, Board] = {}   # by card number
+        self.switches: dict[int, bool] = {}  # the configured ones, by number: NC?
+        self.configure_logging(f"cobrapin.{self.name}", config.debug)
+        self._port: SerialPort | None = None
+        self._buffer = bytearray()
+        self._tasks: list[asyncio.Task[None]] = []
+        self._answered = asyncio.Event()
+        self._waiting_for: set[int] = set()  # the boards this poll hasn't heard from
+
+    @property
+    def where(self) -> str:
+        return f"CobraPin chain {self.name} ({self.port_name})"
+
+    # --- connecting
+
+    async def connect(self) -> None:
+        """Open the port, and find out which boards are there and what's on them."""
+        try:
+            self._port = await self.host.open_serial(self.port_name, self.config.baud)
+        except OSError as e:
+            raise HardwareError(f"{self.where}: can't open the port: {e}") from e
+
+        await self._get_in_step()
+        for address in await self._inventory():
+            board = Board(self, address)
+            self.boards[board.card] = board
+        if not self.boards:
+            raise HardwareError(f"{self.where}: it answers, but has no boards")
+
+        for board, wings in await self._ask_every_board(protocol.GET_WINGS, "wings"):
+            for kind in board.read_wings(wings):
+                self.warning_log("Board %s has a %s, which isn't supported", board.card, kind)
+        for board, firmware in await self._ask_every_board(protocol.GET_FIRMWARE, "firmware"):
+            board.firmware = int.from_bytes(firmware)
+        self._check_firmware()
+        await self.read_inputs()
+
+        for board in self.boards.values():
+            self.info_log(
+                "Board %s: firmware %s, %s inputs, %s coils, %s lamps%s",
+                board.card,
+                protocol.firmware_name(board.firmware),
+                board.inputs.bit_count(),
+                board.coils.bit_count(),
+                board.lamps.bit_count(),
+                ", LEDs" if board.has_leds else "",
+            )
+
+    def _check_firmware(self) -> None:
+        versions = {board.firmware for board in self.boards.values()}
+        listed = ", ".join(protocol.firmware_name(version) for version in sorted(versions))
+        if len(versions) > 1:
+            raise HardwareError(f"{self.where}: its boards have different firmware: {listed}")
+
+        firmware = versions.pop()
+        if firmware < protocol.MINIMUM_FIRMWARE:
+            oldest = protocol.firmware_name(protocol.MINIMUM_FIRMWARE)
+            raise HardwareError(f"{self.where}: firmware {listed} is older than {oldest}")
+        if firmware < protocol.FADING_FIRMWARE and not self.legacy:
+            raise HardwareError(
+                f"{self.where}: these are OPP boards from before CobraPin (firmware {listed}). "
+                f"vukery runs them as legacy boards: set opp: true on chain {self.name}. If they "
+                "should be on another chain, check the ports."
+            )
+
+    async def read_inputs(self) -> None:
+        for board, state in await self._ask_every_board(protocol.READ_INPUTS, "inputs"):
+            board.raw_inputs = int.from_bytes(state)
+
+    # --- asking, while nothing else is reading
+
+    async def _read(self, count: int) -> bytes:
+        while len(self._buffer) < count:
+            assert self._port is not None
+            data = await asyncio.wait_for(self._port.read(256), REPLY_SECONDS)
+            self.debug_log("<<< %s", protocol.spelled(data))
+            self._buffer += data
+        taken = bytes(self._buffer[:count])
+        del self._buffer[:count]
+        return taken
+
+    async def _first_byte(self) -> int:
+        """An answer's first byte. The boards send back every END, so there may be some before
+        it."""
+        while (byte := (await self._read(1))[0]) == protocol.END:
+            pass
+        return byte
+
+    async def _get_in_step(self) -> None:
+        """Send ENDs until the boards answer with just that: nothing half-sent is in the way."""
+        for _ in range(SYNC_ATTEMPTS):
+            self._buffer.clear()
+            self.send(bytes((protocol.END,)))
+            try:
+                heard = await self._read(1) + await self._rest()
+            except TimeoutError:
+                continue
+            except OSError as e:
+                raise HardwareError(f"{self.where}: {e}") from e
+            if not heard.strip(bytes((protocol.END,))):
+                return
+        raise HardwareError(
+            f"{self.where}: no answer. Are the boards powered and connected?"
+        )
+
+    async def _rest(self) -> bytes:
+        """Whatever else is on its way."""
+        assert self._port is not None
         while True:
-            if (count % 10) == 0:
-                self.log.debug("Sending EOM command to port '%s'",
-                               self.port)
-            count += 1
-            self.send(OppRs232Intf.EOM_CMD)
-            await asyncio.sleep(.01)
-            resp = await self.read(30)
-            if resp.startswith(OppRs232Intf.EOM_CMD):
-                break
-            if count == 100:
-                raise AssertionError('No response from OPP hardware: {}'.format(self.port))
+            try:
+                self._buffer += await asyncio.wait_for(self._port.read(256), QUIET_SECONDS)
+            except TimeoutError:
+                rest = bytes(self._buffer)
+                self._buffer.clear()
+                return rest
 
-        self.log.debug("Got ID response: %s", "".join(HEX_FORMAT % b for b in resp))
-        if self.chain_serial is None:
-            # get ID from hardware if it is not overwritten
-            self.chain_serial = str(await self._read_id())
+    async def _inventory(self) -> list[int]:
+        for _ in range(ATTEMPTS):
+            self.send(bytes((protocol.INVENTORY, protocol.END)))
+            try:
+                if await self._first_byte() != protocol.INVENTORY:
+                    raise _Garbled
+                addresses: list[int] = []
+                while (address := (await self._read(1))[0]) != protocol.END:
+                    if address & protocol.BOARD_MASK != protocol.FIRST_BOARD:
+                        raise _Garbled
+                    addresses.append(address)
+                return addresses
+            except (_Garbled, TimeoutError):
+                await self._get_in_step()
+        raise HardwareError(f"{self.where}: couldn't get the list of its boards")
 
-        if self.chain_serial in self.platform.opp_connection:
-            raise AssertionError("Duplicate chain serial {} on ports: {} and {}. Each OPP board has to have a "
-                                 "unique ID. You can overwrite this using the chains "
-                                 "setting.".format(self.chain_serial, self.port,
-                                                   self.platform.opp_connection[self.chain_serial]))
+    async def _ask_every_board(self, command: int, what: str) -> list[tuple[Board, bytes]]:
+        """Send each board a question, and read their 4-byte answers."""
+        question = self.question(command)
+        for _ in range(ATTEMPTS):
+            self.send(question)
+            try:
+                return await self._answers(command)
+            except (_Garbled, TimeoutError):
+                self.warning_log("Garbled answer for its %s: asking again", what)
+                await self._get_in_step()
+        raise HardwareError(f"{self.where}: couldn't read its boards' {what}")
 
-        # Send inventory command to figure out number of cards
-        msg = bytearray()
-        msg.extend(OppRs232Intf.INV_CMD)
-        msg.extend(OppRs232Intf.EOM_CMD)
-        cmd = bytes(msg)
+    async def _answers(self, command: int) -> list[tuple[Board, bytes]]:
+        answers: list[tuple[Board, bytes]] = []
+        start = bytes((await self._first_byte(),))
+        for board in self.boards.values():
+            reply = start + await self._read(REPLY - len(start))
+            start = b""
+            expected = (board.address, command)
+            if (reply[0], reply[1]) != expected or protocol.crc(reply[:-1]) != reply[-1]:
+                raise _Garbled
+            answers.append((board, reply[2:6]))
+        if (await self._read(1))[0] != protocol.END:
+            raise _Garbled
+        return answers
 
-        self.log.debug("Sending inventory command: %s", "".join(HEX_FORMAT % b for b in cmd))
-        self.send(cmd)
+    def question(self, command: int) -> bytes:
+        asks = [protocol.message(b.address, command, 0, 0, 0, 0) for b in self.boards.values()]
+        return b"".join((*asks, bytes((protocol.END,))))
 
-        resp = await self.readuntil(b'\xff')
+    # --- running
 
-        # resp will contain the inventory response.
-        self.platform.process_received_message(self.chain_serial, resp)
+    def start(self) -> None:
+        self._tasks = [
+            self.host.create_task(self._listen()),
+            self.host.create_task(self._poll()),
+        ]
 
-        # Now send get gen2 configuration message to find populated wing boards
-        self.send_get_gen2_cfg_cmd()
-        resp = await self.readuntil(b'\xff', 6)
+    def send(self, data: bytes) -> None:
+        if self._port is None:
+            return
+        self.debug_log(">>> %s", protocol.spelled(data))
+        try:
+            self._port.write(data)
+        except OSError as e:
+            self._lost(str(e))
 
-        # resp will contain the gen2 cfg responses.  That will end up creating all the
-        # correct objects.
-        self.platform.process_received_message(self.chain_serial, resp)
-
-        # get the version of the firmware
-        self.send_vers_cmd()
-        resp = await self.readuntil(b'\xff', 6)
-        self.platform.process_received_message(self.chain_serial, resp)
-
-        # see if version of firmware is new enough
-        if self.platform.min_version[self.chain_serial] < MIN_FW:
-            raise AssertionError("Firmware version mismatch. MPF requires"
-                                 " the OPP Gen2 processor to be firmware {}, but yours is {}".
-                                 format(self._create_vers_str(MIN_FW),
-                                        self._create_vers_str(self.platform.min_version[self.chain_serial])))
-
-        # get initial value for inputs
-        self.log.debug("Getting initial inputs states for %s", self.chain_serial)
-        self.send(self.platform.read_input_msg[self.chain_serial])
-        cards = len([x for x in self.platform.opp_inputs if x.chain_serial == self.chain_serial])
+    async def _poll(self) -> None:
+        """Ask for the inputs, wait for every board's answer, and ask again."""
+        question = self.question(protocol.READ_INPUTS)
+        heard_at = self.host.now()
         while True:
-            resp = await self.readuntil(b'\xff')
-            cards -= self._parse_msg(resp)
-            if cards <= 0:
-                break
-            self.log.debug("Waiting for another %s cards", cards)
+            self._answered.clear()
+            self._waiting_for = set(self.boards)
+            self.send(question)
+            try:
+                await asyncio.wait_for(self._answered.wait(), POLL_SECONDS)
+                heard_at = self.host.now()
+            except TimeoutError:
+                self.warning_log("No answer from board(s) %s", sorted(self._waiting_for))
+                if self.host.now() - heard_at >= SILENT_SECONDS:
+                    self._lost(f"its boards haven't answered for {SILENT_SECONDS:g} seconds")
+                    return
+            await asyncio.sleep(1 / self.config.poll_hz)
 
-        self.log.info("Init of OPP board %s done", self.chain_serial)
-        self.platform.register_processor_connection(self.chain_serial, self)
+    async def _listen(self) -> None:
+        self._buffer.clear()
+        while True:
+            port = self._port
+            if port is None:
+                return
+            try:
+                data = await port.read(256)
+            except OSError as e:
+                self._lost(str(e))
+                return
+            self._buffer += data
+            self._take_messages()
 
-    def send_get_gen2_cfg_cmd(self):
-        """Send get gen2 configuration message to find populated wing boards."""
-        whole_msg = bytearray()
-        for card_addr in self.platform.gen2_addr_arr[self.chain_serial]:
-            msg = bytearray()
-            msg.append(card_addr)
-            msg.extend(OppRs232Intf.GET_GEN2_CFG)
-            msg.append(0)
-            msg.append(0)
-            msg.append(0)
-            msg.append(0)
-            msg.extend(OppRs232Intf.calc_crc8_whole_msg(msg))
-            whole_msg.extend(msg)
+    def _take_messages(self) -> None:
+        """Handle every whole message that has come in. A message can arrive in pieces."""
+        while len(self._buffer) >= 2:
+            address, command = self._buffer[0], self._buffer[1]
+            board = self.boards.get(address - protocol.FIRST_BOARD)
+            if board is None or command != protocol.READ_INPUTS:
+                if address != protocol.END:
+                    self.debug_log("Skipping a stray byte: %02x", address)
+                del self._buffer[0]
+                continue
+            if len(self._buffer) < REPLY:
+                return
 
-        whole_msg.extend(OppRs232Intf.EOM_CMD)
-        cmd = bytes(whole_msg)
-        self.log.debug("Sending get Gen2 Cfg command: %s", "".join(HEX_FORMAT % b for b in cmd))
-        self.send(cmd)
+            reply = bytes(self._buffer[:REPLY])
+            if protocol.crc(reply[:-1]) != reply[-1]:
+                self.warning_log("Garbled answer: %s", protocol.spelled(reply))
+                del self._buffer[0]   # the next message may start inside this one
+                continue
 
-    def send_vers_cmd(self):
-        """Send get firmware version message."""
-        whole_msg = bytearray()
-        for card_addr in self.platform.gen2_addr_arr[self.chain_serial]:
-            msg = bytearray()
-            msg.append(card_addr)
-            msg.extend(OppRs232Intf.GET_VERS_CMD)
-            msg.append(0)
-            msg.append(0)
-            msg.append(0)
-            msg.append(0)
-            msg.extend(OppRs232Intf.calc_crc8_whole_msg(msg))
-            whole_msg.extend(msg)
+            del self._buffer[:REPLY]
+            self._inputs_read(board, int.from_bytes(reply[2:6]))
 
-        whole_msg.extend(OppRs232Intf.EOM_CMD)
-        cmd = bytes(whole_msg)
-        self.log.debug("Sending get version command: %s", "".join(HEX_FORMAT % b for b in cmd))
-        self.send(cmd)
+    def _inputs_read(self, board: Board, raw: int) -> None:
+        changed = (board.raw_inputs ^ raw) & board.inputs
+        board.raw_inputs = raw
 
-    @classmethod
-    def _create_vers_str(cls, version_int):     # pragma: no cover
-        return ("%02d.%02d.%02d.%02d" % (((version_int >> 24) & 0xff),
-                                         ((version_int >> 16) & 0xff), ((version_int >> 8) & 0xff),
-                                         (version_int & 0xff)))
+        for index in numbers(changed):
+            number = board.switch_number(index)
+            if number in self.switches:
+                state = board.closed(index) ^ int(self.switches[number])
+                self.host.switch_changed(self.platform, number, state)
 
-    def lost_synch(self):
-        """Mark connection as desynchronised."""
-        self._lost_synch = True
+        self._waiting_for.discard(board.card)
+        if not self._waiting_for:
+            self._answered.set()
 
-    def _parse_msg(self, msg):
-        self.part_msg += msg
-        strlen = len(self.part_msg)
-        message_found = 0
-        # Split into individual responses
-        while strlen > 2:
-            if self._lost_synch:
-                while strlen > 0:
-                    # wait for next gen2 card message
-                    if (self.part_msg[0] & 0xe0) == 0x20:
-                        self._lost_synch = False
-                        break
-                    self.part_msg = self.part_msg[1:]
-                    strlen -= 1
-            # Check if this is a gen2 card address
-            elif (self.part_msg[0] & 0xe0) == 0x20:
-                # Check if read input
-                if self.part_msg[1] == ord(OppRs232Intf.READ_GEN2_INP_CMD):
-                    if strlen >= 7:
-                        self.platform.process_received_message(self.chain_serial, self.part_msg[:7])
-                        message_found += 1
-                        self.part_msg = self.part_msg[7:]
-                        strlen -= 7
-                    else:
-                        # message not complete yet
-                        break
-                # Check if read matrix input
-                elif self.part_msg[1] == ord(OppRs232Intf.READ_MATRIX_INP):
-                    if strlen >= 11:
-                        self.platform.process_received_message(self.chain_serial, self.part_msg[:11])
-                        message_found += 1
-                        self.part_msg = self.part_msg[11:]
-                        strlen -= 11
-                    else:
-                        # message not complete yet
-                        break
-                else:
-                    # Lost synch
-                    self.part_msg = self.part_msg[2:]
-                    strlen -= 2
-                    self._lost_synch = True
+    def _lost(self, why: str) -> None:
+        if not self.host.is_shutting_down:
+            self.host.stop(f"{self.where}: {why}")
 
-            elif self.part_msg[0] == ord(OppRs232Intf.EOM_CMD):
-                self.part_msg = self.part_msg[1:]
-                strlen -= 1
-            else:
-                # Lost synch
-                self.part_msg = self.part_msg[1:]
-                strlen -= 1
-                self._lost_synch = True
+    def stop(self, last_words: Sequence[bytes] = ()) -> None:
+        """Send ``last_words``, then stop listening and close the port."""
+        for task in self._tasks:
+            task.cancel()
+        self._tasks = []
 
-        return message_found
+        port, self._port = self._port, None
+        if port is None:
+            return
+        try:
+            for data in last_words:
+                port.write(data)
+        except OSError as e:
+            self.error_log("Couldn't turn the coils off: %s", e)
+        port.close()

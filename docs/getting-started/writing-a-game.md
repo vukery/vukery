@@ -44,7 +44,7 @@ A section works in any file, but by convention each has its own:
 | `game.yaml` | The game: balls, players, ball saves, ball holds and multiballs | `game`, `player_vars`, `ball_saves`, `ball_holds`, `multiballs` |
 | `media.yaml` | What draws and plays: the media controller, displays and the sound system | `media`, `displays`, `sound_system` |
 | `sounds.yaml` | Sounds and sound pools | `sounds`, `sound_pools` |
-| `hardware.yaml` | The hardware platform and its boards (or in environments/production.yaml), and the game's own serial ports | `hardware`, `fast`, `serial_ports` |
+| `hardware.yaml` | The hardware platform and its boards (or in environments/production.yaml), and the game's own serial ports | `hardware`, `fast`, `cobrapin`, `serial_ports` |
 | `keyboard.yaml` | Vuk me's keys | `keyboard` |
 | `dashboard.yaml` | Vuk me's layout (vuk me writes this file) | `dashboard` |
 

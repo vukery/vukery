@@ -91,4 +91,5 @@ platforms nothing moves the EOS switch by itself; press it to see the cut.
 The section, settings and rules are MPF's, so an MPF machine's `flippers:`
 carries over. On FAST hardware the rules are FAST's driver modes 18 (pulse
 and hold), 75 (pulse, cut by EOS) and 20 (pulse and hold, EOS drops to hold),
-sent with MPF's own FAST code.
+sent with MPF's own FAST code. [CobraPin](../hardware/cobrapin.md#coils-and-rules)
+boards run every rule except the EOS ones.

@@ -2,105 +2,54 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_modern_lights.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""OPP WS2812 wing."""
-import logging
+"""LED channels, and lamps on boards that can dim them (firmware 2.1.0.0 and later).
 
-from mpf.core.platform_batch_light_system import PlatformBatchLight
+Changes from MPF: one class for both, which keeps its fade; ``light_batches`` sends it.
+"""
 
-from mpf.platforms.opp.opp_rs232_intf import OppRs232Intf
+from collections.abc import Callable
 
+from vukery.platforms.cobrapin import protocol
+from vukery.platforms.cobrapin.chain import Board
+from vukery.platforms.interfaces import LightPlatformInterface
 
-class OPPNeopixelCard:
-
-    """OPP Neopixel/WS281x card."""
-
-    __slots__ = ["log", "chain_serial", "platform", "addr", "card_num"]
-
-    def __init__(self, chain_serial, addr, platform):
-        """Initialize OPP Neopixel/WS2812 card."""
-        self.log = logging.getLogger('OPPNeopixel {} on {}'.format(addr, chain_serial))
-        self.chain_serial = chain_serial
-        self.addr = addr
-        self.platform = platform
-        self.card_num = str(addr - ord(OppRs232Intf.CARD_ID_GEN2_CARD))
-
-        self.log.debug("Creating OPP Neopixel card at hardware address: 0x%02x", addr)
-
-    @staticmethod
-    def is_valid_light_number(number):
-        """Check if neopixel number is possible in hardware."""
-        return 0 <= int(number) < 0x1000
+MAX_FADE_MS = 0xFFFF          # a longer fade gets there in this long
 
 
-class OPPModernMatrixLightsCard:
+class FadingChannel(LightPlatformInterface):
+    """One channel of an LED, or a lamp: the board fades it by itself."""
 
-    """OPP Matrix Lights Card with firmware >= 2.1.0."""
+    def __init__(self, board: Board, pixel: int, changed: Callable[[FadingChannel], None]):
+        super().__init__(board.label(pixel))
+        self.board = board
+        self.pixel = pixel            # its place in FADE_LIGHTS: LEDs from 0, lamps from 0x1000
+        self._changed = changed
+        self.brightness = 0.0
+        self.until = 0.0
 
-    __slots__ = ["log", "chain_serial", "platform", "addr", "card_num"]
+    def set_fade(
+        self,
+        start_brightness: float,
+        start_time: float,
+        target_brightness: float,
+        target_time: float,
+    ) -> None:
+        self.brightness, self.until = target_brightness, target_time
+        self._changed(self)
 
-    def __init__(self, chain_serial, addr, platform):
-        """Initialize OPP Incand card."""
-        self.log = logging.getLogger('OPPMatrixLights {} on {}'.format(addr, chain_serial))
-        self.chain_serial = chain_serial
-        self.addr = addr
-        self.platform = platform
-        self.card_num = str(addr - ord(OppRs232Intf.CARD_ID_GEN2_CARD))
+    def fade_ms(self, now: float) -> int:
+        return min(max(round((self.until - now) * 1000), 0), MAX_FADE_MS)
 
-        self.log.debug("Creating OPP Matrix Lights card at hardware address: 0x%02x", addr)
+    def get_successor_number(self) -> str:
+        return self.board.label(self.pixel % protocol.LAMP_OFFSET + 1)
 
-    @staticmethod
-    def is_valid_light_number(number):
-        """Check if matrix light exists in hardware."""
-        return 0 <= int(number) < 64
+    @property
+    def place(self) -> tuple[int, int, int]:
+        return self.board.chain.index, self.board.address, self.pixel
 
+    def follows(self, other: FadingChannel) -> bool:
+        """Whether it's right after ``other`` on the same board."""
+        return self.board is other.board and self.pixel == other.pixel + 1
 
-class OPPModernLightChannel(PlatformBatchLight):
-
-    """A channel of a WS2812 LED."""
-
-    __slots__ = ["chain_serial", "addr", "pixel_num"]
-
-    # pylint: disable-msg=too-many-arguments
-    def __init__(self, chain_serial, addr, pixel_num, light_system):
-        """Initialize led channel."""
-        super().__init__("{}-{}-{}".format(chain_serial, addr, pixel_num), light_system)
-        self.pixel_num = pixel_num
-        self.addr = addr
-        self.chain_serial = chain_serial
-
-    def get_max_fade_ms(self):
-        """Return largest number which fits two bytes."""
-        return 65535
-
-    def get_type_string(self):
-        """Return string for the type."""
-        if self.pixel_num < 0x1000:
-            return "LED"
-
-        if self.pixel_num < 0x2000:
-            return "Incandescent Lamp"
-
-        return "Matrix Lamp"
-
-    def get_board_name(self):
-        """Return OPP chain and addr."""
-        return "OPP Chain {} Board {} Type {}".format(
-            self.chain_serial, self.addr, self.get_type_string())
-
-    def is_successor_of(self, other):
-        """Return true if the other light has the previous pixel_num and is on the same chain and addr."""
-        return (self.chain_serial == other.chain_serial and self.addr == other.addr and
-                self.pixel_num == other.pixel_num + 1)
-
-    def get_successor_number(self):
-        """Return nex pixel_num on the same chain and addr."""
-        return "{}-{}-{}".format(self.chain_serial, self.addr, self.pixel_num + 1)
-
-    def __lt__(self, other):
-        """Order lights by their position on the hardware."""
-        return (self.chain_serial, self.addr, self.pixel_num) < (other.chain_serial, other.addr, other.pixel_num)
-
-    def __repr__(self):
-        """Return str representation."""
-        return "<OPPLightChannel type={} chain={} addr={} pixel={}>".format(
-            self.get_type_string(), self.chain_serial, self.addr, self.pixel_num)
+    def __lt__(self, other: FadingChannel) -> bool:
+        return self.place < other.place

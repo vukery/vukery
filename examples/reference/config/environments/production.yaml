@@ -2,7 +2,7 @@
 # FAST Nano. development and test run on simulated platforms named after them.
 
 hardware:
-  platform: fast                  # fast; development and test need nothing here
+  platform: fast                  # fast or cobrapin; development and test need nothing here
 
 fast:
   debug: false                    # log every serial message (default: false)
@@ -30,3 +30,15 @@ fast:
     debug: false                  # default: false
     led_hz: 30                    # LED updates per second, at most 30 (default: 30)
     ignore_reboot: true           # default: true
+
+cobrapin:                         # with hardware: platform: cobrapin (this machine's is fast)
+  ports: /dev/ttyACM0, /dev/ttyACM1     # one port needs only this; with chains: it can be left out
+  chains:                         # a name for each port; numbers start with it: 0-1-24 (chain-board-number)
+    0:
+      port: /dev/ttyACM0
+      opp: true                   # legacy OPP boards, firmware before 2.1.0.0 (default: false)
+    1: /dev/ttyACM1               # a CobraPin: just its port
+  baud: 115200                    # default: 115200
+  poll_hz: 100                    # how often the switches are read, at most (default: 100)
+  incand_update_hz: 25            # how often legacy boards' lamps are updated (default: 25)
+  debug: false                    # log every serial message (default: false)

@@ -74,6 +74,11 @@ def describe_the_service():
             'ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6011", ENV{ID_MM_DEVICE_IGNORE}="1"'
         )
 
+    def it_keeps_modemmanager_off_cobrapin_and_legacy_boards():
+        rules = service.udev_rules()
+        expect(rules).to_contain('ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740"')
+        expect(rules).to_contain('ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="0002"')
+
 
 def describe_vuk_on():
     def it_installs_the_files_then_starts_the_service(ran):
