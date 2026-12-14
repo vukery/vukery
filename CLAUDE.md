@@ -135,7 +135,8 @@ think one is wrong, say so instead of working around it.
   `vuk it` puts the short version in a new machine's `CLAUDE.md`: keep both in
   step. Handlers take only the arguments they use (never `**_`), one `@on`
   takes several names, lights are lit with `self.light`, scenes take
-  `seconds=`, and games have no type hints.
+  `seconds=`, every player variable is in its mode's `player_vars` (any other
+  is an error), and games have no type hints.
 - **Modular:** build one implementation, but keep a clean plug-in
   boundary (entry points) for media controllers, platforms and mode
   libraries.

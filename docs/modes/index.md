@@ -193,7 +193,7 @@ See [Multiballs](../devices/multiballs.md),
 
 | | |
 |---|---|
-| `self.player` | the current player: `score`, `ball`, `number`, and any variable you set |
+| `self.player` | the current player: `score`, `ball`, `number`, and the modes' [player variables](#player-variables) |
 | `self.score(points, source=None)` | add points, through the adjusters |
 | `self.post("event_name", **args)` | post an event |
 | `self.is_running("multiball")` | whether another mode is running; with several names, whether any is; with none, this one. A mode that's stopping already isn't |
@@ -209,15 +209,35 @@ See [Multiballs](../devices/multiballs.md),
 | `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
 | `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops. A mode's lights, shows, scenes and delays end with it, so `mode_stop` is for the rest |
 
-**Player variables** are plain attributes: `self.player.ramps += 1`. Each
-change posts `player_<name>` with `value`, `prev_value`, `change` and
-`player_num`. `self.player.get("ramps", 0)` reads one that might not be set
-yet. The mode that keeps them says what each starts a game as:
+Another mode's methods are on `self.machine.modes["score_displays"]`, for a
+mode that's there to do something for the others. That isn't an import, so the
+two stay apart.
+
+## Player variables
+
+What each player has of their own, kept from ball to ball. The mode that keeps
+them says what each starts a game as, and from then on they're plain
+attributes:
 
 ```python
 class Ramps(Mode):
     player_vars = {"ramps": 0, "ramp_value": 5000}
+
+    @on.switch("s_ramp")
+    def ramp_made(self):
+        self.player.ramps += 1
 ```
+
+Each change posts `player_<name>` with `value`, `prev_value`, `change` and
+`player_num`.
+
+**A variable nobody declared is an error,** to read or to set, so a misspelled
+one is found the first time it runs: `self.player.rmaps = 1` says *There's no
+player variable 'rmaps': did you mean 'ramps'?* `score`, `ball` and
+`extra_balls` are always there, and so is what vukery keeps itself: a
+[bank's or a ladder's](groups.md) state, and the variables a
+[scoring](scoring.md) table's `Award` names (from the first one awarded).
+MPF's `player_vars:` section declares them too.
 
 ## Built-in modes
 

@@ -13,14 +13,15 @@ HELD = '''
 
     class Held(Mode):
         start_on = "ball_started"
+        player_vars = {"held": 0, "released": 0}
 
         @on.switch("s_target", hold=2)         # MPF: a switch handler with ms:
         def held(self):
-            self.player.held = self.player.get("held", 0) + 1
+            self.player.held += 1
 
         @on.switch("s_target", state="inactive")
         def released(self):
-            self.player.released = self.player.get("released", 0) + 1
+            self.player.released += 1
 '''
 
 

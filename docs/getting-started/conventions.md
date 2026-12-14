@@ -18,6 +18,9 @@ with the short version in its `CLAUDE.md`.
 - **A mode doesn't import from another mode.** What they both need goes in
   `modes/shared/`. To react to another mode, use its events; to ask whether
   it's on, `self.is_running("multiball")`.
+- **Every player variable is declared,** in the
+  [`player_vars`](../modes/index.md#player-variables) of the mode it belongs to.
+  Any other is an error.
 - **Multiballs, ball saves, ball holds, player variables and shows are
   Python,** declared on the mode they belong to. MPF's YAML for them works, so a
   game can move over a piece at a time, but new ones aren't written that way.
@@ -59,7 +62,9 @@ class SpinnerFrenzy(Mode):
 - **No type hints.** Game code reads better without them, and nothing in a
   game checks them.
 - **Leave the cleaning up to vukery.** A mode's lights (`self.light`), shows,
-  scenes, delays and looping sounds end with it. Many modes need no `mode_stop`.
+  scenes and delays end with it, and a looping sound stops at the end of the pass
+  it's on (or as its [`mode_end_action`](../media/sound.md) says). Many modes
+  need no `mode_stop`.
 - **Say how long a scene stays** as you show it:
   `self.show_scene(jackpot, seconds=3)`.
 

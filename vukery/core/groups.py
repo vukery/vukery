@@ -254,7 +254,7 @@ class RunningBank(Running):
     def _save(self) -> None:
         player = self.mode.player
         if self.bank.persist and player is not None:
-            setattr(player, self.name, self.pattern)
+            player.put(self.name, self.pattern)
         self._show()
 
     def _load(self) -> None:
@@ -330,7 +330,7 @@ class RunningLadder(Running):
     def _save(self) -> None:
         player = self.mode.player
         if self.ladder.persist and player is not None:
-            setattr(player, self.name, self.step)
+            player.put(self.name, self.step)
         self._show()
 
     def _load(self) -> None:

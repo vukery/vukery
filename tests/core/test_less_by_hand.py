@@ -404,3 +404,70 @@ def describe_shared_code():
         expect(game.last_posted("look")).to_equal({"color": "e9b23c"})
         expect("shared" in game.machine.modes.modes).to_be_false()
         game.stop()
+
+
+def describe_player_variables():
+    def it_starts_them_as_the_mode_says(play):
+        game = play('player_vars = {"ramps": 0}')
+
+        game.player.ramps += 1
+
+        expect(game.player.ramps).to_equal(1)
+        expect(game.last_posted("player_ramps")["value"]).to_equal(1)
+
+    def it_refuses_to_set_one_nobody_declared(play):
+        game = play('player_vars = {"ramps": 0}')
+
+        with pytest.raises(AttributeError, match="did you mean 'ramps'"):
+            game.player.rmaps = 1
+
+        expect("rmaps" in game.player.vars).to_be_false()
+
+    def it_refuses_to_read_one_nobody_declared(play):
+        game = play("pass")
+
+        with pytest.raises(AttributeError, match="did you mean 'score'"):
+            _ = game.player.scroe
+
+    def it_says_how_to_declare_a_new_one(play):
+        game = play("pass")
+
+        with pytest.raises(AttributeError, match="player_vars = {'zebras': 0}"):
+            game.player.zebras = 1
+
+    def it_takes_a_base_classs_too(tmp_path):
+        mode = """
+from vukery import Mode
+
+class Ramps:
+    player_vars = {"ramps": 3, "loops": 1}
+
+class Base(Ramps, Mode):
+    start_on = "ball_started"
+    player_vars = {"loops": 2}
+"""
+        rig = GameRig(basic_machine(tmp_path, files={"modes/base/mode.py": mode}))
+        rig.start_game()
+
+        expect((rig.player.ramps, rig.player.loops)).to_equal((3, 2))
+        rig.stop()
+
+    def it_starts_an_awards_variable_by_itself(play):
+        game = play("""
+            from vukery import Award
+            scoring = {"s_target": Award(hits=2)}
+        """)
+
+        game.switch("s_target", times=2)
+
+        expect(game.player.hits).to_equal(4)
+
+
+def describe_lighting_several():
+    def it_takes_a_set_of_names(play):
+        game = play("""
+            def mode_start(self):
+                self.light({"l_frenzy"}, "red")
+        """)
+
+        expect(game.lights("l_frenzy")).to_have_color("red")

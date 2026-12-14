@@ -55,10 +55,11 @@ def describe_switch_groups():
 
             class Base(Mode):
                 start_on = "ball_started"
+                player_vars = {"lanes_rolled": 0}
 
                 @on.switch("lanes")
                 def any_lane(self):
-                    self.player.lanes_rolled = self.player.get("lanes_rolled", 0) + 1
+                    self.player.lanes_rolled += 1
         """)
         try:
             game.switch("s_lane_a")
@@ -73,6 +74,7 @@ def describe_switch_groups():
 
             class Base(Mode):
                 start_on = "ball_started"
+                player_vars = {"stuck": None}
 
                 @on.switch("lanes", hold=1)
                 def stuck(self, switch):
@@ -81,7 +83,7 @@ def describe_switch_groups():
         try:
             game.switch("s_lane_b", state="active")
             game.advance(0.5)
-            expect(game.player.get("stuck")).to_be_none()
+            expect(game.player.stuck).to_be_none()
             game.advance(0.5)
             expect(game.player.stuck).to_equal("s_lane_b")
         finally:

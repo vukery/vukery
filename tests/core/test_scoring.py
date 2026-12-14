@@ -28,10 +28,11 @@ MODES = {
                 "ramp_made": 2500,
                 "combo_made": (Score(100), Award(combos=1)),
             }
+            player_vars = {"pop_sounds": 0}
 
             @on.switch("s_pop")
             def pop_sound(self):
-                self.player.pop_sounds = self.player.get("pop_sounds", 0) + 1
+                self.player.pop_sounds += 1
     ''',
     "super_pops": '''
         from vukery import Mode, Score
@@ -52,9 +53,10 @@ MODES = {
         class HoleLit(Mode):
             priority = 200
             start_on = "ball_started"
+            player_vars = {"hole_lit": False}
 
             scoring = {
-                "s_hole": Score(5000, block=lambda mode: mode.player.get("hole_lit", False)),
+                "s_hole": Score(5000, block=lambda mode: mode.player.hole_lit),
             }
     ''',
     "multiplier": '''
@@ -64,9 +66,10 @@ MODES = {
         class Multiplier(Mode):
             priority = 300
             start_on = "ball_started"
+            player_vars = {"multiplier": 1}
 
             def adjust_score(self, points, source):
-                return points * self.player.get("multiplier", 1)
+                return points * self.player.multiplier
     ''',
     "red_line": '''
         from vukery import Mode

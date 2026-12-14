@@ -2,8 +2,8 @@
 
 A mode is a folder: this file holds the class, what configures it (its
 settings, its scoring table) and its rules. Bigger parts go in files next to
-it as the mode grows: scenes in scenes.py, shows as YAML files, and helper
-code in its own module.
+it as the mode grows: scenes in scenes.py, light shows in shows.py, and
+helper code in its own module.
 """
 
 from vukery import Mode, on
@@ -21,7 +21,10 @@ class Base(Mode):
         "s_right_sling": 10,
     }
 
+    # What each player has of their own, and what it starts a game as. MPF: player_vars:
+    player_vars = {"targets": 0}
+
     @on.switch("s_target")      # runs whenever the target is hit, alongside the scoring table
     def count_target(self):
         # Player variables are plain attributes, kept per player across balls.
-        self.player.targets = self.player.get("targets", 0) + 1
+        self.player.targets += 1

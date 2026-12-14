@@ -11,6 +11,9 @@ class Base(Mode):
         "lanes_complete": 5000,  # all three lit
     }
 
+    # What each player has of their own, and what it starts a game as
+    player_vars = {"lane_hits": 0, "last_lane": None}
+
     # A bank: the switch group's lanes light the light group's lights, one for one. The flipper
     # buttons shift the lit lanes left and right. Each player keeps their own (player.lanes: "x.x").
     lanes = Bank(
@@ -29,5 +32,5 @@ class Base(Mode):
 
     @on.switch("lanes")          # a switch group works wherever a switch does
     def count_lane(self, index):
-        self.player.lane_hits = self.player.get("lane_hits", 0) + 1
+        self.player.lane_hits += 1
         self.player.last_lane = index    # 0, 1 or 2: where the switch is in the group

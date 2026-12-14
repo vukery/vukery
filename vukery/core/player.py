@@ -3,8 +3,13 @@
 Setting a player variable posts ``player_<name>`` with ``value``,
 ``prev_value``, ``change`` and ``player_num``, as in MPF, so scenes, sounds
 and other modes can react to it.
+
+A variable is declared in the ``player_vars`` of the mode it belongs to, with
+its starting value. Any other name is refused, so a misspelled one is an error
+and not a new variable.
 """
 
+from difflib import get_close_matches
 from typing import Any
 
 from vukery.core.events import EventManager
@@ -24,9 +29,24 @@ class Player:
         vars_: dict[str, Any] = object.__getattribute__(self, "_vars")
         if name in vars_:
             return vars_[name]
-        raise AttributeError(f"Player {self.number} has no variable {name!r}")
+        raise AttributeError(self._unknown(name))
 
     def __setattr__(self, name: str, value: Any) -> None:
+        if name not in self._vars:
+            raise AttributeError(self._unknown(name))
+        self.put(name, value)
+
+    def _unknown(self, name: str) -> str:
+        close = get_close_matches(name, list(self.vars), n=1)
+        hint = f"did you mean {close[0]!r}?" if close else "is it misspelled?"
+        return (
+            f"There's no player variable {name!r}: {hint} A new one goes in its mode's "
+            f"player_vars, with its starting value: player_vars = {{{name!r}: 0}}"
+        )
+
+    def put(self, name: str, value: Any) -> None:
+        """Set a variable by name, declared or not: for what vukery keeps itself (a bank's lit
+        switches, a ladder's step, the variables an ``Award`` names)."""
         vars_: dict[str, Any] = self._vars
         previous = vars_.get(name)
         vars_[name] = value

@@ -8,7 +8,13 @@ The latest is **<!--version-->0.0.83<!--/version-->**. Check yours with `vuk --v
 
 ## 0.0.83 (2026-12-13)
 
-Less to write in a mode. Modes written before work as they are.
+Less to write in a mode. Modes written before work as they are, but for their
+player variables.
+
+- **Player variables are declared,** in their mode's `player_vars`. Reading or
+  setting any other is an error that names the closest one, so a misspelled
+  `self.player.scroe` is caught instead of kept. A mode also gets its base
+  classes' `player_vars`. See [Player variables](modes/index.md#player-variables).
 
 - **Methods take only the arguments they use:** `def lap(self)`, with no
   `**_`, for handlers, `mode_start` and `mode_stop`. One decorator takes

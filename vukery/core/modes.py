@@ -560,7 +560,7 @@ class Mode(Logs):
             if variable == "score":
                 self.score(points, source)
             else:
-                setattr(player, variable, player.get(variable, 0) + points)
+                player.put(variable, player.get(variable, 0) + points)
             return Block(facility(variable)) if resolve(block, self) else None
 
         return handle
