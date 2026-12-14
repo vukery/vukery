@@ -37,9 +37,8 @@ uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.77"
   or a folder);
 - the Python and platform versions;
 - pyglet's version;
-- whether the `ffmpeg` command is there: vukery decodes every sound but `.wav`
-  with it;
-- whether pyglet found FFmpeg's libraries (only video will need them).
+- whether the `ffmpeg` command is there: vukery decodes videos, and every sound
+  but `.wav`, with it.
 
 To update, run `uv tool upgrade vukery`. To replace an install from somewhere
 else (a local checkout, say), run the install again with `--force`.

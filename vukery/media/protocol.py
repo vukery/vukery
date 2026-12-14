@@ -23,6 +23,16 @@ The engine decides what's shown; media controllers only render.
    Its name may hold live values, as a text may (``fuel-{player.level_fuel}``): fill them in
    as it's drawn, and draw nothing while no image has that name.
 
+   ``videos`` are listed as ``images`` are. A ``video`` actor names one, and plays it once, from
+   when its scene is shown.
+
+   ``started`` is false while the machine is still starting. The media controller loads what it
+   needs, says so, and keeps its waiting screen up until the engine, having heard from all of
+   them, says it's under way::
+
+       {"type": "loaded"}                          # from the media controller
+       {"type": "started"}                         # from the engine: what's shown and played next
+
 3. Then, as things change::
 
        {"type": "show", "display": "main", "scene": "score"}      # the scene now on a display

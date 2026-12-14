@@ -1,20 +1,20 @@
 # Scenes
 
 !!! note "0.0.x"
-    Scenes with text, images and nested scenes, entrances and exits, moves
+    Scenes with text, images, videos and nested scenes, entrances and exits, moves
     and blinks, on one or more displays, drawn by the pyglet media controller.
-    Sprite sheets, video and sound in scenes come later. The complete examples are
+    Sprite sheets and sound in scenes come later. The complete examples are
     [`examples/display` and `examples/dual_display`](../getting-started/examples.md).
 
-A scene is what a display shows: texts, images and other scenes, built in
+A scene is what a display shows: texts, images, videos and other scenes, built in
 Python. Which displays a machine has, and the media controller that draws
 them, are in [Displays](displays.md).
 
 ## Scenes and actors (Python)
 
 A **scene** is what a display shows: a container with a background and the
-**actors** in it. An actor is a `Text`, an `Image`, or another scene placed
-inside this one. (In MPF terms, a scene on a display is a slide, and a scene inside a
+**actors** in it. An actor is a `Text`, an `Image`, a `Video`, or another
+scene placed inside this one. (In MPF terms, a scene on a display is a slide, and a scene inside a
 scene is a widget or a group of them: one idea instead of two.)
 
 Scenes are functions marked `@scene`, in a `scenes.py` file next to the
@@ -141,6 +141,26 @@ def attract():
 - vukery reads each image's size when the machine starts. A scene that
   shows an image that isn't in `assets/images/`, or one that isn't a PNG or
   JPEG it can read, stops the machine with a message saying which.
+
+### `Video`
+
+`Video("intro")` plays `assets/videos/intro.mp4` (or `.mov`), named by file
+name without the extension:
+
+```python
+@scene
+def intro():
+    return Scene(Video("intro"))
+```
+
+- It plays once, from the beginning, each time its scene is shown, and stays
+  on its last picture. Show the next scene when it's over:
+  `self.delay("intro", 12, self.show_high_scores)`.
+- It takes `x`, `y`, `width` and `height` as an image does, and is sized the
+  same way. It enters, exits, moves and blinks like any actor.
+- **Its own sound isn't played.** Play a sound as you show the scene.
+- The media controller decodes it with the `ffmpeg` command, as it does
+  sounds, at the size it's drawn. H.264 is a good choice.
 
 ### Fonts
 
@@ -359,6 +379,7 @@ display. Pass a display name for another one.
 | `slides:` | a `@scene` function returning a `Scene` |
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
 | `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
+| `type: video` widget, `video:` | `Video("name")`; the file in `assets/videos/` (MPF: `videos/`) |
 | a widget per value, shown by condition | `Image("fuel-{player.level_fuel}")` |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |
 | `slide_player` `target:` | `display=` |

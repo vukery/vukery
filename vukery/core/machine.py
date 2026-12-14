@@ -11,7 +11,8 @@ Startup, in order:
    devices, flippers and autofire coils;
 4. load the built-in modes (attract, game, and the optional ones listed in ``modes:``) and
    the game's own, every folder in ``modes/``;
-5. post ``init_done`` and ``reset_complete``. Attract starts on the second.
+5. post ``init_done``, and once the displays have loaded the machine's sounds and pictures,
+   ``reset_complete``. Attract starts on the second.
 """
 
 import asyncio
@@ -249,7 +250,10 @@ class Machine(Logs):
 
     # --- startup and shutdown
 
-    async def start(self) -> None:
+    async def start(self, wait_for_media: bool = False) -> None:
+        """Get everything ready, then ``begin``. ``wait_for_media``: not until the media controllers
+        have loaded the machine's sounds and pictures (whoever calls this starts them), so the
+        music and the displays start together."""
         self.variables.load()   # data_dir is set by now (specs give a temporary one)
         await self.platform.initialize()
         if self.opens_serial_ports():
@@ -276,6 +280,12 @@ class Machine(Logs):
                 await self.media.serve()
         self.events.post("init_done")
         self.events.post("machine_reset_phase_3")   # MPF's: devices reset (drop targets go up)
+        if wait_for_media and self.media is not None and self.media.wait_until_loaded(self.begin):
+            return
+        self.begin()
+
+    def begin(self) -> None:
+        """Everything's loaded: attract, and whatever else runs between games, starts."""
         self.events.post("reset_complete")
 
     def _create_devices(self) -> None:

@@ -102,6 +102,24 @@ def describe_decoding():
         expect(data == (rest + once * 3)[:800_000]).to_be_true()   # every sample in its place
 
     @needs_ffmpeg
+    def it_goes_back_to_where_the_loop_starts(tone):
+        file = str(tone / "loop.flac")
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(tone / "tone.flac"), "-ar", "44100", file],
+            check=True,
+        )
+        once = decode.decoded(file)
+        source = decode.pipe_source(file, 2.0, loop=True, loop_start_at=1.5)
+
+        try:
+            data = b"".join(source.get_audio_data(200_000).data for _ in range(4))
+        finally:
+            source.delete()
+
+        rest = once[int(1.5 * decode.BYTES_PER_SECOND):]
+        expect(data == (once + rest * 6)[:800_000]).to_be_true()   # every sample in its place
+
+    @needs_ffmpeg
     def it_explains_a_file_it_cant_decode(tmp_path):
         broken = tmp_path / "broken.ogg"
         broken.write_bytes(b"not audio")

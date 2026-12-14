@@ -18,7 +18,8 @@ sound's length, then plays what it says. It follows MPF's sound system:
   once. One more plays by stopping the oldest (``stealing_method: oldest``,
   the default) or the newest (``newest``) copy, or doesn't play (``skip``).
 - **Loops:** ``0`` plays once, ``-1`` forever, ``2`` three times.
-  ``start_at`` skips into the file the first time through. A ``stop_looping``
+  ``start_at`` skips into the file the first time through, and each loop goes
+  back to ``loop_start_at`` (an introduction is only heard once). A ``stop_looping``
   lets the current pass finish.
 - **Ducking:** while a sound plays, its ``ducking`` target track is turned
   down to ``attenuation`` over ``attack`` seconds, and back up over
@@ -55,12 +56,18 @@ class Playing:
     started_at: float | None = None
     ends_at: float = math.inf     # when it stops by itself
     order: int = 0
+    loop_start_at: float = 0.0    # where each loop goes back to
     elapsed: float = 0.0          # how long ago it started, when we joined late
     name: str = ""                # what was played: the sound, or the pool it was picked from
 
     @property
     def first_pass(self) -> float:
         return max((self.length or math.inf) - self.start_at, 0.0)
+
+    @property
+    def loop(self) -> float:
+        """How long each pass after the first is."""
+        return (self.length or math.inf) - self.loop_start_at
 
 
 @dataclass
@@ -119,6 +126,11 @@ class Mixer:
     def play(self, message: dict[str, Any]) -> None:
         now = self.now()
         self._order += 1
+        length = self.length(str(message["sound"]))
+        loop_start_at = float(message.get("loop_start_at", 0.0))
+        if length is not None and loop_start_at >= length:
+            loop_start_at = 0.0       # past the end: there'd be nothing to loop
+
         sound = Playing(
             int(message["id"]),
             str(message["sound"]),
@@ -127,11 +139,12 @@ class Mixer:
             int(message.get("priority", 0)),
             int(message.get("loops", 0)),
             float(message.get("start_at", 0.0)),
-            self.length(str(message["sound"])),
+            length,
             message.get("ducking"),
             message.get("max_queue_time"),
             now,
             order=self._order,
+            loop_start_at=loop_start_at,
             elapsed=float(message.get("elapsed", 0.0)),
             name=str(message.get("name", message["sound"])),
         )
@@ -180,7 +193,7 @@ class Mixer:
                 elapsed = now - sound.started_at
                 end = sound.started_at + sound.first_pass
                 if elapsed > sound.first_pass:
-                    end += math.ceil((elapsed - sound.first_pass) / sound.length) * sound.length
+                    end += math.ceil((elapsed - sound.first_pass) / sound.loop) * sound.loop
                 sound.loops = 0
                 sound.ends_at = min(sound.ends_at, end)
                 if sound.id in self._ducks and sound.ducking:
@@ -204,7 +217,7 @@ class Mixer:
         elapsed = self.now() - sound.started_at
         if elapsed < sound.first_pass or not sound.length:
             return sound.start_at + elapsed
-        return (elapsed - sound.first_pass) % sound.length
+        return sound.loop_start_at + (elapsed - sound.first_pass) % sound.loop
 
     def update(self) -> None:
         """Let sounds that are done end, drop queued sounds that waited too long, and start the
@@ -247,7 +260,7 @@ class Mixer:
     def _start(self, sound: Playing, now: float) -> None:
         sound.started_at = started = now - sound.elapsed
         if sound.length is not None and sound.loops >= 0:
-            sound.ends_at = started + sound.first_pass + sound.loops * sound.length
+            sound.ends_at = started + sound.first_pass + sound.loops * sound.loop
         self.playing.append(sound)
         if sound.ducking:
             duck = sound.ducking

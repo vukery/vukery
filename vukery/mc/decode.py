@@ -10,18 +10,21 @@ vukery runs it and hands pyglet plain 16-bit stereo PCM:
 - short sounds are decoded once, into memory (``decoded``);
 - long ones (music) stream from an ``ffmpeg`` pipe as they play
   (``PipeSource``), so a song doesn't sit in memory or stall a frame. One
-  that loops is a single stream that never ends (ffmpeg's ``-stream_loop``):
-  starting a new pipe each time around would leave a gap.
+  that loops is a single stream that never ends: the next time around has its
+  own ``ffmpeg``, open and waiting before this one's done, so there's no gap.
+  It can go back to partway in (``loop_start_at``).
 """
 
 import shutil
 import subprocess
+from fractions import Fraction
 from typing import Any
 
 from vukery.core.errors import VukeryError
 
 CHANNELS, SAMPLE_BITS, SAMPLE_RATE = 2, 16, 44100
 BYTES_PER_SECOND = CHANNELS * SAMPLE_BITS // 8 * SAMPLE_RATE
+FRAME_RATE = 30.0      # a video's, when ffprobe can't tell
 
 
 class SoundDecodeError(VukeryError):
@@ -41,18 +44,20 @@ def ffmpeg_command() -> str:
     return command
 
 
-def _arguments(file: str, start: float = 0.0, loop: bool = False) -> list[str]:
+def _arguments(file: str, start: float = 0.0, exact: bool = False) -> list[str]:
+    """``exact``: from that very sample, by decoding what's before it too. Otherwise ffmpeg jumps
+    there, and some files (.ogg) start a few milliseconds off."""
     seek = ["-ss", f"{start:.3f}"] if start > 0 else []
-    around = ["-stream_loop", "-1"] if loop else []
+    jump, skip = ([], seek) if exact else (seek, [])
     return [
         ffmpeg_command(),
         "-v",
         "error",
         "-nostdin",
-        *around,
-        *seek,
+        *jump,
         "-i",
         file,
+        *skip,
         "-f",
         "s16le",
         "-acodec",
@@ -63,6 +68,44 @@ def _arguments(file: str, start: float = 0.0, loop: bool = False) -> list[str]:
         str(SAMPLE_RATE),
         "pipe:1",
     ]
+
+
+def picture_arguments(file: str, width: int, height: int) -> list[str]:
+    """Every picture of a video as RGB bytes, at this size."""
+    return [
+        ffmpeg_command(),
+        "-v",
+        "error",
+        "-nostdin",
+        "-i",
+        file,
+        "-an",
+        "-vf",
+        f"scale={width}:{height}",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "pipe:1",
+    ]
+
+
+def frame_rate(file: str) -> float:
+    """A video's pictures a second, from ffprobe (30 if it can't tell)."""
+    probe = shutil.which("ffprobe")
+    if probe is None:
+        return FRAME_RATE
+    result = subprocess.run(
+        [probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+         "-of", "csv=p=0", file],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    try:
+        return float(Fraction(result.stdout.strip().rstrip(","))) or FRAME_RATE
+    except ValueError, ZeroDivisionError:
+        return FRAME_RATE
 
 
 def decoded(file: str) -> bytes:
@@ -113,9 +156,14 @@ def memory_source(data: bytes) -> Any:
     return Decoded(data)
 
 
-def pipe_source(file: str, length: float | None, loop: bool = False) -> Any:
+def pipe_source(
+    file: str,
+    length: float | None,
+    loop: bool = False,
+    loop_start_at: float = 0.0,
+) -> Any:
     """A long sound, decoded as it plays. Each player needs its own; with ``loop`` it goes around
-    without a gap, until the player stops."""
+    without a gap, back to ``loop_start_at`` each time, until the player stops."""
     ffmpeg_command()   # first: explain a missing ffmpeg before anything else
     from pyglet.media.codecs.base import AudioData, StreamingSource
 
@@ -124,7 +172,7 @@ def pipe_source(file: str, length: float | None, loop: bool = False) -> Any:
             self.audio_format = audio_format()
             self._duration = length
             self._process: subprocess.Popen[bytes] | None = None
-            self._around: subprocess.Popen[bytes] | None = None   # the loop, after a first pass
+            self._next: subprocess.Popen[bytes] | None = None   # the next time around, ready
             self._at = 0.0
             self._start(0.0)
 
@@ -132,17 +180,13 @@ def pipe_source(file: str, length: float | None, loop: bool = False) -> Any:
             self.delete()
             self._at = at
 
-            if loop and at > 0:
-                # ffmpeg can't be trusted to seek and loop at once: the first pass is its own
-                # stream, and the endless one is open already when it's done
-                self._process = self._open(at, loop=False)
-                self._around = self._open(0.0, loop=True)
-            else:
-                self._process = self._open(at, loop=loop)
+            self._process = self._open(at)
+            if loop:
+                self._next = self._open(loop_start_at, exact=True)
 
-        def _open(self, at: float, loop: bool) -> subprocess.Popen[bytes]:
+        def _open(self, at: float, exact: bool = False) -> subprocess.Popen[bytes]:
             return subprocess.Popen(
-                _arguments(file, at, loop),
+                _arguments(file, at, exact),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
@@ -153,10 +197,13 @@ def pipe_source(file: str, length: float | None, loop: bool = False) -> Any:
         def get_audio_data(self, num_bytes: float, compensation_time: float = 0.0) -> Any:
             wanted = self.audio_format.align(int(num_bytes))
             data = self._read(wanted)
-            if len(data) < wanted and self._around is not None:   # the first pass is over
+            while len(data) < wanted and self._next is not None:   # around again
                 self._close(self._process)
-                self._process, self._around = self._around, None
-                data += self._read(wanted - len(data))
+                self._process, self._next = self._next, self._open(loop_start_at, exact=True)
+                more = self._read(wanted - len(data))
+                if not more:          # nothing there to loop
+                    break
+                data += more
 
             if not data:
                 return None
@@ -178,7 +225,7 @@ def pipe_source(file: str, length: float | None, loop: bool = False) -> Any:
 
         def delete(self) -> None:
             self._close(self._process)
-            self._close(self._around)
-            self._process = self._around = None
+            self._close(self._next)
+            self._process = self._next = None
 
     return PipeSource()

@@ -40,6 +40,7 @@ from vukery.dashboard.state import DashboardState
 from vukery.mc.app import (
     FRAME_SECONDS,
     WAITING,
+    Boot,
     FontBook,
     ImageBook,
     connect,
@@ -178,7 +179,8 @@ class DashboardView:
         self.carried: _Carried | None = None
         self.locked: set[str] = set()
         self.fonts: FontBook | None = None   # made on the first draw: it needs pyglet
-        self.pictures: ImageBook | None = None   # scenes' images (self.images is the artwork)
+        self.pictures = ImageBook()              # scenes' images (self.images is the artwork)
+        self.waiting = False                     # the machine's still loading them
         self.releases: list[tuple[float, str]] = []   # (when, switch) for quick clicks
         self.list_hits: list[tuple[lay.Rect, str, str]] = []   # (rect before scrolling, name, kind)
         # (rect, name, kind) in the backbox and playfield
@@ -572,7 +574,6 @@ class DashboardView:
         self.window.clear()
         self.batch.draw()
         self.fonts = self.fonts or FontBook()
-        self.pictures = self.pictures or ImageBook()
         for name, size in state.displays.items():
             if name in self.panes:
                 screen = lay.fit(
@@ -590,6 +591,7 @@ class DashboardView:
                     pixel_ratio(self.window),
                     self.fonts,
                     self.pictures,
+                    self.waiting,
                 )
         if self.list_total > self.list_area.h:
             bar = lay.thumb(self.track, self.list_total, self.list_area.h, self.scroll)
@@ -831,12 +833,16 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
         on_mouse_scroll=on_mouse_scroll,
     )
 
+    # no 3 seconds of "brace for vukery…" here: just as long as it takes
+    boot = Boot(state, view.pictures, sound, send, at_least=0.0)
+
     async def frames() -> None:
         while not state.engine_stopped and not window.has_exit:
             pyglet.clock.tick()
             sound.frame()
             keys.sync()
             window.dispatch_events()
+            view.waiting = boot.waiting()
             view.draw()
             window.flip()
             await asyncio.sleep(FRAME_SECONDS)
@@ -849,6 +855,7 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
             await frames()
         finally:
             connection.cancel()
+            view.pictures.videos.close()
             window.close()
 
     try:
