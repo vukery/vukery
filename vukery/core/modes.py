@@ -241,12 +241,18 @@ class Mode(Logs):
         start_at: float = 0.0,
         delay: float = 0.0,
         max_queue_time: float | None = None,
+        fade_in: float | None = None,
+        fade_out: float | None = None,
+        events_when_played: tuple[str, ...] | None = None,
+        events_when_stopped: tuple[str, ...] | None = None,
     ) -> None:
         """Play a sound, or one of a sound pool's (MPF: ``sound_player``).
 
-        ``volume``, ``loops`` and ``max_queue_time`` replace the sound's own (``sounds:``);
-        ``priority`` is added to its own. ``start_at``: seconds into the file. ``delay``:
-        seconds to wait first. When the mode stops, its sounds stop or finish their loop
+        ``priority`` is added to the sound's own (``sounds:``); the others replace it.
+        ``start_at``: seconds into the file. ``delay``: seconds to wait first. ``fade_in``: seconds
+        to come up to its volume; ``fade_out``: seconds to go quiet when it's stopped.
+        ``events_when_played`` are posted as it's heard starting, and ``events_when_stopped`` once
+        it's over. When the mode stops, its sounds stop or finish their loop
         (the sound's ``mode_end_action``).
         """
         if self.machine.media is not None:
@@ -259,15 +265,20 @@ class Mode(Logs):
                 start_at=start_at,
                 delay=delay,
                 max_queue_time=max_queue_time,
+                fade_in=fade_in,
+                fade_out=fade_out,
+                events_when_played=events_when_played,
+                events_when_stopped=events_when_stopped,
             )
         else:
             # still explain a name that doesn't exist
             self.machine.sounds.resolve(sound, random.Random(), {})
 
-    def stop_sound(self, sound: str) -> None:
-        """Stop a sound (or a pool's) this mode played."""
+    def stop_sound(self, sound: str, *, fade_out: float | None = None) -> None:
+        """Stop a sound (or a pool's) this mode played, over ``fade_out`` seconds (its own, by
+        default)."""
         if self.machine.media is not None:
-            self.machine.media.stop_sound(self, sound)
+            self.machine.media.stop_sound(self, sound, fade_out)
 
     def set_sound_volume(self, sound: str, volume: float) -> None:
         """Change how loud a sound (or a pool's) this mode played is, as it plays: 0.0 to 1.0, in

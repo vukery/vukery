@@ -77,6 +77,7 @@ happens until the test does something.
 | `game.last_posted("bonus_total")` | The arguments an event was last posted with |
 | `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
+| `game.finish_sound("jackpot")` | A sound with [events](../media/sound.md#when-a-sound-starts-and-ends) gets to its end |
 | `game.random(True, "l_lane_b")` | Fix what chance picks next ([below](#fixing-what-chance-picks)) |
 
 There's one method per action. "Hold a switch, then wait" is two calls:

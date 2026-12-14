@@ -8,10 +8,12 @@
   ``rev``, which plays one of them at random.
 - **``sounds:``** gives a sound settings, or a name of its own for a file
   (MPF's section: ``file``, ``track``, ``volume``, ``priority``, ``loops``,
-  ``loop_start_at``, ``max_queue_time``, ``simultaneous_limit``, ``stealing_method``,
-  ``mode_end_action``, ``ducking``).
+  ``loop_start_at``, ``fade_in``, ``fade_out``, ``max_queue_time``, ``simultaneous_limit``,
+  ``stealing_method``, ``mode_end_action``, ``ducking``, ``events_when_played``,
+  ``events_when_stopped``).
 - **``sound_pools:``** groups sounds; playing a pool plays one of them
-  (``type: random`` or ``sequence``; ``name|3`` weighs a random pick).
+  (``type: random``, ``random_force_next``, ``random_force_all`` or ``sequence``; ``name|3``
+  weighs a random pick).
 - **``sound_system: tracks:``** are the channels sounds play on, each with a
   volume and how many sounds it plays at once (``simultaneous_sounds``).
 
@@ -23,18 +25,19 @@ sound is.
 
 import random
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from vukery.core.errors import ConfigError
 from vukery.core.shows import seconds
-from vukery.core.yaml_values import mapping
+from vukery.core.yaml_values import mapping, names
 
 NUMBERED = re.compile(r"(.*[^-_\d])[-_]?\d+")      # rev1, rev-1 or rev_1: one of the pool rev
 AUDIO_FILES = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".aac")
 MODE_END_ACTIONS = ("stop", "stop_looping")
-POOL_TYPES = ("random", "sequence")
+POOL_TYPES = ("random", "random_force_next", "random_force_all", "sequence")
 SOUND_SETTINGS = {
     "file",
     "track",
@@ -42,11 +45,15 @@ SOUND_SETTINGS = {
     "priority",
     "loops",
     "loop_start_at",
+    "fade_in",
+    "fade_out",
     "max_queue_time",
     "simultaneous_limit",
     "stealing_method",
     "mode_end_action",
     "ducking",
+    "events_when_played",
+    "events_when_stopped",
 }
 STEALING_METHODS = ("oldest", "newest", "skip")
 DUCKING_SETTINGS = {"target", "attack", "attenuation", "release_point", "release"}
@@ -121,6 +128,11 @@ class Sound:
     simultaneous_limit: int | None = None
     # one more than the limit: stop the oldest or newest copy, or skip
     stealing_method: str = "oldest"
+    fade_in: float = 0.0          # seconds to come up to its volume as it starts
+    fade_out: float = 0.0         # seconds to go quiet when it's stopped (not when it ends)
+    # posted as it's heard starting, and once it's over
+    events_when_played: tuple[str, ...] = ()
+    events_when_stopped: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -129,6 +141,14 @@ class Pool:
     sounds: tuple[str, ...]
     weights: tuple[int, ...]
     type: str = "random"
+
+    def pick(self, rng: random.Random, without: Collection[str] = ()) -> str:
+        """One of its sounds at random, by weight, leaving out ``without`` (unless that's all of
+        them)."""
+        weighed = list(zip(self.sounds, self.weights, strict=True))
+        left = [(sound, weight) for sound, weight in weighed if sound not in without] or weighed
+        sounds, weights = zip(*left, strict=True)
+        return rng.choices(sounds, weights=weights)[0]
 
 
 @dataclass
@@ -186,8 +206,9 @@ class Sounds:
             )
         return loaded
 
-    def resolve(self, name: str, rng: random.Random, turn: dict[str, int]) -> Sound:
-        """The sound to play for ``name``: the sound itself, or a pool's pick."""
+    def resolve(self, name: str, rng: random.Random, picked: dict[str, list[str]]) -> Sound:
+        """The sound to play for ``name``: the sound itself, or a pool's pick. ``picked`` keeps
+        what each pool has played, for the types that care."""
         if name in self.sounds:
             return self.sounds[name]
         pool = self.pools.get(name)
@@ -196,13 +217,25 @@ class Sounds:
                 f"No sound or sound pool named {name!r} (sounds are the files in assets/sounds/, "
                 "plus sounds: and sound_pools:)"
             )
+
+        already = picked.setdefault(name, [])
         match pool.type:
             case "sequence":
-                index = turn.get(name, 0)
-                turn[name] = (index + 1) % len(pool.sounds)
-                return self.sounds[pool.sounds[index]]
+                if len(already) == len(pool.sounds):
+                    already.clear()
+                pick = pool.sounds[len(already)]
+            case "random_force_next":
+                pick = pool.pick(rng, without=already)
+                already.clear()          # only the last one sits out
+            case "random_force_all":
+                if set(already) >= set(pool.sounds):
+                    already.clear()
+                pick = pool.pick(rng, without=already)
             case _:
-                return self.sounds[rng.choices(pool.sounds, weights=pool.weights)[0]]
+                return self.sounds[pool.pick(rng)]
+
+        already.append(pick)
+        return self.sounds[pick]
 
     def to_data(self) -> dict[str, Any]:
         """What a media controller needs: the tracks, and each sound's file."""
@@ -329,6 +362,10 @@ def _sound(
         None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks),
         limit,
         stealing,
+        seconds(data.get("fade_in", 0), f"{where}: fade_in"),
+        seconds(data.get("fade_out", 0), f"{where}: fade_out"),
+        names(data.get("events_when_played"), f"{where}: events_when_played"),
+        names(data.get("events_when_stopped"), f"{where}: events_when_stopped"),
     )
 
 
@@ -363,6 +400,8 @@ def _pool(name: str, data: dict[str, Any], loaded: Sounds) -> Pool:
             raise ConfigError(f"{where}: no sound named {sound!r}")
         members.append(sound)
         weights.append(int(weight) if weight else 1)
+    if not members and name in loaded.pools:      # numbered files: the pool they already are
+        return replace(loaded.pools[name], type=kind)
     if not members:
         raise ConfigError(f"{where}: list its sounds")
     return Pool(name, tuple(members), tuple(weights), kind)

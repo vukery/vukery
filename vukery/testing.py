@@ -81,8 +81,10 @@ class GameRig:
             # included
             self.display = MediaState(now=self.clock.now)
             # listening from power-on, so it hears the first sounds too
+            # the sounds that report back and are still going: id -> what was played
+            self._heard: dict[int, dict[str, Any]] = {}
             if self.machine.media is not None:
-                self.machine.media.attach(self.display.apply)
+                self.machine.media.attach(self._receive)
             self.loop.run_until_complete(self.machine.start())
             self.dashboard = DashboardState(now=self.clock.now)  # what vuk me would show
             if self.machine.media is not None:
@@ -96,6 +98,27 @@ class GameRig:
         except BaseException:
             self.loop.close()
             raise
+
+    def _receive(self, message: dict[str, Any]) -> None:
+        """Every sound is heard as soon as it's played, and until it's stopped or finished."""
+        self.display.apply(message)
+        match message:
+            case {"type": "sound", "action": "play", "report": True, "id": int() as sound_id}:
+                self._heard[sound_id] = message
+                self._tell_sound(sound_id, "played")
+            case {"type": "sound", "action": "stop", "id": int() as sound_id} if (
+                sound_id in self._heard
+            ):
+                self._tell_sound(sound_id, "stopped")
+            case _:
+                pass
+
+    def _tell_sound(self, sound_id: int, action: str) -> None:
+        if action == "stopped":
+            del self._heard[sound_id]
+        if self.machine.media is not None:
+            message = {"type": "sound", "action": action, "id": sound_id}
+            self.machine.media.handle(message, from_dashboard=False)
 
     # --- actions
 
@@ -274,6 +297,18 @@ class GameRig:
     def sounds(self) -> list[str]:
         """The sounds played so far, in order (a pool's pick, not the pool's name)."""
         return [m["sound"] for m in self.display.played] if self.machine.media is not None else []
+
+    def finish_sound(self, sound: str) -> None:
+        """A sound (or a pool's) with ``events_when_stopped`` gets to its end: specs don't know how
+        long a file is."""
+        playing = [i for i, m in self._heard.items() if sound in (m["sound"], m["name"])]
+        if not playing:
+            raise AssertionError(
+                f"{sound!r} isn't playing, or has no events_when_played or events_when_stopped"
+            )
+        for sound_id in playing:
+            self._tell_sound(sound_id, "stopped")
+        self.advance()
 
     def times_played(self, sound: str) -> int:
         """How many times a sound, or any of a pool's, was played."""

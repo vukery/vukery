@@ -47,6 +47,108 @@ def _now(mixer, clock, at):
     return sorted(p.sound for p in mixer.playing)
 
 
+def _loud(mixer, clock, at):
+    """What's playing and how loud, at a moment."""
+    clock.time = at
+    mixer.update()
+    return {p.sound: round(mixer.volume(p), 3) for p in mixer.playing}
+
+
+def describe_fades():
+    def it_comes_up_to_its_volume():
+        mixer, clock = _mixer()
+        _play(mixer, "boom", fade_in=1.0)
+        expect(_loud(mixer, clock, 0)).to_equal({"boom": 0.0})
+        expect(_loud(mixer, clock, 0.25)).to_equal({"boom": 0.125})     # slow, fast, slow
+        expect(_loud(mixer, clock, 0.5)).to_equal({"boom": 0.5})
+        expect(_loud(mixer, clock, 1.0)).to_equal({"boom": 1.0})
+
+    def it_goes_quiet_when_its_stopped():
+        mixer, clock = _mixer()
+        sound = _play(mixer, "song", loops=-1)
+        clock.time = 20
+        mixer.handle({"action": "stop", "id": sound, "fade_out": 2.0})
+        expect(_loud(mixer, clock, 20)).to_equal({"song": 1.0})
+        expect(_loud(mixer, clock, 21)).to_equal({"song": 0.5})
+        expect(_loud(mixer, clock, 22)).to_equal({})
+
+    def it_fades_out_from_however_loud_it_was():
+        mixer, clock = _mixer()
+        sound = _play(mixer, "song", fade_in=2.0)
+        clock.time = 1
+        mixer.handle({"action": "stop", "id": sound, "fade_out": 2.0})
+        expect(_loud(mixer, clock, 1)).to_equal({"song": 0.5})
+        expect(_loud(mixer, clock, 2)).to_equal({"song": 0.25})
+
+    def it_still_ends_when_the_file_does():
+        mixer, clock = _mixer()
+        sound = _play(mixer, "ping")
+        clock.time = 0.5
+        mixer.handle({"action": "stop", "id": sound, "fade_out": 5.0})
+        expect(_now(mixer, clock, 1.0)).to_equal([])
+
+    def it_crossfades_two_songs_on_a_track_for_one():
+        mixer, clock = _mixer()
+        song = _play(mixer, "song", "music", loops=-1)
+        mixer.handle({"action": "stop", "id": song, "fade_out": 2.0})
+        _play(mixer, "boom", "music", loops=-1, fade_in=2.0)
+        expect(_loud(mixer, clock, 1.0)).to_equal({"song": 0.25, "boom": 0.25})
+        expect(_loud(mixer, clock, 2.0)).to_equal({"boom": 0.5})
+
+    def it_turns_the_music_back_up_as_it_fades():
+        mixer, clock = _mixer()
+        _play(mixer, "song", "music", loops=-1)
+        ducking = {"target": "music", "attenuation": 0.0, "attack": 0, "release": 1.0}
+        callout = _play(mixer, "callout", "voice", ducking=ducking)
+        mixer.handle({"action": "stop", "id": callout, "fade_out": 1.0})
+        expect(_loud(mixer, clock, 0.5)).to_equal({"song": 0.25, "callout": 0.5})
+
+
+def describe_reporting_back():
+    def _told():
+        mixer, clock = _mixer()
+        told = []
+        mixer.tell = lambda message: told.append((message["action"], message["id"]))
+        return mixer, clock, told
+
+    def it_says_when_a_sound_starts_and_ends():
+        mixer, clock, told = _told()
+        sound = _play(mixer, "ping", report=True)
+        expect(told).to_equal([("played", sound)])
+        _now(mixer, clock, 1.0)
+        expect(told).to_equal([("played", sound), ("stopped", sound)])
+
+    def it_says_so_once_its_faded_out():
+        mixer, clock, told = _told()
+        sound = _play(mixer, "song", report=True)
+        mixer.handle({"action": "stop", "id": sound, "fade_out": 1.0})
+        expect(told).to_equal([("played", sound)])
+        _now(mixer, clock, 1.0)
+        expect(told[1:]).to_equal([("stopped", sound)])
+
+    def it_waits_for_its_turn():
+        mixer, clock, told = _told()
+        _play(mixer, "callout", "voice")
+        sound = _play(mixer, "ping", "voice", report=True)
+        expect(told).to_equal([])
+        _now(mixer, clock, 3.0)
+        expect(told).to_equal([("played", sound)])
+
+    def it_says_one_that_never_played_is_over():
+        mixer, clock, told = _told()
+        _play(mixer, "callout", "voice")
+        now_or_never = _play(mixer, "ping", "voice", report=True, max_queue_time=0)
+        late = _play(mixer, "boom", "voice", report=True, max_queue_time=1)
+        _now(mixer, clock, 1.5)
+        expect(told).to_equal([("stopped", now_or_never), ("stopped", late)])
+
+    def it_says_nothing_about_the_others():
+        mixer, clock, told = _told()
+        _play(mixer, "ping")
+        _now(mixer, clock, 1.0)
+        expect(told).to_equal([])
+
+
 def describe_mixer():
     def it_plays_a_sound_until_it_ends():
         mixer, clock = _mixer()

@@ -10,7 +10,7 @@ import asyncio
 import json
 import random
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import count
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -78,16 +78,17 @@ OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 _UNSET = object()
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
 class _Played:
     id: int
     name: str        # what the mode asked for: a sound or a pool
     sound: Sound     # what played
     message: dict[str, Any]
     at: float        # when, on the machine's clock
+    heard: bool = False        # it has started (only for a sound that reports back)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "message", {**self.message, "id": self.id})
+        self.message = {**self.message, "id": self.id}
 
 
 class MediaServer(Logs):
@@ -122,10 +123,12 @@ class MediaServer(Logs):
         # mode -> what it published for scenes: {mode.key}
         self.values: dict[str, dict[str, Any]] = {}
         self.random = random.Random()   # picks from sound pools
-        self._pool_turns: dict[str, int] = {}
+        self._picked: dict[str, list[str]] = {}      # what each sound pool has played
         self._sound_ids = count(1)
         # mode -> what it played that may still be going
         self._sounds: dict[str, list[_Played]] = {}
+        # the ones with events to post as they're heard, by id, even once their mode has stopped
+        self._reporting: dict[int, _Played] = {}
         # mode -> timers for delayed sounds
         self._delayed: dict[str, list[Any]] = {}
         # a volume being tried out (maintenance), in place of the setting's
@@ -280,9 +283,19 @@ class MediaServer(Logs):
         start_at: float = 0.0,
         delay: float = 0.0,
         max_queue_time: float | None = None,
+        fade_in: float | None = None,
+        fade_out: float | None = None,
+        events_when_played: tuple[str, ...] | None = None,
+        events_when_stopped: tuple[str, ...] | None = None,
     ) -> None:
         # explains a missing name now
-        sound = self.machine.sounds.resolve(name, self.random, self._pool_turns)
+        sound = self.machine.sounds.resolve(name, self.random, self._picked)
+        own = {
+            "fade_out": fade_out,
+            "events_when_played": events_when_played,
+            "events_when_stopped": events_when_stopped,
+        }
+        sound = replace(sound, **{key: value for key, value in own.items() if value is not None})
         message = {
             "type": "sound",
             "action": "play",
@@ -294,6 +307,7 @@ class MediaServer(Logs):
             "priority": sound.priority + priority,
             "start_at": start_at,
             "loop_start_at": sound.loop_start_at,
+            "fade_in": sound.fade_in if fade_in is None else fade_in,
             "max_queue_time": sound.max_queue_time if max_queue_time is None else max_queue_time,
             "ducking": None if sound.ducking is None else asdict(sound.ducking),
         }
@@ -302,6 +316,8 @@ class MediaServer(Logs):
                 "simultaneous_limit": sound.simultaneous_limit,
                 "stealing_method": sound.stealing_method,
             }
+        if sound.events_when_played or sound.events_when_stopped:
+            message["report"] = True
         if delay > 0:
             timers = self._delayed.setdefault(mode.name, [])
             timers.append(
@@ -317,14 +333,38 @@ class MediaServer(Logs):
         # a mode that runs for hours plays thousands; the old ones are long over, but for the ones
         # that loop until they're stopped
         mine[:-MAX_REMEMBERED] = [p for p in mine[:-MAX_REMEMBERED] if p.message["loops"] < 0]
+        if "report" in message:
+            self._reporting[played.id] = played
+            while len(self._reporting) > MAX_REMEMBERED:     # nobody's reporting: no sound
+                self._reporting.pop(next(iter(self._reporting)))
         self._send(played.message)
 
-    def stop_sound(self, mode: Mode, name: str) -> None:
-        """Stop what a mode played under ``name`` (a sound, or a pool)."""
+    def _heard(self, sound_id: int, action: str) -> None:
+        """A media controller says a sound started, or that it's over (or won't play at all)."""
+        played = self._reporting.get(sound_id)
+        match action, played:
+            case "played", _Played(heard=False):
+                played.heard = True
+                events = played.sound.events_when_played
+            case "stopped", _Played(heard=heard):
+                del self._reporting[sound_id]
+                events = played.sound.events_when_stopped if heard else ()
+            case _:
+                return
+        for event in events:
+            self.machine.events.post(event)
+
+    def stop_sound(self, mode: Mode, name: str, fade_out: float | None = None) -> None:
+        """Stop what a mode played under ``name`` (a sound, or a pool), over ``fade_out`` seconds
+        (its own, by default)."""
         mine = self._sounds.get(mode.name, [])
         for played in [p for p in mine if name in (p.name, p.sound.name)]:
             mine.remove(played)
-            self._send({"type": "sound", "action": "stop", "id": played.id})
+            self._stop(played, fade_out)
+
+    def _stop(self, played: _Played, fade_out: float | None = None) -> None:
+        fade = played.sound.fade_out if fade_out is None else fade_out
+        self._send({"type": "sound", "action": "stop", "id": played.id, "fade_out": fade})
 
     def set_sound_volume(self, mode: Mode, name: str, volume: float) -> None:
         """Change how loud what a mode played under ``name`` (a sound, or a pool) is."""
@@ -340,7 +380,11 @@ class MediaServer(Logs):
         for timer in self._delayed.pop(mode.name, []):
             timer.cancel()
         for played in self._sounds.pop(mode.name, []):
-            self._send({"type": "sound", "action": played.sound.mode_end_action, "id": played.id})
+            match played.sound.mode_end_action:
+                case "stop":
+                    self._stop(played)
+                case action:
+                    self._send({"type": "sound", "action": action, "id": played.id})
 
     def volume(self) -> float:
         """How loud everything plays, from 0.0 to 1.0: the ``volume`` setting (MPF's
@@ -472,7 +516,8 @@ class MediaServer(Logs):
     ) -> None:
         """A message from a media controller (for ``displays``) or dashboard.
 
-        A media controller says when it has loaded everything. A dashboard's others are acted on
+        A media controller says when it has loaded everything, and when a sound with events starts
+        and ends. A dashboard's others are acted on
         only on the simulated platforms: a switch change (a click, or a key), or an event (a key
         from ``keyboard:``). Nothing a client sends can fire a coil on real hardware.
         """
@@ -480,6 +525,8 @@ class MediaServer(Logs):
             case {"type": "loaded"}:
                 everything = set(self._loading)
                 self._loaded(everything if from_dashboard else set(displays or [SOUND_ONLY]))
+            case {"type": "sound", "action": str() as action, "id": int() as sound_id}:
+                self._heard(sound_id, action)
             case {"type": "event", "name": str() as name} if from_dashboard:
                 if not self.machine.platform_is_simulated():
                     self.warning_log("Ignoring event %s from the dashboard on real hardware", name)

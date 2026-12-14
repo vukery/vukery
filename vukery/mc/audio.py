@@ -13,6 +13,7 @@ sound as it's played makes it late, and holds up the displays. ``loading``
 is true until they're done.
 """
 
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -29,8 +30,13 @@ DECODERS = 4
 
 
 class Audio:
-    def __init__(self, state: MediaState) -> None:
+    def __init__(
+        self,
+        state: MediaState,
+        tell: Callable[[dict[str, Any]], None] = lambda _message: None,
+    ) -> None:
         self.state = state
+        self.tell = tell               # sends the engine a message
         self.mixer: Mixer | None = None
         self.players: dict[int, Any] = {}
         self._streams: dict[int, Any] = {}   # the sources only one player uses: closed with it
@@ -60,6 +66,7 @@ class Audio:
                 self.state.now,
                 self._length,
                 lambda: self.state.volume,
+                tell=self.tell,
             )
             self._preload()
         assert self.mixer is not None
@@ -96,6 +103,7 @@ class Audio:
         assert self.mixer is not None
         if position := self.mixer.position(sound):   # start_at, or further if we joined late
             player.seek(position)
+        player.volume = self.mixer.volume(sound)     # before it's heard: it may be fading in
         player.play()
         self.players[sound.id] = player
         return player

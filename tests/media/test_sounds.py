@@ -1,6 +1,7 @@
 """Sounds: assets/sounds/ files, MPF's sounds:, sound_pools: and sound_system:, played by modes."""
 
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 
@@ -37,9 +38,25 @@ def _sound_config(config):
             },
         },
     }
+    config["sounds"] |= {
+        "engine": {
+            "file": "boom.ogg",
+            "fade_in": "200ms",
+            "fade_out": 2,
+            "mode_end_action": "stop",
+        },
+        "jackpot": {
+            "file": "boom.ogg",
+            "events_when_played": "jackpot_heard",
+            "events_when_stopped": "jackpot_over",
+        },
+    }
     config["sound_pools"] = {
         "pings": {"type": "random", "sounds": ["ping_1|3", "ping_2"]},
         "in_turn": {"type": "sequence", "sounds": "ping_1, ping_2"},
+        "not_again": {"type": "random_force_next", "sounds": "ping_1, ping_2, boom"},
+        "all_of_them": {"type": "random_force_all", "sounds": "ping_1, ping_2, boom"},
+        "ping": {"type": "random_force_all"},
     }
 
 
@@ -64,7 +81,7 @@ def _sent(game, action):
 def describe_sounds():
     def it_makes_every_file_in_assets_sounds_a_sound(game):
         expect(sorted(game.machine.sounds.sounds)).to_equal(
-            ["base_bgm", "boom", "callout", "music", "ping_1", "ping_2"]
+            ["base_bgm", "boom", "callout", "engine", "jackpot", "music", "ping_1", "ping_2"]
         )
 
     def it_tells_media_controllers_the_tracks_and_files(game):
@@ -159,6 +176,91 @@ def describe_sounds():
             for _ in range(3):
                 _base(game).play_sound("in_turn")
             expect(game.sounds()).to_equal(["ping_1", "ping_2", "ping_1"])
+
+        def it_never_plays_the_same_one_twice_in_a_row(game):      # random_force_next
+            for _ in range(30):
+                _base(game).play_sound("not_again")
+            picks = game.sounds()
+            expect(any(a == b for a, b in pairwise(picks))).to_be_false()
+
+        def it_plays_every_one_before_any_again(game):              # random_force_all
+            for _ in range(12):
+                _base(game).play_sound("all_of_them")
+            picks = game.sounds()
+            for start in range(0, 12, 3):
+                expect(sorted(picks[start : start + 3])).to_equal(["boom", "ping_1", "ping_2"])
+
+        def it_changes_how_numbered_files_are_picked(game):         # no need to list them
+            for _ in range(4):
+                _base(game).play_sound("ping")
+            picks = game.sounds()
+            expect(sorted(picks[:2])).to_equal(["ping_1", "ping_2"])
+            expect(sorted(picks[2:])).to_equal(["ping_1", "ping_2"])
+
+    def describe_fades():
+        def it_sends_a_sounds_own(game):
+            _base(game).play_sound("engine")
+            _base(game).stop_sound("engine")
+            expect(_sent(game, "play")[-1]["fade_in"]).to_equal(0.2)
+            expect(_sent(game, "stop")[-1]["fade_out"]).to_equal(2)
+
+        def it_takes_others_as_its_played_and_stopped(game):
+            _base(game).play_sound("engine", fade_in=0.75, fade_out=0.5)
+            _base(game).stop_sound("engine")
+            _base(game).play_sound("engine")
+            _base(game).stop_sound("engine", fade_out=0)
+            expect([m["fade_in"] for m in _sent(game, "play")[-2:]]).to_equal([0.75, 0.2])
+            expect([m["fade_out"] for m in _sent(game, "stop")[-2:]]).to_equal([0.5, 0])
+
+        def it_fades_out_as_its_mode_stops(game):
+            _base(game).play_sound("engine")
+            _base(game).stop()
+            game.advance()
+            expect(_sent(game, "stop")[-1]["fade_out"]).to_equal(2)
+
+    def describe_events():
+        def it_posts_them_as_a_sound_plays_and_ends(game):
+            _base(game).play_sound("jackpot")
+            game.advance()
+            expect(game).to_have_posted("jackpot_heard", times=1)
+            expect(game).not_to_have_posted("jackpot_over")
+            game.finish_sound("jackpot")
+            expect(game).to_have_posted("jackpot_over", times=1)
+
+        def it_takes_them_as_its_played(game):
+            _base(game).play_sound("ping_1", events_when_stopped=("ping_over",))
+            _base(game).stop_sound("ping_1")
+            game.advance()
+            expect(game).to_have_posted("ping_over", times=1)
+
+        def it_posts_them_after_the_mode_is_gone(game):      # it finishes: stop_looping
+            _base(game).play_sound("jackpot")
+            _base(game).stop()
+            game.advance()
+            game.finish_sound("jackpot")
+            expect(game).to_have_posted("jackpot_over", times=1)
+
+        def it_posts_nothing_for_one_that_never_played(game):
+            media = game.machine.media
+            media._clients.remove(game._receive)             # heard by nobody yet
+            _base(game).play_sound("jackpot")
+            sound = _sent(game, "play")[-1]["id"]
+            media.handle({"type": "sound", "action": "stopped", "id": sound}, False)
+            media.handle({"type": "sound", "action": "played", "id": sound}, False)   # too late
+            game.advance()
+            expect(game).not_to_have_posted("jackpot_heard")
+            expect(game).not_to_have_posted("jackpot_over")
+
+        def it_posts_them_once_when_the_display_restarts(game):
+            _base(game).play_sound("jackpot")
+            sound = _sent(game, "play")[-1]["id"]
+            game.machine.media.handle({"type": "sound", "action": "played", "id": sound}, False)
+            game.advance()
+            expect(game).to_have_posted("jackpot_heard", times=1)
+
+        def it_explains_finishing_one_that_isnt_playing(game):
+            with pytest.raises(AssertionError, match="isn't playing"):
+                game.finish_sound("jackpot")
 
     def describe_changing_the_volume():
         def it_changes_what_the_mode_is_playing(game):
@@ -256,7 +358,7 @@ def describe_sound_config():
     @pytest.mark.parametrize(
         ("edit", "message"),
         [
-            (lambda c: c["sounds"].update(boom={"fade_in": 1}), "not supported yet: fade_in"),
+            (lambda c: c["sounds"].update(boom={"markers": []}), "not supported yet: markers"),
             (lambda c: c["sounds"].update(nope={"track": "sfx"}), "no file named nope"),
             (lambda c: c["sounds"].update(boom={"file": "missing.ogg"}), "no file 'missing.ogg'"),
             (lambda c: c["sounds"].update(boom={"track": "drums"}), "no track named 'drums'"),
@@ -281,7 +383,7 @@ def describe_sound_config():
             (lambda c: c["sound_pools"].update(bad={"sounds": ["nope"]}), "no sound named 'nope'"),
             (
                 lambda c: c["sound_pools"].update(
-                    bad={"type": "random_force_all", "sounds": ["boom"]}
+                    bad={"type": "shuffle", "sounds": ["boom"]}
                 ),
                 "isn't supported",
             ),
