@@ -175,7 +175,8 @@ class Auditor:
         self._switches = {
             switch.name
             for switch in self.machine.switches.switches.values()
-            if "no_audit" not in switch.config.tags
+            if switch.config.wired
+            and "no_audit" not in switch.config.tags
             and not ("no_audit_free" in switch.config.tags and free_play)
         }
         if "switches" in self.audit_kinds:

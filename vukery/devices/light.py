@@ -19,6 +19,7 @@ from itertools import count
 from typing import Any, cast
 
 from vukery.core.errors import ConfigError
+from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.devices.color_names import NAMED_RGB_COLORS
 
 COLOR_NAMES = {"r": "red", "g": "green", "b": "blue", "w": "white"}
@@ -50,6 +51,10 @@ def parse_color(value: Any) -> Color:
             raise ConfigError(f"Not a color: {value!r}")
 
 
+# the settings that say where a light is connected
+CONNECTION = ("number", "type", "subtype", "previous", "start_channel", "channels")
+
+
 @dataclass(frozen=True)
 class LightConfig:
     """One entry of the ``lights:`` section. Keys match MPF."""
@@ -64,6 +69,7 @@ class LightConfig:
     platform_settings: dict[str, Any] | None = None
     default_on_color: str = "ffffff"
     fade_ms: int | None = None
+    wired: bool = True   # false: not yet, so the hardware never hears of it
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> LightConfig:
@@ -75,6 +81,10 @@ class LightConfig:
             key: (str(value) if key in ("number", "start_channel") else value)
             for key, value in data.items()
         }
+        if not yes_or_no(data.get("wired", True), f"lights: {name}: wired"):
+            # how it's going to be connected (its channels, the light before it…) comes later
+            values = {key: value for key, value in values.items() if key not in CONNECTION}
+            values["number"] = number_of(name, data)
         return cls(name=name, **values)
 
 
@@ -119,6 +129,11 @@ class Light:
                 if previous not in lights:
                     raise ConfigError(
                         f"Light {self.name}: previous light {previous!r} must be defined first"
+                    )
+                if self.config.wired and not lights[previous].config.wired:
+                    raise ConfigError(
+                        f"Light {self.name}: previous light {previous!r} isn't wired yet, so "
+                        "there's no telling where this one is: give it a number"
                     )
                 self._load_sequentially(lights[previous].successor_number())
             case LightConfig(start_channel=str() as start):

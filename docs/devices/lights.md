@@ -43,6 +43,7 @@ lights:
 | `channels` | Name each color's channel yourself. Can't be combined with `number`. |
 | `default_on_color` | Color for `on()`. Default `ffffff`. |
 | `fade_ms` | Default fade time |
+| `wired` | `false`: it's [not in the machine yet](switches.md#not-wired-yet). Default `true`. |
 | `subtype` | `led` (the default). On [CobraPin](../hardware/cobrapin.md), `incand` is a lamp. MPF's matrix lights and GI come later. |
 
 Use one of `number`, `previous`, `start_channel` or `channels`.

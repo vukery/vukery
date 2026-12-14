@@ -1,6 +1,6 @@
 [project]
 name = "vukery"
-version = "0.0.83"
+version = "0.0.84"
 description = "A very opinionated pinball framework based on the Mission Pinball Framework, built to be simple, lean and LLM-friendly."
 readme = "README.md"
 license = "MIT"
@@ -29,6 +29,7 @@ dev = [
     "pyright",
     "pytest-cov>=7.1.0",
     "types-pyserial>=3.5.0.20261122",
+    "pytest-xdist>=3.9.0",
 ]
 # Build the docs site locally: uv run mkdocs build --strict
 docs = [

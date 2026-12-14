@@ -12,7 +12,8 @@ class Base(Mode):
     }
 
     # What each player has of their own, and what it starts a game as
-    player_vars = {"lane_hits": 0, "last_lane": None}
+    # (smells fine: vuk what smells would say nothing reads them, as this game has no display)
+    player_vars = {"lane_hits": 0, "last_lane": None}   # smells fine
 
     # A bank: the switch group's lanes light the light group's lights, one for one. The flipper
     # buttons shift the lit lanes left and right. Each player keeps their own (player.lanes: "x.x").

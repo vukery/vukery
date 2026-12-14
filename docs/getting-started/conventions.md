@@ -17,7 +17,11 @@ with the short version in its `CLAUDE.md`.
 
 - **A mode doesn't import from another mode.** What they both need goes in
   `modes/shared/`. To react to another mode, use its events; to ask whether
-  it's on, `self.is_running("multiball")`.
+  it's on, `self.is_running("multiball")`. Modes that something else lists
+  together share a [tag](../modes/index.md#tags), and the list goes.
+- **Progress toward a mode lives with that mode,** not in base: a small mode
+  that's always on during a game (`HuntQualifier`, next to the hunt) counts the
+  shots and starts it. Base is for what's true of every ball.
 - **Every player variable is declared,** in the
   [`player_vars`](../modes/index.md#player-variables) of the mode it belongs to.
   Any other is an error.
@@ -61,12 +65,36 @@ class SpinnerFrenzy(Mode):
 - **One decorator for several names:** `@on.switch("s_left_hole", "s_right_hole")`.
 - **No type hints.** Game code reads better without them, and nothing in a
   game checks them.
+- **A number is written once.** A comment says why, or what the rule is; it
+  doesn't repeat a value (`LASTS = 15   # 15 seconds`), which is wrong the day
+  the value changes.
+- **The second copy is shared code.** When another mode needs the same steps,
+  they move to `modes/shared/`, as a function or a base class.
+- **What a scene says is published,** with
+  [`self.publish`](../media/scenes.md#values-from-modes), not kept in player
+  variables. Those are for what a player has: progress, counts, awards.
+- **A mode shows its own ending,** with
+  [`outlasts_mode=True`](../media/scenes.md#a-modes-last-scene).
 - **Leave the cleaning up to vukery.** A mode's lights (`self.light`), shows,
   scenes and delays end with it, and a looping sound stops at the end of the pass
   it's on (or as its [`mode_end_action`](../media/sound.md) says). Many modes
   need no `mode_stop`.
 - **Say how long a scene stays** as you show it:
   `self.show_scene(jackpot, seconds=3)`.
+
+## Before you commit
+
+```console
+vuk you               # the specs
+vuk what smells       # what's unused, misspelled, copied or too big
+uv run ruff check     # the layout
+```
+
+[`vuk what smells`](../tools/smells.md) lists what to look at, not errors. Fix
+what it's right about, and mark what's on purpose with `# smells fine`.
+
+Hardware that's planned but not installed is
+[`wired: false`](../devices/switches.md#not-wired-yet), never a made-up number.
 
 ## Code layout
 

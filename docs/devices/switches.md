@@ -25,7 +25,31 @@ switches:
 | `tags` | none | what the switch is for (below) |
 | `label` | the name | what [`vuk me`](../tools/dashboard.md) shows |
 | `events_when_activated`, `events_when_deactivated` | none | more events to post when it closes or opens |
+| `wired` | `true` | `false`: it's [not in the machine yet](#not-wired-yet) |
 | `platform_settings` | none | FAST only: `debounce_open` and `debounce_close`, in ms, for this switch |
+
+## Not wired yet
+
+A switch, coil or light can be in the config before it's in the machine:
+
+```yaml
+switches:
+  s_ramp_enter:
+    wired: false        # no number yet, or a planned one
+```
+
+- **In development and in specs it's like any other:** click it in `vuk me`,
+  write its rules, test them.
+- **On the real machine the boards never hear of it.** The game runs: the
+  switch stays open, and the coil and light do nothing. vukery logs which ones it
+  left out as it starts, and [maintenance](../modes/built-in/maintenance.md) shows
+  them as `NOT WIRED`.
+- **A flipper or autofire coil with a part that isn't wired** is left out as a
+  whole.
+- **`number` can wait.** There's no need for a made-up one, which a real board
+  might have.
+
+When it's in, give it its number and take `wired` out.
 
 ## The events a switch posts
 

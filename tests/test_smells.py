@@ -1,0 +1,192 @@
+"""``vuk what smells``: each smell in a small game that has it, and the same game without it."""
+
+import pytest
+
+from tests.helpers import basic_machine
+from vukery.cli import main
+from vukery.smells import BIG_MODE, report, smells
+from vukery.testing import expect
+
+MODE = """
+from vukery import Mode, on
+
+
+class Hunt(Mode):
+    start_on = "ball_started"
+{body}
+"""
+
+
+@pytest.fixture
+def sniff(tmp_path):
+    """What smells in examples/basic with these files in it, as "where: says" lines."""
+    def check(files=None, edit=None):
+        folder = basic_machine(tmp_path, edit=edit, files=files)
+        return [f"{smell.where}: {smell.says}" for smell in smells(folder)]
+
+    return check
+
+
+def _hunt(body):
+    """The hunt mode with this code in its class."""
+    lines = "\n".join(f"    {line}" if line else "" for line in body.strip("\n").splitlines())
+    return {"modes/hunt/mode.py": MODE.replace("{body}", lines)}
+
+
+def _about(found, word):
+    return [line for line in found if word in line]
+
+
+def describe_a_clean_game():
+    def it_has_nothing_to_say(sniff):
+        expect(sniff()).to_equal([])
+        expect(report([])).to_equal("Nothing smells.")
+
+
+def describe_names():
+    def it_finds_one_a_letter_off(sniff):
+        def edit(config):
+            for name in ("l_veda_1", "l_veda_2", "l_vdea_3"):
+                config["lights"][name] = {"number": name}
+            config["light_groups"] = {"all": ["l_veda_1", "l_veda_2", "l_vdea_3"]}
+
+        found = _about(sniff(edit=edit), "meant to be")
+        expect(len(found)).to_equal(1)
+        expect(found[0]).to_contain("l_vdea_3: is 'vdea' meant to be 'veda'?")
+
+    def it_finds_events_nobody_posts(sniff):
+        found = sniff(_hunt("""
+@on.event("ball_startd", "hunt_over", "mode_base_started", "s_target_active")
+def note(self):
+    self.post("hunt_over")
+"""))
+        expect(found).to_equal([
+            "modes/hunt/mode.py:7: 'ball_startd': nothing in the game or in vukery posts it",
+        ])
+
+
+def describe_what_nothing_uses():
+    def it_finds_devices(sniff):
+        def edit(config):
+            config["switches"]["s_old"] = {"number": 90}
+            config["coils"]["c_old"] = {"number": 91}
+            config["lights"]["l_old"] = {"number": 92}
+
+        found = _about(sniff(edit=edit), "_old")
+        expect(len(found)).to_equal(3)
+        expect(found[0]).to_contain("s_old: no mode, device or group uses this switch")
+
+    def it_takes_a_name_the_code_builds(sniff):
+        def edit(config):
+            config["lights"]["l_old_1"] = {"number": 92}
+
+        files = _hunt("""
+def mode_start(self):
+    self.light(f"l_old_{self.player.ball}", "red")
+""")
+        expect(sniff(files, edit)).to_equal([])
+
+    def it_finds_player_variables_that_are_only_set(sniff):
+        found = sniff(_hunt("""
+player_vars = {"hunted": 0, "hunts": 0}
+
+def mode_start(self):
+    self.player.hunted = 1
+    if self.player.hunts:
+        self.stop()
+"""))
+        expect(found).to_equal(["modes/hunt/mode.py:7: player variable hunted: nothing reads it"])
+
+    def it_finds_scenes(sniff):
+        files = _hunt("scenes = (won, lost)\n\ndef mode_start(self):\n    self.show_scene(won)")
+        files["modes/hunt/scenes.py"] = """
+        from vukery.media.scenes import Scene, Text, scene
+
+
+        @scene
+        def won():
+            return Scene(Text("WON"))
+
+
+        @scene
+        def lost():
+            return Scene(Text("LOST"))
+        """
+        expect(sniff(files)).to_equal(["modes/hunt/scenes.py:11: lost: this scene is never shown"])
+
+    def it_finds_sounds(sniff):
+        found = sniff({"assets/sounds/old_horn.wav": ""})
+        expect(len(_about(found, "old_horn"))).to_equal(1)
+
+
+def describe_what_drifts():
+    def it_finds_display_text_in_player_variables(sniff):
+        found = sniff(_hunt("""
+player_vars = {"goal": "SHOOT THE RAMP"}
+
+def mode_start(self):
+    self.log(self.player.goal)
+"""))
+        expect(len(found)).to_equal(1)
+        expect(found[0]).to_contain("self.publish(goal=…)")
+
+    def it_finds_a_color_typed_all_over(sniff):
+        light = 'def mode_start(self):\n    self.light("l_frenzy", "{color}")'
+
+        def files(color):
+            code = _hunt(light.replace("{color}", color))["modes/hunt/mode.py"]
+            return {f"modes/{name}/mode.py": code.replace("Hunt", name) for name in "abc"}
+
+        expect(_about(sniff(files("ff0000")), "typed")[0]).to_contain('3 files: write "red"')
+
+    def it_finds_the_same_steps_twice(sniff):
+        steps = """
+def mode_start(self):
+    self.post("{name}_one")
+    self.post("{name}_two")
+    self.post("{name}_three")
+"""
+        one = _hunt(steps.replace("{name}", "dam"))["modes/hunt/mode.py"]
+        two = _hunt(steps.replace("{name}", "war"))["modes/hunt/mode.py"]
+        found = sniff({"modes/dam/mode.py": one, "modes/war/mode.py": two})
+        expect(len(found)).to_equal(1)
+        expect(found[0]).to_contain("mode_start does the same as modes/war/mode.py:7")
+
+    def it_finds_a_mode_thats_grown_big(sniff):
+        lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
+        found = sniff(_hunt(f"def mode_start(self):\n{lines}"))
+        expect(len(_about(found, "a mode of its own"))).to_equal(1)
+
+    def it_finds_a_mode_that_imports_from_another(sniff):
+        code = _hunt("def mode_start(self):\n    self.log(LIMIT)")["modes/hunt/mode.py"]
+        files = {"modes/hunt/mode.py": "from ..base.mode import LIMIT\n" + code}
+        expect(len(_about(sniff(files), "imports from the base mode"))).to_equal(1)
+
+    def it_finds_chance_specs_cant_fix(sniff):
+        files = _hunt("def mode_start(self):\n    self.log(random.random())")
+        files["modes/hunt/mode.py"] = "import random\n" + files["modes/hunt/mode.py"]
+        expect(len(_about(sniff(files), "game.random"))).to_equal(1)
+
+
+def describe_on_purpose():
+    def it_leaves_out_a_line_that_says_so(sniff):
+        files = _hunt("""
+player_vars = {"hunted": 0}   # smells fine: the next version shows it
+
+def mode_start(self):
+    self.player.hunted = 1
+""")
+        expect(sniff(files)).to_equal([])
+
+
+def describe_vuk_what_smells():
+    def it_prints_them(tmp_path, capsys):
+        folder = basic_machine(tmp_path, files=_hunt('player_vars = {"hunted": 0}'))
+        expect(main(["-C", str(folder), "what", "smells"])).to_equal(0)
+        printed = capsys.readouterr().out
+        expect(printed).to_contain("Nothing uses:")
+        expect(printed).to_contain("1 thing to look at.")
+
+    def it_says_when_there_isnt_a_game(tmp_path, capsys):
+        expect(main(["-C", str(tmp_path), "what", "smells"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("no config/ folder")

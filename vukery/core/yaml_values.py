@@ -29,6 +29,23 @@ def mapping(value: Any, where: str = "") -> dict[str, Any]:
             raise ConfigError(f"{where}: expected a mapping, got {value!r}")
 
 
+def yes_or_no(value: Any, where: str = "") -> bool:
+    match value:
+        case bool():
+            return value
+        case _:
+            raise ConfigError(f"{where}: expected true or false, got {value!r}")
+
+
+def number_of(name: str, data: dict[str, Any]) -> str:
+    """A device's ``number``. One that isn't wired yet (``wired: false``) may not have one: its name
+    stands in."""
+    number = data.get("number")
+    if number is None and data.get("wired") is False:
+        return name
+    return "" if number is None else str(number)
+
+
 def ms_time(value: Any, where: str = "") -> float:
     """An MPF ms setting, as seconds: a bare number is milliseconds; ``"15ms"`` and ``"1.5s"``
     say which."""

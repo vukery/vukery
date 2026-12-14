@@ -41,6 +41,18 @@ Run them with `vuk you` from the machine folder. It:
 Coverage needs pytest-cov, which machines made with `vuk it` have. In an
 older machine, add it with `uv add --dev pytest-cov`.
 
+### Every core
+
+`vuk you` runs the whole suite on all of the computer's cores at once, with
+pytest-xdist: Grand Prix's 256 specs take 25 seconds instead of two and a half
+minutes. Specs finish in any order, so each starts its own game (the `game`
+fixture does) and none counts on another.
+
+Some of the specs (`vuk you tests/test_bonus.py`, `-k scoring`) run one after
+the other, as do ones you're debugging (`-s`, `--pdb`, `-x`). `vuk you -n 0` runs
+them all that way. Machines made with `vuk it` have pytest-xdist; in an older
+one, add it with `uv add --dev pytest-xdist`.
+
 The specs print as a tree:
 
 ```text

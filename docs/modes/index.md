@@ -31,6 +31,32 @@ class Frenzy(Mode):
 The complete, commented example is `examples/basic` (its `base` and `frenzy`
 modes).
 
+## Tags
+
+Modes that have something in common can say so, with `tags`:
+
+```python
+class GreatWar(Mode):
+    tags = "multiballs"          # or several: ("multiballs", "wizard")
+```
+
+Others ask about the tag instead of listing the modes, so a new one joins by
+tagging itself, and no list falls behind:
+
+```python
+    @on.switch("s_ramp")
+    def light_locks(self):
+        if not self.is_running("multiballs"):      # any mode with the tag
+            self.light("l_lock", "red")
+```
+
+- **Each start and stop posts the tag's event too,** right after the mode's
+  own: `mode_multiballs_started` and `mode_multiballs_stopped`, with which
+  one it was as `mode`. They're posted for each mode, so another of them can
+  still be running.
+- **A name that's neither a mode nor a tag is an error,** and a tag can't have a
+  mode's name.
+
 ## A mode's files
 
 A mode is a folder, and its main file is always `mode.py`.
@@ -196,12 +222,12 @@ See [Multiballs](../devices/multiballs.md),
 | `self.player` | the current player: `score`, `ball`, `number`, and the modes' [player variables](#player-variables) |
 | `self.score(points, source=None)` | add points, through the adjusters |
 | `self.post("event_name", **args)` | post an event |
-| `self.is_running("multiball")` | whether another mode is running; with several names, whether any is; with none, this one. A mode that's stopping already isn't |
+| `self.is_running("multiball")` | whether another mode is running; with several names, whether any is; with none, this one. It takes [tags](#tags) too. A mode that's stopping already isn't |
 | `self.delay("name", seconds, callback)` | call later; cancelled if the mode stops first |
 | `self.every("name", seconds, callback)` | call again and again, the first time after `seconds`, until the mode stops |
 | `self.cancel_delay("name")` | cancel either |
 | `self.light(lights, color="on", priority=0, fade_ms=None)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
-| `self.show_scene(scene, display=None, priority=0, seconds=None)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
+| `self.show_scene(scene, display=None, priority=0, seconds=None, outlasts_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |

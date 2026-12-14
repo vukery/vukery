@@ -136,6 +136,11 @@ class Machine(Logs):
             self.settings.add(balls_per_game(game_balls))
             self.auditor = Auditor(self, config.section("auditor"))
             self.platform = self._create_platform(hardware)
+            self.unwired = (
+                self.platform
+                if isinstance(self.platform, SimulatedPlatform)
+                else SimulatedPlatform(self, simulate_balls=False)
+            )
             # the game's own boards (serial_ports:), opened as the machine starts, or not
             self.serial_ports = serial_ports(config.section("serial_ports"))
             displays = {
@@ -209,6 +214,18 @@ class Machine(Logs):
                     f"hardware: platform: {other!r} isn't supported "
                     "(development, test, fast or cobrapin)"
                 )
+
+    def platform_for(self, *devices: Any) -> Any:
+        """Where a device is: the platform, or the stand-in for what isn't wired yet (``wired:
+        false``), which keeps its state and reaches no hardware. A rule that needs one unwired part
+        is the stand-in's too: half a flipper on the boards is worse than none."""
+        wired = all(device is None or device.config.wired for device in devices)
+        return self.platform if wired else self.unwired
+
+    def not_wired(self) -> list[str]:
+        """The switches, coils and lights the config says aren't wired yet."""
+        devices = (*self.switches.switches.values(), *self.coils.values(), *self.lights.values())
+        return [device.name for device in devices if not device.config.wired]
 
     def opens_serial_ports(self) -> bool:
         """Whether the game's own serial ports really open: never in test, and in development
@@ -288,23 +305,23 @@ class Machine(Logs):
         """Everything's loaded: attract, and whatever else runs between games, starts."""
         self.events.post("reset_complete")
 
+    def _platform_of(self, config: SwitchConfig | CoilConfig | LightConfig) -> Any:
+        return self.platform if config.wired else self.unwired
+
     def _create_devices(self) -> None:
         config = self.config
         for name, entry in config.section("switches").items():
-            self.switches.add(SwitchConfig.from_yaml(name, entry or {}), self.platform)
+            switch = SwitchConfig.from_yaml(name, entry or {})
+            self.switches.add(switch, self._platform_of(switch))
         for name, entry in config.section("coils").items():
-            self.coils[name] = Coil(
-                CoilConfig.from_yaml(name, entry or {}),
-                self.platform,
-                self.platform.features["max_pulse"],
-            )
+            coil = CoilConfig.from_yaml(name, entry or {})
+            platform = self._platform_of(coil)
+            self.coils[name] = Coil(coil, platform, self.platform.features["max_pulse"])
         for name, entry in config.section("lights").items():
-            self.lights[name] = Light(
-                LightConfig.from_yaml(name, entry or {}),
-                self.platform,
-                self.lights,
-                self.now,
-            )
+            light = LightConfig.from_yaml(name, entry or {})
+            self.lights[name] = Light(light, self._platform_of(light), self.lights, self.now)
+        if not self.platform_is_simulated() and (names := self.not_wired()):
+            self.warning_log("Not wired yet, so left out: %s", ", ".join(names))
         for name, members in config.section("light_groups").items():
             self.light_groups[name] = LightGroup.from_yaml(name, members, self.lights)
         for name, members in config.section("switch_groups").items():
@@ -406,6 +423,7 @@ class Machine(Logs):
             )
         for mode_class in mine.values():
             self.modes.add(mode_class(self))
+        self.modes.check_tags()
         if self.maintenance_enabled:
             mode = (resolve(Maintenance, maintenance) if maintenance is not None else Maintenance)(
                 self
