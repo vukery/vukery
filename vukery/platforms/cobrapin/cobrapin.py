@@ -46,7 +46,7 @@ from vukery.platforms.interfaces import (
 )
 
 MAX_LEDS = 0x1000 // 3
-REPEAT_SECONDS = 1.0          # between saying which switches fire which coils
+REPEAT_SECONDS = 1.0          # between saying again which switches fire which coils, and the lights
 BREATHER = 0.02               # between the messages that clear a coil's rules, as the boards start
 
 
@@ -113,6 +113,7 @@ class CobraPinPlatform(Logs):
             self.host.schedule_interval(self._update_lights, 1 / UPDATE_HZ),
             self.host.schedule_interval(self._update_lamps, 1 / self.config.incand_update_hz),
             self.host.schedule_interval(self._repeat_mappings, REPEAT_SECONDS),
+            self.host.schedule_interval(self._repeat_lights, REPEAT_SECONDS),
         ]
 
     def stop(self) -> None:
@@ -359,6 +360,13 @@ class CobraPinPlatform(Logs):
     def _update_lamps(self) -> None:
         for lamps in self.legacy_lamps.values():
             lamps.update(self.host.now())
+
+    def _repeat_lights(self) -> None:
+        """Say every light's color again, in case a board didn't get it: a light that changes once
+        a game would be wrong for the rest of it."""
+        self.light_batches.repeat(self.host.now())
+        for lamps in self.legacy_lamps.values():
+            lamps.repeat()
 
 
 def _listed(mask: int) -> str:

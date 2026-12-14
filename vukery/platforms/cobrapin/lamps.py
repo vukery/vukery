@@ -4,8 +4,9 @@
 # MIT License: see vukery/_mpf/NOTICE.
 """Lamps on legacy boards (``opp: true``, firmware before 2.1.0.0): on or off.
 
-Changes from MPF: the lamp follows its fade from the platform's regular update, instead of a task
-for each lamp.
+Changes from MPF:
+- The lamp follows its fade from the platform's regular update, instead of a task for each lamp.
+- What a board was told is said again regularly (``repeat``), in case it got lost.
 """
 
 from vukery.platforms.cobrapin import protocol
@@ -63,6 +64,11 @@ class LegacyLamps:
             return
         self._sent = lit
         self.board.chain.send(all_lamps(self.board, lit))
+
+    def repeat(self) -> None:
+        """Say it again, in case the board didn't get it."""
+        if self._sent is not None:
+            self.board.chain.send(all_lamps(self.board, self._sent))
 
 
 def all_lamps(board: Board, lit: int) -> bytes:

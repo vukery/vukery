@@ -120,7 +120,9 @@ coil by itself:
 **The boards don't confirm what they're told,** and one that gets a garbled
 message (a coil firing nearby can do it) drops it. So vukery says which
 switches fire which coils again every second. A flipper whose rule got lost
-works again within that second.
+works again within that second. Every light's color is said again each second
+too, so a lost message can't leave one wrong for the rest of a game. If a light
+still shows the wrong color after a second, look at its LED and wiring.
 
 The game can fire a coil that has a rule, too. A coil shouldn't be set up
 while it's on, so after a pulse that's not the rule's own, vukery waits for it

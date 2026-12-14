@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.79<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.80<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.80 (2026-12-13)
+
+- **CobraPin and legacy OPP lights recover:** those boards don't confirm what
+  they're told, so a light whose message got lost kept its old color until it
+  next changed. Every color is now said again each second. See
+  [CobraPin hardware](hardware/cobrapin.md#coils-and-rules).
 
 ## 0.0.79 (2026-12-13)
 

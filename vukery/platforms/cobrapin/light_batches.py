@@ -5,7 +5,10 @@
 """Sends light changes in batches: channels next to each other, fading for about as long, go in one
 message.
 
-Changes from MPF: a regular update instead of tasks and events, and only for CobraPin boards.
+Changes from MPF:
+- A regular update instead of tasks and events, and only for CobraPin boards.
+- The boards don't confirm anything, so what they were told is said again regularly (``repeat``): a
+  light whose message got lost would keep its old color until it changed.
 """
 
 from itertools import pairwise
@@ -35,6 +38,16 @@ class LightBatches:
         for batch in _batches(channels, now):
             if any(self._is_news(channel, now) for channel in batch):
                 self._send(batch, now)
+
+    def repeat(self, now: float) -> None:
+        """Say every color again, except the ones on their way: that would restart their fades."""
+        settled = sorted(
+            channel
+            for channel, (_, arrived) in self._sent.items()
+            if arrived <= now and channel not in self._changed
+        )
+        for batch in _batches(settled, now):
+            self._send(batch, now)
 
     def _is_news(self, channel: FadingChannel, now: float) -> bool:
         told = self._sent.get(channel)

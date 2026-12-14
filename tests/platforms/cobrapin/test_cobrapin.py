@@ -427,6 +427,20 @@ def describe_leds():
         rig.settle()
         expect(rig.told(rig.cobra)).to_equal([])
 
+    def it_says_their_colors_again(rig):              # the board may not have got them
+        rig.lights["l_two"].on()
+        rig.settle()
+        rig.told(rig.cobra)
+        rig.platform._repeat_lights()
+        expect(rig.told(rig.cobra)).to_equal(["20 40 00 00 00 06 00 00 00 00 00 ff ff ff"])
+
+    def it_leaves_a_fade_alone_when_it_says_them_again(rig):
+        rig.lights["l_two"].color("wheat", fade_ms=2000)
+        rig.settle()
+        rig.told(rig.cobra)
+        rig.platform._repeat_lights()
+        expect(rig.told(rig.cobra)).to_equal(["20 40 00 00 00 03 00 00 00 00 00"])    # l_one's
+
     def it_refuses_one_on_a_board_without_leds(rigs):
         with pytest.raises(ConfigError, match="has no LED"):
             rigs(GRAND_PRIX, lights={"l": {"number": "0-0-0"}})
@@ -456,6 +470,13 @@ def describe_lamps():
         rig.lights["l_far"].on()
         rig.settle()
         expect(rig.told(rig.legacy)).to_equal(["20 13 07 00 02 00 00", "23 13 07 00 00 01 00"])
+
+    def it_says_a_legacy_boards_lamps_again(rig):
+        rig.lights["l_one"].on()
+        rig.settle()
+        rig.told(rig.legacy)
+        rig.platform._repeat_lights()
+        expect(rig.told(rig.legacy)).to_equal(["20 13 07 00 00 00 01", "23 13 07 00 00 00 00"])
 
     def it_keeps_one_on_until_its_fade_ends(rig):
         rig.lights["l_one"].on()
