@@ -18,7 +18,6 @@ class Attract(BuiltInMode, built_in=True):
     start_on = ("reset_complete", "game_ended")
     stop_on = "game_start"
     game_mode = False
-    stop_on_ball_end = False
 
     @on.event("sw_start")
     def start_pressed(self, **_: Any) -> None:

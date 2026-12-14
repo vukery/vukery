@@ -105,7 +105,7 @@ process each; `vuk me` shows each in its own pane.
 Each mode shows its scenes on specific displays:
 
 ```python
-def mode_start(self, **_):
+def mode_start(self):
     self.show_scene(score, display="main")
     self.show_scene(ball_info, display="apron")
 ```

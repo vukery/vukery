@@ -34,7 +34,6 @@ class Game(BuiltInMode, built_in=True):
     start_on = "game_start"
     stop_on = "game_ended"
     game_mode = False  # the game itself starts outside a game
-    stop_on_ball_end = False
 
     def __init__(self, machine: Any):
         super().__init__(machine)

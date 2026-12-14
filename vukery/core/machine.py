@@ -642,13 +642,15 @@ class Machine(Logs):
 
 BALLS_SETTLE_SECONDS = 0.5   # past the slowest count, before the balls left in holes are sent home
 POWERED_ON_SECONDS = 60.0   # simulated balls filled at start count as having been there this long
-NOT_MODES = {"vukery", "__pycache__"}  # modes/vukery/ is for overrides, not a mode
+# modes/vukery/ is for overrides, and modes/shared/ for what several modes use
+NOT_MODES = {"vukery", "shared", "__pycache__"}
 
 
 def check_mode_folders(game_dir: Path) -> None:
     """Every folder in ``modes/`` is a mode, so each needs a ``mode.py``.
 
-    ``modes/vukery/`` (overrides), hidden and cache folders, and folders with
+    ``modes/vukery/`` (overrides), ``modes/shared/`` (what several modes use: a
+    theme, scenes, helpers), hidden and cache folders, and folders with
     nothing but caches in them (left behind by another branch, e.g. MPF's)
     are skipped; folders inside a mode aren't modes.
     """
@@ -674,6 +676,7 @@ def check_mode_folders(game_dir: Path) -> None:
         raise ConfigError(
             "every folder in modes/ is a mode, with its class in mode.py. No mode.py in: "
             + ", ".join(f"modes/{name}/" for name in missing)
+            + ". (Code that several modes use goes in modes/shared/.)"
         )
 
 

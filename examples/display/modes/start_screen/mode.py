@@ -10,8 +10,7 @@ class StartScreen(Mode):
     start_on = ("reset_complete", "game_ended")  # at power-on, and after every game
     stop_on = "game_start"                        # gone as soon as a game starts
     game_mode = False         # runs outside games (a game mode only runs during one)
-    stop_on_ball_end = False
     scenes = (start_screen,)  # the scenes this mode can show (scenes.py)
 
-    def mode_start(self, **_):
+    def mode_start(self):
         self.show_scene(start_screen)  # removed automatically when the mode stops

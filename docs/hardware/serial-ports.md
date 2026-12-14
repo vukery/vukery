@@ -38,7 +38,7 @@ class ScoreDisplays(Mode):
     game_mode = False             # always on, in games and out
 
     @on.event("player_score")
-    def show_score(self, value=0, **_):
+    def show_score(self, value=0):
         self.serial_port("score_displays").write(f"{value}\n".encode())
 ```
 

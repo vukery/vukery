@@ -1,15 +1,9 @@
 """Testing a vukery game: RSpec-style specs on virtual time.
 
-In a game's ``tests/``::
+In a game's ``tests/`` (every spec that names ``game`` gets one, see
+``vukery.pytest_plugin``)::
 
-    import pytest
-    from vukery.testing import GameRig, expect
-
-    @pytest.fixture
-    def game():
-        rig = GameRig(Path(__file__).parents[1])   # the game folder
-        yield rig
-        rig.stop()
+    from vukery.testing import expect
 
     def describe_base_mode():
         def it_scores_the_target(game):
@@ -42,6 +36,7 @@ from vukery.core.player import Player
 from vukery.core.serial_ports import GameSerialPort
 from vukery.core.switches import Switch
 from vukery.dashboard.state import DashboardState
+from vukery.devices.coil import Coil
 from vukery.devices.light import Light, parse_color
 from vukery.mc.state import MediaState
 
@@ -179,21 +174,35 @@ class GameRig:
             self.switch(start[0].name)
         self.advance(1)
 
-    def drain(self, balls: int = 1) -> None:
+    def plunge(self) -> None:
+        """Shoot the ball waiting in a plunger lane (``mechanical_eject``) onto the playfield."""
+        self.settle()                  # the lane counts it first
+        waiting = self._waiting_to_plunge()
+        if not waiting:
+            raise AssertionError("There's no ball in a plunger lane to shoot")
+        self.switch(waiting[0], state="inactive")
+
+    def _waiting_to_plunge(self) -> list[str]:
+        return [
+            switch
+            for device in self.machine.ball_devices.values()
+            if device.config.mechanical_eject
+            for switch in device.config.ball_switches
+            if self.machine.switches[switch].state
+        ]
+
+    def drain(self, balls: int = 1, *, saves: bool = True) -> None:
         """Put balls back into the trough, as if they drained. A ball still waiting in a
-        plunger lane (``mechanical_eject``) is shot first: it can't drain from there."""
+        plunger lane (``mechanical_eject``) is shot first: it can't drain from there.
+        ``saves=False``: the ball saves have run out, so it's lost for good."""
         trough = self.machine.trough()
         if trough is None:
             raise ConfigError("There's no trough to drain into")
         self.settle()
-        waiting = [
-            s
-            for d in self.machine.ball_devices.values()
-            if d.config.mechanical_eject
-            for s in d.config.ball_switches
-            if self.machine.switches[s].state
-        ]
-        for name in waiting[:balls]:
+        if not saves:
+            for save in self.machine.ball_saves.values():
+                save.disable()
+        for name in self._waiting_to_plunge()[:balls]:
             self.machine.set_switch(name, 0)
             self.advance()
         # balls on their way get there first, as a
@@ -257,6 +266,12 @@ class GameRig:
             raise ConfigError(f"There's no light named {name!r}")
         return self.machine.lights[name]
 
+    def coils(self, name: str) -> Coil:
+        """A coil, for ``expect(game.coils("c_knocker")).to_have_pulsed()``."""
+        if name not in self.machine.coils:
+            raise ConfigError(f"There's no coil named {name!r}")
+        return self.machine.coils[name]
+
     def serial_port(self, name: str) -> GameSerialPort:
         """One of the game's own boards: never opened in specs, it keeps what was written
         (``written``)."""
@@ -309,6 +324,23 @@ class GameRig:
         for sound_id in playing:
             self._tell_sound(sound_id, "stopped")
         self.advance()
+
+    def is_playing(self, sound: str) -> bool:
+        """A sound, or one of a pool's, was played and nothing has stopped it. Specs don't know how
+        long a file is, so one that doesn't loop counts until its mode stops it."""
+        if self.machine.media is None:
+            return False
+        return any(sound in (m["sound"], m["name"]) for m in self.machine.media.playing())
+
+    def is_flashing(self, light: str, within: float = 2.0) -> bool:
+        """Whether a light changes over the next ``within`` seconds (time moves on that long)."""
+        watched = self.lights(light)
+        seen = {watched.current_color()}
+
+        for _ in range(round(within / 0.05)):
+            self.advance(0.05)
+            seen.add(watched.current_color())
+        return len(seen) > 1
 
     def times_played(self, sound: str) -> int:
         """How many times a sound, or any of a pool's, was played."""
@@ -407,6 +439,34 @@ class Expectation:
             f"expected light {light.name} to show {expected}, but it shows {shown}"
         )
 
+    def to_be_flashing(self, light: str, within: float = 2.0) -> None:
+        """``expect(game).to_be_flashing("l_lane")``: the light changes over the next ``within``
+        seconds."""
+        flashing = self._rig().is_flashing(light, within)
+        assert flashing, f"expected light {light} to be flashing, but it stayed the same"
+
+    def not_to_be_flashing(self, light: str, within: float = 2.0) -> None:
+        flashing = self._rig().is_flashing(light, within)
+        assert not flashing, f"expected light {light} not to be flashing, but it changed"
+
+    def to_have_pulsed(self, times: int | None = None) -> None:
+        """A coil was pulsed (``times``: exactly that many)."""
+        coil = self._coil()
+        match times:
+            case None:
+                assert coil.pulses > 0, f"expected coil {coil.name} to have been pulsed"
+            case int():
+                assert coil.pulses == times, (
+                    f"expected coil {coil.name} pulsed {times} time(s), got {coil.pulses}"
+                )
+
+    def not_to_have_pulsed(self) -> None:
+        coil = self._coil()
+        assert coil.pulses == 0, (
+            f"expected coil {coil.name} not to have been pulsed, but it was "
+            f"({coil.pulses} time(s))"
+        )
+
     def to_have_posted(self, event: str, times: int | None = None) -> None:
         rig = self._rig()
         count = rig.times_posted(event)
@@ -435,6 +495,13 @@ class Expectation:
         assert count == 0, (
             f"expected {sound!r} not to have been played, but it was ({count} time(s))"
         )
+
+    def to_be_playing(self, sound: str) -> None:
+        """``expect(game).to_be_playing("theme")``: played, and nothing has stopped it."""
+        assert self._rig().is_playing(sound), f"expected {sound!r} to be playing, but it isn't"
+
+    def not_to_be_playing(self, sound: str) -> None:
+        assert not self._rig().is_playing(sound), f"expected {sound!r} not to be playing, but it is"
 
     def to_have_written(self, data: bytes, times: int | None = None) -> None:
         """A serial port was sent ``data`` in one write (``times``: exactly that many)."""
@@ -468,6 +535,13 @@ class Expectation:
                 return light
             case _:
                 raise TypeError(f"expected a light, got {self.value!r}")
+
+    def _coil(self) -> Coil:
+        match self.value:
+            case Coil() as coil:
+                return coil
+            case _:
+                raise TypeError(f"expected a coil, got {self.value!r}")
 
     def _switch(self) -> Switch:
         match self.value:

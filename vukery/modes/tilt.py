@@ -77,7 +77,6 @@ class Tilt(BuiltInMode, built_in=True):
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"
     game_mode = False
-    stop_on_ball_end = False
 
     @dataclass(frozen=True)
     class Look:

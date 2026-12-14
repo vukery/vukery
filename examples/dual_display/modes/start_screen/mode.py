@@ -10,10 +10,9 @@ class StartScreen(Mode):
     start_on = ("reset_complete", "game_ended")  # at power-on, and after every game
     stop_on = "game_start"
     game_mode = False         # runs outside games
-    stop_on_ball_end = False
     scenes = (title, press_start)
 
-    def mode_start(self, **_):
+    def mode_start(self):
         # display= picks the screen (MPF: slide_player target:). Each display keeps
         # its own stack of scenes, so these don't compete.
         self.show_scene(title, display="main")

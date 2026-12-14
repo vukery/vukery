@@ -24,7 +24,6 @@ class Base(Mode):
 
         # An ordinary handler, not scoring: Frenzy's scoring block doesn't stop it.
         every_third = self.player.targets % TARGETS_FOR_FRENZY == 0
-        frenzy_running = self.machine.modes["frenzy"].active
 
-        if every_third and not frenzy_running:
+        if every_third and not self.is_running("frenzy"):
             self.post("frenzy_lit")  # any mode can start on this event (Frenzy does)

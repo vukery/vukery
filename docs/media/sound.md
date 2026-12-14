@@ -38,7 +38,7 @@ class Base(Mode):
     def bumper(self):
         self.play_sound("bullet_ping_pool")
 
-    def mode_start(self, **_):
+    def mode_start(self):
         self.play_sound("base_bgm", start_at=50)   # 50 seconds into the file
 ```
 
@@ -90,7 +90,7 @@ def jackpot(self):
     )
 
 @on.event("jackpot_heard")
-def show_it(self, **_):
+def show_it(self):
     self.show_scene(jackpot)
 ```
 

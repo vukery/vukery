@@ -1,6 +1,6 @@
 [project]
 name = "vukery"
-version = "0.0.82"
+version = "0.0.83"
 description = "A very opinionated pinball framework based on the Mission Pinball Framework, built to be simple, lean and LLM-friendly."
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,9 @@ docs = [
     "mkdocs-material>=9.8.2",
     "mkdocs-redirects>=1.2.3",
 ]
+
+[project.entry-points.pytest11]
+vukery = "vukery.pytest_plugin"   # `game`, for a machine's specs
 
 [project.scripts]
 vuk = "vukery.cli:main"
@@ -125,7 +128,9 @@ skip_covered = true
 [tool.pytest.ini_options]
 testpaths = ["tests", "examples"]
 # RSpec-style specs: describe_*/it_* functions (pytest-describe), tree output (pytest-spec)
-addopts = "--spec"
+# no:vukery: the plugin that gives games' specs their `game` would load vukery before coverage
+# starts (examples/conftest.py hands it to the examples instead)
+addopts = "--spec -p no:vukery"
 describe_prefixes = ["describe_", "context_"]
 # Warnings (unclosed ports, event loops, sockets...) fail the run instead of scrolling past
 filterwarnings = ["error"]

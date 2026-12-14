@@ -27,6 +27,7 @@ nav:
   - Getting started:
       - getting-started/index.md
       - Writing a game: getting-started/writing-a-game.md
+      - Conventions: getting-started/conventions.md
       - Examples: getting-started/examples.md
       - Testing a game: getting-started/testing.md
   - Game code:

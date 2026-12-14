@@ -24,7 +24,7 @@ class Base(Mode):
     bonus_x = Ladder("l_bonus_x", color="orange")
 
     @on.event("lanes_complete")
-    def raise_bonus_x(self, **_):
+    def raise_bonus_x(self):
         self.bonus_x.advance()
 
     @on.switch("lanes")          # a switch group works wherever a switch does

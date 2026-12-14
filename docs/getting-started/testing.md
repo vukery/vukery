@@ -5,18 +5,7 @@ vukery games are tested with RSpec-style specs (pytest with
 time: a test of a whole 3-ball game runs in a fraction of a second.
 
 ```python
-from pathlib import Path
-
-import pytest
-
-from vukery.testing import GameRig, expect
-
-
-@pytest.fixture
-def game():
-    rig = GameRig(Path(__file__).parents[1])   # the game folder
-    yield rig
-    rig.stop()
+from vukery.testing import expect
 
 
 def describe_base_mode():
@@ -30,6 +19,17 @@ def describe_base_mode():
             game.start_game()
             game.drain()
             expect(game.player.ball).to_equal(2)
+```
+
+**`game` is your game, running.** vukery gives it to every spec that
+names it, a new one each time. If your specs all start somewhere else, define
+your own in `tests/conftest.py`; it can build on that one:
+
+```python
+@pytest.fixture
+def game(game):
+    game.start_game()
+    return game
 ```
 
 Run them with `vuk you` from the machine folder. It:
@@ -53,8 +53,10 @@ Base mode:
 
 ## The rig
 
-`GameRig(game_folder)` runs the game in the `test` environment. Nothing
-happens until the test does something.
+`game` is a `GameRig`: it runs the game in the `test` environment. Nothing
+happens until the test does something. A spec that needs the machine another
+way makes its own, with `GameRig(game_folder, ...)`, and stops it
+(`rig.stop()`).
 
 | Option | Default | |
 |---|---|---|
@@ -74,7 +76,8 @@ happens until the test does something.
 | `game.advance(3)` | Let 3 seconds pass |
 | `game.start_game(players=2)` | Press start (a switch tagged `start`) once per player |
 | `game.drain()` | Return a ball to the trough, then let a second pass once it's counted (a ball waiting in a plunger lane is shot first; one on its way to the playfield gets there first) |
-| `game.last_posted("bonus_total")` | The arguments an event was last posted with |
+| `game.drain(saves=False)` | The same, with the ball saves over: it's lost for good |
+| `game.plunge()` | Shoot the ball waiting in the plunger lane |
 | `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
 | `game.finish_sound("jackpot")` | A sound with [events](../media/sound.md#when-a-sound-starts-and-ends) gets to its end |
@@ -124,6 +127,7 @@ play many picks and only need the same ones on every run.
 | `game.mode("base")` | A mode |
 | `game.switches("s_target")` | A switch |
 | `game.lights("l_lane_a")` | A light |
+| `game.coils("c_knocker")` | A coil |
 | `game.scene()`, `game.screen()`, `game.images()` | The scene on a display, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
 | `game.last_posted("event")`, `game.times_posted("event")` | An event's last arguments, and how many times it was posted |
@@ -146,10 +150,13 @@ play many picks and only need the same ones on every run.
 | `expect(game.switches("s_hole")).to_be_active()` / `.to_be_inactive()` | |
 | `expect(game.lights("l_lane_a")).to_be_on()` / `.to_be_off()` | any color but black, once its fade is done |
 | `expect(game.lights("l_lane_a")).to_have_color("orange")` | a name, hex or `(r, g, b)` |
+| `expect(game).to_be_flashing("l_lane_a")` / `.not_to_be_flashing(...)` | it changes over the next 2 seconds (`within=`), which pass |
+| `expect(game.coils("c_knocker")).to_have_pulsed()` / `.not_to_have_pulsed()` | `times=` for exactly that many |
 | `expect(game).to_have_posted("ball_started")` | posted at least once |
 | `expect(game).to_have_posted("ball_started", times=2)` | exactly twice |
 | `expect(game).not_to_have_posted("game_ended")` | |
 | `expect(game).to_have_played("ping")` / `.not_to_have_played("ping")` | a sound or a pool; `times=` as for events |
+| `expect(game).to_be_playing("theme")` / `.not_to_be_playing("theme")` | played, and nothing has stopped it. Specs don't know how long a file is, so one that doesn't loop counts until its mode stops |
 
 A matcher that's missing is added to `vukery.testing`, never written as a
 bare `assert`.
@@ -167,6 +174,7 @@ bare `assert`.
 | `drain_one_ball()` | `game.drain()` |
 | `assertModeRunning("base")` | `expect(game.mode("base")).to_be_running()` |
 | `assertLightOn("l")`, `assertLightOff("l")`, `assertLightColor("l", c)` | `expect(game.lights("l")).to_be_on()`, `.to_be_off()`, `.to_have_color(c)` |
+| `assertLightFlashing("l")` | `expect(game).to_be_flashing("l")` |
 | `assertPlayerVarEqual(1000, "score")` | `expect(game.player.score).to_equal(1000)` |
 | `assertEventCalled("x")` (with `mock_event`) | `expect(game).to_have_posted("x")` |
 | `patch("...random.randint")` | `game.random(...)` |

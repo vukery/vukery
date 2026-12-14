@@ -5,7 +5,8 @@ Game logic lives in modes. A mode is a Python class that extends `Mode`, in
 vukery has no `CustomCode`: anything that hooks into the machine is a mode.
 
 **Every folder in `modes/` is a mode,** loaded without a config entry.
-`modes/vukery/` is the exception: it's for overrides. A folder without a
+The exceptions are `modes/shared/`, for
+[code that several modes use](#shared-code), and `modes/vukery/`, for overrides. A folder without a
 `mode.py` stops the machine with a message. To turn a mode off, remove its
 folder. The config's `modes:` lists only vukery's
 [optional built-in modes](#built-in-modes) that run.
@@ -23,7 +24,7 @@ class Frenzy(Mode):
         "s_left_sling": 100,
     }
 
-    def mode_start(self, **_):
+    def mode_start(self):
         self.delay("over", 10, self.stop)
 ```
 
@@ -66,8 +67,18 @@ class Base(Mode):
 - **A small mode can stay in one file,** as in `examples/basic`. Both ways
   load the same.
 - **Every folder in `modes/` is a mode**, so each needs a `mode.py`; vukery
-  checks when the machine starts. The exceptions are `modes/vukery/`
-  (reserved for overrides) and folders inside a mode.
+  checks when the machine starts. The exceptions are `modes/shared/`,
+  `modes/vukery/` (reserved for overrides) and folders inside a mode.
+
+### Shared code
+
+What several modes use goes in `modes/shared/`: the game's colors, scenes
+they're all built on, helpers. Its files are named for what's in them, and
+modes import them like their own:
+
+```python
+from ..shared.theme import GOLD, backdrop
+```
 
 ## Settings
 
@@ -80,7 +91,7 @@ Settings are class attributes:
 | `stop_on` | none | Event name(s) that stop it | `stop_events` |
 | `start_priority` | `0` | Added to its priority for when it starts among an event's handlers. `ball_ending` stops the ball's modes at 0, so a mode that starts below that comes after them | `start_priority` |
 | `game_mode` | `True` | Only runs during a game, and stops when it ends | `game_mode` |
-| `stop_on_ball_end` | `True` | Stops at the end of each ball | `stop_on_ball_end` |
+| `stop_on_ball_end` | as `game_mode` | Stops at the end of each ball | `stop_on_ball_end` |
 | `use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |
 | `scoring` | `{}` | What the mode scores (see [Scoring](#scoring)) | `variable_player` |
 | `player_vars` | `{}` | The player variables it keeps, and what each starts a game as: `{"ramps": 0}` | `player_vars` |
@@ -88,7 +99,7 @@ Settings are class attributes:
 | `name` | from the class | `HoleScore` → `hole_score` | the mode's folder name |
 
 For code that runs the whole time the machine is on, set `game_mode = False`
-and `start_on = "reset_complete"`.
+and `start_on = "reset_complete"`. It stays on from ball to ball, too.
 
 ## Priority
 
@@ -123,10 +134,39 @@ multipliers. See [Scoring and blocking](scoring.md).
 | `@on.switch("s_target")` | the switch goes active |
 | `@on.switch("s_target", state="inactive")` | it goes inactive |
 | `@on.switch("s_hole", hold=2)` | it has stayed active for 2 seconds |
-| `@on.switch("lanes")` | any switch in a [switch group](groups.md) does; the method can take `index` and `switch` |
-| `@on.event("ball_started")` | the event is posted; the method gets its arguments |
+| `@on.switch("lanes")` | any switch in a [switch group](groups.md) does |
+| `@on.switch("s_left_inlane", "s_right_inlane")` | any of them does |
+| `@on.event("ball_started")` | the event is posted |
+| `@on.event("ball_started", "extra_ball_awarded")` | any of them is |
 
-A method can take several decorators. A switch can have a handler and a
+**A method gets only the arguments it names.** An event can be posted with
+several, and most methods want none of them:
+
+```python
+@on.event("player_score")
+def scored(self):                    # nothing: it only wants to know
+    self.play_sound("ding")
+
+@on.event("player_score")
+def big_score(self, change):         # one of the event's: value, prev_value, change, player_num
+    if change >= 100_000:
+        self.play_sound("crowd")
+```
+
+`mode_start` and `mode_stop` work the same way, with the arguments of the
+event that started or stopped the mode. `**args` gets them all.
+
+**Which one was it?** With several names, a method can ask: `event` is the
+event's name; `switch` is the switch's name, and `index` its place in the
+group (or among the names), from 0:
+
+```python
+@on.event("fuel_low", "tires_low")
+def low(self, event):
+    self.play_sound(event)
+```
+
+A method that runs on both events and switches takes a decorator of each. A switch can have a handler and a
 scoring entry in the same mode. [Banks and ladders](groups.md),
 declared on a mode like its `scoring`, light inserts for each player.
 
@@ -156,15 +196,18 @@ See [Multiballs](../devices/multiballs.md),
 | `self.player` | the current player: `score`, `ball`, `number`, and any variable you set |
 | `self.score(points, source=None)` | add points, through the adjusters |
 | `self.post("event_name", **args)` | post an event |
+| `self.is_running("multiball")` | whether another mode is running; with several names, whether any is; with none, this one. A mode that's stopping already isn't |
 | `self.delay("name", seconds, callback)` | call later; cancelled if the mode stops first |
-| `self.cancel_delay("name")` | |
-| `self.show_scene(scene, display=None, priority=0)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
+| `self.every("name", seconds, callback)` | call again and again, the first time after `seconds`, until the mode stops |
+| `self.cancel_delay("name")` | cancel either |
+| `self.light(lights, color="on", priority=0, fade_ms=None)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
+| `self.show_scene(scene, display=None, priority=0, seconds=None)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |
 | `self.stop()` | stop the mode |
 | `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
-| `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops |
+| `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops. A mode's lights, shows, scenes and delays end with it, so `mode_stop` is for the rest |
 
 **Player variables** are plain attributes: `self.player.ramps += 1`. Each
 change posts `player_<name>` with `value`, `prev_value`, `change` and
@@ -189,8 +232,8 @@ Starting and stopping post MPF's events, in this order:
 
 ```text
 start:  mode_<name>_will_start → mode_<name>_starting (queue) → (active) → mode_<name>_started → mode_start()
-stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelled)
-        → mode_<name>_stopping (queue) → mode_<name>_stopped → mode_stop() → (handlers, scenes and shows removed)
+stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelled, lights given back, shows stopped)
+        → mode_<name>_stopping (queue) → mode_<name>_stopped → mode_stop() → (handlers and scenes removed)
 ```
 
 A mode stops on its `stop_on` events, at the end of each ball

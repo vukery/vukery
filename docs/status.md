@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.82<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.83<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -8,8 +8,8 @@ rest of the docs never describe something as if it already works.
 | Operating systems | Linux (machines, and working on games) and macOS (working on games). **Windows isn't supported**, and isn't planned. | [What you need](getting-started/index.md#what-you-need) |
 | `vuk` command | `vuk it`, `vuk me`, `vuk us` (simulated or real hardware), `vuk you`, `vuk on`, `vuk off` and `vuk what` work; the others say they aren't built yet. | [The vuk command](tools/cli.md) |
 | Game engine | Built: MPF's event rules, modes, the game loop (players, balls, turns, extra balls), attract, switches, player variables, config with environments. Runs on the simulated platforms. | [Writing a game](getting-started/writing-a-game.md) |
-| Modes and scoring | Built: modes found from the `modes/` folder, scoring tables (`Score`, `Award`, functions), MPF's per-variable scoring blocks, `BLOCK`, score adjusters (multipliers). | [Modes](modes/index.md) |
-| Testing games | Built: RSpec-style specs on virtual time with `GameRig` and `expect`. | [Testing a game](getting-started/testing.md) |
+| Modes and scoring | Built: modes found from the `modes/` folder, scoring tables (`Score`, `Award`, functions), MPF's per-variable scoring blocks, `BLOCK`, score adjusters (multipliers), lights, scenes and repeats that end with their mode. | [Modes](modes/index.md) |
+| Testing games | Built: RSpec-style specs on virtual time with `GameRig` and `expect`; every spec gets its `game`. | [Testing a game](getting-started/testing.md) |
 | Examples | `examples/basic` (no media), `examples/display` (one display), `examples/dual_display` (two displays), `examples/lanes` (groups, a bank and a ladder) and `examples/reference` (every config setting). | [Examples](getting-started/examples.md) |
 | Config reference | Complete: every setting in one specced machine; specs fail when a setting isn't shown, and unknown settings are refused in every section. | [Configuration reference](machine/config-reference.md) |
 | Displays and scenes | Built: scenes of texts, images (`assets/images/`, PNG and JPEG), videos (`assets/videos/`, MP4 and MOV, without their sound) and nested scenes on any number of displays, full screen per monitor, scene priorities, scenes that push each other out, entrances and exits, moves (straight or arching) and blinks, live player values (in texts, colors and image names), fonts (system fonts or `assets/fonts/`, per text, scene, mode or machine), the pyglet media controller, attract waiting until every display has loaded, the media protocol (version 2). Sprite sheets and sound in scenes come later. | [Displays and scenes](media/scenes.md) |
