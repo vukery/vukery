@@ -42,6 +42,9 @@ switches:
   s_slam:
     number: 11
     tags: slam_tilt               # slam_tilt: the tilt mode's slam switch; tilt: tilts at once
+  s_coin:
+    number: 19
+    tags: no_audit_free           # no_audit_free: the auditor leaves it out on free play; no_audit: always
   s_trough_jam:
     number: 12                    # a ball stuck over the eject position
   s_kicker:

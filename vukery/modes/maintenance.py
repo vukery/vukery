@@ -60,6 +60,7 @@ from vukery.devices.light import Light
 from vukery.media.fonts import DEFAULT
 from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
 from vukery.modes.built_in import BuiltInMode
+from vukery.modes.credits import Credits, earnings_lines
 from vukery.modes.high_score import HighScore
 
 COLUMNS, ROWS = 4, 9                       # a test's page without a display to size it by
@@ -165,6 +166,7 @@ class MenuItem:
 
 
 RESET_AUDITS = "RESET AUDITS"
+RESET_EARNINGS = "RESET EARNINGS"          # with the credits mode
 RESET_SETTINGS = "RESET SETTINGS"          # every setting back to its default
 RESET_HIGH_SCORES = "RESET HIGH SCORES"
 MENUS = {"menu": "MAINTENANCE", "tests": "TESTS"}
@@ -548,7 +550,10 @@ class Maintenance(BuiltInMode, built_in=True):
                     resets[RESET_HIGH_SCORES] = high_score.reset
                 return resets
             case "audits":
-                return {RESET_AUDITS: self.machine.auditor.reset}
+                resets = {RESET_AUDITS: self.machine.auditor.reset}
+                if (credit := self._credits()) is not None:
+                    resets[RESET_EARNINGS] = credit.reset_earnings
+                return resets
             case _:
                 return {}
 
@@ -589,6 +594,7 @@ class Maintenance(BuiltInMode, built_in=True):
             ("BALLS PLAYED", f"{int(totals.get('balls', 0)):,}"),
             ("PLAY TIME", _duration(seconds)),
             ("AVERAGE GAME", _duration(seconds / timed if timed > 0 else 0)),
+            *self._earnings(),
             *self._high_scores(),
         ]
         if not auditor.on:
@@ -622,6 +628,18 @@ class Maintenance(BuiltInMode, built_in=True):
             for category, rows in high_score.tables.items()
             for label, (name, value) in zip(high_score.categories[category], rows, strict=False)
         ]
+
+    def _earnings(self) -> list[tuple[str, str]]:
+        """What the credits mode took, with credits."""
+        credit = self._credits()
+        if credit is None:
+            return []
+        return [(name.upper(), value) for name, value in earnings_lines(credit.earnings)]
+
+    def _credits(self) -> Credits | None:
+        """The built-in credits mode (or a subclass), if the game has it."""
+        mode = self.machine.modes.modes.get("credits")
+        return mode if isinstance(mode, Credits) else None
 
     def _high_score(self) -> HighScore | None:
         """The built-in high score mode (or a subclass), if the game has it."""

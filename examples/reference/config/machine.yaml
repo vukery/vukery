@@ -20,7 +20,8 @@
 # --- modes ----------------------------------------------------------------
 
 modes:                            # vukery's optional built-in modes, which run only when listed:
-  - high_score                    # bonus, high_score, match, replay, tilt (default: none)
+  - credits                       # bonus, credits, high_score, match, replay, tilt (default: none)
+  - high_score
   - match
   - replay
   - tilt

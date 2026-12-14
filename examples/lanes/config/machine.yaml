@@ -5,8 +5,8 @@
 # buttons move the lit lanes (lane change). The game side is in
 # modes/base/mode.py.
 
-modes: []                        # vukery's optional built-in modes to run: bonus, high_score, match,
-                                 # replay, tilt. The game's own modes need no entry.
+modes: []                        # vukery's optional built-in modes to run: bonus, credits,
+                                 # high_score, match, replay, tilt. The game's own modes need no entry.
 
 switches:
   s_start:

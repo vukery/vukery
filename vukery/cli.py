@@ -250,6 +250,7 @@ def _what_audits(game_dir: Path) -> int:
 
     from vukery.core.auditor import missing_switches
     from vukery.core.variables import read_yaml
+    from vukery.modes.credits import earnings, earnings_lines
 
     file = game_dir / "data" / "audits.yaml"
     audits = read_yaml(file)
@@ -274,6 +275,11 @@ def _what_audits(game_dir: Path) -> int:
         print(f"  {games:>8}  games{untimed}")
         print(f"  {int(totals.get('balls', 0)):>8}  balls")
         print(f"  {seconds / 3600:>8.1f}  hours played (a game: {average / 60:.1f} minutes)")
+        print()
+    if kept := earnings(game_dir / "data"):
+        print("Earnings:")
+        for name, value in earnings_lines(kept):
+            print(f"  {value:>8}  {name.lower()}")
         print()
     for category, title in (("events", "Events"), ("switches", "Switches (times active)")):
         if entries := audits.get(category):

@@ -2,8 +2,8 @@
 
 !!! note "0.0.x"
     Built: the match number, its events, the `match_percentage` setting, the
-    screen. Awarding a credit for a match comes with the credits mode
-    (planned): on free play, a match is for show.
+    screen. With the [credits](credits.md) mode, each player who matched gets a
+    credit. On free play, a match is for show.
 
 An optional [built-in mode](index.md), as MPF's `match`. List it in `modes:`
 to use it:
@@ -81,4 +81,4 @@ fixes the draw: `game.random(True, 37)` is a match on 37, and
 | `match_percentage` setting | the same setting and values |
 | `match_has_match`, `match_no_match` | the same events and arguments |
 | `non_match_number_step` | a class setting |
-| the credits mode awards a credit for a match | planned, with vukery's credits mode |
+| the credits mode awards a credit for a match | the same, with nothing to configure |

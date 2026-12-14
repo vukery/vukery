@@ -95,9 +95,10 @@ mode's RESET SETTINGS).
 
 **Settings the built-in modes add:** [tilt](../modes/built-in/tilt.md)
 adds `warnings_to_tilt`, [match](../modes/built-in/match.md) adds
-`match_percentage`, and [replay](../modes/built-in/replay.md) adds
+`match_percentage`, [credits](../modes/built-in/credits.md) adds
+`credits_pricing` (with several pricings), and [replay](../modes/built-in/replay.md) adds
 `replay_auto`, when they're listed in `modes:`. A game's own `settings:`
-entry of the same name takes the place of either. A mode of the game's own
+entry of the same name takes the place of any. A mode of the game's own
 adds one with `self.machine.settings.add(Setting(...))` (from
 `vukery.core.variables`), as MPF's `add_setting`.
 

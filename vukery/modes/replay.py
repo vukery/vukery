@@ -7,8 +7,8 @@ An optional built-in mode (MPF has none; a game writes its own): list
   level 2 is at twice the replay score, level 3 at three times, and so on.
   Each level is earned once per player per game.
 - **The award:** on free play (the ``free_play`` setting), an extra ball. In
-  credit play, a credit, which is the credits mode's to add (planned): the
-  replay mode posts the event.
+  credit play, a credit, which the credits mode adds on the event the replay
+  mode posts.
 - **Auto-adjusting** (the ``replay_auto`` operator setting the mode adds:
   Off, 5, 10 (the default), 15, 20 or 25%): every ``adjust_games`` player
   games, the replay score goes up a tenth when more than that share of
