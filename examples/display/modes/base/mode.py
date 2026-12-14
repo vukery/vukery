@@ -20,7 +20,7 @@ class Base(Mode):
     }
     scenes = (score,)           # the scenes it can show (scenes.py)
 
-    def mode_start(self, **_):
+    def mode_start(self):
         # A scene's priority is the mode's (100 here), so it covers the start screen (10).
         self.show_scene(score)
 

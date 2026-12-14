@@ -33,6 +33,7 @@ def describe_vuk_it():
             "tests/test_my_machine.py",
             "pyproject.toml",
             "README.md",
+            "CLAUDE.md",
             ".gitignore",
             ".python-version",
             "assets/sounds/.gitkeep",
@@ -46,7 +47,7 @@ def describe_vuk_it():
             "config/keyboard.yaml",
         ):
             expect((folder / path).is_file()).to_be_true()
-        expect(len(created)).to_equal(20)
+        expect(len(created)).to_equal(21)
 
     def it_passes_its_own_ruff_check(made):
         folder, _ = made

@@ -101,7 +101,7 @@ class Base(Mode):
     bonus_x = Ladder("l_bonus_x", color="orange")   # bottom step first
 
     @on.event("lanes_complete")
-    def raise_bonus_x(self, **_):
+    def raise_bonus_x(self):
         self.bonus_x.advance()
 ```
 

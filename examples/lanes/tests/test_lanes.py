@@ -6,15 +6,13 @@ import pytest
 
 from vukery.testing import GameRig, expect
 
-GAME = Path(__file__).parents[1]
+GAME = Path(__file__).parents[1]  # the game folder (the one with config/ and modes/)
 
 
 @pytest.fixture
-def game():
-    rig = GameRig(GAME)
-    rig.start_game()
-    yield rig
-    rig.stop()
+def game(game):   # vukery's own `game`, with ball 1 under way
+    game.start_game()
+    return game
 
 
 def describe_lanes():

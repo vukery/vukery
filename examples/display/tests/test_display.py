@@ -1,21 +1,9 @@
 """examples/display: what the display shows through a game."""
 
-from pathlib import Path
+from vukery.testing import expect
 
-import pytest
-
-from vukery.testing import GameRig, expect
-
-GAME = Path(__file__).parents[1]
-
-
-@pytest.fixture
-def game():
-    # The test rig includes a media controller in the same process, so specs can
-    # check what's on screen (game.scene(), game.screen()) without opening a window.
-    rig = GameRig(GAME)
-    yield rig
-    rig.stop()
+# `game` comes from vukery. It includes a media controller in the same process, so specs can
+# check what's on screen (game.scene(), game.screen()) without opening a window.
 
 
 def describe_display():

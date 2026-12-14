@@ -26,12 +26,9 @@ class Frenzy(Mode):
         "s_right_sling": 100,
     }
 
-    def mode_start(self, **_):  # called once the mode has started
+    def mode_start(self):       # called once the mode has started
         # Stop after 10 seconds. Delays are cancelled automatically if the mode stops
-        # first (e.g. the ball drains, since stop_on_ball_end is True by default).
+        # first (e.g. the ball drains: a game mode ends with the ball).
         self.delay("over", FRENZY_SECONDS, self.stop)
 
-        self.machine.lights["l_frenzy"].on()  # lights come from config: lights:
-
-    def mode_stop(self, **_):   # called as the mode stops, for any reason
-        self.machine.lights["l_frenzy"].off()
+        self.light("l_frenzy")   # until the mode stops. Lights come from config: lights:

@@ -96,6 +96,8 @@ class Bonus(BuiltInMode, built_in=True):
         scene: SceneFunction | None = bonus
         music: str | None = None       # a sound to play while it runs
 
+    player_vars: ClassVar[dict[str, Any]] = {"bonus_multiplier": 1}
+
     entries: ClassVar[tuple[Entry, ...]] = ()
     display_seconds: ClassVar[float] = 2.0
     hurry_up_seconds: ClassVar[float] = 0.5
@@ -209,7 +211,7 @@ class Bonus(BuiltInMode, built_in=True):
                 total=self._total,
             )
             if entry.reset and entry.player_variable:
-                setattr(self._player, entry.player_variable, 0)
+                self._player.put(entry.player_variable, 0)
             self._then(self._next_entry)
             return
         self._subtotal()
@@ -258,10 +260,10 @@ class Bonus(BuiltInMode, built_in=True):
         # from the class: a function given here isn't a method
         keep: Any = type(self).keep_multiplier
         if not (keep(self) if callable(keep) else keep):
-            self._player.bonus_multiplier = 1
+            self._player.put("bonus_multiplier", 1)
         self.stop()
 
     def _reset_variables(self) -> None:
         for entry in self.entries:
             if entry.reset and entry.player_variable:
-                setattr(self._player, entry.player_variable, 0)
+                self._player.put(entry.player_variable, 0)

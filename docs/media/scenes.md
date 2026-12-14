@@ -59,7 +59,7 @@ class Base(Mode):
     start_on = "ball_started"
     scenes = (score, ball_info)
 
-    def mode_start(self, **_):
+    def mode_start(self):
         self.show_scene(score)
 ```
 
@@ -76,6 +76,7 @@ class Base(Mode):
 |---|---|
 | `self.show_scene(score)` | Show a scene on the first display (its function, or its name) |
 | `self.show_scene(score, display="apron", priority=10)` | On another display (MPF: `target`), a bit higher |
+| `self.show_scene(jackpot, seconds=3)` | For 3 seconds, then it goes away. Showing it again starts them over |
 | `self.show_scene(score, enters="right")` | [Slide it in](#sliding-from-one-scene-to-the-next) (MPF: `transition`) |
 | `self.remove_scene(score)` | Take it off (`exits="right"`: [slide it out](#sliding-from-one-scene-to-the-next)) |
 

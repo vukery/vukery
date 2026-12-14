@@ -15,6 +15,6 @@ class Base(Mode):
     }
     scenes = (score, ball_info)
 
-    def mode_start(self, **_):
+    def mode_start(self):
         self.show_scene(score, display="main")        # covers the title (priority 100 > 10)
         self.show_scene(ball_info, display="apron")   # covers "PRESS START" on the apron

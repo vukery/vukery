@@ -110,7 +110,6 @@ class HighScore(BuiltInMode, built_in=True):
     start_on = "game_ending"
     use_wait_queue = True              # the game ends after it, as in MPF
     game_mode = False                  # it runs as the game ends
-    stop_on_ball_end = False
 
     @dataclass(frozen=True)
     class Look:

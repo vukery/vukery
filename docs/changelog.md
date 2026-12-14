@@ -4,7 +4,36 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.82<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.83<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.83 (2026-12-13)
+
+Less to write in a mode. Modes written before work as they are, but for their
+player variables.
+
+- **Player variables are declared,** in their mode's `player_vars`. Reading or
+  setting any other is an error that names the closest one, so a misspelled
+  `self.player.scroe` is caught instead of kept. A mode also gets its base
+  classes' `player_vars`. See [Player variables](modes/index.md#player-variables).
+
+- **Methods take only the arguments they use:** `def lap(self)`, with no
+  `**_`, for handlers, `mode_start` and `mode_stop`. One decorator takes
+  several events or switches, and the method can ask which it was. See
+  [Reacting to things](modes/index.md#reacting-to-things).
+- **`self.light("l_spinner", "orange")`** lights a light until the mode
+  stops, then gives it back to whatever's below. See
+  [Lighting one from a mode](devices/lights.md#lighting-one-from-a-mode).
+- **`self.show_scene(jackpot, seconds=3)`**, `self.every("drain", 1,
+  self.drain)` and `self.is_running("multiball")`. See
+  [What a mode can do](modes/index.md#what-a-mode-can-do).
+- **`game_mode = False` is enough** for a mode that runs outside games: it
+  stays on from ball to ball unless `stop_on_ball_end` says otherwise.
+- **`modes/shared/`** is for what several modes use, and isn't a mode.
+- **Specs:** every spec that names `game` gets it, with no fixture to write. New: `game.plunge()`,
+  `game.drain(saves=False)`, `to_be_flashing`, `to_be_playing` and
+  `to_have_pulsed`. See [Testing a game](getting-started/testing.md).
+- **[Conventions](getting-started/conventions.md):** how vukery games are laid
+  out and written. `vuk it` puts the short version in a machine's `CLAUDE.md`.
 
 ## 0.0.82 (2026-12-13)
 
@@ -317,7 +346,7 @@ Maintenance, ready for a machine on location. See
     MPF keeps its own style.
 - **New machines get ruff** (`uv run ruff check`), with the same line
   length and sorted imports.
-- [Writing a game](getting-started/writing-a-game.md#code-layout) describes
+- [Writing a game](getting-started/conventions.md#code-layout) describes
   the layout.
 
 ## 0.0.55 (2026-11-29)

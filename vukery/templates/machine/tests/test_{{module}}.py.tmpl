@@ -6,19 +6,11 @@ specs. Run them with `vuk you`.
 
 from pathlib import Path
 
-import pytest
 from vukery.testing import GameRig, expect
 
+# `game` comes from vukery: this game, in the test environment, on virtual time. Nothing happens
+# until a spec does something, and time only moves with advance().
 GAME = Path(__file__).parents[1]  # the game folder (the one with config/ and modes/)
-
-
-@pytest.fixture
-def game():
-    # GameRig runs the game in the test environment on virtual time:
-    # nothing happens until a spec does something, and time only moves with advance().
-    rig = GameRig(GAME)
-    yield rig
-    rig.stop()
 
 
 def describe_{{module}}():

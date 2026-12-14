@@ -42,7 +42,7 @@ The lights show at the mode's priority while it runs, lit in ``color``;
 unlit lights show what's under them (a show, or off).
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast, overload
 
@@ -63,7 +63,7 @@ def _events(mode: Mode, names: Names) -> list[str]:
     return [f"{name}_active" if name in mode.machine.switches.switches else name for name in listed]
 
 
-def _lights(mode: Mode, names: Names, where: str) -> list[Light]:
+def lights_named(mode: Mode, names: str | Iterable[str], where: str) -> list[Light]:
     machine = mode.machine
     if isinstance(names, str) and names in machine.light_groups:
         return list(machine.light_groups[names])
@@ -187,7 +187,7 @@ class RunningBank(Running):
         where = f"{type(mode).__name__}.{bank.attribute}"
         self.bank = bank
         self.switches = _switches(mode, bank.switches, where)
-        self.lights = _lights(mode, bank.lights, where)
+        self.lights = lights_named(mode, bank.lights, where)
         if len(self.switches) != len(self.lights):
             raise ConfigError(
                 f"{where}: {len(self.switches)} switches and {len(self.lights)} lights: "
@@ -254,7 +254,7 @@ class RunningBank(Running):
     def _save(self) -> None:
         player = self.mode.player
         if self.bank.persist and player is not None:
-            setattr(player, self.name, self.pattern)
+            player.put(self.name, self.pattern)
         self._show()
 
     def _load(self) -> None:
@@ -301,7 +301,7 @@ class RunningLadder(Running):
     def __init__(self, ladder: Ladder, mode: Mode):
         super().__init__(mode, ladder.name)
         self.ladder = ladder
-        self.lights = _lights(mode, ladder.lights, f"{type(mode).__name__}.{ladder.attribute}")
+        self.lights = lights_named(mode, ladder.lights, f"{type(mode).__name__}.{ladder.attribute}")
         self.step = 0
 
     def __repr__(self) -> str:
@@ -330,7 +330,7 @@ class RunningLadder(Running):
     def _save(self) -> None:
         player = self.mode.player
         if self.ladder.persist and player is not None:
-            setattr(player, self.name, self.step)
+            player.put(self.name, self.step)
         self._show()
 
     def _load(self) -> None:

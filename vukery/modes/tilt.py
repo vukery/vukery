@@ -77,7 +77,6 @@ class Tilt(BuiltInMode, built_in=True):
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"
     game_mode = False
-    stop_on_ball_end = False
 
     @dataclass(frozen=True)
     class Look:
@@ -163,7 +162,7 @@ class Tilt(BuiltInMode, built_in=True):
         self._last_warning = self.machine.clock.now()
         player = self.machine.game.player
         warnings = int(player.get(self.tilt_warnings_player_var, 0) or 0) + 1
-        setattr(player, self.tilt_warnings_player_var, warnings)
+        player.put(self.tilt_warnings_player_var, warnings)
         if warnings >= self.warnings():
             self.tilt()
             return
@@ -180,7 +179,7 @@ class Tilt(BuiltInMode, built_in=True):
     def reset_warnings(self, **_: Any) -> None:
         game = self.machine.game
         if game and game.player and not game.ending:
-            setattr(game.player, self.tilt_warnings_player_var, 0)
+            game.player.put(self.tilt_warnings_player_var, 0)
 
     # --- tilting
 

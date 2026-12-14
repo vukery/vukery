@@ -37,7 +37,7 @@ class Service(Mode):
     game_mode = False
 
     @on.event("game_ended")
-    def count(self, **_):
+    def count(self):
         games = self.machine.variables.get("games_since_service")
         self.machine.variables.set("games_since_service", games + 1)
 ```

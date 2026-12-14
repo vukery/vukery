@@ -34,7 +34,6 @@ class Game(BuiltInMode, built_in=True):
     start_on = "game_start"
     stop_on = "game_ended"
     game_mode = False  # the game itself starts outside a game
-    stop_on_ball_end = False
 
     def __init__(self, machine: Any):
         super().__init__(machine)
@@ -211,7 +210,8 @@ class Game(BuiltInMode, built_in=True):
         """The modes' ``player_vars``, and the config's (MPF: ``initial_value`` per variable)."""
         initial: dict[str, Any] = {}
         for mode in self.machine.modes.modes.values():
-            initial |= mode.player_vars
+            for part in reversed(type(mode).__mro__):   # a base class's and a mixin's too
+                initial |= vars(part).get("player_vars", {})
         for name, spec in self.machine.config.section("player_vars").items():
             match spec:
                 case {"initial_value": value}:

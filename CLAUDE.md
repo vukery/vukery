@@ -125,10 +125,18 @@ think one is wrong, say so instead of working around it.
     whatever configures it (settings, the scoring table); bigger parts go
     in files next to it (`scenes.py`, `shows.py`, helper modules). One file is
     allowed (only `examples/basic` does it). `modes/vukery/` is reserved for
-    game-specific overrides and monkey patches;
+    game-specific overrides and monkey patches, and `modes/shared/` for what
+    several modes use (the theme, shared scenes, helpers): a mode never imports
+    from another mode;
   - `assets/{sounds,images,videos,fonts}/`, where assets are named by file
     name without the extension. A folder in `sounds/` is a track's, and
     numbered sounds (`rev1`, `rev2`) are a pool (`rev`).
+- **Game code is written as `docs/getting-started/conventions.md` says,** and
+  `vuk it` puts the short version in a new machine's `CLAUDE.md`: keep both in
+  step. Handlers take only the arguments they use (never `**_`), one `@on`
+  takes several names, lights are lit with `self.light`, scenes take
+  `seconds=`, every player variable is in its mode's `player_vars` (any other
+  is an error), and games have no type hints.
 - **Modular:** build one implementation, but keep a clean plug-in
   boundary (entry points) for media controllers, platforms and mode
   libraries.

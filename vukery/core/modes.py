@@ -26,13 +26,14 @@ import functools
 import inspect
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
-from vukery.core.events import BLOCK, Block, Handler
-from vukery.core.groups import Part
+from vukery.core.errors import ConfigError
+from vukery.core.events import BLOCK, Block, Handler, parameters, told
+from vukery.core.groups import Part, lights_named
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
     from vukery.core.machine import Machine
     from vukery.core.player import Player
     from vukery.core.serial_ports import GameSerialPort
+    from vukery.devices.light import Light
 
 __all__ = ["BLOCK", "Block", "Mode", "on"]
 
@@ -49,7 +51,7 @@ __all__ = ["BLOCK", "Block", "Mode", "on"]
 @dataclass(frozen=True)
 class _Hook:
     kind: str  # "event" or "switch"
-    name: str
+    names: tuple[str, ...]
     priority: int
     state: int = 1
     hold: float = 0.0
@@ -59,27 +61,40 @@ class _On:
     """Decorators that attach a mode method to an event or a switch."""
 
     @staticmethod
-    def event(name: str, priority: int = 0) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-        """Run the method when ``name`` is posted. It gets the event's arguments."""
+    def event(
+        *names: str,
+        priority: int = 0,
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        """Run the method when any of ``names`` is posted. It gets the event's arguments that it
+        names, and which event it was if it takes ``event``."""
+        if not names:
+            raise ValueError("on.event needs an event's name")
+
         def decorate(method: Callable[..., Any]) -> Callable[..., Any]:
             hooks = getattr(method, "_vukery_hooks", [])
-            method._vukery_hooks = [*hooks, _Hook("event", name, priority)]  # type: ignore[attr-defined]
+            method._vukery_hooks = [*hooks, _Hook("event", names, priority)]  # type: ignore[attr-defined]
             return method
 
         return decorate
 
     @staticmethod
     def switch(
-        name: str,
+        *names: str,
         state: str = "active",
         hold: float = 0.0,
         priority: int = 0,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-        """Run the method when switch ``name`` changes to ``state``.
+        """Run the method when any of these switches, or of a switch group's, changes to ``state``.
+
+        It's told which one if it takes ``switch`` (its name) or ``index`` (its place among them,
+        from 0).
 
         ``hold``: only after it has stayed that way this many seconds.
         Return ``BLOCK`` to stop lower-priority modes handling the same hit.
         """
+        if not names:
+            raise ValueError("on.switch needs a switch's name")
+
         match state:
             case "active":
                 value = 1
@@ -90,7 +105,7 @@ class _On:
 
         def decorate(method: Callable[..., Any]) -> Callable[..., Any]:
             hooks = getattr(method, "_vukery_hooks", [])
-            method._vukery_hooks = [*hooks, _Hook("switch", name, priority, value, hold)]  # type: ignore[attr-defined]
+            method._vukery_hooks = [*hooks, _Hook("switch", names, priority, value, hold)]  # type: ignore[attr-defined]
             return method
 
         return decorate
@@ -113,7 +128,8 @@ class Mode(Logs):
     # added to its priority where it waits in line to start on an event (a queue event's, say)
     start_priority: ClassVar[int] = 0
     game_mode: ClassVar[bool] = True  # stops when the game ends; can only run during a game
-    stop_on_ball_end: ClassVar[bool] = True
+    # default: game modes do, and modes that run outside games don't
+    stop_on_ball_end: ClassVar[bool | None] = None
     # started by a queue event (game_ending…): hold it until the mode stops
     use_wait_queue: ClassVar[bool] = False
     scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
@@ -138,6 +154,7 @@ class Mode(Logs):
         self._switch_handlers: list[Handler] = []
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
+        self._lit: dict[str, Light] = {}   # what light() has lit
         self.configure_logging(f"modes.{self.name}")
         for part in self._parts():
             # banks and ladders check their switches and lights as the mode loads
@@ -146,6 +163,11 @@ class Mode(Logs):
     def __repr__(self) -> str:
         state = "running" if self.active else "stopped"
         return f"<Mode {self.name} ({state}, priority {self.priority})>"
+
+    @property
+    def ends_with_ball(self) -> bool:
+        own = self.stop_on_ball_end
+        return self.game_mode if own is None else own
 
     # --- conveniences for game code
 
@@ -189,9 +211,71 @@ class Mode(Logs):
 
         self._delays[name] = self.machine.clock.call_later(seconds, fire)
 
+    def every(self, name: str, seconds: float, callback: Callable[[], Any]) -> None:
+        """Call ``callback`` every ``seconds``, the first time after that long, until the mode
+        stops or ``cancel_delay(name)``. It's a delay that repeats, so they share their names."""
+        if seconds <= 0:
+            raise ValueError(f"every {name!r} needs some time in between, not {seconds}")
+        self.cancel_delay(name)
+        clock = self.machine.clock
+        due = clock.now() + seconds
+
+        def fire() -> None:
+            nonlocal due
+            # from when it was due, so it keeps time; set first, so the callback can cancel it
+            due += seconds
+            self._delays[name] = clock.call_later(max(0.0, due - clock.now()), fire)
+            callback()
+
+        self._delays[name] = clock.call_later(seconds, fire)
+
     def cancel_delay(self, name: str) -> None:
         if timer := self._delays.pop(name, None):
             timer.cancel()
+
+    def is_running(self, *names: str) -> bool:
+        """Is this mode running, or any of these? A mode that's stopping already isn't."""
+        modes = self.machine.modes.modes
+        if unknown := [name for name in names if name not in modes]:
+            raise ConfigError(f"There's no mode named {', '.join(unknown)}")
+
+        asked = [modes[name] for name in names] if names else [self]
+        return any(mode.active and not mode.stopping for mode in asked)
+
+    def light(
+        self,
+        lights: str | Iterable[str],
+        color: Any = "on",
+        *,
+        priority: int = 0,
+        fade_ms: int | None = None,
+    ) -> None:
+        """Light a light, a light group or several, until the mode stops.
+
+        ``color``: a color, or ``"on"`` (the light's own). ``"off"`` keeps it dark, over what's
+        under it; None gives it back, showing what's under it. ``priority`` is added to the mode's.
+        For anything that moves, play a show.
+        """
+        for light in lights_named(self, lights, f"{type(self).__name__}.light"):
+            match color:
+                case None:
+                    light.remove(self._light_key, fade_ms)
+                    self._lit.pop(light.name, None)
+                    continue
+                case "on":
+                    light.on(fade_ms, self.priority + priority, self._light_key)
+                case _:
+                    light.color(color, fade_ms, self.priority + priority, self._light_key)
+            self._lit[light.name] = light
+
+    @property
+    def _light_key(self) -> str:
+        return f"mode:{self.name}"
+
+    def _give_lights_back(self) -> None:
+        for light in self._lit.values():
+            light.remove(self._light_key)
+        self._lit = {}
 
     def serial_port(self, name: str) -> GameSerialPort:
         """One of the game's own boards, from ``serial_ports:``: ``write`` bytes to it. Whether
@@ -204,17 +288,23 @@ class Mode(Logs):
         display: str | None = None,
         priority: int = 0,
         *,
+        seconds: float | None = None,
         enters: str | None = None,
         enter_seconds: float = 0.3,
     ) -> None:
         """Show one of the game's scenes (MPF: ``slide_player``): its function, or its name.
 
         ``display``: which display (MPF: ``target``); the first one by default.
-        ``priority``: added to the mode's priority. The scene goes away when the mode stops.
+        ``priority``: added to the mode's priority. The scene goes away when the mode stops, or
+        after ``seconds`` (from now: showing it again starts them over).
         ``enters``: the side it slides in from (``left``, ``right``, ``top`` or ``bottom``), pushing
         out what was there as it looked just then (MPF: a ``push`` transition). The same scene can
         push itself out: show it, then publish its new values.
         """
+        timer = _scene_timer(scene)
+        self.cancel_delay(timer)
+        if seconds is not None:
+            self.delay(timer, seconds, lambda: self.remove_scene(scene))
         if self.machine.media is not None:
             enter = Move(enters, enter_seconds) if enters else None
             self.machine.media.show(self, scene_name(scene), display, priority, enter)
@@ -347,17 +437,20 @@ class Mode(Logs):
         ``exits``: the side it slides out to, with what's under it right behind it. So a scene that
         came in from the right goes back with ``exits="right"``.
         """
+        self.cancel_delay(_scene_timer(scene))
         if self.machine.media is not None:
             leave = Move(exits, exit_seconds) if exits else None
             self.machine.media.remove(self, scene_name(scene), leave)
 
     # --- hooks for subclasses
 
-    def mode_start(self, **kwargs: Any) -> None:
-        """Called once the mode has started."""
+    def mode_start(self) -> None:
+        """Called once the mode has started. Like any handler, it can name the arguments it wants
+        of the event that started the mode."""
 
-    def mode_stop(self, **kwargs: Any) -> None:
-        """Called once the mode has stopped."""
+    def mode_stop(self) -> None:
+        """Called once the mode has stopped. Its lights, shows, scenes and sounds end with it, so
+        there's only the rest to see to."""
 
     # --- lifecycle
 
@@ -383,7 +476,14 @@ class Mode(Logs):
         for part in self._parts():
             inspect.getattr_static(type(self), part).mode_started(self)
         self.info_log("Started (priority %s)", self.priority)
-        self.events.post(f"mode_{self.name}_started", callback=lambda: self.mode_start(**kwargs))
+        self.events.post(
+            f"mode_{self.name}_started",
+            callback=lambda: self._call(self.mode_start, kwargs),
+        )
+
+    @staticmethod
+    def _call(hook: Callable[..., Any], kwargs: dict[str, Any]) -> None:
+        hook(**told(hook, kwargs))
 
     def stop(self, **kwargs: Any) -> None:
         if not (self.active or self.starting) or self.stopping:
@@ -401,12 +501,14 @@ class Mode(Logs):
         for part in self._parts():
             # banks and ladders give their lights back too
             inspect.getattr_static(type(self), part).mode_stopped(self)
+        self._give_lights_back()
         self.machine.shows.stop(self.name)  # a mode's shows stop with it, giving their lights back
         self.events.post_queue(f"mode_{self.name}_stopping", callback=lambda: self._stopped(kwargs))
 
     def _stopped(self, kwargs: dict[str, Any]) -> None:
         def finish() -> None:
-            self.mode_stop(**kwargs)
+            self._call(self.mode_stop, kwargs)
+            self._give_lights_back()   # lit since, as it stopped
             if self._wait_queue is not None:
                 self._wait_queue.clear()
                 self._wait_queue = None
@@ -458,7 +560,7 @@ class Mode(Logs):
             if variable == "score":
                 self.score(points, source)
             else:
-                setattr(player, variable, player.get(variable, 0) + points)
+                player.put(variable, player.get(variable, 0) + points)
             return Block(facility(variable)) if resolve(block, self) else None
 
         return handle
@@ -471,76 +573,64 @@ class Mode(Logs):
                 continue
             hooks: list[_Hook] = getattr(method, "_vukery_hooks", [])
             for hook in hooks:
-                priority = self.priority + hook.priority
-                match hook:
-                    case _Hook(kind="event", name=event):
-                        self._event_handlers.append(
-                            self.events.add_handler(
-                                event,
-                                method,
-                                priority=priority,
-                                facility="handlers",
-                            )
-                        )
-                    case _Hook(kind="switch", name=group, hold=hold, state=state) if (
-                        group in self.machine.switch_groups
-                    ):
-                        self._add_group_hook(method, group, priority, hold, state)
-                    case _Hook(kind="switch", name=switch, hold=hold, state=state) if hold > 0:
-                        self._timed.append(
-                            self.machine.switches.add_timed_handler(switch, method, hold, state)
-                        )
-                    case _Hook(kind="switch", name=switch, state=state):
-                        self.machine.switches[switch]  # fail early on a typo
-                        suffix = "active" if state else "inactive"
-                        self._switch_handlers.append(
-                            self.events.add_handler(
-                                f"{switch}_{suffix}",
-                                method,
-                                priority=priority,
-                                facility="handlers",
-                            )
-                        )
+                match hook.kind:
+                    case "event":
+                        self._hook_events(method, hook)
                     case _:
-                        pass
+                        self._hook_switches(method, hook)
 
-    def _add_group_hook(
-        self,
-        method: Callable[..., Any],
-        group: str,
-        priority: int,
-        hold: float,
-        state: int,
-    ) -> None:
-        """``@on.switch`` on a switch group: the method runs for each of its switches, told which
-        (``index``, ``switch``) if it takes them."""
-        takes = _takes(method)
-        for index, switch in enumerate(self.machine.switch_groups[group]):
-            told = {
-                key: value
-                for key, value in (("index", index), ("switch", switch.name))
-                if takes(key)
-            }
-            if hold > 0:
+    def _hook_events(self, method: Callable[..., Any], hook: _Hook) -> None:
+        named = parameters(method)
+        wants_event = named is not None and "event" in named
+
+        for event in hook.names:
+            which: dict[str, Any] = {"event": event} if wants_event else {}
+            self._event_handlers.append(
+                self.events.add_handler(
+                    event,
+                    method,
+                    priority=self.priority + hook.priority,
+                    facility="handlers",
+                    **which,
+                )
+            )
+
+    def _hook_switches(self, method: Callable[..., Any], hook: _Hook) -> None:
+        """The method runs for each of the switches, told which if it asks."""
+        for index, switch in enumerate(self._switches_named(hook.names)):
+            which: dict[str, Any] = {"index": index, "switch": switch}
+            if hook.hold > 0:
+                callback = functools.partial(method, **told(method, which))
                 self._timed.append(
                     self.machine.switches.add_timed_handler(
-                        switch.name,
-                        functools.partial(method, **told),
-                        hold,
-                        state,
+                        switch,
+                        callback,
+                        hook.hold,
+                        hook.state,
                     )
                 )
+                continue
+
+            suffix = "active" if hook.state else "inactive"
+            self._switch_handlers.append(
+                self.events.add_handler(
+                    f"{switch}_{suffix}",
+                    method,
+                    priority=self.priority + hook.priority,
+                    facility="handlers",
+                    **which,
+                )
+            )
+
+    def _switches_named(self, names: tuple[str, ...]) -> list[str]:
+        """Each switch, and each of a switch group's, in order."""
+        switches: list[str] = []
+        for name in names:
+            if name in self.machine.switch_groups:
+                switches += [switch.name for switch in self.machine.switch_groups[name]]
             else:
-                suffix = "active" if state else "inactive"
-                self._switch_handlers.append(
-                    self.events.add_handler(
-                        f"{switch.name}_{suffix}",
-                        method,
-                        priority=priority,
-                        facility="handlers",
-                        **told,
-                    )
-                )
+                switches.append(self.machine.switches[name].name)   # fails early on a typo
+        return switches
 
     @classmethod
     def _parts(cls) -> list[str]:
@@ -550,10 +640,9 @@ class Mode(Logs):
         ]
 
 
-def _takes(method: Callable[..., Any]) -> Callable[[str], bool]:
-    parameters = inspect.signature(method).parameters
-    anything = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
-    return lambda name: anything or name in parameters
+def _scene_timer(scene: Any) -> str:
+    """The delay that takes a scene shown for some ``seconds`` away."""
+    return f"scene:{scene_name(scene)}"
 
 
 def _start_events(mode: Mode) -> tuple[str, ...]:
@@ -602,13 +691,13 @@ class ModeController:
 
     def stop_for_ball_end(self) -> None:
         for mode in self.modes.values():
-            if mode.active and mode.stop_on_ball_end:
+            if mode.active and mode.ends_with_ball:
                 mode.stop()
 
     def _ball_ending(self, queue: Any, **_: Any) -> None:
         """Stop the modes that end with the ball, and hold ``ball_ending`` until they have (MPF's
         order)."""
-        stopping = [m for m in self.modes.values() if m.active and m.stop_on_ball_end]
+        stopping = [m for m in self.modes.values() if m.active and m.ends_with_ball]
         if not stopping:
             return
         queue.wait()

@@ -33,6 +33,7 @@ BONUS = """
 def _rig(tmp_path, keep="True", more="", settings=""):
     def with_bonus(config):
         config["modes"] = [*config["modes"], "bonus"]
+        config["player_vars"] = {"ramps": 0, "modes": 0, "caps": 0}
 
     files = {"modes/bonus/mode.py": BONUS.format(keep=keep, more=more, settings=settings)}
     return GameRig(basic_machine(tmp_path, edit=with_bonus, files=files, example="display"))
@@ -190,7 +191,7 @@ def describe_customizing_it():
             rig.stop()
 
     def it_computes_an_entry_with_a_function(tmp_path):   # Fallout's: (slurm_caps_total * 25 ...)
-        more = '\n            Entry("bonus_caps", lambda mode: mode.player.get("caps", 0) * 25),'
+        more = '\n            Entry("bonus_caps", lambda mode: mode.player.caps * 25),'
         rig = _rig(tmp_path, more=more)
         try:
             _scored(rig)

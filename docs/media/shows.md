@@ -28,7 +28,7 @@ from .shows import spell_grand
 
 
 class GrandPrix(Mode):
-    def mode_start(self, **_):
+    def mode_start(self):
         self.play_show(spell_grand("00e9ff"), speed=2)
 
     @on.switch("s_hole")

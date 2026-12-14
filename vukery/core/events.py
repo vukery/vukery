@@ -28,6 +28,7 @@ The rules:
 """
 
 import asyncio
+import inspect
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -56,6 +57,32 @@ class EventHandlerError(Exception):
     """A handler raised an exception. Says which handler and event."""
 
 
+def parameters(callback: Callable[..., Any]) -> frozenset[str] | None:
+    """The arguments ``callback`` names. None: it takes whatever it's given (``**kwargs``)."""
+    function = getattr(callback, "__func__", callback)
+    code = getattr(function, "__code__", None)
+    if code is not None:
+        if code.co_flags & inspect.CO_VARKEYWORDS:
+            return None
+        return frozenset(code.co_varnames[:code.co_argcount + code.co_kwonlyargcount])
+
+    try:
+        named = inspect.signature(callback).parameters
+    except (TypeError, ValueError):   # some of Python's own don't say
+        return None
+    if any(each.kind is inspect.Parameter.VAR_KEYWORD for each in named.values()):
+        return None
+    return frozenset(named)
+
+
+def told(callback: Callable[..., Any], kwargs: dict[str, Any]) -> dict[str, Any]:
+    """The part of ``kwargs`` that ``callback`` names: a handler gets only what it asks for."""
+    names = parameters(callback)
+    if names is None:
+        return kwargs
+    return {name: value for name, value in kwargs.items() if name in names}
+
+
 @dataclass
 class Handler:
     event: str
@@ -64,6 +91,10 @@ class Handler:
     facility: str | None  # blocking facility; None: never blocked
     kwargs: dict[str, Any]
     key: int
+
+    def run(self, kwargs: dict[str, Any]) -> Any:
+        """Call it with what it names of the event's arguments and its own."""
+        return self.callback(**told(self.callback, {**kwargs, **self.kwargs}))
 
     def __repr__(self) -> str:
         name = getattr(self.callback, "__qualname__", repr(self.callback))
@@ -118,9 +149,10 @@ class EventManager:
 
     # --- handlers
 
-    def add_handler(self, event: str, callback: Callable[..., Any], priority: int = 1,
+    def add_handler(self, event: str, callback: Callable[..., Any], /, priority: int = 1,
                     facility: str | None = None, **kwargs: Any) -> Handler:
-        """Run ``callback(**event_kwargs)`` when ``event`` is posted. Returns a handle for removal.
+        """Run ``callback`` when ``event`` is posted, with the event's arguments that it names (all
+        of them, if it takes ``**kwargs``). Returns a handle for removal.
 
         ``facility``: the blocking facility this handler belongs to (see rule 6).
         """
@@ -263,9 +295,8 @@ class EventManager:
                 or handler.priority < blocked.get(handler.facility, handler.priority)
             ):
                 continue
-            merged = {**kwargs, **handler.kwargs}
             try:
-                outcome = handler.callback(**merged)
+                outcome = handler.run(kwargs)
             except Exception as e:
                 raise EventHandlerError(f"{handler} failed on event {posted.event!r}: {e}") from e
             match posted.kind, outcome:
@@ -288,7 +319,7 @@ class EventManager:
         for handler in list(self.handlers.get(posted.event, [])):
             queue = QueuedEvent()
             try:
-                handler.callback(queue=queue, **{**posted.kwargs, **handler.kwargs})
+                handler.run({**posted.kwargs, "queue": queue})
             except Exception as e:
                 raise EventHandlerError(f"{handler} failed on event {posted.event!r}: {e}") from e
             await queue.until_cleared()

@@ -176,7 +176,6 @@ class Maintenance(BuiltInMode, built_in=True):
     priority = 2_000_000           # above everything, tilt included, while it's in use
     start_on = ()                  # its door (below) starts it
     game_mode = False
-    stop_on_ball_end = False
 
     @dataclass(frozen=True)
     class Look:
