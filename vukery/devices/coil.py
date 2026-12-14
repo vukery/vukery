@@ -6,6 +6,10 @@ https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036a
 vukery checks every pulse power, hold power and pulse time against the
 coil's limits before anything reaches the hardware, and raises
 ``CoilLimitError`` instead of firing.
+
+An operator can make a coil softer or stronger (``STRENGTHS``) in maintenance.
+It scales every pulse the coil gets, the config's and a game's own, and never
+past the coil's limit.
 """
 
 from dataclasses import dataclass
@@ -17,6 +21,12 @@ from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSetting
 
 DEFAULT_PULSE_MS = 10  # MPF's mpf: default_pulse_ms
 DEFAULT_TIMED_ENABLE_MS = 0  # MPF's mpf: default_timed_enable_ms
+
+# An operator's choices, in steps of STRENGTH_STEP from the config's pulse: 70% to 130%. Most
+# machines' coils are within that of what's usual for their kind (docs/devices/coils.md).
+NORMAL = "normal"
+STRENGTHS = {"softest": -2, "soft": -1, NORMAL: 0, "strong": 1, "strongest": 2}
+STRENGTH_STEP = 0.15
 
 
 @dataclass(frozen=True)
@@ -58,11 +68,28 @@ def _power(value: float, what: str, coil: str) -> float:
             raise CoilLimitError(f"Coil {coil}: {what} must be between 0.0 and 1.0, got {value!r}")
 
 
+def _at_strength(pulse_ms: int, strength: str) -> int:
+    """A pulse, softer or stronger: at least a millisecond a step, so short ones change too."""
+    steps = STRENGTHS[strength]
+    if not steps or not pulse_ms:
+        return pulse_ms
+
+    change = max(abs(steps), round(pulse_ms * STRENGTH_STEP * abs(steps)))
+    return pulse_ms + change if steps > 0 else max(1, pulse_ms - change)
+
+
 class Coil:
     """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware."""
 
-    def __init__(self, config: CoilConfig, platform: Any, max_pulse_ms: int):
+    def __init__(
+        self,
+        config: CoilConfig,
+        platform: Any,
+        max_pulse_ms: int,
+        strength: str = NORMAL,
+    ):
         self.config = config
+        self.strength = strength      # an operator's choice, one of STRENGTHS
         self.name = config.name
         self.platform_max_pulse_ms = max_pulse_ms
         self.pulses = 0        # how many times the engine has pulsed it (for vuk me)
@@ -75,7 +102,8 @@ class Coil:
 
     # --- resolved settings (MPF's get_and_verify_* rules, with real range checks)
 
-    def pulse_ms(self, pulse_ms: int | None = None) -> int:
+    def pulse_ms(self, pulse_ms: int | None = None, strength: str | None = None) -> int:
+        """How long a pulse is, at the coil's strength (or at another, to compare)."""
         match pulse_ms, self.config.default_pulse_ms:
             case None, None:
                 pulse_ms = DEFAULT_PULSE_MS
@@ -86,7 +114,18 @@ class Coil:
         limit = self.config.max_pulse_ms or self.platform_max_pulse_ms
         if not 0 <= pulse_ms <= limit:
             raise CoilLimitError(f"Coil {self.name}: pulse of {pulse_ms}ms is outside 0-{limit}ms")
-        return pulse_ms
+        return min(limit, _at_strength(pulse_ms, strength or self.strength))
+
+    def strengths(self) -> dict[str, int]:
+        """The strengths that make a difference here, softest first, each with its pulse. A coil
+        that's at its limit already has no stronger ones."""
+        normal = self.pulse_ms(strength=NORMAL)
+        choices: dict[str, int] = {}
+        for strength in STRENGTHS:
+            ms = self.pulse_ms(strength=strength)
+            if strength == NORMAL or (ms != normal and ms not in choices.values()):
+                choices[strength] = ms
+        return choices
 
     def pulse_power(self, pulse_power: float | None = None) -> float:
         if pulse_power is None:
@@ -159,10 +198,10 @@ class Coil:
     # --- actions
 
     def pulse(self, pulse_ms: int | None = None, pulse_power: float | None = None) -> None:
-        ms, power = self.pulse_ms(pulse_ms), self.pulse_power(pulse_power)
         if self.config.pulse_with_timed_enable:
-            self.timed_enable(pulse_ms=ms, pulse_power=power)
+            self.timed_enable(pulse_ms=pulse_ms, pulse_power=pulse_power)
             return
+        ms, power = self.pulse_ms(pulse_ms), self.pulse_power(pulse_power)
         self.hw_driver.pulse(PulseSettings(power=power, duration=ms))
         self.pulses += 1
 

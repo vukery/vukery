@@ -69,3 +69,61 @@ def describe_coil_limits():
         expect(
             (coil.pulses, coil.hw_driver.enabled.power, coil.hw_driver.enabled.duration)
         ).to_equal((1, 0.2, 500))
+
+
+def describe_strength():
+    def _coil(tmp_path, strength="normal", **settings):
+        def edit(config):
+            config["coils"]["c_x"] = {"number": "9", **settings}
+
+        game = GameRig(basic_machine(tmp_path, edit=edit))
+        coil = game.machine.coils["c_x"]
+        coil.strength = strength
+        game.stop()
+        return coil
+
+    def it_goes_from_70_to_130_percent_of_the_configs_pulse(tmp_path):
+        expect(_coil(tmp_path, default_pulse_ms=20).strengths()).to_equal(
+            {"softest": 14, "soft": 17, "normal": 20, "strong": 23, "strongest": 26}
+        )
+
+    def it_changes_a_short_pulse_by_a_millisecond_at_least(tmp_path):
+        expect(_coil(tmp_path, default_pulse_ms=3).strengths()).to_equal(
+            {"softest": 1, "soft": 2, "normal": 3, "strong": 4, "strongest": 5}
+        )
+
+    def it_never_goes_past_the_coils_limit(tmp_path):
+        coil = _coil(tmp_path, default_pulse_ms=20, max_pulse_ms=22)
+        expect(coil.strengths()).to_equal({"softest": 14, "soft": 17, "normal": 20, "strong": 22})
+        coil.strength = "strongest"
+        expect(coil.pulse_ms()).to_equal(22)
+
+    def it_scales_the_pulses_a_game_asks_for_too(tmp_path):
+        expect(_coil(tmp_path, strength="strong").pulse_ms(40)).to_equal(46)
+
+    def it_scales_a_timed_enable_once(tmp_path):
+        coil = _coil(
+            tmp_path,
+            strength="strong",
+            default_pulse_ms=20,
+            allow_enable=True,
+            pulse_with_timed_enable=True,
+        )
+        sent = []
+        coil.hw_driver.timed_enable = lambda pulse, hold: sent.append(pulse.duration)
+        coil.pulse()
+        expect(sent).to_equal([23])
+
+    def it_doesnt_know_other_strengths(rig):
+        with pytest.raises(ConfigError, match="no strength 'mighty'"):
+            rig.machine.set_coil_strength("c_limited", "mighty")
+
+    def it_is_normal_when_the_saved_one_makes_no_sense(tmp_path):
+        data = tmp_path / "kept"
+        data.mkdir()
+        (data / "machine_vars.yaml").write_text("coil_strength_c_left_flipper: mighty\n")
+        game = GameRig(basic_machine(tmp_path), data_dir=data)
+        try:
+            expect(game.machine.coils["c_left_flipper"].strength).to_equal("normal")
+        finally:
+            game.stop()

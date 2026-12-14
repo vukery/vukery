@@ -335,6 +335,12 @@ def describe_rules():
             rig.settle()
             expect(rig.told(rig.cobra)).to_equal(["20 07 00 10 00 10"])
 
+        def it_tells_the_board_about_a_stronger_pulse(rig, sling):     # 23 ms (0x17) to 26 (0x1a)
+            sling.strength = "strong"
+            sling.pulse()
+            rig.settle(0.01)
+            expect(rig.told(rig.cobra)).to_equal(["20 14 04 03 1a 00", "20 07 00 10 00 10"])
+
         def it_lets_another_pulse_finish_before_the_rule_comes_back(rig, sling):
             sling.pulse(50)
             rig.settle(0.04)

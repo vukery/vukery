@@ -71,6 +71,28 @@ counted once, and "most machines" is the middle half of them.
   so the board fires them instantly; their pulse is the coil's
   `default_pulse_ms`.
 
+## Softer or stronger, on the machine
+
+A coil gets weaker with wear and heat. In the
+[maintenance mode](../modes/built-in/maintenance.md#coil-strength), an operator can
+change how hard each one fires, without touching the config:
+
+| Strength | Its pulse | From 20 ms |
+|---|---|---|
+| SOFTEST | 70% | 14 ms |
+| SOFT | 85% | 17 ms |
+| NORMAL | the config's | 20 ms |
+| STRONG | 115% | 23 ms |
+| STRONGEST | 130% | 26 ms |
+
+- **They follow the config's pulse,** which was tuned for this mech, rather than
+  what's usual for its kind. The spread comes from the machines above: for every kind of
+  coil there, 130% of the usual pulse is still within what most machines use.
+- A step is a millisecond at least, so short pulses change too.
+- **It scales every pulse the coil gets,** a ball device's retries and a game's own
+  `pulse(pulse_ms=…)` too. Hold power doesn't change.
+- `max_pulse_ms` is still the limit. Set it on a coil that mustn't go higher.
+
 ## From code
 
 ```python

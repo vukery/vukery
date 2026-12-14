@@ -22,7 +22,9 @@ listed in `modes:`.
 **On location:** a machine made with `vuk it` sets `maintenance: enabled:
 true` in `config/environments/production.yaml`. The comment above it
 recommends turning it off on a machine left unattended without service
-switches, so a player can't open it with the combo.
+switches, so a player can't open it with the combo. That turns off the service
+buttons too. What was set in it (the settings, the [coil strengths](#coil-strength))
+still applies.
 
 ## Getting in and around
 
@@ -47,7 +49,7 @@ switches, so a player can't open it with the combo.
 
 | Menu | Items |
 |---|---|
-| MAINTENANCE | TESTS, ADJUSTMENTS, AUDITS, then the game's own [items](#a-games-own-items), and [RESTART](#restart) under `vuk on` |
+| MAINTENANCE | TESTS, ADJUSTMENTS, [COIL STRENGTH](#coil-strength), AUDITS, then the game's own [items](#a-games-own-items), and [RESTART](#restart) under `vuk on` |
 | TESTS | SWITCHES, COILS, LIGHTS |
 
 Both flippers (or esc) go back up a level, and out from the top.
@@ -141,6 +143,26 @@ playing already plays at 17.*
   - **RESET HIGH SCORES:** the [high score](high-score.md) tables back to
     their `defaults` (with the high score mode).
 
+## Coil strength
+
+Every coil that's wired, with how hard it fires: SOFTEST, SOFT, NORMAL (the config's
+pulse), STRONG or STRONGEST, and the milliseconds that makes.
+[Coils](../../devices/coils.md#softer-or-stronger-on-the-machine) has what each one is.
+
+- The flippers step through the coils.
+- **Start changes one:** the strength turns yellow and the flippers choose. Start again
+  saves it and **fires the coil**, to see. Both flippers leave it as it was.
+- It's kept across restarts, and games play with it, flippers, slingshots and pop bumpers included.
+- **RESET COIL STRENGTHS,** last, puts them all back to NORMAL: start, then start again.
+
+If the config's pulse changes later, the strength still applies, to the new one. The log
+lists the coils that aren't at NORMAL each time vukery starts.
+
+![Making a coil stronger](../../images/maintenance/coil_strength.png)
+
+*Making [COMBAT](https://github.com/deathsave/combat)'s trough eject stronger: yellow
+while it's being chosen.*
+
 ## Audits
 
 One line each, as `vuk what audits` prints them:
@@ -215,8 +237,8 @@ class CombatMaintenance(Maintenance):
     switch_sound = "bullet_ping_pool"   # the switch test plays it as each switch closes
 ```
 
-Its `look` has the six screens (`menu`, `switches`, `coils`, `lights`,
-`adjustments`, `audits`), each a scene. They read:
+Its `look` has the seven screens (`menu`, `switches`, `coils`, `lights`,
+`adjustments`, `strength`, `audits`), each a scene. They read:
 
 - the menus: `{maintenance.title}`, `{maintenance.item}`,
   `{maintenance.position}` and `{maintenance.message}`;
