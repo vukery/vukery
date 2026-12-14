@@ -1,7 +1,7 @@
 """Scenes and actors: what a display shows, defined in Python and sent to media controllers as data.
 
 A **scene** is a container: a background and the **actors** in it. An actor is
-a ``Text``, an ``Image``, or another scene placed inside this one (MPF's slides
+a ``Text``, an ``Image``, a ``Video``, or another scene placed inside this one (MPF's slides
 and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py``::
 
     from vukery.media.scenes import Scene, Text, scene
@@ -32,6 +32,8 @@ and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py`
   of the scene) and the other follows its proportions; give both to stretch
   it. Actors are drawn in order, so an image listed first is a backdrop.
   Its name can follow a live value: ``Image("fuel-{player.level_fuel}")``.
+- **Videos:** ``Video("intro")`` plays ``assets/videos/intro.mp4`` (or
+  ``.mov``) once, from when its scene is shown. It's sized as an image is.
 - **Entrances and exits:** ``.enters("left", seconds=0.3)`` slides an actor in
   from that side when the scene appears; ``.exits("right")`` slides it out
   when the scene goes away. Sides: left, right, top, bottom.
@@ -306,6 +308,58 @@ class Image(Actor):
 
 
 @dataclass(frozen=True)
+class Video(Actor):
+    """A video from ``assets/videos/``, by file name, its center at ``x``, ``y``.
+
+    It plays once, from the beginning, each time its scene is shown, and stays on its last picture.
+    Its own sound isn't played: play a sound with it. ``width`` and ``height`` are an image's:
+    neither, as big as fits; one, in proportion; both, stretched.
+    """
+
+    video: str = ""
+    width: float | None = None
+    height: float | None = None
+
+    def __init__(
+        self,
+        video: str,
+        x: float = 0.5,
+        y: float = 0.5,
+        width: float | None = None,
+        height: float | None = None,
+        *,
+        enter: Move | None = None,
+        exit: Move | None = None,
+        motion: Motion | None = None,
+        blink: Blink | None = None,
+    ):
+        if not isinstance(cast(object, video), str) or not video.strip():
+            raise ConfigError(
+                "A video is a name (a file in assets/videos/, without its extension), "
+                f"not {video!r}"
+            )
+        for name, value in (("width", width), ("height", height)):
+            if value is not None and value <= 0:
+                raise ConfigError(f"Video {video!r}: {name} must be above 0, not {value}")
+        for name, value in (
+            ("video", video),
+            ("x", x),
+            ("y", y),
+            ("width", width),
+            ("height", height),
+            ("enter", enter),
+            ("exit", exit),
+            ("motion", motion),
+            ("blink", blink),
+        ):
+            object.__setattr__(self, name, value)
+
+    def to_data(self) -> dict[str, Any]:
+        data = {"type": "video", **asdict(self)}
+        return {k: v for k, v in data.items() if v is not None}
+
+
+@dataclass(frozen=True)
 class Scene(Actor):
     """A container: a background and its actors, drawn in order. Placed inside another scene,
     ``width`` and ``height`` are fractions of that scene."""
@@ -321,7 +375,7 @@ class Scene(Actor):
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(
-                    f"A scene holds actors (Text, Image, or another scene), not {actor!r}"
+                    f"A scene holds actors (Text, Image, Video, or another scene), not {actor!r}"
                 )
         object.__setattr__(self, "actors", tuple(actors))
         object.__setattr__(self, "background", None if background is None else _color(background))
@@ -403,13 +457,22 @@ def build(function: SceneFunction) -> Scene:
 
 def images_in(data: dict[str, Any]) -> set[str]:
     """The images a scene (as data) shows, in it and in the scenes inside it."""
+    return _named_in(data, "image")
+
+
+def videos_in(data: dict[str, Any]) -> set[str]:
+    """The videos a scene (as data) shows, in it and in the scenes inside it."""
+    return _named_in(data, "video")
+
+
+def _named_in(data: dict[str, Any], kind: str) -> set[str]:
     found: set[str] = set()
     for actor in data.get("actors", []):
         match actor.get("type"):
-            case "image":
-                found.add(str(actor["image"]))
             case "scene":
-                found |= images_in(actor)
+                found |= _named_in(actor, kind)
+            case str() as own if own == kind:
+                found.add(str(actor[kind]))
             case _:
                 pass
     return found

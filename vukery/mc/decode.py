@@ -17,12 +17,14 @@ vukery runs it and hands pyglet plain 16-bit stereo PCM:
 
 import shutil
 import subprocess
+from fractions import Fraction
 from typing import Any
 
 from vukery.core.errors import VukeryError
 
 CHANNELS, SAMPLE_BITS, SAMPLE_RATE = 2, 16, 44100
 BYTES_PER_SECOND = CHANNELS * SAMPLE_BITS // 8 * SAMPLE_RATE
+FRAME_RATE = 30.0      # a video's, when ffprobe can't tell
 
 
 class SoundDecodeError(VukeryError):
@@ -62,6 +64,44 @@ def _arguments(file: str, start: float = 0.0) -> list[str]:
         str(SAMPLE_RATE),
         "pipe:1",
     ]
+
+
+def picture_arguments(file: str, width: int, height: int) -> list[str]:
+    """Every picture of a video as RGB bytes, at this size."""
+    return [
+        ffmpeg_command(),
+        "-v",
+        "error",
+        "-nostdin",
+        "-i",
+        file,
+        "-an",
+        "-vf",
+        f"scale={width}:{height}",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "pipe:1",
+    ]
+
+
+def frame_rate(file: str) -> float:
+    """A video's pictures a second, from ffprobe (30 if it can't tell)."""
+    probe = shutil.which("ffprobe")
+    if probe is None:
+        return FRAME_RATE
+    result = subprocess.run(
+        [probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+         "-of", "csv=p=0", file],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    try:
+        return float(Fraction(result.stdout.strip().rstrip(","))) or FRAME_RATE
+    except ValueError, ZeroDivisionError:
+        return FRAME_RATE
 
 
 def decoded(file: str) -> bytes:

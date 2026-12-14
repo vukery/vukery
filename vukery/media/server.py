@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
-from vukery.media import dashboard, fonts, images, protocol
-from vukery.media.scenes import Move, Scene, images_in
+from vukery.media import dashboard, fonts, images, protocol, videos
+from vukery.media.scenes import Move, Scene, images_in, videos_in
 from vukery.media.sounds import Sound
 
 if TYPE_CHECKING:
@@ -69,6 +69,9 @@ def _jsonable(value: Any) -> bool:
     return True
 
 
+# for the displays to load: longer than they give themselves (vukery.mc.app's WAITING_AT_MOST)
+LOADED_WITHIN = 45.0
+SOUND_ONLY = ""         # in place of a display's name: a media controller that only plays sound
 STATE_SECONDS = 1 / 20  # how often dashboards are told what changed
 MAX_REMEMBERED = 200    # sounds remembered per mode, for media controllers that connect late
 OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
@@ -105,6 +108,8 @@ class MediaServer(Logs):
         self.fonts = fonts.to_data(machine.config.game_dir)
         # assets/images/: name -> file and size
         self.images = images.to_data(machine.config.game_dir)
+        # assets/videos/: the same
+        self.videos = videos.to_data(machine.config.game_dir)
         self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
         self.showing: dict[str, str | None] = {name: None for name in displays}
         self._stack: list[_Shown] = []
@@ -126,12 +131,54 @@ class MediaServer(Logs):
         # a volume being tried out (maintenance), in place of the setting's
         self._trying: float | None = None
         self._sent_volume: float | None = None
+        # the displays still loading as the machine starts, and what to do once they have
+        self._loading: set[str] = set()
+        self._when_loaded: Callable[[], None] | None = None
+        self._given_up: Any = None
         self.configure_logging("media")
         machine.events.monitors.append(self._event_posted)
 
     @property
     def default_display(self) -> str:
         return next(iter(self.displays))
+
+    # --- starting
+
+    def wait_until_loaded(self, then: Callable[[], None]) -> bool:
+        """Call ``then`` once every display has the machine's sounds and pictures, or after
+        ``LOADED_WITHIN`` seconds. False: there's none to wait for."""
+        self._loading = set(self.displays)
+        if not self._loading and self.machine.plays_sound():
+            self._loading = {SOUND_ONLY}
+        if not self._loading:
+            return False
+
+        self._when_loaded = then
+        self._given_up = self.machine.clock.call_later(LOADED_WITHIN, self._give_up)
+        return True
+
+    @property
+    def started(self) -> bool:
+        return self._when_loaded is None
+
+    def _loaded(self, displays: set[str]) -> None:
+        self._loading -= displays
+        if not self._loading:
+            self._begin()
+
+    def _give_up(self) -> None:
+        names = ", ".join(sorted(name or "the sound" for name in self._loading))
+        self.warning_log("Starting without waiting any longer for %s to load", names)
+        self._begin()
+
+    def _begin(self) -> None:
+        then, self._when_loaded = self._when_loaded, None
+        if then is None:
+            return          # it has already: this is a display that was restarted
+        self._given_up.cancel()
+        self.info_log("Everything's loaded: starting")
+        self._send({"type": "started"})
+        then()
 
     # --- scenes
 
@@ -142,6 +189,8 @@ class MediaServer(Logs):
         data = scene.to_data()
         if (wanted := images_in(data)) - set(self.images):
             images.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
+        if (wanted := videos_in(data)) - set(self.videos):
+            videos.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
         if font and "font" not in data:
             data["font"] = font
         self.scenes[name] = data
@@ -370,6 +419,7 @@ class MediaServer(Logs):
             "font": self.font,
             "fonts": dict(self.fonts),
             "images": dict(self.images),
+            "videos": dict(self.videos),
             "showing": dict(self.showing),
             "player": game.player.number if game and game.player else None,
             "players": players,
@@ -377,6 +427,7 @@ class MediaServer(Logs):
             "playing": self.playing(),
             "values": {name: dict(values) for name, values in self.values.items()},
             "volume": self.volume(),
+            "started": self.started,
         }
 
     # --- clients
@@ -413,14 +464,22 @@ class MediaServer(Logs):
             for receive in list(self._dashboards):
                 receive({"type": "state", **state})
 
-    def handle(self, message: dict[str, Any], from_dashboard: bool) -> None:
-        """A message from a media controller or dashboard.
+    def handle(
+        self,
+        message: dict[str, Any],
+        from_dashboard: bool,
+        displays: list[str] | None = None,
+    ) -> None:
+        """A message from a media controller (for ``displays``) or dashboard.
 
-        Only a dashboard's are acted on, and only on the simulated platforms: a
-        switch change (a click, or a key), or an event (a key from ``keyboard:``).
-        Nothing a client sends can fire a coil on real hardware.
+        A media controller says when it has loaded everything. A dashboard's others are acted on
+        only on the simulated platforms: a switch change (a click, or a key), or an event (a key
+        from ``keyboard:``). Nothing a client sends can fire a coil on real hardware.
         """
         match message:
+            case {"type": "loaded"}:
+                everything = set(self._loading)
+                self._loaded(everything if from_dashboard else set(displays or [SOUND_ONLY]))
             case {"type": "event", "name": str() as name} if from_dashboard:
                 if not self.machine.platform_is_simulated():
                     self.warning_log("Ignoring event %s from the dashboard on real hardware", name)
@@ -466,6 +525,8 @@ class MediaServer(Logs):
                 writer.close()
                 return
             is_dashboard = hello.get("dashboard") is True
+            names: list[Any] = hello.get("displays") or []
+            displays = [str(name) for name in names]
             self.info_log(
                 "%s connected: displays %s",
                 "Dashboard" if is_dashboard else "Media controller",
@@ -473,7 +534,7 @@ class MediaServer(Logs):
             )
             self._add_client(receive, is_dashboard)
             while line := await reader.readline():
-                self.handle(protocol.decode(line), is_dashboard)
+                self.handle(protocol.decode(line), is_dashboard, displays)
         except (ConnectionError, ValueError) as e:
             self.warning_log("Media controller connection failed: %s", e)
         finally:

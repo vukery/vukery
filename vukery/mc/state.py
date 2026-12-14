@@ -81,7 +81,21 @@ class DrawImage:
     angle: float = 0.0
 
 
-Draw = DrawText | DrawRect | DrawImage
+@dataclass(frozen=True)
+class DrawVideo:
+    """A video, placed: its center and size in fractions of the display, and how many seconds into
+    it we are."""
+
+    video: str
+    x: float
+    y: float
+    width: float
+    height: float
+    seconds: float
+    opacity: float = 1.0
+
+
+Draw = DrawText | DrawRect | DrawImage | DrawVideo
 
 
 @dataclass(frozen=True)
@@ -231,6 +245,7 @@ class MediaState:
         self.fonts: dict[str, dict[str, Any]] = {}     # assets/fonts/: name -> file and family
         # assets/images/: name -> file, width and height
         self.images: dict[str, dict[str, Any]] = {}
+        self.videos: dict[str, dict[str, Any]] = {}    # assets/videos/: the same
         self._aspect = 800 / 480                       # the display being drawn: its width / height
         self.showing: dict[str, str | None] = {}
         self.shown_at: dict[str, float] = {}
@@ -243,6 +258,8 @@ class MediaState:
         self.values: dict[str, dict[str, Any]] = {}   # what modes published: {high_score.initials}
         self.current: int | None = None
         self.connected = False
+        # the machine's under way: not still waiting for its displays to load
+        self.started = False
         self.engine_stopped = False
 
     def apply(self, message: dict[str, Any]) -> None:
@@ -254,6 +271,7 @@ class MediaState:
                 self.font = font if isinstance(font, str) else None
                 self.fonts = mapping(message.get("fonts"))
                 self.images = mapping(message.get("images"))
+                self.videos = mapping(message.get("videos"))
                 self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
                 self.shown_at = dict.fromkeys(self.showing, self.now())
                 self.settled = set(self.showing)  # already in place: no entrances
@@ -271,6 +289,7 @@ class MediaState:
                 if self.audio:
                     self.sound_messages.clear()
                     self.sound_messages.extend(message.get("playing") or [])
+                self.started = message.get("started") is not False
                 self.connected = True
             case {"type": "show", "display": str() as display, "scene": scene}:
                 previous = self.showing.get(display)
@@ -309,6 +328,8 @@ class MediaState:
                 self.volume = _volume(volume)
             case {"type": "values", "mode": str() as mode, "values": dict()}:
                 self.values.setdefault(mode, {}).update(mapping(message["values"]))
+            case {"type": "started"}:
+                self.started = True
             case {"type": "bye"}:
                 self.engine_stopped = True
             case _:
@@ -508,6 +529,15 @@ class MediaState:
                     w, h = image_box(actor, (width, height), pixels, self._aspect)
                     angle = _heading(actor, t, width * self._aspect / height)
                     out.append(DrawImage(name, x, y, w, h, seen, angle))
+                case "video":
+                    name = str(actor["video"])
+                    known = mapping(self.videos.get(name))
+                    if not known:
+                        continue
+
+                    pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
+                    w, h = image_box(actor, (width, height), pixels, self._aspect)
+                    out.append(DrawVideo(name, x, y, w, h, max(t, 0.0), seen))
                 case "scene":
                     inner = (
                         x,

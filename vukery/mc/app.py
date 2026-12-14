@@ -13,7 +13,8 @@ from collections.abc import Callable
 from typing import Any, cast
 
 from vukery.core.log import get_logger
-from vukery.mc.state import DrawImage, DrawRect, DrawText, MediaState, Page
+from vukery.mc.state import DrawImage, DrawRect, DrawText, DrawVideo, MediaState, Page
+from vukery.mc.video import VideoBook
 from vukery.media import protocol
 from vukery.media.fonts import DEFAULT
 
@@ -80,7 +81,8 @@ class FontBook:
 
 class ImageBook:
     """The pictures pyglet draws, loaded the first time each one's shown. ``load`` is pyglet's
-    image loader unless given (in specs). An image that won't load is skipped, with one warning."""
+    image loader unless given (in specs). An image that won't load is skipped, with one warning.
+    The videos playing are here too (``videos``)."""
 
     def __init__(self, load: Callable[[str], Any] | None = None) -> None:
         if load is None:
@@ -89,6 +91,7 @@ class ImageBook:
             load = pyglet.image.load
         self._load = load
         self._loaded: dict[str, Any] = {}
+        self.videos = VideoBook()
 
     def image(self, state: MediaState, name: str) -> Any:
         if name not in self._loaded:
@@ -122,28 +125,48 @@ class ImageBook:
 
 class Boot:
     """The machine starting: every display says "brace for vukery…" until the engine has answered
-    and its sounds and pictures are loaded, so nothing's late in the first game.
+    and its sounds and pictures are loaded, so nothing's late in the first game. Then it tells the
+    engine (``tell``), which starts attract once every display has: music and picture together.
 
     It's for the start only. Later, an engine that went away brings it back until it answers."""
 
-    def __init__(self, state: MediaState, images: ImageBook, audio: Any = None) -> None:
-        self.state, self.images, self.audio = state, images, audio
+    def __init__(
+        self,
+        state: MediaState,
+        images: ImageBook,
+        audio: Any = None,
+        tell: Callable[[dict[str, Any]], None] = lambda _message: None,
+        at_least: float = WAITING_AT_LEAST,
+    ) -> None:
+        self.state, self.images, self.audio, self.tell = state, images, audio, tell
+        self._at_least = at_least
+        self._told = False
         self._started = state.now()
         self._loaded = False
 
     def waiting(self) -> bool:
         """Load a little more, and say whether to keep waiting."""
-        if self._loaded or not self.state.connected:
-            return not self.state.connected
+        if not self.state.connected:
+            self._told = False           # the next engine to answer hasn't heard
+            return True
+        if self._loaded:
+            return self._waiting_for_the_others()
+
         pictures = self.images.load_next(self.state)
         sounds = self.audio is not None and self.audio.loading
 
         waited = self.state.now() - self._started
-        self._loaded = waited >= WAITING_AT_LEAST and not (pictures or sounds)
+        self._loaded = waited >= self._at_least and not (pictures or sounds)
         if waited >= WAITING_AT_MOST and not self._loaded:
             log.warning("Still loading sounds and pictures after %d s: carrying on", waited)
             self._loaded = True
-        return not self._loaded
+        return not self._loaded or self._waiting_for_the_others()
+
+    def _waiting_for_the_others(self) -> bool:
+        if not self._told:
+            self._told = True
+            self.tell({"type": "loaded"})
+        return not self.state.started
 
 
 def pixel_ratio(window: Any) -> float:
@@ -181,6 +204,7 @@ def draw_scene(
         if waiting or not state.connected:
             _draw_waiting(x, y, width, height)
             return
+        images.videos.tidy(state)
         for page in state.pages(display):
             left, bottom = x + page.dx * width, y + page.dy * height
             # the part of the page that's on the display: nothing in it spills onto another page
@@ -192,7 +216,18 @@ def draw_scene(
                 min(bottom, y) + height - visible_bottom,
                 pixel_ratio,
             )
-            _draw_page(state, page, left, bottom, width, height, fonts, images)
+            _draw_page(
+                state,
+                display,
+                page,
+                left,
+                bottom,
+                width,
+                height,
+                pixel_ratio,
+                fonts,
+                images,
+            )
     finally:
         gl.glDisable(gl.GL_SCISSOR_TEST)
 
@@ -223,11 +258,13 @@ def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
 
 def _draw_page(
     state: MediaState,
+    display: str,
     page: Page,
     x: float,
     y: float,
     width: float,
     height: float,
+    pixel_ratio: float,
     fonts: FontBook,
     images: ImageBook,
 ) -> None:
@@ -252,6 +289,22 @@ def _draw_page(
                 sprite.scale_x = item.width * width / picture.width
                 sprite.scale_y = item.height * height / picture.height
                 sprite.rotation = -item.angle      # pyglet's is clockwise
+                sprite.opacity = _alpha(item.opacity)
+                sprite.draw()
+                sprite.delete()
+            case DrawVideo():
+                picture = images.videos.picture(
+                    state,
+                    display,
+                    item,
+                    max(round(item.width * width * pixel_ratio), 2),
+                    max(round(item.height * height * pixel_ratio), 2),
+                )
+                if picture is None:
+                    continue
+                sprite = pyglet.sprite.Sprite(picture, x + item.x * width, y + item.y * height)
+                sprite.scale_x = item.width * width / picture.width
+                sprite.scale_y = item.height * height / picture.height
                 sprite.opacity = _alpha(item.opacity)
                 sprite.draw()
                 sprite.delete()
@@ -374,7 +427,13 @@ def run(
     windows: dict[str, Any] = {}
     fonts = FontBook()
     images = ImageBook()
-    boot = Boot(state, images, sound)
+    link: dict[str, Any] = {}
+
+    def tell(message: dict[str, Any]) -> None:
+        if (writer := link.get("writer")) is not None:
+            writer.write(protocol.encode(message))
+
+    boot = Boot(state, images, sound, tell)
     screens = pyglet.display.get_display().get_screens()
     for name in names:
         size = display_configs[name]
@@ -414,6 +473,7 @@ def run(
                 port,
                 names,
                 audio=audio,
+                link=link,
                 on_sound=None if sound is None else sound.frame,
             )
         )
@@ -421,6 +481,7 @@ def run(
             await frames()
         finally:
             connection.cancel()
+            images.videos.close()
             for window in windows.values():
                 window.close()
 

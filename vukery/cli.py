@@ -516,7 +516,7 @@ def _run(args: argparse.Namespace) -> int:
 
     media_controllers: list[Any] = []
     try:
-        loop.run_until_complete(machine.start())
+        loop.run_until_complete(machine.start(wait_for_media=True))
         print(f"vukery is running {game_dir.name} ({config.environment}). Ctrl-C to stop.")
         if dashboard:
             assert machine.media is not None
