@@ -3,9 +3,9 @@
 !!! note "0.0.x"
     The game engine runs on the simulated `development` and `test`
     platforms: switches, coils, lights, a simple trough, single- and dual-wound
-    flippers, autofire coils, the attract and game modes, and your own
+    flippers, autofire coils, [multiballs](../devices/multiballs.md), the attract and game modes, and your own
     modes, [shows](../media/shows.md), and scenes on displays ([Displays and scenes](../media/scenes.md)).
-    [Sound](../media/sound.md) too. Multiball comes later. The complete examples are
+    [Sound](../media/sound.md) too. The complete examples are
     [`examples/basic` and `examples/display`](examples.md).
 
 ## A game folder

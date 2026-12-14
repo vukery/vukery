@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.80<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.81<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.81 (2026-12-13)
+
+- **Docs:** the pages that said what's built had fallen behind. CobraPin and
+  older OPP boards play games on a real machine, multiballs are built, and the
+  docs are at vukery.com. Nothing changes in vukery itself.
 
 ## 0.0.80 (2026-12-13)
 

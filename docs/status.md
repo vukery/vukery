@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.80<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.81<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -18,7 +18,7 @@ rest of the docs never describe something as if it already works.
 | FAST Nano: NET port | Built and tested against MPF's mock board: startup, switches, coils, hardware rules, firmware checks, reboot handling. Real serial ports (pyserial, Linux and macOS). Started on a real machine ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O boards): ports detected, boards registered, and games played at the shop. | [FAST hardware](hardware/fast.md) |
 | FAST Nano: RGB port | Built and tested: LEDs, colors, fades. | [FAST hardware](hardware/fast.md) |
 | FAST port auto-detection | Built and tested (`port: auto`). | [FAST hardware](hardware/fast.md) |
-| CobraPin, and legacy OPP boards | Built and tested against mock boards that answer as a real machine's did: startup, switches, coils, hardware rules, LEDs, lamps. Running on a real machine (four legacy boards and a CobraPin): startup, switches and a launched ball; its coils and lamps haven't all been checked. Matrixes, servos and delayed pulses come later. | [CobraPin hardware](hardware/cobrapin.md) |
+| CobraPin, and legacy OPP boards | Built and tested against mock boards that answer as a real machine's did: startup, switches, coils, hardware rules, LEDs, lamps. Playing games on a real machine ([Grand Prix](https://github.com/deathsave/grand-prix)'s four legacy boards and a CobraPin); its coils and lamps haven't all been checked. Matrixes, servos and delayed pulses come later. | [CobraPin hardware](hardware/cobrapin.md) |
 | Serial ports | Built: a game's own boards (`serial_ports:`), written to from a mode; the environment decides whether the port opens (never in `test`, with `--hardware` in `development`); specs read what was written. Reading what a board sends comes later. | [Serial ports](hardware/serial-ports.md) |
 | Switches | Built: MPF's `switches:` settings, NO and NC, FAST debounce, tags and their events, switch groups. | [Switches](devices/switches.md) |
 | Coils | Built: MPF's settings, with limits enforced in the engine. | [Coils](devices/coils.md) |
@@ -45,3 +45,5 @@ rest of the docs never describe something as if it already works.
 - **MPF's own tests.** vukery's FAST tests use MPF's mock FAST boards and read
   the expected serial traffic straight out of MPF's test files.
 - **[COMBAT](https://github.com/deathsave/combat)**, the first game to move to vukery, which runs on a FAST Nano.
+- **[Grand Prix](https://github.com/deathsave/grand-prix)**, the second, which runs on
+  four legacy OPP boards and a CobraPin.

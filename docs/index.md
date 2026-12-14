@@ -10,7 +10,7 @@ An AI-assisted total vukery of a pinball framework with a different mission.
 
 *Pronounced "vuckery."*
 
-<span class="gh-only">[Read the documentation](https://vukery.com) (coming eventually)</span>
+<span class="gh-only">[Read the documentation](https://vukery.com)</span>
 
 **A very opinionated pinball framework based on the
 [Mission Pinball Framework](https://missionpinball.org) (MPF), built to be
@@ -31,7 +31,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.0.80<!--/version-->, early.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.0.81<!--/version-->, early.** A game engine, scoring, displays, sound and the
 > FAST Nano are in, with four example games, and
 > [COMBAT](https://github.com/deathsave/combat) plays on it.
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).
@@ -64,12 +64,13 @@ a great choice.
 
 FAST Nano first (it runs [COMBAT](https://github.com/deathsave/combat)),
 then [CobraPin](https://github.com/vukery/vukery/blob/main/docs/hardware/cobrapin.md), and
-older OPP boards as legacy hardware (built, not yet run on real boards).
+older OPP boards as legacy hardware (they run
+[Grand Prix](https://github.com/deathsave/grand-prix)).
 
 ## Docs
 
-The docs will be published at [vukery.com](https://vukery.com), built
-from the `docs/` folder, once there's something to document.
+The docs are at [vukery.com](https://vukery.com), built from the `docs/`
+folder.
 
 ## Contributing
 

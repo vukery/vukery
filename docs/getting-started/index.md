@@ -1,9 +1,10 @@
 # Getting started
 
 !!! note "0.0.x"
-    vukery runs games on its simulated platforms, and on the FAST Nano:
-    [COMBAT](https://github.com/deathsave/combat) has played full games on
-    its machine. See [Status](../status.md).
+    vukery runs games on its simulated platforms, on the FAST Nano
+    ([COMBAT](https://github.com/deathsave/combat)), and on CobraPin and
+    older OPP boards ([Grand Prix](https://github.com/deathsave/grand-prix)).
+    Both have played games on their machines. See [Status](../status.md).
 
 ## What you need
 
@@ -18,7 +19,7 @@
 
 ## Install the `vuk` command
 
-The latest version is **<!--version-->0.0.80<!--/version-->** ([what's new](../changelog.md)).
+The latest version is **<!--version-->0.0.81<!--/version-->** ([what's new](../changelog.md)).
 
 ```console
 uv tool install "vukery @ git+https://github.com/vukery/vukery"
@@ -29,7 +30,7 @@ That installs the latest from `main`. To install one version and stay on it,
 name its tag:
 
 ```console
-uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.80"
+uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.81"
 ```
 
 `vuk what` prints:

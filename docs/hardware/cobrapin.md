@@ -1,10 +1,10 @@
 # CobraPin hardware
 
 !!! note "0.0.x"
-    Built against mock boards, and now running on a real machine with four
-    legacy boards and a CobraPin: the boards, switches and a launched ball.
-    Not every coil and lamp there has been checked yet, so try a new
-    machine with the coils' power off first.
+    Tested against mock boards, and playing games on a real machine:
+    [Grand Prix](https://github.com/deathsave/grand-prix), with four legacy
+    boards and a CobraPin. Not every coil and lamp there has been checked
+    yet, so try a new machine with the coils' power off first.
 
 vukery runs **CobraPin** boards, and the **older OPP boards** (the Cypress
 ones) as legacy hardware, on their own or together in one machine. Its
