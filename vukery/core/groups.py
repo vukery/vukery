@@ -42,7 +42,7 @@ The lights show at the mode's priority while it runs, lit in ``color``;
 unlit lights show what's under them (a show, or off).
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast, overload
 
@@ -63,7 +63,7 @@ def _events(mode: Mode, names: Names) -> list[str]:
     return [f"{name}_active" if name in mode.machine.switches.switches else name for name in listed]
 
 
-def lights_named(mode: Mode, names: Names, where: str) -> list[Light]:
+def lights_named(mode: Mode, names: str | Iterable[str], where: str) -> list[Light]:
     machine = mode.machine
     if isinstance(names, str) and names in machine.light_groups:
         return list(machine.light_groups[names])

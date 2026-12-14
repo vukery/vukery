@@ -26,14 +26,14 @@ import functools
 import inspect
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
 from vukery.core.errors import ConfigError
 from vukery.core.events import BLOCK, Block, Handler, parameters, told
-from vukery.core.groups import Names, Part, lights_named
+from vukery.core.groups import Part, lights_named
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
@@ -244,7 +244,7 @@ class Mode(Logs):
 
     def light(
         self,
-        lights: Names,
+        lights: str | Iterable[str],
         color: Any = "on",
         *,
         priority: int = 0,
