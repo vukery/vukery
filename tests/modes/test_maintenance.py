@@ -767,6 +767,23 @@ def describe_a_games_own_items():
             game.stop()
 
 
+def describe_restart():
+    def it_closes_vukery_for_the_service_to_start_again(game):
+        game.machine.is_service = True
+        _enter(game)
+        game.switch("s_left_flipper")                       # the last item
+        expect(game.screen()[:3]).to_equal(["MAINTENANCE", "RESTART", "4/4"])
+
+        game.switch("s_start")
+        expect(game.screen()[3]).to_equal("RESTARTING")
+        expect(game.machine.stopped.is_set()).to_be_false()
+        game.advance(0.6)
+        expect(game.machine.stopped.is_set()).to_be_true()
+
+    def it_isnt_there_when_nothing_would_start_it_again(game):
+        expect([label for label, _ in game.mode("maintenance").menu()]).not_to_contain("RESTART")
+
+
 def describe_its_font():
     def it_is_plain_whatever_the_games_is(tmp_path):
         def fancy(config):

@@ -92,6 +92,8 @@ class Machine(Logs):
         self.production = config.environment == "production"
         self.hardware = hardware
         self.is_shutting_down = False
+        self.stopped = asyncio.Event()         # set by stop(), whoever calls it: vuk ends with it
+        self.is_service = False                # vuk on's service runs it, and starts it again
         self.stopped_reason: str | None = None
         self.configure_logging("machine")
 
@@ -451,6 +453,7 @@ class Machine(Logs):
         for port in self.serial_ports.values():
             port.close()
         self.events.stop()
+        self.stopped.set()
 
     def adjust_score(self, points: float, source: str | None) -> int:
         """Pass points through every running mode's ``adjust_score``, highest priority first."""

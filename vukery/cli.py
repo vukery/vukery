@@ -487,6 +487,7 @@ def _run(args: argparse.Namespace) -> int:
     from vukery.core.errors import VukeryError
     from vukery.core.log import LoggingConfig, setup_logging
     from vukery.core.machine import Machine
+    from vukery.service import runs_this_process
 
     game_dir = Path(args.game_dir).resolve()
     hardware_lock = None
@@ -504,27 +505,22 @@ def _run(args: argparse.Namespace) -> int:
             print("vuk me: pyglet is missing: install vukery again", file=sys.stderr)
             return 1
         machine = Machine(config, hardware=args.hardware, dashboard=dashboard)
+        machine.is_service = runs_this_process(game_dir)
     except VukeryError as e:
         print(f"vuk {args.command}: {e}", file=sys.stderr)
         return 1
 
     loop = machine.loop
     asyncio.set_event_loop(loop)
-    stopping = asyncio.Event()
-
-    def stop(reason: str) -> None:
-        machine.stop(reason)
-        stopping.set()
-
     # SIGTERM is how systemd (and kill) stop a service. SIGINT is handled here too, because a
     # background process started by a script ignores it otherwise.
     for signal_number, reason in ((signal.SIGTERM, "SIGTERM"), (signal.SIGINT, "Ctrl-C")):
-        loop.add_signal_handler(signal_number, stop, reason)
+        loop.add_signal_handler(signal_number, machine.stop, reason)
 
     async def until_stopped(work: Any) -> None:
-        """Run ``work`` until it's done, or a signal stops the machine."""
+        """Run ``work`` until it's done, or the machine stops."""
         task = asyncio.ensure_future(work)
-        waiting = asyncio.ensure_future(stopping.wait())
+        waiting = asyncio.ensure_future(machine.stopped.wait())
         await asyncio.wait([task, waiting], return_when=asyncio.FIRST_COMPLETED)
         for unfinished in (task, waiting):
             unfinished.cancel()
@@ -579,7 +575,7 @@ def _run(args: argparse.Namespace) -> int:
                 machine.media_controllers(),
                 machine.plays_sound(),
             )
-            loop.run_until_complete(stopping.wait())
+            loop.run_until_complete(machine.stopped.wait())
     except KeyboardInterrupt:
         machine.stop("Ctrl-C")
     except VukeryError as e:

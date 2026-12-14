@@ -388,3 +388,18 @@ def describe_the_command_line():
         cli.main(["on", "--status"])
         cli.main(["off", "--remove"])
         expect(calls).to_equal([("on", True, False), ("off", True)])
+
+
+def describe_who_runs_this_process():
+    @pytest.mark.parametrize(("group", "ours"), [
+        ("0::/system.slice/vukery-basic.service", True),
+        ("0::/system.slice/vukery-basic-2.service", False),
+        ("0::/user.slice/user-1000.slice/session-2.scope", False),       # by hand, in a terminal
+    ])
+    def it_knows_by_the_services_group(tmp_path, group, ours):
+        cgroup = tmp_path / "cgroup"
+        cgroup.write_text(group + "\n")
+        expect(service.runs_this_process(GAME, cgroup)).to_equal(ours)
+
+    def it_isnt_the_service_without_systemd(tmp_path):
+        expect(service.runs_this_process(GAME, tmp_path / "none")).to_be_false()

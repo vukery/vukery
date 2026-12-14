@@ -47,7 +47,7 @@ switches, so a player can't open it with the combo.
 
 | Menu | Items |
 |---|---|
-| MAINTENANCE | TESTS, ADJUSTMENTS, AUDITS, then the game's own [items](#a-games-own-items) |
+| MAINTENANCE | TESTS, ADJUSTMENTS, AUDITS, then the game's own [items](#a-games-own-items), and [RESTART](#restart) under `vuk on` |
 | TESTS | SWITCHES, COILS, LIGHTS |
 
 Both flippers (or esc) go back up a level, and out from the top.
@@ -168,6 +168,16 @@ once the cash box is emptied.
 
 *A switch that hasn't closed in 223 games, from the audits MPF kept: check
 it.*
+
+## Restart
+
+When [`vuk on`](../../running/index.md#from-boot-vuk-on)'s service runs the
+machine, the menu ends with **RESTART**. vukery closes, which turns everything off,
+and the service starts it again about three seconds later, with the machine's config and
+modes as they are then: after changing them over the network, say. Credits, settings,
+audits and high scores are kept.
+
+It isn't there when you run `vuk us` yourself, as nothing would start it again.
 
 ## A game's own items
 

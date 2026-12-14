@@ -14,7 +14,9 @@ off without it (``vuk it``'s production config says so).
   picks one, and both flippers together go back, and out from the top.
   Service buttons do the same: up, down, enter, esc.
 - **The menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS, AUDITS, then
-  the game's own items (``items``): picking one runs it.
+  the game's own items (``items``): picking one runs it. Last, when ``vuk on``'s
+  service runs the machine, RESTART: vukery closes, and the service starts it
+  again, with the config as it is then.
 - **The tests are grids** of every switch, coil or light, in the config's
   order, a page at a time: each cell has the name, and under it the board
   and number it's wired to (its ``number``). Each test's grid follows the
@@ -165,6 +167,14 @@ class MenuItem:
     action: Callable[[Any], str | None]
 
 
+def _restart(mode: Any) -> str:
+    """Close vukery, once the display has said so. The service starts it again."""
+    mode.delay("restart", RESTART_SECONDS, lambda: mode.machine.stop("RESTART, in maintenance"))
+    return "RESTARTING"
+
+
+RESTART_SECONDS = 0.5
+RESTART = MenuItem("RESTART", _restart)
 RESET_AUDITS = "RESET AUDITS"
 RESET_EARNINGS = "RESET EARNINGS"          # with the credits mode
 RESET_SETTINGS = "RESET SETTINGS"          # every setting back to its default
@@ -321,7 +331,8 @@ class Maintenance(BuiltInMode, built_in=True):
             ("ADJUSTMENTS", "adjustments"),
             ("AUDITS", "audits"),
         ]
-        return [*pages, *((item.label, item) for item in self.items)]
+        items = (*self.items, RESTART) if self.machine.is_service else self.items
+        return [*pages, *((item.label, item) for item in items)]
 
     # --- in and out (the door below starts it)
 
