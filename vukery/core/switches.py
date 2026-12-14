@@ -19,7 +19,7 @@ from vukery.core.clock import Clock, Timer
 from vukery.core.errors import ConfigError
 from vukery.core.events import EventManager
 from vukery.core.log import get_logger
-from vukery.core.yaml_values import names
+from vukery.core.yaml_values import names, number_of, yes_or_no
 from vukery.platforms.interfaces import SwitchConfig as PlatformSwitchConfig
 
 log = get_logger("switches")
@@ -35,6 +35,7 @@ SETTINGS = frozenset(
         "events_when_deactivated",
         "platform_settings",
         "label",
+        "wired",
     }
 )  # a switch's settings in switches:
 
@@ -51,6 +52,7 @@ class SwitchConfig:
     events_when_activated: tuple[str, ...] = ()
     events_when_deactivated: tuple[str, ...] = ()
     platform_settings: dict[str, Any] | None = None
+    wired: bool = True   # false: not yet, so the hardware never hears of it
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> SwitchConfig:
@@ -66,13 +68,14 @@ class SwitchConfig:
                 raise ConfigError(f"switches: {name}: type must be NO or NC, got {other!r}")
         return cls(
             name=name,
-            number=str(data.get("number", "")),
+            number=number_of(name, data),
             type=switch_type,
             debounce=str(data.get("debounce", "auto")),
             tags=names(data.get("tags"), f"switches: {name}: tags"),
             events_when_activated=names(data.get("events_when_activated"), f"switches: {name}"),
             events_when_deactivated=names(data.get("events_when_deactivated"), f"switches: {name}"),
             platform_settings=data.get("platform_settings"),
+            wired=yes_or_no(data.get("wired", True), f"switches: {name}: wired"),
         )
 
 

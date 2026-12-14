@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from vukery.core.errors import CoilLimitError, ConfigError
+from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSettings
 
 DEFAULT_PULSE_MS = 10  # MPF's mpf: default_pulse_ms
@@ -35,6 +36,7 @@ class CoilConfig:
     allow_enable: bool = False
     pulse_with_timed_enable: bool = False
     platform_settings: dict[str, Any] | None = None
+    wired: bool = True   # false: not yet, so the hardware never hears of it
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> CoilConfig:
@@ -42,10 +44,9 @@ class CoilConfig:
         unknown = sorted(set(data) - known)
         if unknown:
             raise ConfigError(f"coils: {name}: unknown setting(s): {', '.join(unknown)}")
-        values: dict[str, Any] = {
-            key: str(value) if key == "number" else value for key, value in data.items()
-        }
+        yes_or_no(data.get("wired", True), f"coils: {name}: wired")
         # numbers are strings, as with switches and lights: 1 means "1"
+        values: dict[str, Any] = {**data, "number": number_of(name, data)}
         return cls(name=name, **values)
 
 

@@ -9,7 +9,7 @@ changed.
 import asyncio
 import json
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass, replace
 from itertools import count
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -225,15 +225,21 @@ class MediaServer(Logs):
         )
         self._update(display, scene, enter)
 
-    def remove(self, mode: Mode, scene: str | None = None, leave: Move | None = None) -> None:
-        """Remove one of a mode's scenes, or all of them. ``leave``: how it goes, if it's the one on
-        top: what's under it comes in from the other side."""
-        touched = {
-            s.display for s in self._stack if s.mode == mode.name and scene in (None, s.scene)
-        }
-        self._stack = [
-            s for s in self._stack if not (s.mode == mode.name and scene in (None, s.scene))
-        ]
+    def remove(
+        self,
+        mode: Mode,
+        scene: str | None = None,
+        leave: Move | None = None,
+        keep: Collection[str] = (),
+    ) -> None:
+        """Remove one of a mode's scenes, or all of them but the ones to ``keep``. ``leave``: how it
+        goes, if it's the one on top: what's under it comes in from the other side."""
+        def going(shown: _Shown) -> bool:
+            wanted = scene is None or shown.scene == scene
+            return shown.mode == mode.name and wanted and shown.scene not in keep
+
+        touched = {shown.display for shown in self._stack if going(shown)}
+        self._stack = [shown for shown in self._stack if not going(shown)]
         for display in touched:
             if leave is not None and self.showing.get(display) == scene:
                 below = self._top(display)

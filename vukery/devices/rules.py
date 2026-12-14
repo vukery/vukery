@@ -66,6 +66,7 @@ class _Rule(Logs):
         self.configure_logging(f"devices.{self.kind}.{self.name}")
         self.coil = machine.coils[config.coil]
         self.switch = machine.switches[config.switch]
+        self.platform = machine.platform_for(self.coil, self.switch)
         for event in config.enable_events:
             machine.events.add_handler(event, self._on_enable_event)
         for event in config.disable_events:
@@ -93,7 +94,7 @@ class _Rule(Logs):
 
     def disable(self) -> None:
         if self.enabled:
-            self.machine.platform.clear_hw_rule(*self._settings())
+            self.platform.clear_hw_rule(*self._settings())
             self.enabled = False
 
 
@@ -154,7 +155,7 @@ class AutofireCoil(_Rule):
 
     def enable(self) -> None:
         if not self.enabled:
-            self.machine.platform.set_pulse_on_hit_rule(*self._settings())
+            self.platform.set_pulse_on_hit_rule(*self._settings())
             self.enabled = True
 
 
@@ -205,6 +206,8 @@ class Flipper(_Rule):
         self.use_eos = use_eos
         self.repulse = repulse
         self.label = label or config.name
+        parts = (self.coil, self.switch, self.hold_coil, self.eos_switch if use_eos else None)
+        self.platform = machine.platform_for(*parts)
         holder = self.hold_coil or self.coil
         if self.hold_coil is not None and not self.hold_coil.hold_power():
             raise ConfigError(
@@ -269,7 +272,7 @@ class Flipper(_Rule):
     def enable(self) -> None:
         if self.enabled:
             return
-        platform = self.machine.platform
+        platform = self.platform
         button = self._switch(self.switch)
         match self.dual_wound, self.use_eos:
             case True, True:
@@ -309,7 +312,7 @@ class Flipper(_Rule):
         button's on the hold coil."""
         if not self.enabled:
             return
-        platform = self.machine.platform
+        platform = self.platform
         main = self._driver(self.coil, hold=not self.dual_wound)
         platform.clear_hw_rule(self._switch(self.switch), main)
         if self.use_eos and self.eos_switch is not None:

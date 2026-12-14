@@ -133,6 +133,8 @@ class Mode(Logs):
     # started by a queue event (game_ending…): hold it until the mode stops
     use_wait_queue: ClassVar[bool] = False
     scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
+    # names it answers to along with other modes: is_running("multiballs"), mode_multiballs_started
+    tags: ClassVar[str | tuple[str, ...]] = ()
     # for its scenes' texts that don't name a font (default: media: font:)
     font: ClassVar[str | None] = None
     # the player variables it keeps, and what each starts a game as
@@ -155,6 +157,7 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self._lit: dict[str, Light] = {}   # what light() has lit
+        self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
         self.configure_logging(f"modes.{self.name}")
         for part in self._parts():
             # banks and ladders check their switches and lights as the mode loads
@@ -234,13 +237,10 @@ class Mode(Logs):
             timer.cancel()
 
     def is_running(self, *names: str) -> bool:
-        """Is this mode running, or any of these? A mode that's stopping already isn't."""
-        modes = self.machine.modes.modes
-        if unknown := [name for name in names if name not in modes]:
-            raise ConfigError(f"There's no mode named {', '.join(unknown)}")
-
-        asked = [modes[name] for name in names] if names else [self]
-        return any(mode.active and not mode.stopping for mode in asked)
+        """Is this mode running, or any of these (modes, or a tag they share)? A mode that's
+        stopping already isn't."""
+        asked = [mode for name in names for mode in self.machine.modes.named(name)]
+        return any(mode.active and not mode.stopping for mode in asked or [self])
 
     def light(
         self,
@@ -289,6 +289,7 @@ class Mode(Logs):
         priority: int = 0,
         *,
         seconds: float | None = None,
+        outlasts_mode: bool = False,
         enters: str | None = None,
         enter_seconds: float = 0.3,
     ) -> None:
@@ -296,15 +297,25 @@ class Mode(Logs):
 
         ``display``: which display (MPF: ``target``); the first one by default.
         ``priority``: added to the mode's priority. The scene goes away when the mode stops, or
-        after ``seconds`` (from now: showing it again starts them over).
+        after ``seconds`` (from now: showing it again starts them over). ``outlasts_mode``: it
+        stays for all of its ``seconds``, even if the mode stops first: how the mode ended, say.
         ``enters``: the side it slides in from (``left``, ``right``, ``top`` or ``bottom``), pushing
         out what was there as it looked just then (MPF: a ``push`` transition). The same scene can
         push itself out: show it, then publish its new values.
         """
-        timer = _scene_timer(scene)
-        self.cancel_delay(timer)
-        if seconds is not None:
-            self.delay(timer, seconds, lambda: self.remove_scene(scene))
+        if outlasts_mode and seconds is None:
+            raise ValueError(
+                f"Scene {scene_name(scene)!r} outlasts its mode, so say for how long: seconds="
+            )
+        self._cancel_scene_timer(scene)
+        match seconds:
+            case None:
+                pass
+            case _ if outlasts_mode:
+                timer = self.machine.clock.call_later(seconds, lambda: self.remove_scene(scene))
+                self._outlasting[scene_name(scene)] = timer
+            case _:
+                self.delay(_scene_timer(scene), seconds, lambda: self.remove_scene(scene))
         if self.machine.media is not None:
             enter = Move(enters, enter_seconds) if enters else None
             self.machine.media.show(self, scene_name(scene), display, priority, enter)
@@ -386,6 +397,7 @@ class Mode(Logs):
         start_step: int = 1,
         show_tokens: dict[str, Any] | None = None,
         key: str | None = None,
+        outlasts_mode: bool = False,
         events_when_played: tuple[str, ...] = (),
         events_when_stopped: tuple[str, ...] = (),
         events_when_looped: tuple[str, ...] = (),
@@ -394,7 +406,8 @@ class Mode(Logs):
         """Play a show (MPF: show_player): a ``@show`` function (``lap_chaser``), called first if it
         takes something (``lap_chaser(LIME)``), or a YAML show by name. Its priority is added to
         the mode's; the same ``key`` (the show's name by default) replaces what's playing under
-        it. It stops when this mode stops. Returns the running show (stop, pause, resume,
+        it. It stops when this mode stops, unless it ``outlasts_mode``: then it plays to its end,
+        so it needs one (``loops=0``, say). Returns the running show (stop, pause, resume,
         advance)."""
         return self.machine.shows.play(
             show,
@@ -405,6 +418,7 @@ class Mode(Logs):
             start_step=start_step,
             show_tokens=show_tokens,
             key=key,
+            outlasts_mode=outlasts_mode,
             events_when_played=events_when_played,
             events_when_stopped=events_when_stopped,
             events_when_looped=events_when_looped,
@@ -437,10 +451,15 @@ class Mode(Logs):
         ``exits``: the side it slides out to, with what's under it right behind it. So a scene that
         came in from the right goes back with ``exits="right"``.
         """
-        self.cancel_delay(_scene_timer(scene))
+        self._cancel_scene_timer(scene)
         if self.machine.media is not None:
             leave = Move(exits, exit_seconds) if exits else None
             self.machine.media.remove(self, scene_name(scene), leave)
+
+    def _cancel_scene_timer(self, scene: Any) -> None:
+        self.cancel_delay(_scene_timer(scene))
+        if timer := self._outlasting.pop(scene_name(scene), None):
+            timer.cancel()
 
     # --- hooks for subclasses
 
@@ -480,6 +499,8 @@ class Mode(Logs):
             f"mode_{self.name}_started",
             callback=lambda: self._call(self.mode_start, kwargs),
         )
+        for tag in tags_of(self):
+            self.events.post(f"mode_{tag}_started", mode=self.name)
 
     @staticmethod
     def _call(hook: Callable[..., Any], kwargs: dict[str, Any]) -> None:
@@ -502,18 +523,19 @@ class Mode(Logs):
             # banks and ladders give their lights back too
             inspect.getattr_static(type(self), part).mode_stopped(self)
         self._give_lights_back()
-        self.machine.shows.stop(self.name)  # a mode's shows stop with it, giving their lights back
+        self.machine.shows.stop_with(self.name)   # they give their lights back too
         self.events.post_queue(f"mode_{self.name}_stopping", callback=lambda: self._stopped(kwargs))
 
     def _stopped(self, kwargs: dict[str, Any]) -> None:
         def finish() -> None:
             self._call(self.mode_stop, kwargs)
             self._give_lights_back()   # lit since, as it stopped
+            self.machine.shows.stop_with(self.name)
             if self._wait_queue is not None:
                 self._wait_queue.clear()
                 self._wait_queue = None
             if self.machine.media is not None:
-                self.machine.media.remove(self)
+                self.machine.media.remove(self, keep=self._outlasting)
                 self.machine.media.stop_sounds(self)
             self.events.remove_handlers(self._event_handlers)
             self._event_handlers = []
@@ -522,6 +544,8 @@ class Mode(Logs):
             self.info_log("Stopped")
 
         self.events.post(f"mode_{self.name}_stopped", callback=finish)
+        for tag in tags_of(self):
+            self.events.post(f"mode_{tag}_stopped", mode=self.name)
 
     def _add_scoring(self) -> None:
         for key, value in type(self).scoring.items():
@@ -653,6 +677,10 @@ def _stop_events(mode: Mode) -> tuple[str, ...]:
     return (mode.stop_on,) if isinstance(mode.stop_on, str) else tuple(mode.stop_on)
 
 
+def tags_of(mode: Mode) -> tuple[str, ...]:
+    return (mode.tags,) if isinstance(mode.tags, str) else tuple(mode.tags)
+
+
 class ModeController:
     """Starts and stops modes on their events, at ball end and at game end."""
 
@@ -681,6 +709,21 @@ class ModeController:
 
     def __getitem__(self, name: str) -> Mode:
         return self.modes[name]
+
+    def named(self, name: str) -> list[Mode]:
+        """The mode of this name, or every mode with this tag."""
+        if name in self.modes:
+            return [self.modes[name]]
+        if tagged := [mode for mode in self.modes.values() if name in tags_of(mode)]:
+            return tagged
+        raise ConfigError(f"There's no mode named {name}, and none has it in its tags")
+
+    def check_tags(self) -> None:
+        """A tag can't be a mode's name too: which one would ``is_running`` mean?"""
+        for mode in self.modes.values():
+            for tag in tags_of(mode):
+                if tag in self.modes:
+                    raise ConfigError(f"modes: {mode.name}: the tag {tag!r} is a mode's name")
 
     def running(self) -> list[Mode]:
         return sorted(

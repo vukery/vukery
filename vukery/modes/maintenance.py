@@ -54,6 +54,9 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
+from vukery.core.switches import Switch
+from vukery.devices.coil import Coil
+from vukery.devices.light import Light
 from vukery.media.fonts import DEFAULT
 from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
 from vukery.modes.built_in import BuiltInMode
@@ -667,8 +670,19 @@ class Maintenance(BuiltInMode, built_in=True):
     def _pages(self, page: str) -> int:
         return max(1, -(-len(self._things(page)) // self.cells(page)))
 
+    def _device(self, page: str, name: str) -> Switch | Coil | Light:
+        match page:
+            case "switches":
+                return self.machine.switches[name]
+            case "coils":
+                return self.machine.coils[name]
+            case _:
+                return self.machine.lights[name]
+
     def _number(self, page: str, name: str) -> str:
         """Where it's wired: its ``number`` (a light's channels, when it has those instead)."""
+        if not self._device(page, name).config.wired:
+            return "NOT WIRED"
         match page:
             case "switches":
                 return self.machine.switches[name].config.number

@@ -4,7 +4,29 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.83<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.84<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.84 (2026-12-13)
+
+For games that keep growing: what keeps the code of a big one clean.
+
+- **`vuk what smells`** lists what's worth a look before you commit: names that
+  look misspelled, events nobody posts, what nothing uses, colors typed all over,
+  steps written twice, modes doing too much. See [What smells](tools/smells.md).
+- **Endings can outlast their mode:** `self.show_scene(won, seconds=3,
+  outlasts_mode=True)`, and `self.play_show(...)` the same, so a mode shows how
+  it ended itself. See [A mode's last scene](media/scenes.md#a-modes-last-scene).
+- **Modes have tags:** `tags = "multiballs"`, for `self.is_running("multiballs")`
+  and `mode_multiballs_started`. See [Tags](modes/index.md#tags).
+- **`wired: false`** for a switch, coil or light that isn't in the machine yet: it
+  works in `vuk me`, and real boards never hear of it. See
+  [Not wired yet](devices/switches.md#not-wired-yet).
+- **`vuk you` uses every core** for the whole suite, with pytest-xdist
+  (`uv add --dev pytest-xdist` in a machine you have already). See
+  [Every core](getting-started/testing.md#every-core).
+- **[Conventions](getting-started/conventions.md):** where progress toward a mode
+  lives, what's published, numbers written once, the second copy.
+- **Fixed:** a show played while its mode was stopping kept playing after it.
 
 ## 0.0.83 (2026-12-13)
 

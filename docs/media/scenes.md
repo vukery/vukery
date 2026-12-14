@@ -77,8 +77,26 @@ class Base(Mode):
 | `self.show_scene(score)` | Show a scene on the first display (its function, or its name) |
 | `self.show_scene(score, display="apron", priority=10)` | On another display (MPF: `target`), a bit higher |
 | `self.show_scene(jackpot, seconds=3)` | For 3 seconds, then it goes away. Showing it again starts them over |
+| `self.show_scene(won, seconds=3, outlasts_mode=True)` | For its 3 seconds, even if [the mode stops first](#a-modes-last-scene) |
 | `self.show_scene(score, enters="right")` | [Slide it in](#sliding-from-one-scene-to-the-next) (MPF: `transition`) |
 | `self.remove_scene(score)` | Take it off (`exits="right"`: [slide it out](#sliding-from-one-scene-to-the-next)) |
+
+### A mode's last scene
+
+A mode's scenes go when it stops, so one that shows how the mode ended would
+never be seen. `outlasts_mode=True` keeps it for its seconds, and the rule stays
+in the mode it belongs to:
+
+```python
+    @on.event("creature_killed")
+    def won(self):
+        self.show_scene(killed, seconds=3, outlasts_mode=True)
+        self.stop()
+```
+
+It needs `seconds`, as nothing else would take it down, and works in
+`mode_stop` too. It keeps the mode's priority while it's up. A
+[show](shows.md#playing-a-show) can outlast its mode the same way.
 
 ### `Scene`
 

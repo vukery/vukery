@@ -30,6 +30,8 @@ lights:
         number: 40-1
       white:
         number: 41-2
+  l_ramp:
+    wired: false                  # not in the machine yet, as with a switch (default: true)
 
 light_groups:                     # lights in order, for chases and fills: a list of lights
   l_lanes:

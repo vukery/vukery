@@ -54,6 +54,9 @@ coils:
   c_dt_right_knockdown:
     number: 10
     default_pulse_ms: 20
+  c_ramp_post:
+    wired: false                  # not in the machine yet, as with a switch (default: true)
+    default_pulse_ms: 30
 
 # --- flippers and autofire coils (hardware rules) ----------------------------
 
