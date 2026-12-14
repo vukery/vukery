@@ -1,6 +1,7 @@
 """The vuk command."""
 
 import socket
+import subprocess
 
 import pytest
 
@@ -258,6 +259,29 @@ def describe_vuk_you():
         (tmp_path / "tests" / "test_it.py").write_text("def test_it():\n    assert True\n")
         expect(main(["-C", str(tmp_path), "you", "-q", "-p", "no:spec"])).to_equal(0)
         expect(capfd.readouterr().out).to_contain("1 passed")
+
+    @pytest.mark.parametrize(("arguments", "parallel"), [
+        ([], True),
+        (["-q", "--no-cov"], True),
+        (["--cov-report=json:coverage.json"], True),
+        (["-k", "scoring"], False),
+        (["-kscoring"], False),
+        (["-n", "0"], False),
+        (["-n0"], False),
+        (["--pdb"], False),
+        (["tests/test_pinbot.py::it_starts"], False),
+    ])
+    def it_runs_the_whole_suite_on_every_core(tmp_path, monkeypatch, arguments, parallel):
+        ran = []
+
+        def run(command, **_):
+            ran.extend(command)
+            return subprocess.CompletedProcess(command, 0)
+
+        folder = _machine(tmp_path)
+        monkeypatch.setattr(subprocess, "run", run)
+        main(["-C", str(folder), "you", *arguments])
+        expect(" ".join(ran[:5]).endswith("-n auto")).to_equal(parallel)
 
     def it_explains_a_folder_that_isnt_a_machine(tmp_path, capsys):
         expect(main(["-C", str(tmp_path), "you"])).to_equal(1)

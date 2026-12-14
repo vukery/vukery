@@ -79,11 +79,12 @@ VUK_LOG=debug vuk us
 | `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
 | `vuk what audits` | **works** | Prints the [audits](../machine/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
+| `vuk what smells` | **works** | Lists [what's drifting](smells.md) in the game's code: unused, misspelled, copied, too big | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk it --organize` | **works** | In a machine folder: puts each config section in its file, by convention | |
 | `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
-| `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
+| `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). The whole suite [runs on every core](../getting-started/testing.md#every-core). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). | `mpf test` |
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
 | `vuk on` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](../running/index.md#from-boot-vuk-on)). `--status` says whether it's running; `--print` shows the files it would install. | |
 | `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk on`). `--remove` takes it away. | |
@@ -117,7 +118,7 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.0.83<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.0.84<!--/version-->`) |
 
 ## Coming from MPF
 

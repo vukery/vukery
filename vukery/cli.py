@@ -125,10 +125,11 @@ def _parser() -> argparse.ArgumentParser:
     what.add_argument(
         "topic",
         nargs="?",
-        choices=("fonts", "screens", "audits"),
+        choices=("fonts", "screens", "audits", "smells"),
         help="fonts: every font a text can use, to copy into a config or scene; "
         "screens: the monitors, for a display's screen:; "
-        "audits: what the auditor counted (data/audits.yaml), and switches that seem broken",
+        "audits: what the auditor counted (data/audits.yaml), and switches that seem broken; "
+        "smells: what's drifting in the game's code (unused, misspelled, copied, too big)",
     )
     commands.add_parser(
         "knows",
@@ -226,6 +227,19 @@ def _what_fonts(game_dir: Path) -> int:
         "\nUse a name as media: font: (every text), a mode's font = \"...\" "
         'or Text(..., font="...").'
     )
+    return 0
+
+
+def _what_smells(game_dir: Path) -> int:
+    """vuk what smells: what to look at before committing. It's advice, so it never fails."""
+    from vukery.core.errors import ConfigError
+    from vukery.smells import report, smells
+
+    try:
+        print(report(smells(game_dir)))
+    except (ConfigError, SyntaxError) as error:
+        print(f"vuk what smells: {error}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -385,6 +399,9 @@ def _specs(args: argparse.Namespace) -> int:
     own code (``modes/``); in vukery itself, or any project with a
     ``pyproject.toml``, it follows that file's ``[tool.coverage]`` settings.
     ``--no-cov`` turns coverage off.
+
+    The whole suite runs on every core, when pytest-xdist is there; some of the
+    specs (a path, ``-k``…) run in one process, in order. ``-n 0`` does that too.
     """
     import importlib.util
     from pathlib import Path
@@ -401,7 +418,7 @@ def _specs(args: argparse.Namespace) -> int:
     if importlib.util.find_spec("pytest") is None:
         print(
             "vuk you: the specs need pytest "
-            "(uv add --dev pytest pytest-describe pytest-spec pytest-cov)",
+            "(uv add --dev pytest pytest-describe pytest-spec pytest-cov pytest-xdist)",
             file=sys.stderr,
         )
         return 1
@@ -416,14 +433,37 @@ def _specs(args: argparse.Namespace) -> int:
             coverage = ["--cov=modes", "--cov-branch", "--cov-report=term-missing:skip-covered"]
         else:
             coverage = ["--cov"]  # [tool.coverage] in pyproject.toml says what and how
+    parallel: list[str] = []
+    if importlib.util.find_spec("xdist") is not None and _whole_suite(args.pytest_args, folder):
+        parallel = ["-n", "auto"]
     environment = {**os.environ, "VUK_ENV": "test"}  # specs always run in test: no hardware, ever
     # coverage options go last: a bare --cov would take a test path after it as its value
     return subprocess.run(
-        [sys.executable, "-m", "pytest", *args.pytest_args, *coverage],
+        [sys.executable, "-m", "pytest", *parallel, *args.pytest_args, *coverage],
         cwd=folder,
         env=environment,
         check=False,
     ).returncode
+
+
+# the pytest options that pick some of the specs, stop at one, talk to it, or say how many at once
+ONE_PROCESS = (
+    "-k", "-m", "-x", "-s", "-n", "--numprocesses", "--dist", "--lf", "--last-failed", "--sw",
+    "--stepwise", "--pdb", "--trace", "--maxfail", "--exitfirst", "--capture", "--collect-only",
+    "--co",
+)
+
+
+def _whole_suite(pytest_args: list[str], folder: Path) -> bool:
+    """Whether these arguments leave every spec to run, with nobody watching one."""
+    for arg in pytest_args:
+        option = arg.partition("=")[0]
+        short = option[:2] if not option.startswith("--") else option     # -n0, -kscoring
+        if option in ONE_PROCESS or short in ONE_PROCESS:
+            return False
+        if not arg.startswith("-") and (folder / arg.partition("::")[0]).exists():
+            return False
+    return True
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -679,6 +719,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     return _what_screens()
                 case "audits":
                     return _what_audits(Path(args.game_dir))
+                case "smells":
+                    return _what_smells(Path(args.game_dir))
                 case _:
                     return _what(Path(args.game_dir))
         case "it":
