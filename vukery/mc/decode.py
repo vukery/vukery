@@ -44,16 +44,20 @@ def ffmpeg_command() -> str:
     return command
 
 
-def _arguments(file: str, start: float = 0.0) -> list[str]:
+def _arguments(file: str, start: float = 0.0, exact: bool = False) -> list[str]:
+    """``exact``: from that very sample, by decoding what's before it too. Otherwise ffmpeg jumps
+    there, and some files (.ogg) start a few milliseconds off."""
     seek = ["-ss", f"{start:.3f}"] if start > 0 else []
+    jump, skip = ([], seek) if exact else (seek, [])
     return [
         ffmpeg_command(),
         "-v",
         "error",
         "-nostdin",
-        *seek,
+        *jump,
         "-i",
         file,
+        *skip,
         "-f",
         "s16le",
         "-acodec",
@@ -178,11 +182,11 @@ def pipe_source(
 
             self._process = self._open(at)
             if loop:
-                self._next = self._open(loop_start_at)
+                self._next = self._open(loop_start_at, exact=True)
 
-        def _open(self, at: float) -> subprocess.Popen[bytes]:
+        def _open(self, at: float, exact: bool = False) -> subprocess.Popen[bytes]:
             return subprocess.Popen(
-                _arguments(file, at),
+                _arguments(file, at, exact),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
@@ -195,7 +199,7 @@ def pipe_source(
             data = self._read(wanted)
             while len(data) < wanted and self._next is not None:   # around again
                 self._close(self._process)
-                self._process, self._next = self._next, self._open(loop_start_at)
+                self._process, self._next = self._next, self._open(loop_start_at, exact=True)
                 more = self._read(wanted - len(data))
                 if not more:          # nothing there to loop
                     break

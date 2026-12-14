@@ -199,21 +199,13 @@ def _what(game_dir: Path) -> int:
     print(f"pyglet {pyglet.version}")
     command = shutil.which("ffmpeg")
     missing = (
-        "ffmpeg command: not found. Only .wav sounds will play "
+        "ffmpeg command: not found. Only .wav sounds will play, and no videos "
         "(macOS: brew install ffmpeg; Debian: apt install ffmpeg)"
     )
 
-    print(f"ffmpeg command: {command} (decodes sounds other than .wav)" if command else missing)
-    pyglet.options["shadow_window"] = False  # no window: this may run where there's no screen
-    from pyglet.media.codecs import have_ffmpeg
+    found = f"ffmpeg command: {command} (decodes videos, and sounds other than .wav)"
 
-    if have_ffmpeg():
-        print("FFmpeg libraries: found (for video, later)")
-    else:
-        print(
-            "FFmpeg libraries: not found. Only video will need them "
-            "(macOS: brew install ffmpeg; Debian: apt install ffmpeg)"
-        )
+    print(found if command else missing)
     return 0
 
 
