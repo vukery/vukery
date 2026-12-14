@@ -403,6 +403,63 @@ def describe_balls_somewhere_at_power_on():
         finally:
             rig.stop()
 
+    def it_sends_a_ball_left_in_a_hole_home(tmp_path):
+        rig = _rig(tmp_path, _devices)
+        try:
+            _at_power_on(rig, "s_lock1", empty=["s_trough3"])
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(0)   # the count settles first
+            rig.advance(1.1)
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
+            rig.advance(2.1)
+            expect(rig).to_have_posted("balldevice_bd_lock_ball_eject_success")
+            expect(rig.machine.playfield.balls).to_equal(1)
+        finally:
+            rig.stop()
+
+    def it_waits_for_switches_the_boards_only_just_read(tmp_path):
+        rig = _rig(tmp_path, _devices)
+        try:
+            # as a board reports them at startup: states, with no events
+            machine = rig.machine
+            lock = machine.switches["s_lock1"].hw.number
+            machine.sync_switch_states(machine.platform, {lock: 1})
+            machine.ball_devices["bd_lock"].baseline()
+            rig.advance(1.1)
+            expect(machine.coils["c_lock"].pulses).to_equal(1)
+        finally:
+            rig.stop()
+
+    def it_sends_every_ball_in_a_lock_home(tmp_path):
+        rig = _rig(tmp_path, _devices)
+        try:
+            _at_power_on(rig, "s_lock1", "s_lock2", empty=["s_trough2", "s_trough3"])
+            rig.advance(6)
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(2)
+            expect(rig.machine.playfield.balls).to_equal(2)
+        finally:
+            rig.stop()
+
+    def it_leaves_the_balls_at_home_where_they_are(tmp_path):
+        rig = _rig(tmp_path, _devices)
+        try:
+            rig.advance(3)
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(0)
+        finally:
+            rig.stop()
+
+    def it_leaves_a_ball_in_the_plunger_lane_to_the_player(tmp_path):
+        def kicker(config):
+            config["coils"]["c_auto_kicker"] = {"number": "50"}
+            config["ball_devices"]["bd_shooter_lane"]["eject_coil"] = "c_auto_kicker"
+
+        rig = _rig(tmp_path, _devices, _plunger_lane, kicker)
+        try:
+            _at_power_on(rig, "s_shooter_lane", empty=["s_trough3"])
+            rig.advance(3)
+            expect(rig.machine.coils["c_auto_kicker"].pulses).to_equal(0)
+        finally:
+            rig.stop()
+
     def it_collects_balls_away_from_home_before_a_game(tmp_path):   # MPF: collect_balls
         rig = _rig(tmp_path, _devices)
         try:

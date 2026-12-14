@@ -349,6 +349,7 @@ class Machine(Logs):
             )
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
+        self.events.add_handler("reset_complete", self._collect_balls_soon)
         self.events.add_handler("mode_attract_started", self._search_for_missing_balls)
         self.events.add_handler("game_ended", self._balls_home_after_game)
 
@@ -554,6 +555,20 @@ class Machine(Logs):
             self.ball_search.enable()
             self.ball_search.start()
 
+    def _collect_balls_soon(self, **_: Any) -> None:
+        """The machine has started: a ball left in a hole since last time goes home, once the
+        switches have been still long enough to count."""
+        configs = [device.config for device in self.ball_devices.values()]
+        slowest = max(
+            (max(c.entrance_count_delay, c.exit_count_delay) for c in configs),
+            default=0.0,
+        )
+
+        self.clock.call_later(
+            slowest + BALLS_SETTLE_SECONDS,
+            lambda: self._collect_balls(self._home()),
+        )
+
     def _collect_balls(self, home: list[BallDevice]) -> None:
         """MPF's collect_balls: devices holding balls away from home send them on (a drain to the
         trough)."""
@@ -615,6 +630,7 @@ class Machine(Logs):
         return list_serial_ports()
 
 
+BALLS_SETTLE_SECONDS = 0.5   # past the slowest count, before the balls left in holes are sent home
 POWERED_ON_SECONDS = 60.0   # simulated balls filled at start count as having been there this long
 NOT_MODES = {"vukery", "__pycache__"}  # modes/vukery/ is for overrides, not a mode
 

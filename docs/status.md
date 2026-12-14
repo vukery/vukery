@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.76<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.77<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -22,7 +22,7 @@ rest of the docs never describe something as if it already works.
 | Serial ports | Built: a game's own boards (`serial_ports:`), written to from a mode; the environment decides whether the port opens (never in `test`, with `--hardware` in `development`); specs read what was written. Reading what a board sends comes later. | [Serial ports](hardware/serial-ports.md) |
 | Switches | Built: MPF's `switches:` settings, NO and NC, FAST debounce, tags and their events, switch groups. | [Switches](devices/switches.md) |
 | Coils | Built: MPF's settings, with limits enforced in the engine. | [Coils](devices/coils.md) |
-| Ball devices | Built: MPF's `machine: balls_installed` and `min_balls`; MPF's ball devices (troughs, plunger lanes, kickers, locks): counting by ball switches or an entrance switch, eject confirmation, retries, jam and retry pulses, missing and unexpected balls, chained ejects, collecting balls, simulated as on smart_virtual; the playfield's ball count. Hold-coil ejectors and `confirm_eject_type` come later. | [Ball devices](devices/ball-devices.md) |
+| Ball devices | Built: MPF's `machine: balls_installed` and `min_balls`; MPF's ball devices (troughs, plunger lanes, kickers, locks): counting by ball switches or an entrance switch, eject confirmation, retries, jam and retry pulses, missing and unexpected balls, chained ejects, collecting balls (at startup and before a game), simulated as on smart_virtual; the playfield's ball count. Hold-coil ejectors and `confirm_eject_type` come later. | [Ball devices](devices/ball-devices.md) |
 | Ball holds, multiballs | Built: declared on the mode they belong to, or as MPF's `ball_holds:` and `multiballs:` devices; events with delays. Add-a-ball and `multiball_locks:` come later. | [Ball holds](devices/ball-holds.md), [Multiballs](devices/multiballs.md) |
 | Drop targets | Built: MPF's `drop_targets:` and `drop_target_banks:` (reset and knockdown coils, keep up, ignoring the switches while a coil fires, reset retries, reset on complete, ball search). MPF's coil queueing (`*_max_wait_ms`) comes later. | [Drop targets](devices/drop-targets.md) |
 | Flippers, autofire coils | Built: [flippers](devices/flippers.md), single- and dual-wound, with or without EOS (as MPF's), slingshots and pop bumpers. | [Flippers and autofire coils](devices/flippers.md) |

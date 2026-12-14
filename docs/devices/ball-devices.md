@@ -114,9 +114,12 @@ has balls. `playfields: playfield: default_source_device` is the device it
 serves balls from; by default, the one that ejects to the playfield on the
 trough's way there.
 
-A game can't start until every ball is home (in devices tagged `home` or
-`trough`). If one isn't, devices holding balls elsewhere send them on, as
-MPF's `collect_balls`. When a game starts or ends with every ball home, the
+**Balls left in holes:** a second after the machine starts, devices holding
+balls away from home (not tagged `home` or `trough`) send them on. A ball in
+a plunger lane waits for the player.
+
+A game can't start until every ball is home. If one isn't, devices holding
+balls elsewhere send them on, as MPF's `collect_balls`. When a game starts or ends with every ball home, the
 playfield has none, whatever it counted, so ball search stops.
 
 **How many balls:** MPF's `machine:` section says how many the machine has.
