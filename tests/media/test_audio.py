@@ -283,6 +283,23 @@ def describe_audio():
         audio.frame()
         expect(streams[:2]).to_equal([True, False])
 
+    def it_streams_any_sound_that_loops_from_partway_in(pyglet, tmp_path, monkeypatch):
+        from vukery.mc import decode
+
+        state, _ = _connected(tmp_path)
+        streams = []
+
+        def pipe_source(_file, _length, loop, loop_start_at):
+            streams.append((loop, loop_start_at))
+            return Source("boom.wav")
+
+        monkeypatch.setattr(decode, "pipe_source", pipe_source)
+        audio = Audio(state)
+        _play(state, 1, loops=-1, loop_start_at=0.5)
+        _play(state, 2, loop_start_at=0.5)                  # it plays once: nothing to go back to
+        audio.frame()
+        expect(streams).to_equal([(True, 0.5)])
+
     def it_waits_for_the_engine(pyglet):
         audio = Audio(MediaState(audio=True))
         audio.frame()

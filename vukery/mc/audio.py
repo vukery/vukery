@@ -84,7 +84,7 @@ class Audio:
         import pyglet
 
         loops = sound.loops != 0
-        source = self._source(sound.sound, loop=loops)
+        source = self._source(sound.sound, loops, sound.loop_start_at)
         if source is None:
             return None
         if source is not self._static.get(sound.sound):
@@ -144,7 +144,7 @@ class Audio:
     def _file(self, sound: str) -> str:
         return str(self.state.sound_files[sound]["file"])
 
-    def _source(self, sound: str, loop: bool = False) -> Any:
+    def _source(self, sound: str, loop: bool = False, loop_start_at: float = 0.0) -> Any:
         """A pyglet source for the sound, or None if it can't be decoded (logged once)."""
         if sound in self._loading:
             self._loaded(sound)
@@ -154,6 +154,8 @@ class Audio:
 
         file = self._file(sound)
         try:
+            if loop and loop_start_at > 0:   # a pyglet player can only go back to the beginning
+                return decode.pipe_source(file, self._length(sound), loop, loop_start_at)
             # a streaming source plays once: open one each time
             if Path(file).stat().st_size > STREAM_BYTES:
                 if decode.uses_ffmpeg(file):

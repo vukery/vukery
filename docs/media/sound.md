@@ -125,6 +125,7 @@ otherwise (or on the first track, if there's no `sfx`). `buffer`,
 | `volume` | `0.5` | 0.0 to 1.0, or decibels: `-6db` |
 | `priority` | `0` | decides who plays when a track is full |
 | `loops` | `0` | `0` once, `-1` forever, `2` three times |
+| `loop_start_at` | `0` | where each loop goes back to (`10.52s`): what's before it, an introduction say, is only heard the first time |
 | `max_queue_time` | none (waits) | how long it may wait for a full track; `0`: play now or not at all |
 | `simultaneous_limit` | none | at most this many of it play at once |
 | `stealing_method` | `oldest` | one over the limit: `oldest` or `newest` stops that copy, `skip` doesn't play the new one |

@@ -82,6 +82,31 @@ def describe_mixer():
             _play(mixer, "song", "music", start_at=8)
             expect(_now(mixer, clock, 2.0)).to_equal([])
 
+        def it_goes_back_to_where_the_loop_starts():   # loop_start_at
+            mixer, clock = _mixer()
+            _play(mixer, "song", "music", loops=1, loop_start_at=4)
+            song = mixer.playing[0]
+            clock.time = 9
+            expect(mixer.position(song)).to_be_close_to(9)
+            clock.time = 11
+            expect(mixer.position(song)).to_be_close_to(5)
+            expect(_now(mixer, clock, 15.9)).to_equal(["song"])   # 10 seconds, then 6
+            expect(_now(mixer, clock, 16.0)).to_equal([])
+
+        def it_finishes_a_shorter_loop_when_told_to_stop_looping():
+            mixer, clock = _mixer()
+            sound = _play(mixer, "song", "music", loops=-1, loop_start_at=4)
+            clock.time = 17                        # on its third pass, which began at 16
+            mixer.handle({"action": "stop_looping", "id": sound})
+            expect(_now(mixer, clock, 21.9)).to_equal(["song"])
+            expect(_now(mixer, clock, 22.0)).to_equal([])
+
+        def it_loops_the_whole_sound_if_the_loop_would_start_past_its_end():
+            mixer, clock = _mixer()
+            _play(mixer, "ping", loops=1, loop_start_at=4)
+            expect(_now(mixer, clock, 1.9)).to_equal(["ping"])
+            expect(_now(mixer, clock, 2.0)).to_equal([])
+
     def describe_tracks():
         def it_plays_as_many_at_once_as_the_track_allows_and_queues_the_rest():
             mixer, clock = _mixer()

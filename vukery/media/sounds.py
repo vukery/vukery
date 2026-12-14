@@ -8,7 +8,7 @@
   ``rev``, which plays one of them at random.
 - **``sounds:``** gives a sound settings, or a name of its own for a file
   (MPF's section: ``file``, ``track``, ``volume``, ``priority``, ``loops``,
-  ``max_queue_time``, ``simultaneous_limit``, ``stealing_method``,
+  ``loop_start_at``, ``max_queue_time``, ``simultaneous_limit``, ``stealing_method``,
   ``mode_end_action``, ``ducking``).
 - **``sound_pools:``** groups sounds; playing a pool plays one of them
   (``type: random`` or ``sequence``; ``name|3`` weighs a random pick).
@@ -41,6 +41,7 @@ SOUND_SETTINGS = {
     "volume",
     "priority",
     "loops",
+    "loop_start_at",
     "max_queue_time",
     "simultaneous_limit",
     "stealing_method",
@@ -110,6 +111,8 @@ class Sound:
     volume: float = 0.5
     priority: int = 0
     loops: int = 0                # 0 plays once, -1 forever, 2 plays three times
+    # where each loop goes back to, in seconds: what's before that is only heard the first time
+    loop_start_at: float = 0.0
     # how long it may wait for its track; None: as long as it takes
     max_queue_time: float | None = None
     mode_end_action: str = "stop_looping"
@@ -320,6 +323,7 @@ def _sound(
         _volume(data.get("volume", 0.5), f"{where}: volume"),
         int(data.get("priority", 0)),
         int(data.get("loops", 0)),
+        seconds(data.get("loop_start_at", 0), f"{where}: loop_start_at"),
         None if queue is None else seconds(queue, f"{where}: max_queue_time"),
         action,
         None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks),

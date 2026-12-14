@@ -244,6 +244,7 @@ class MediaServer(Logs):
             "loops": sound.loops if loops is None else loops,
             "priority": sound.priority + priority,
             "start_at": start_at,
+            "loop_start_at": sound.loop_start_at,
             "max_queue_time": sound.max_queue_time if max_queue_time is None else max_queue_time,
             "ducking": None if sound.ducking is None else asdict(sound.ducking),
         }
