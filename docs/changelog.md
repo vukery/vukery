@@ -4,7 +4,12 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.77<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.78<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.78 (2026-12-13)
+
+- The dashboard's specs run without a screen again (on Linux, as on GitHub).
+  Nothing changes on a machine.
 
 ## 0.0.77 (2026-12-13)
 

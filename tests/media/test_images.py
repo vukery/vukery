@@ -1,6 +1,7 @@
 """Images: Image actors from assets/images/, their sizes, placement, and how they're drawn."""
 
 import struct
+import sys
 import zlib
 from types import SimpleNamespace
 
@@ -253,6 +254,11 @@ def describe_the_media_controllers_images():
         expect(book.image(_state(), "logo")).to_be(picture)
         expect(loaded).to_equal(["/m/logo.png"])
         expect((picture.anchor_x, picture.anchor_y)).to_equal((10, 5))
+
+    def it_needs_no_screen_until_theres_a_picture(monkeypatch):
+        # on Linux, importing this without a screen fails (as on GitHub, where specs run)
+        monkeypatch.setitem(sys.modules, "pyglet.image", None)
+        expect(ImageBook().load_next(MediaState())).to_be_false()
 
     def it_skips_one_that_wont_load(caplog):
         def broken(path):

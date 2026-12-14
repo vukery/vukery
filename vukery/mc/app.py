@@ -80,6 +80,12 @@ class FontBook:
         return self.family(state, state.font) if state.font and state.font != name else None
 
 
+def _load_picture(file: str) -> Any:
+    import pyglet.image  # not before there's a picture: on Linux, this needs a screen
+
+    return pyglet.image.load(file)
+
+
 class ImageBook:
     """The pictures pyglet draws, loaded the first time each one's shown. ``load`` is pyglet's
     image loader unless given (in specs). An image that won't load is skipped, with one warning.
@@ -87,11 +93,7 @@ class ImageBook:
     (``paint``)."""
 
     def __init__(self, load: Callable[[str], Any] | None = None) -> None:
-        if load is None:
-            import pyglet.image
-
-            load = pyglet.image.load
-        self._load = load
+        self._load = load or _load_picture
         self._loaded: dict[str, Any] = {}
         self.paint = Paint()
         self.videos = VideoBook(forget=self.paint.forget)
