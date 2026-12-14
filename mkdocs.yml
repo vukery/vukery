@@ -37,6 +37,7 @@ nav:
   - Built-in modes:
       - modes/built-in/index.md
       - Bonus: modes/built-in/bonus.md
+      - Credits: modes/built-in/credits.md
       - High score: modes/built-in/high-score.md
       - Match: modes/built-in/match.md
       - Replay: modes/built-in/replay.md

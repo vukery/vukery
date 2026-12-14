@@ -147,6 +147,8 @@ One line each, as `vuk what audits` prints them:
 
 - **the totals:** GAMES PLAYED, BALLS PLAYED, PLAY TIME and the AVERAGE
   GAME, counted as each game ends;
+- **the earnings,** the coins and the paid, free and awarded games (with the
+  [credits](credits.md) mode);
 - **the high scores,** each table's entries (with the
   [high score](high-score.md) mode).
 
@@ -159,7 +161,8 @@ for every machine, unless `auditor: enabled: false`):
   (broken? stuck?);
 
 Last, **RESET AUDITS:** start, then start again, starts them all over (the
-totals too).
+totals too). With credits, **RESET EARNINGS** does the same for the earnings,
+once the cash box is emptied.
 
 ![A missing switch in the audits](../../images/maintenance/audits_missing.png)
 

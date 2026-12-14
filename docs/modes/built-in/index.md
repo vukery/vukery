@@ -1,9 +1,9 @@
 # Built-in modes
 
 vukery ships the modes every pinball machine needs. Today that's **attract**,
-**game**, **[bonus](bonus.md)**, **[high score](high-score.md)**, **[match](match.md)**,
+**game**, **[bonus](bonus.md)**, **[credits](credits.md)**, **[high score](high-score.md)**, **[match](match.md)**,
 **[replay](replay.md)**, **[tilt](tilt.md)** and **[maintenance](maintenance.md)** (turned on
-with `maintenance: enabled`, not `modes:`); credits and the others are planned. (Ball saves and ball search are
+with `maintenance: enabled`, not `modes:`). (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;
 optional ones run when the game lists them in `modes:`. A game changes a
 built-in mode only in the ways it declares, never by copying its code and
@@ -47,6 +47,7 @@ be replaced, only customized.
 | `attract` | core | nothing yet |
 | `game` | core | nothing yet (balls and players are in `game:`) |
 | [`bonus`](bonus.md) | optional | `entries`, `display_seconds`, `hurry_up_event`, `hurry_up_seconds`, `end_bonus_event`, `keep_multiplier`, `skip_if_zero`, `rounding_value`, `rounding_direction`, `look` |
+| [`credits`](credits.md) | optional | `coins`, `pricing`, `max_credits`, `look` |
 | [`high_score`](high-score.md) | optional | `categories`, `defaults`, `enter_initials_seconds`, `award_seconds`, `look` |
 | [`match`](match.md) | optional | `non_match_number_step`, `match_seconds`, `look` |
 | [`replay`](replay.md) | optional | `replay_score`, `levels`, `adjust_games`, `award_seconds`, `look` |

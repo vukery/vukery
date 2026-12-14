@@ -2,8 +2,8 @@
 
 !!! note "0.0.x"
     Built: replay scores with levels, the award (an extra ball on free play),
-    auto-adjusting, the screen. A credit in credit play comes with the credits
-    mode (planned): the event is posted now.
+    auto-adjusting, the screen. In credit play a replay is a credit, with the
+    [credits](credits.md) mode.
 
 An optional [built-in mode](index.md). MPF has no replay mode, so games
 write their own. List it in `modes:` to use it:
@@ -21,7 +21,7 @@ It runs during games:
   per game, and passing two at once earns both.
 - **What it awards:** on free play (the `free_play`
   [setting](../../machine/settings-and-audits.md)), an extra ball. In credit
-  play, a credit, which the credits mode will add (planned).
+  play, a credit, which the [credits](credits.md) mode adds.
 - **The screen** shows `REPLAY` and the player for `award_seconds`, over the
   game's scene.
 

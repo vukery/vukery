@@ -31,7 +31,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.0.84<!--/version-->, early.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.0.85<!--/version-->, early.** A game engine, scoring, displays, sound and the
 > FAST Nano are in, with four example games, and
 > [COMBAT](https://github.com/deathsave/combat) plays on it.
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).
@@ -51,7 +51,7 @@ a great choice.
   names, events and test API kept so an LLM can help migrate an MPF game.
 - **Pinball basics are built in.** Attract, game, ball search, ball saves,
   tilt, bonus, high score, match, replay and a maintenance mode (switch,
-  lamp and coil tests, settings, audits). Credits are next.
+  lamp and coil tests, settings, audits).
 - **Modular.** One implementation of each part, with clean places to plug
   in your own media controller, hardware platform or mode library.
 - **Rails-style conventions.** `assets/` folders, `development` / `test` /

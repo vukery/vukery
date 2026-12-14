@@ -20,8 +20,8 @@ it. With the high score mode too, the high scores come first, then the match
   passed and the event is released), and a sound if ``look`` names one.
 - A slam tilted game ends with no match.
 
-Awarding a credit for a match is the credits mode's (planned). On free play,
-a match is for show.
+The credits mode gives each player who matched a credit. On free play, a match
+is for show.
 
 A game customizes it with a subclass (``modes/match/mode.py``):
 ``non_match_number_step``, ``match_seconds`` and ``look``.
