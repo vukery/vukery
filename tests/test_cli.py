@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 
+from tests.helpers import basic_machine
 from vukery.cli import handoff, machine_pins_vukery, main
 from vukery.testing import expect
 
@@ -351,6 +352,30 @@ def describe_the_media_controller():
         expect(capsys.readouterr().err).to_contain("no display named 'apron'")
 
 
+# vuk us in production, on boards that stop the machine once it's up
+ON_BOARDS = """
+import sys
+
+from vukery import cli
+from vukery.core.machine import Machine
+from vukery.platforms.simulated import SimulatedPlatform
+
+
+class Boards:
+    def __init__(self, machine):
+        self.inside = SimulatedPlatform(machine, simulate_balls=False)
+        machine.clock.call_later(0.5, machine.stop, "a board rebooted")
+
+    def __getattr__(self, name):
+        return getattr(self.inside, name)
+
+
+Machine._create_platform = lambda self, hardware: Boards(self)
+cli.hardware_lock_or_explain = lambda name: None
+sys.exit(cli.main(["-C", sys.argv[1], "us"]))
+"""
+
+
 def describe_vuk_us_unattended():
     """vuk us stops cleanly however it's stopped, and only one runs the hardware at a time."""
 
@@ -416,6 +441,28 @@ def describe_vuk_us_unattended():
         )
         process.send_signal(signal.SIGINT)
         expect(_stopped(process)[0]).to_equal(0)
+
+    def it_stops_when_the_machine_stops_itself(tmp_path):   # a board that rebooted, a RESTART
+        import os
+        import sys
+
+        hardware = "hardware:\n  platform: fast\nfast:\n  net:\n    controller: nano\n"
+        folder = basic_machine(
+            tmp_path,
+            files={"config/environments/production.yaml": hardware},
+        )
+        script = tmp_path / "run.py"
+        script.write_text(ON_BOARDS)
+        ran = subprocess.run(
+            [sys.executable, str(script), str(folder)],
+            env={**os.environ, "VUK_ENV": "production"},
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        expect(ran.stdout + ran.stderr).to_contain("is running")
+        expect(ran.returncode).to_equal(0)
 
     def it_lets_only_one_vuk_run_the_hardware(tmp_path):
         from vukery.cli import hardware_lock_or_explain

@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.85<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.86<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.86 (2026-12-13)
+
+- **RESTART, in maintenance's menu,** when `vuk on` runs the machine: vukery closes, and
+  starts again with the config as it is. See
+  [Restart](modes/built-in/maintenance.md#restart).
+- **Fixed:** on real hardware, when vukery stopped by itself (a board that rebooted or was
+  unplugged), `vuk us` didn't end, so the service never started it again.
 
 ## 0.0.85 (2026-12-13)
 

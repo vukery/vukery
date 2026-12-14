@@ -69,6 +69,21 @@ GDM_DAEMON = {"AutomaticLoginEnable": "true", "WaylandEnable": "false"}
 Run = Callable[[Sequence[str], str | None], int]   # (command, its input) -> exit code
 
 
+def service_name(game_dir: Path) -> str:
+    return f"vukery-{game_dir.name}"
+
+
+def runs_this_process(game_dir: Path, cgroup: Path = Path("/proc/self/cgroup")) -> bool:
+    """Whether ``vuk on``'s service started this process: systemd keeps each service's in a group
+    named for it. Run by hand, with the service there or not, it isn't."""
+    try:
+        groups = cgroup.read_text().splitlines()
+    except OSError:
+        return False
+    unit = f"{service_name(game_dir)}.service"
+    return any(unit in group.split("/") for group in groups)
+
+
 @dataclass(frozen=True)
 class Service:
     """What the service runs: a game folder, as a user, with uv."""
@@ -96,7 +111,7 @@ class Service:
 
     @property
     def name(self) -> str:
-        return f"vukery-{self.game_dir.name}"
+        return service_name(self.game_dir)
 
     @property
     def unit_path(self) -> Path:
