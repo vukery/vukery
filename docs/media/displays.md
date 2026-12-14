@@ -41,7 +41,7 @@ the monitor.
 
 ### As the machine starts
 
-Each display says "brace for vukery…" while its sounds and pictures load, for 3
+Each display says "brace for vukery…" while its sounds, pictures and videos load, for 3
 seconds at least. **Nothing starts until they all have:** `reset_complete`,
 which starts attract, waits for every display, so the music and the picture
 start together. Under `vuk me` it waits for the dashboard, for as long as

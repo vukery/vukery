@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.78<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.79<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.79 (2026-12-13)
+
+- **Videos start on time:** opening one took a couple of seconds on a small
+  computer, with the music already playing. Now each is open, with its first
+  pictures read, before the machine starts, and again after each showing. See
+  [Scenes](media/scenes.md#video).
+- The last spec that needed a screen on Linux doesn't.
 
 ## 0.0.78 (2026-12-13)
 

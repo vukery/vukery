@@ -158,12 +158,14 @@ class Boot:
             return self._waiting_for_the_others()
 
         pictures = self.images.load_next(self.state)
+        self.images.videos.prepare(self.state)
+        videos = self.images.videos.loading
         sounds = self.audio is not None and self.audio.loading
 
         waited = self.state.now() - self._started
-        self._loaded = waited >= self._at_least and not (pictures or sounds)
+        self._loaded = waited >= self._at_least and not (pictures or videos or sounds)
         if waited >= WAITING_AT_MOST and not self._loaded:
-            log.warning("Still loading sounds and pictures after %d s: carrying on", waited)
+            log.warning("Still loading sounds, pictures and videos after %d s: carrying on", waited)
             self._loaded = True
         return not self._loaded or self._waiting_for_the_others()
 
@@ -230,7 +232,6 @@ def draw_scene(
                 bottom,
                 width,
                 height,
-                pixel_ratio,
                 fonts,
                 images,
             )
@@ -270,7 +271,6 @@ def _draw_page(
     y: float,
     width: float,
     height: float,
-    pixel_ratio: float,
     fonts: FontBook,
     images: ImageBook,
 ) -> None:
@@ -291,13 +291,7 @@ def _draw_page(
                     picture = images.image(state, item.image)
                     rotation = -item.angle             # pyglet's is clockwise
                 else:
-                    picture = images.videos.picture(
-                        state,
-                        display,
-                        item,
-                        max(round(item.width * width * pixel_ratio), 2),
-                        max(round(item.height * height * pixel_ratio), 2),
-                    )
+                    picture = images.videos.picture(state, display, item)
                     rotation = 0.0
                 if picture is None:
                     continue
@@ -454,6 +448,9 @@ def run(
             # a machine's displays have no mouse cursor, whatever the desktop
             window.set_mouse_visible(False)
         windows[name] = window
+    if windows:
+        sizes = [window.get_framebuffer_size() for window in windows.values()]
+        images.videos.most = (max(w for w, _ in sizes), max(h for _, h in sizes))
 
     async def frames() -> None:
         while not state.engine_stopped and all(not w.has_exit for w in windows.values()):

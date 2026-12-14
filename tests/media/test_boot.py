@@ -1,6 +1,7 @@
 """The machine starting: "brace for vukery…" until its sounds and pictures are loaded."""
 
 import asyncio
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,7 @@ from vukery.core.clock import VirtualClock
 from vukery.core.machine import Machine
 from vukery.mc.app import WAITING_AT_LEAST, WAITING_AT_MOST, Boot, ImageBook
 from vukery.mc.state import MediaState
+from vukery.mc.video import VideoBook
 from vukery.media.server import LOADED_WITHIN
 from vukery.testing import expect
 
@@ -61,6 +63,21 @@ def describe_starting():
         clock.time = WAITING_AT_LEAST
         expect(boot.waiting()).to_be_true()
         audio.loading = False
+        expect(boot.waiting()).to_be_false()
+
+    def it_waits_for_the_videos():
+        boot, state, clock, _ = _boot(pictures=0)
+        opened = []
+
+        def play(*_settings):
+            opened.append(SimpleNamespace(begun=threading.Event(), close=lambda: None))
+            return opened[-1]
+
+        boot.images.videos = VideoBook(play)
+        state.videos = {"intro": {"file": "intro.mp4", "width": 4, "height": 3}}
+        clock.time = WAITING_AT_LEAST
+        expect(boot.waiting()).to_be_true()
+        opened[0].begun.set()
         expect(boot.waiting()).to_be_false()
 
     def it_carries_on_if_they_take_too_long():

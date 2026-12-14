@@ -293,7 +293,7 @@ def describe_vuk_what_fonts():
 
 def describe_vuk_what_screens():
     def it_numbers_the_screens_for_a_displays_screen_setting(monkeypatch, capsys):
-        import pyglet
+        import pyglet.display  # the module itself: pyglet.display is a stand-in until then
 
         from vukery.cli import main
 
@@ -312,7 +312,7 @@ def describe_vuk_what_screens():
         )
 
     def it_explains_having_no_screen(monkeypatch, capsys):
-        import pyglet
+        import pyglet.display  # the module itself: pyglet.display is a stand-in until then
 
         from vukery.cli import main
 

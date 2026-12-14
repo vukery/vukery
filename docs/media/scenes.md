@@ -160,7 +160,10 @@ def intro():
   same way. It enters, exits, moves and blinks like any actor.
 - **Its own sound isn't played.** Play a sound as you show the scene.
 - The media controller decodes it with the `ffmpeg` command, as it does
-  sounds, at the size it's drawn. H.264 is a good choice.
+  sounds. H.264 is a good choice.
+- Its first pictures are ready before the machine starts, and again after each
+  showing, so it starts the moment its scene does. Each video keeps an
+  `ffmpeg` waiting for that, so leave out the ones a game doesn't show.
 
 ### Fonts
 

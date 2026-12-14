@@ -3,6 +3,7 @@
 import shutil
 import struct
 import subprocess
+import threading
 import time
 
 import pytest
@@ -113,6 +114,7 @@ def describe_a_video_in_a_scene():
 class FakePictures:
     def __init__(self, file, width, height):
         self.file, self.width, self.height, self.closed = file, width, height, False
+        self.begun = threading.Event()
 
     def at(self, seconds):
         return f"{seconds}".encode()
@@ -137,19 +139,19 @@ def describe_playing_one():
             return played[-1]
 
         state = MediaState(now=clock)
-        state.videos = {"intro": {"file": "intro.mp4", "width": 4, "height": 3}}
+        state.videos = {"intro": {"file": "intro.mp4", "width": 1280, "height": 720}}
         book = VideoBook(play, lambda picture, _width, _height, _texture: picture)
         return book, state, clock, played
 
     def _draw(book, state, seconds):
         item = DrawVideo("intro", 0.5, 0.5, 1.0, 1.0, seconds)
-        return book.picture(state, "main", item, 640, 480)
+        return book.picture(state, "main", item)
 
     def it_plays_on_while_its_drawn():
         book, state, _, played = _book()
         expect(_draw(book, state, 0.0)).to_equal(b"0.0")
         expect(_draw(book, state, 0.5)).to_equal(b"0.5")
-        expect([(p.file, p.width, p.height) for p in played]).to_equal([("intro.mp4", 640, 480)])
+        expect([(p.file, p.width, p.height) for p in played]).to_equal([("intro.mp4", 1280, 720)])
 
     def it_starts_over_when_its_shown_again():
         book, state, _, played = _book()
@@ -166,6 +168,32 @@ def describe_playing_one():
         clock.time = UNUSED_AFTER + 0.1
         book.tidy(state)
         expect(played[0].closed).to_be_true()
+
+    def it_is_opened_before_its_shown():
+        book, state, _, played = _book()
+        book.prepare(state)
+        expect((len(played), book.loading)).to_equal((1, True))
+        played[0].begun.set()                                  # its first picture's here
+        expect(book.loading).to_be_false()
+        _draw(book, state, 0.0)
+        expect(len(played)).to_equal(1)                        # that's the one it shows
+
+    def it_is_opened_again_for_next_time_once_its_over():
+        book, state, clock, played = _book()
+        _draw(book, state, 0.0)
+        book.tidy(state)
+        expect(len(played)).to_equal(1)
+        clock.time = UNUSED_AFTER + 0.1
+        book.tidy(state)
+        expect([p.closed for p in played]).to_equal([True, False])
+        book.close()
+        expect([p.closed for p in played]).to_equal([True, True])
+
+    def it_reads_no_more_than_the_display_shows():
+        book, state, _, played = _book()
+        book.most = (800, 480)
+        book.prepare(state)
+        expect((played[0].width, played[0].height)).to_equal((800, 450))
 
 
 def _clip(tmp_path):
@@ -199,6 +227,14 @@ def describe_decoding_one():
             expect(min(_at(pictures, 0.8))).to_be_greater_than(245)   # the ones between: skipped
         finally:
             pictures.close()
+
+    def it_says_when_its_first_picture_is_there(tmp_path):
+        for file in (_clip(tmp_path), tmp_path / "missing.mp4"):      # or when there won't be one
+            pictures = Pictures(str(file), 32, 24)
+            try:
+                expect(pictures.begun.wait(10)).to_be_true()
+            finally:
+                pictures.close()
 
     def it_stays_on_the_last_one(tmp_path):
         pictures = Pictures(str(_clip(tmp_path)), 32, 24)

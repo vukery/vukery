@@ -1,9 +1,13 @@
 """Playing videos: the ``ffmpeg`` command decodes, as it does for sounds, and pyglet draws.
 
-Each showing of a video has an ``ffmpeg`` of its own, which hands over its
-pictures at the size they're drawn. A thread reads them a little ahead, so a
-slow disk doesn't hold up the displays. Which one to draw goes by the clock:
-one that's late is skipped, and the last one stays once the video's over.
+Each showing of a video has an ``ffmpeg`` of its own, and a thread that reads
+its pictures a little ahead, so a slow disk doesn't hold up the displays. Which
+one to draw goes by the clock: one that's late is skipped, and the last one
+stays once the video's over.
+
+Starting an ``ffmpeg`` can take seconds on a small computer. So every video's
+next showing is opened ahead of time, with its first pictures read: as the
+machine loads, then again once a showing is over.
 """
 
 import queue
@@ -29,6 +33,7 @@ class Pictures:
         self.rate = 0.0                       # pictures a second, once it's known
         self.number = -1                      # the picture we're on
         self._ready: queue.Queue[bytes] = queue.Queue(AHEAD)
+        self.begun = threading.Event()        # the first one's here (or there won't be any)
         self._closed = threading.Event()
         self._reader = threading.Thread(target=self._read, name="video", daemon=True)
         self._reader.start()
@@ -66,6 +71,7 @@ class Pictures:
         except (OSError, decode.SoundDecodeError) as e:
             log.warning("Can't play video %s: %s", self.file, e)
         finally:
+            self.begun.set()
             if process is not None:
                 process.kill()
                 process.wait()
@@ -78,6 +84,7 @@ class Pictures:
                 self._ready.put(picture, timeout=0.1)
             except queue.Full:
                 continue
+            self.begun.set()
             return
 
 
@@ -102,8 +109,11 @@ def _texture(picture: bytes, width: int, height: int, texture: Any) -> Any:
 
 
 class VideoBook:
-    """The videos on the displays now. ``play`` and ``texture`` are ffmpeg and pyglet, unless given
-    (in specs)."""
+    """The videos on the displays now, and the next showing of each, ready to go.
+
+    ``most``: the biggest display, in pixels. Pictures are never read bigger than that; the
+    graphics card draws them at their size in the scene. ``play`` and ``texture`` are ffmpeg and
+    pyglet, unless given (in specs)."""
 
     def __init__(
         self,
@@ -113,25 +123,38 @@ class VideoBook:
     ) -> None:
         self._play, self._texture, self._forget = play, texture, forget
         self._showing: dict[tuple[str, str], _Showing] = {}
+        self._next: dict[str, Any] = {}       # by video: opened, and waiting to be shown
+        self.most: tuple[int, int] | None = None
 
-    def picture(
-        self,
-        state: MediaState,
-        display: str,
-        item: DrawVideo,
-        width: int,
-        height: int,
-    ) -> Any:
-        """The picture of ``item`` to draw now, ``width`` by ``height`` pixels, or None before the
-        first one's ready."""
+    def prepare(self, state: MediaState) -> None:
+        """Open the next showing of every video that isn't playing."""
+        playing = {video for _, video in self._showing}
+        for video in state.videos:
+            if video not in self._next and video not in playing:
+                self._next[video] = self._open(state, video)
+
+    @property
+    def loading(self) -> bool:
+        return any(not pictures.begun.is_set() for pictures in self._next.values())
+
+    def _open(self, state: MediaState, video: str) -> Any:
+        known = state.videos[video]
+        width, height = int(known["width"]), int(known["height"])
+        if self.most is not None:
+            scale = min(1.0, self.most[0] / width, self.most[1] / height)
+            width, height = max(round(width * scale), 2), max(round(height * scale), 2)
+        return self._play(str(known["file"]), width, height)
+
+    def picture(self, state: MediaState, display: str, item: DrawVideo) -> Any:
+        """The picture of ``item`` to draw now, or None before the first one's ready."""
         key = (display, item.video)
         showing = self._showing.get(key)
         if showing is not None and item.seconds < showing.seconds:   # shown again: from the top
             self._let_go(showing)
             showing = None
         if showing is None:
-            file = str(state.videos[item.video]["file"])
-            showing = self._showing[key] = _Showing(self._play(file, width, height))
+            ready = self._next.pop(item.video, None) or self._open(state, item.video)
+            showing = self._showing[key] = _Showing(ready)
 
         showing.seconds, showing.drawn_at = item.seconds, state.now()
         pictures = showing.pictures
@@ -145,17 +168,21 @@ class VideoBook:
         return showing.texture
 
     def tidy(self, state: MediaState) -> None:
-        """Let go of the videos whose scenes have gone."""
+        """Let go of the videos whose scenes have gone, and get them ready for next time."""
         now = state.now()
         for key, showing in list(self._showing.items()):
             if now - showing.drawn_at > UNUSED_AFTER:
                 self._let_go(showing)
                 del self._showing[key]
+        self.prepare(state)
 
     def close(self) -> None:
         for showing in self._showing.values():
             self._let_go(showing)
         self._showing.clear()
+        for pictures in self._next.values():
+            pictures.close()
+        self._next.clear()
 
     def _let_go(self, showing: _Showing) -> None:
         showing.pictures.close()
