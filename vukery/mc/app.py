@@ -10,9 +10,10 @@ here and in the dashboard, so the engine never needs it.
 import asyncio
 import sys
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 from vukery.core.log import get_logger
+from vukery.mc.paint import Paint
 from vukery.mc.state import DrawImage, DrawRect, DrawText, DrawVideo, MediaState, Page
 from vukery.mc.video import VideoBook
 from vukery.media import protocol
@@ -82,7 +83,8 @@ class FontBook:
 class ImageBook:
     """The pictures pyglet draws, loaded the first time each one's shown. ``load`` is pyglet's
     image loader unless given (in specs). An image that won't load is skipped, with one warning.
-    The videos playing are here too (``videos``)."""
+    The videos playing are here too (``videos``), and what's drawn from frame to frame
+    (``paint``)."""
 
     def __init__(self, load: Callable[[str], Any] | None = None) -> None:
         if load is None:
@@ -91,7 +93,8 @@ class ImageBook:
             load = pyglet.image.load
         self._load = load
         self._loaded: dict[str, Any] = {}
-        self.videos = VideoBook()
+        self.paint = Paint()
+        self.videos = VideoBook(forget=self.paint.forget)
 
     def image(self, state: MediaState, name: str) -> Any:
         if name not in self._loaded:
@@ -205,6 +208,7 @@ def draw_scene(
             _draw_waiting(x, y, width, height)
             return
         images.videos.tidy(state)
+        images.paint.start(display)
         for page in state.pages(display):
             left, bottom = x + page.dx * width, y + page.dy * height
             # the part of the page that's on the display: nothing in it spills onto another page
@@ -268,57 +272,52 @@ def _draw_page(
     fonts: FontBook,
     images: ImageBook,
 ) -> None:
-    import pyglet
-
-    pyglet.shapes.Rectangle(x, y, width, height, color=_rgb(page.background)).draw()
+    paint = images.paint
+    paint.rectangle(x, y, width, height, (*_rgb(page.background), 255))
     for item in page.draws:
         match item:
             case DrawRect():
-                pyglet.shapes.Rectangle(
+                paint.rectangle(
                     x + item.x * width,
                     y + item.y * height,
                     item.width * width,
                     item.height * height,
-                    color=(*_rgb(item.color), _alpha(item.opacity)),
-                ).draw()
-            case DrawImage():
-                picture = images.image(state, item.image)
-                if picture is None:
-                    continue
-                sprite = pyglet.sprite.Sprite(picture, x + item.x * width, y + item.y * height)
-                sprite.scale_x = item.width * width / picture.width
-                sprite.scale_y = item.height * height / picture.height
-                sprite.rotation = -item.angle      # pyglet's is clockwise
-                sprite.opacity = _alpha(item.opacity)
-                sprite.draw()
-                sprite.delete()
-            case DrawVideo():
-                picture = images.videos.picture(
-                    state,
-                    display,
-                    item,
-                    max(round(item.width * width * pixel_ratio), 2),
-                    max(round(item.height * height * pixel_ratio), 2),
+                    (*_rgb(item.color), _alpha(item.opacity)),
                 )
+            case DrawImage() | DrawVideo():
+                if isinstance(item, DrawImage):
+                    picture = images.image(state, item.image)
+                    rotation = -item.angle             # pyglet's is clockwise
+                else:
+                    picture = images.videos.picture(
+                        state,
+                        display,
+                        item,
+                        max(round(item.width * width * pixel_ratio), 2),
+                        max(round(item.height * height * pixel_ratio), 2),
+                    )
+                    rotation = 0.0
                 if picture is None:
                     continue
-                sprite = pyglet.sprite.Sprite(picture, x + item.x * width, y + item.y * height)
-                sprite.scale_x = item.width * width / picture.width
-                sprite.scale_y = item.height * height / picture.height
-                sprite.opacity = _alpha(item.opacity)
-                sprite.draw()
-                sprite.delete()
+                paint.picture(
+                    picture,
+                    x + item.x * width,
+                    y + item.y * height,
+                    item.width * width,
+                    item.height * height,
+                    _alpha(item.opacity),
+                    rotation,
+                )
             case DrawText():
-                pyglet.text.Label(
+                paint.text(
                     item.text,
-                    font_name=fonts.family(state, item.font),
-                    font_size=max(int(item.size * height * 0.75), 1),
-                    x=int(x + item.x * width),
-                    y=int(y + item.y * height),
-                    anchor_x=cast(Any, item.anchor),
-                    anchor_y="center",
-                    color=(*_rgb(item.color), _alpha(item.opacity)),
-                ).draw()
+                    int(x + item.x * width),
+                    int(y + item.y * height),
+                    max(int(item.size * height * 0.75), 1),
+                    fonts.family(state, item.font),
+                    item.anchor,
+                    (*_rgb(item.color), _alpha(item.opacity)),
+                )
 
 
 def draw(

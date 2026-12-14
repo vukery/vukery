@@ -109,8 +109,9 @@ class VideoBook:
         self,
         play: Callable[[str, int, int], Any] = Pictures,
         texture: Callable[[bytes, int, int, Any], Any] = _texture,
+        forget: Callable[[Any], None] = lambda _texture: None,
     ) -> None:
-        self._play, self._texture = play, texture
+        self._play, self._texture, self._forget = play, texture, forget
         self._showing: dict[tuple[str, str], _Showing] = {}
 
     def picture(
@@ -126,7 +127,7 @@ class VideoBook:
         key = (display, item.video)
         showing = self._showing.get(key)
         if showing is not None and item.seconds < showing.seconds:   # shown again: from the top
-            showing.pictures.close()
+            self._let_go(showing)
             showing = None
         if showing is None:
             file = str(state.videos[item.video]["file"])
@@ -148,10 +149,15 @@ class VideoBook:
         now = state.now()
         for key, showing in list(self._showing.items()):
             if now - showing.drawn_at > UNUSED_AFTER:
-                showing.pictures.close()
+                self._let_go(showing)
                 del self._showing[key]
 
     def close(self) -> None:
         for showing in self._showing.values():
-            showing.pictures.close()
+            self._let_go(showing)
         self._showing.clear()
+
+    def _let_go(self, showing: _Showing) -> None:
+        showing.pictures.close()
+        if showing.texture is not None:
+            self._forget(showing.texture)

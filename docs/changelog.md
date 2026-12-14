@@ -11,6 +11,18 @@ The latest is **<!--version-->0.0.77<!--/version-->**. Check yours with `vuk --v
 - **A ball left in a hole goes home when the machine starts:** before, it
   stayed there until someone pressed start. See
   [Ball devices](devices/ball-devices.md#the-playfield).
+- **Nothing starts until everything's loaded:** attract waits for every
+  display to load the machine's sounds and pictures, so the music and the
+  picture start together, as "brace for vukery…" goes. See
+  [Displays](media/displays.md#as-the-machine-starts).
+- **Videos:** `Video("intro")` plays `assets/videos/intro.mp4` in a scene. See
+  [Scenes](media/scenes.md#video).
+- **Smoother displays:** texts and pictures are kept from frame to frame
+  instead of made again for each. A scene of texts sliding in takes about 3 ms
+  a frame on a laptop, where it took 70.
+- **Loop points:** a sound's `loop_start_at` (MPF's) is where each loop goes
+  back to, so an introduction plays once. See
+  [Sound](media/sound.md#sounds-sounds).
 
 ## 0.0.76 (2026-12-13)
 
