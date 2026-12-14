@@ -785,7 +785,6 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
     from vukery.mc.audio import Audio
 
     state = DashboardState(audio=True)
-    sound = Audio(state)
     link: dict[str, Any] = {}
     window = pyglet.window.Window(*size, caption="vukery: vuk me", resizable=True)
 
@@ -793,6 +792,7 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
         if writer := link.get("writer"):
             writer.write(protocol.encode(message))
 
+    sound = Audio(state, send)
     view = DashboardView(window, state, send)
     cursors = {
         True: window.get_system_mouse_cursor(window.CURSOR_SIZE_LEFT_RIGHT),

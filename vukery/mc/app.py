@@ -418,7 +418,6 @@ def run(
 
     names = [only] if only else list(display_configs)
     state = MediaState(audio=audio)
-    sound = Audio(state) if audio else None
     windows: dict[str, Any] = {}
     fonts = FontBook()
     images = ImageBook()
@@ -428,6 +427,7 @@ def run(
         if (writer := link.get("writer")) is not None:
             writer.write(protocol.encode(message))
 
+    sound = Audio(state, tell) if audio else None
     boot = Boot(state, images, sound, tell)
     screens = pyglet.display.get_display().get_screens()
     for name in names:

@@ -46,7 +46,8 @@ The engine decides what's shown; media controllers only render.
        {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}
        {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name": "ping",
         "track": "sfx", ...}
-       {"type": "sound", "action": "stop", "id": 7}   # or stop_looping: finish the loop it's on
+       # fade_out: seconds to go quiet first. Or stop_looping: finish the loop it's on
+       {"type": "sound", "action": "stop", "id": 7, "fade_out": 0.5}
        {"type": "sound", "action": "set_volume", "id": 7, "volume": 0.6}   # as it plays
        {"type": "volume", "volume": 0.75}             # how loud everything plays, 0.0 to 1.0
        {"type": "bye"}                                # the engine is stopping
@@ -54,6 +55,12 @@ The engine decides what's shown; media controllers only render.
    The welcome also lists the sounds still ``playing`` (with ``elapsed``), for
    a media controller that connects late, and the ``volume``; an ``audio:
    true`` hello is one that plays them.
+
+   A sound played with ``"report": true`` is one the engine wants to hear about: as it starts,
+   and when it's over, or won't play after all (its track stayed busy)::
+
+       {"type": "sound", "action": "played", "id": 7}      # from the media controller
+       {"type": "sound", "action": "stopped", "id": 7}
 
 4. The ``vuk me`` dashboard says ``"dashboard": true`` in its hello. It also
    gets the machine's layout and ``state`` messages, and may send ``switch``

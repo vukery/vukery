@@ -6,6 +6,8 @@ sounds:                           # every file in assets/sounds/ is already a so
     track: music                  # default: sfx, or the first track
     loops: -1                     # -1: forever (default: 0: play once)
     loop_start_at: 2.5s           # where each loop goes back to: the introduction plays once (default: 0)
+    fade_in: 500ms                # how long it takes to come up to its volume (default: 0)
+    fade_out: 1s                  # how long it takes to go quiet when it's stopped (default: 0)
     mode_end_action: stop         # when its mode stops: stop, or stop_looping (the default)
   jackpot_voice:
     file: jackpot_voice.wav       # a file in assets/sounds/ (default: the file named like the sound)
@@ -15,6 +17,8 @@ sounds:                           # every file in assets/sounds/ is already a so
     max_queue_time: 2s            # a busy track may queue it this long (default: as long as it takes)
     simultaneous_limit: 1         # at most this many of it at once (default: as many as the track plays)
     stealing_method: oldest       # one more stops the oldest (the default) or newest copy, or skip: it doesn't play
+    events_when_played: jackpot_voice_started     # posted as it's heard (default: none)
+    events_when_stopped: jackpot_voice_over       # and once it's over (default: none)
     ducking:                      # turn another track down while it plays
       target: music
       attack: 100ms               # how fast it goes down (default: 0.01s)
@@ -25,5 +29,6 @@ sounds:                           # every file in assets/sounds/ is already a so
 sound_pools:                      # one name for several sounds
   voices:
     sounds: voice_1|2, voice_2    # sound|weight (default weight: 1)
-    type: random                  # random (the default) or sequence
+    type: random                  # random (the default), random_force_next (never the same one twice in
+                                  # a row), random_force_all (each once before any again) or sequence
     track: voice                  # MPF's; each sound plays on its own track

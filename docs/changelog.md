@@ -4,7 +4,22 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.81<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.82<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.82 (2026-12-13)
+
+- **Sounds fade:** a sound's `fade_in` and `fade_out` (MPF's), or as it's
+  played and stopped: `self.stop_sound("theme", fade_out=2)`. A sound fading
+  out has given up its place on its track, so the next one crossfades with it.
+  See [Crossfades](media/sound.md#crossfades).
+- **Pools that don't repeat:** MPF's `random_force_all` (each once before any
+  again) and `random_force_next` (never the same one twice in a row). For
+  numbered files, the type is all a pool needs. See
+  [Pools](media/sound.md#pools-sound_pools).
+- **Events from sounds:** MPF's `events_when_played` and
+  `events_when_stopped`, when a sound is really heard and once it's over. In
+  specs, `game.finish_sound(...)` gets one to its end. See
+  [When a sound starts and ends](media/sound.md#when-a-sound-starts-and-ends).
 
 ## 0.0.81 (2026-12-13)
 
