@@ -31,22 +31,35 @@ nothing else runs:
     - Install or Repair (below);
     - the disk to install to (8 GB or more), and asks you to type `erase`
       before wiping it;
-    - a name for the machine, suggested from the game (`grand-prix`): it's
-     `<name>.local` on the network, so each machine needs its own;
     - a new password for `vukery` (Enter keeps `pinball`);
     - the network: wired or Wi-Fi, automatic or a fixed address;
+    - the game: the one it found on a drive, one to download with git, or one
+      to copy over the network. For git, SSH is best (`git@github.com:you/game.git`;
+      a GitHub, GitLab or Bitbucket https URL is turned into one): the machine gets
+      its own key, to add to the repository as a read-only deploy key. Then a
+      private game downloads, and later pulls, with no user name or password. A
+      public game still comes over https if the key isn't added;
+    - SSH keys, to log in without the password: copied over the network, or
+      downloaded at the first boot (`https://github.com/you.keys`);
+    - **copying over the network,** if anything above needs it: the stick joins
+      the network and shows a one-time password and what to run from a computer
+      on the same network:
+
+      ```sh
+      scp -r ./grand-prix install@vukery-installer.local:game     # the game
+      scp ~/.ssh/id_ed25519.pub install@vukery-installer.local:keys # your key
+      scp install@vukery-installer.local:deploy-key.pub .        # the machine's
+      ```
+
+      The last one is the machine's deploy key, to add on the git host (the
+      screen shows it too). If the name isn't found, the screen shows the
+      stick's address. Press Enter when done: the login is closed;
+    - a name for the machine, suggested from the game (`grand-prix`): it's
+      `<name>.local` on the network, so each machine needs its own;
     - the time zone;
     - which way up the screen is mounted (Grand Prix's is upside down);
-    - the sound card the game plays on;
-    - optionally, where your SSH keys are (`https://github.com/you.keys`);
-    - the game: the one it found on a drive, or its git URL. SSH is best
-      (`git@github.com:you/game.git`; a GitHub, GitLab or Bitbucket https URL is turned
-      into one): the installer makes the machine its own key and shows it, for you to add
-      to the repository as a read-only deploy key. Then a private game downloads, and
-      later pulls, with no user name or password. A public game still comes over https
-      if the key isn't added.
+    - the sound card the game plays on.
 
-    It doesn't need the network.
 6. Take the stick out and restart, with the network plugged in. The first
    boot fetches your keys (then SSH takes keys only) and the game, and sets up
    the game's packages. From then on, the game starts at every boot.
@@ -63,9 +76,9 @@ the machine's:
 - sound card;
 - name;
 - your password;
-- SSH keys;
-- game, from a drive (put it in the stick's `game` folder) or by git: the
-  one there now is kept as `game.previous`.
+- SSH keys, copied over the network or downloaded at the next boot;
+- game, from a drive (put it in the stick's `game` folder), by git, or copied
+  over the network: the one there now is kept as `game.previous`.
 
 Changes that need the network happen at the next boot. Over SSH, `iwctl`
 (Wi-Fi) and `networkctl` work as on any Debian.
