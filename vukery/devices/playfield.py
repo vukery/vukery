@@ -43,6 +43,7 @@ class Incoming:
         self.target = target
         self.confirmed: asyncio.Future[bool] = loop.create_future()
         self.state = "left_device"   # then arrived, or lost
+        self.caught = False          # captured as it arrived: never counted on the playfield
 
     def arrived(self) -> None:
         if self.state != "left_device":
@@ -91,19 +92,26 @@ class Playfield(Logs):
             self.machine.events.post("playfield_ball_count_change", balls=balls, change=change)
         self.machine.ball_search.balls_on_playfield(balls)
 
-    def eject_confirmed(self) -> None:
-        """A device's eject to the playfield was confirmed: one more ball on it."""
-        self.balls += 1
+    def eject_confirmed(self, incoming: Incoming) -> None:
+        """A device's eject to the playfield was confirmed: one more ball on it, unless a device
+        caught it as it got here."""
+        if not incoming.caught:
+            self.balls += 1
 
     def captured(self) -> None:
-        """A device captured a ball from the playfield. If it thought it had none, a ball on its way
-        must have got here first; with none on its way, it's a ball it never counted."""
-        if self._balls <= 0:
-            if self.incoming:
-                self.ball_arrived()
-            else:
-                self.uncounted += 1
+        """A device captured a ball from the playfield. If it thought it had none, it's the ball on
+        its way, caught before anything confirmed it (a plunge straight into a hole): it arrived
+        and left at once, so the count stays. With none on its way, it's a ball it never
+        counted."""
         self.available -= 1
+
+        if self._balls <= 0 and self.incoming:
+            caught = self.incoming[0]
+            caught.caught = True
+            caught.arrived()
+            return
+        if self._balls <= 0:
+            self.uncounted += 1
         self.balls -= 1
 
     def add_missing(self, balls: int) -> None:

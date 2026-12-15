@@ -93,7 +93,11 @@ a device captures that ball first (a kicker, say), the playfield remembers
 it, and when the trough calls it missing it's counted once, not twice.
 
 A **plunger lane** (`mechanical_eject`), or any device without an eject
-coil, waits for the player to shoot the ball, as long as that takes.
+coil, waits for the player to shoot the ball, as long as that takes. With an
+eject coil, it launches the balls asked for without the player
+(`add_ball(player_controlled=False)`, a ball save's `auto_launch`). If the
+player plunges one of those first, while the lane is still busy with the ball
+before it, that counts as its launch, so the next ball keeps its turn.
 
 **Ejects chain:** asking the plunger lane for a ball when it's empty asks
 the trough for one first. From code:
@@ -109,7 +113,9 @@ self.machine.playfield.add_ball()                     # from the plunger lane, t
 ## The playfield
 
 The playfield counts the balls on it: one more for each confirmed eject to
-it, one less for each capture. [Ball search](ball-search.md) runs while it
+it, one less for each capture. A ball caught before anything confirmed its
+eject (plunged straight into a hole, or drained without touching a switch)
+confirms the eject as it's caught, and the count stays where it was. [Ball search](ball-search.md) runs while it
 has balls. `playfields: playfield: default_source_device` is the device it
 serves balls from; by default, the one that ejects to the playfield on the
 trough's way there.

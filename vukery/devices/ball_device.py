@@ -494,14 +494,29 @@ class BallDevice(Logs):
     def _ball_went(self) -> None:
         """A ball left while nothing was ejecting it."""
         target = self.targets[0]
-        self.available -= 1
+
         if self.config.mechanical_eject:
-            self.info_log("The player shot the ball")
-            target.available += 1
-            self._queue.append(Eject(target, player_controlled=True, already_left=True))
+            self._player_shot(target)
             return
+        self.available -= 1
         self.warning_log("A ball disappeared while the device was idle")
         self.machine.create_task(self._missing())
+
+    def _player_shot(self, target: BallDevice | Playfield) -> None:
+        """The player shot a ball while this device was busy with another. A ball sent here to be
+        launched (an eject after the one in progress), once every ball sent here has arrived, is
+        the one that went: its eject is done. Otherwise it's a ball nobody asked for."""
+        waiting = [eject for eject in list(self._queue)[1:] if not eject.already_left]
+        sent_here = next((eject for eject in waiting if eject.target is target), None)
+
+        if sent_here is not None and not self._incoming:
+            self.info_log("The player shot a ball before it was launched")
+            sent_here.already_left = True
+            return
+        self.info_log("The player shot the ball")
+        self.available -= 1
+        target.available += 1
+        self._queue.append(Eject(target, player_controlled=True, already_left=True))
 
     async def _entered(self, expected: bool) -> None:
         events = self.machine.events
@@ -813,7 +828,7 @@ class BallDevice(Logs):
             self._returned = None
         self.info_log("Eject to %s confirmed", target.name)
         if isinstance(target, Playfield):
-            target.eject_confirmed()
+            target.eject_confirmed(incoming)
         await self.machine.events.post_async(
             f"balldevice_{self.name}_ball_eject_success",
             balls=1,
