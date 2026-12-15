@@ -2,8 +2,9 @@
 
 !!! note "0.0.x"
     Built: getting in with the buttons or service buttons, the switch, coil
-    and light tests (grids, with where each is wired), the adjustments and
-    audits pages, and items a game adds to the menu.
+    and light tests (grids, with where each is wired), the adjustments, coil
+    strength and audits pages, items a game adds to the menu, and RESTART
+    under `vuk on`.
 
 A [built-in mode](index.md) for working on the machine from the machine
 itself, with its buttons and its display, and no laptop. It's vukery's

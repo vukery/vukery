@@ -23,6 +23,13 @@ Each run is appended after a separator line:
 2026-11-25 21:04:10,651 : INFO : fast.net : Connected to FP-CPU-002-2 with firmware v01.05
 ```
 
+As each game ends, the log has every player's final score, so it's there even if the
+display wasn't:
+
+```text
+2026-12-14 21:47:03,112 : INFO : modes.game : Game over. player 1: 1,240,550, player 2: 87,300
+```
+
 Files rotate when they reach 10 MB, and the last 5 are kept. The `test`
 environment writes no file.
 

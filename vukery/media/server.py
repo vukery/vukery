@@ -91,6 +91,15 @@ class _Played:
         self.message = {**self.message, "id": self.id}
 
 
+@dataclass(eq=False)
+class _Waiting:
+    """A sound waiting on its ``delay``."""
+
+    name: str        # what the mode asked for: a sound or a pool
+    sound: str       # what will play
+    timer: Any = None
+
+
 class MediaServer(Logs):
     """Tracks what each display shows and keeps media controllers up to date."""
 
@@ -129,8 +138,8 @@ class MediaServer(Logs):
         self._sounds: dict[str, list[_Played]] = {}
         # the ones with events to post as they're heard, by id, even once their mode has stopped
         self._reporting: dict[int, _Played] = {}
-        # mode -> timers for delayed sounds
-        self._delayed: dict[str, list[Any]] = {}
+        # mode -> its sounds still waiting on a delay
+        self._delayed: dict[str, list[_Waiting]] = {}
         # a volume being tried out (maintenance), in place of the setting's
         self._trying: float | None = None
         self._sent_volume: float | None = None
@@ -325,12 +334,28 @@ class MediaServer(Logs):
         if sound.events_when_played or sound.events_when_stopped:
             message["report"] = True
         if delay > 0:
-            timers = self._delayed.setdefault(mode.name, [])
-            timers.append(
-                self.machine.clock.call_later(delay, self._play, mode, name, sound, message)
+            waiting = _Waiting(name, sound.name)
+            waiting.timer = self.machine.clock.call_later(
+                delay,
+                self._play_delayed,
+                mode,
+                waiting,
+                sound,
+                message,
             )
+            self._delayed.setdefault(mode.name, []).append(waiting)
         else:
             self._play(mode, name, sound, message)
+
+    def _play_delayed(
+        self,
+        mode: Mode,
+        waiting: _Waiting,
+        sound: Sound,
+        message: dict[str, Any],
+    ) -> None:
+        self._delayed.get(mode.name, []).remove(waiting)
+        self._play(mode, waiting.name, sound, message)
 
     def _play(self, mode: Mode, name: str, sound: Sound, message: dict[str, Any]) -> None:
         played = _Played(next(self._sound_ids), name, sound, message, self.machine.clock.now())
@@ -362,7 +387,12 @@ class MediaServer(Logs):
 
     def stop_sound(self, mode: Mode, name: str, fade_out: float | None = None) -> None:
         """Stop what a mode played under ``name`` (a sound, or a pool), over ``fade_out`` seconds
-        (its own, by default)."""
+        (its own, by default). One that's still waiting on its ``delay`` won't play."""
+        delayed = self._delayed.get(mode.name, [])
+        for waiting in [w for w in delayed if name in (w.name, w.sound)]:
+            delayed.remove(waiting)
+            waiting.timer.cancel()
+
         mine = self._sounds.get(mode.name, [])
         for played in [p for p in mine if name in (p.name, p.sound.name)]:
             mine.remove(played)
@@ -383,8 +413,8 @@ class MediaServer(Logs):
 
     def stop_sounds(self, mode: Mode) -> None:
         """A mode stopped: its sounds stop, or finish the loop they're on (``mode_end_action``)."""
-        for timer in self._delayed.pop(mode.name, []):
-            timer.cancel()
+        for waiting in self._delayed.pop(mode.name, []):
+            waiting.timer.cancel()
         for played in self._sounds.pop(mode.name, []):
             match played.sound.mode_end_action:
                 case "stop":

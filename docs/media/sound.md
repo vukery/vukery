@@ -56,7 +56,7 @@ class Base(Mode):
 
 `self.stop_sound("base_bgm")` stops it (or whatever a pool played under its
 name), over its `fade_out`; `self.stop_sound("base_bgm", fade_out=0.75)` takes
-another. **When a mode stops, its sounds stop** or finish the loop they're on,
+another. One still waiting on its `delay` doesn't play. **When a mode stops, its sounds stop** or finish the loop they're on,
 as each sound's `mode_end_action` says, and its delayed sounds don't play.
 
 `self.set_sound_volume("base_bgm", 0.8)` changes how loud it is while it
