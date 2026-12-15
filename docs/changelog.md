@@ -4,7 +4,19 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.92<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.93<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.93 (2026-12-14)
+
+- **Data files survive power cuts:** machines are switched off at the wall, so each data file
+  is now put on the disk (fsync) before it replaces the old one, and its folder after.
+  High scores are saved the same way (they were written in place, so a cut could leave half a
+  file), and a high score file that can't be read means the default tables, logged.
+  [Settings and audits](machine/settings-and-audits.md)
+- **vukery-os:** a USB installer image that puts Debian with no desktop on a machine's disk and
+  boots straight into the game, from its
+  [releases](https://github.com/vukery/vukery-os/releases). It runs Grand Prix; other machines
+  haven't tried it yet. [vukery-os](running/vukery-os.md)
 
 ## 0.0.92 (2026-12-14)
 

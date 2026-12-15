@@ -1,11 +1,12 @@
 # vukery-os
 
-!!! warning "Planned: not booted on a machine yet"
+!!! warning "Early: one machine so far"
     [vukery-os](https://github.com/vukery/vukery-os) is a USB installer
-    image, built with [mkosi](https://github.com/systemd/mkosi). There's no
-    release to download yet, and it hasn't been booted on a machine. Until
-    then, machines run on a desktop Linux with
-    [`vuk on`](index.md#from-boot-vuk-on).
+    image, built with [mkosi](https://github.com/systemd/mkosi). Its
+    [releases](https://github.com/vukery/vukery-os/releases) install and run
+    Grand Prix (an Intel PC with a USB sound card); other machines haven't
+    tried it yet. A desktop Linux with [`vuk on`](index.md#from-boot-vuk-on)
+    still works too.
 
 vukery-os is Debian with only what a game needs, and no desktop. You download
 the image, flash it to a USB stick and boot the cabinet PC from it. A few
@@ -109,6 +110,10 @@ the game uses it:
 - **Restarts:** when the game stops, X stops with it, and both start again.
 - **The `vukery` user** has no password and no sudo. You log in over SSH
   as yourself, or on the second console (Ctrl+Alt+F2).
+- **Serial ports:** a board found by its USB ID (`port: auto` with `usb_id:`,
+  see [Serial ports](../hardware/serial-ports.md)) needs nothing more. A
+  config that names a udev link (like `/dev/ttyMYPB`) needs its rule in
+  `/etc/udev/rules.d/` (over SSH, with `sudo`).
 - **Several displays:** copy `/usr/lib/vukery-os/screens.example` to
   `/etc/vukery-os/screens`. It's a script of `xrandr` lines that places each
   monitor before the game starts.
