@@ -12,6 +12,22 @@ hooks:
 
 theme:
   name: material
+  favicon: images/favicon.png   # the v_ from vukery's logo (images/favicon.svg)
+  logo: images/favicon.svg
+  # vukery's colors (stylesheets/mkdocs.css): the logo's near-black, cream and lime cursor
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Light
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Dark
   features:
     - content.code.copy
     - navigation.indexes   # a section's first page is its overview (Modes, Built-in modes…)
