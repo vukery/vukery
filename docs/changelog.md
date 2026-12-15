@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.97<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.98<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.98 (2026-12-15)
+
+- **The vukery-os page catches up with vukery-os 0.0.3:** the `vukery` user is the login (with
+  `sudo`), Wi-Fi firmware, sound by the card's name, a quiet boot, big installer text, and why
+  switching a machine off at the wall is fine. [vukery-os](running/vukery-os.md)
 
 ## 0.0.97 (2026-12-14)
 

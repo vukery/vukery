@@ -62,8 +62,12 @@ nothing else runs:
     - the sound card the game plays on.
 
 6. Take the stick out and restart, with the network plugged in. The first
-   boot fetches your keys (then SSH takes keys only) and the game, and sets up
-   the game's packages. From then on, the game starts at every boot.
+   boot downloads what's left (a game from git, keys from a URL; then SSH takes
+   keys only) and sets up the game's packages, which takes a few minutes. From
+   then on, the game starts at every boot.
+
+The installer's text is big: Terminus Bold, doubled on screens 1400 pixels
+tall or more.
 
 ## Changing it later: Repair
 
@@ -76,7 +80,7 @@ the machine's:
 - screen rotation;
 - sound card;
 - name;
-- your password;
+- the `vukery` password;
 - SSH keys, copied over the network or downloaded at the next boot;
 - game, from a drive (put it in the stick's `game` folder), by git, or copied
   over the network: the one there now is kept as `game.previous`.
@@ -91,11 +95,13 @@ the game uses it:
 
 - **X, with no desktop or window manager:** Xorg (with its built-in
   `modesetting` driver), `xinit`, `xrandr`, Mesa for OpenGL, and firmware for
-  AMD and Intel GPUs and Realtek network cards;
-- **sound:** ALSA, played through OpenAL, with no sound server;
+  AMD and Intel GPUs, Realtek network cards and common Wi-Fi cards (Intel,
+  Realtek, Atheros, MediaTek);
+- **sound:** ALSA, played through OpenAL, with no sound server. The installer
+  sets the card by its name, so a USB card stays the one used;
 - **video and sound decoding:** the `ffmpeg` command;
 - **the game:** `git`, and `uv`, with Python 3.15 already installed;
-- **finding it:** the machine answers as `<name>.local` (`ssh you@grand-prix.local`),
+- **finding it:** the machine answers as `<name>.local` (`ssh vukery@grandprix.local`),
   by systemd-resolved's multicast DNS, with no extra daemon;
 - **access:** SSH as `vukery` (password `pinball` unless you changed it; keys only, once
   yours are in), with `sudo`;
@@ -108,8 +114,14 @@ the game uses it:
   with `VUK_ENV=production`).
 - **The screen:** no blanking, no power saving and no mouse cursor.
 - **Restarts:** when the game stops, X stops with it, and both start again.
-- **The `vukery` user** has no password and no sudo. You log in over SSH
-  as yourself, or on the second console (Ctrl+Alt+F2).
+- **The `vukery` user** runs the game and is the login, over SSH or on the
+  second console (Ctrl+Alt+F2), with `sudo`.
+- **Switching it off at the wall is fine:** the disk is checked and repaired
+  at every boot (`fsck.repair=yes`), and vukery writes each data file whole
+  and on the disk before it replaces the old one.
+- **The boot is quiet:** no status lines over the game's screen, and no TPM
+  services (they fail with no TPM). `systemctl --failed` and `journalctl -b`
+  still have it all.
 - **Serial ports:** a board found by its USB ID (`port: auto` with `usb_id:`,
   see [Serial ports](../hardware/serial-ports.md)) needs nothing more. A
   config that names a udev link (like `/dev/ttyMYPB`) needs its rule in
