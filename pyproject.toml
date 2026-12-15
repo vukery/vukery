@@ -1,6 +1,6 @@
 [project]
 name = "vukery"
-version = "0.0.91"
+version = "0.0.92"
 description = "A very opinionated pinball framework based on the Mission Pinball Framework, built to be simple, lean and LLM-friendly."
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,8 @@ classifiers = [
 ]
 dependencies = [
     "pyglet>=2.1.19",   # the media controller and the vuk me dashboard; the engine never imports it
+    # pyglet's picture decoder on Linux: JPEG (it has none of its own there), and PNG in C, not Python
+    "pillow>=13.0.0",
     "pyserial>=3.5",
     "pyyaml>=6.0.4",
 ]
