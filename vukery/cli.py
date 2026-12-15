@@ -770,6 +770,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return service.off(Path(args.game_dir), remove=args.remove)
         case "update":
             return _update(Path(args.game_dir))
+        case "in":
+            from vukery import pairing
+
+            return pairing.main(Path(args.game_dir), args.code, args.address)
         case command:
             print(f"vuk {command} isn't built yet.", file=sys.stderr)
             return 2

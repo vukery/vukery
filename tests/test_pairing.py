@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from vukery import pairing
+from vukery import cli, pairing
 from vukery.pairing import Code, PairingError, Stick
 from vukery.testing import expect
 
@@ -167,4 +167,8 @@ def describe_pairing():
 def describe_vuk_in():
     def it_says_what_went_wrong_and_exits_1(capsys):
         expect(pairing.main(Path("."), "nope", None)).to_equal(1)
+        expect(capsys.readouterr().err).to_start_with("vuk in: nope isn't a pairing code")
+
+    def it_is_a_vuk_command(capsys):
+        expect(cli.main(["in", "nope"])).to_equal(1)
         expect(capsys.readouterr().err).to_start_with("vuk in: nope isn't a pairing code")
