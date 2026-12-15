@@ -39,7 +39,12 @@ nothing else runs:
     - which way up the screen is mounted (Grand Prix's is upside down);
     - the sound card the game plays on;
     - optionally, where your SSH keys are (`https://github.com/you.keys`);
-    - the game: the one it found on a drive, or its git URL.
+    - the game: the one it found on a drive, or its git URL. SSH is best
+      (`git@github.com:you/game.git`; a GitHub, GitLab or Bitbucket https URL is turned
+      into one): the installer makes the machine its own key and shows it, for you to add
+      to the repository as a read-only deploy key. Then a private game downloads, and
+      later pulls, with no user name or password. A public game still comes over https
+      if the key isn't added.
 
     It doesn't need the network.
 6. Take the stick out and restart, with the network plugged in. The first
