@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.90<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.91<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -19,7 +19,7 @@ rest of the docs never describe something as if it already works.
 | FAST Nano: RGB port | Built and tested: LEDs, colors, fades. | [FAST hardware](hardware/fast.md) |
 | FAST port auto-detection | Built and tested (`port: auto`). | [FAST hardware](hardware/fast.md) |
 | CobraPin, and legacy OPP boards | Built and tested against mock boards that answer as a real machine's did: startup, switches, coils, hardware rules, LEDs, lamps. Playing games on a real machine ([Grand Prix](https://github.com/deathsave/grand-prix)'s four legacy boards and a CobraPin); its coils and lamps haven't all been checked. Matrixes, servos and delayed pulses come later. | [CobraPin hardware](hardware/cobrapin.md) |
-| Serial ports | Built: a game's own boards (`serial_ports:`), written to from a mode; the environment decides whether the port opens (never in `test`, with `--hardware` in `development`); specs read what was written. Reading what a board sends comes later. | [Serial ports](hardware/serial-ports.md) |
+| Serial ports | Built: a game's own boards (`serial_ports:`), written to from a mode, by device or found by USB ID (`port: auto`, `usb_id:`); the environment decides whether the port opens (never in `test`, with `--hardware` in `development`); specs read what was written. Reading what a board sends comes later. | [Serial ports](hardware/serial-ports.md) |
 | Switches | Built: MPF's `switches:` settings, NO and NC, FAST debounce, tags and their events, switch groups; `wired: false` for what isn't in the machine yet (coils and lights too). | [Switches](devices/switches.md) |
 | Coils | Built: MPF's settings, with limits enforced in the engine, and an operator's strength for each. | [Coils](devices/coils.md) |
 | Ball devices | Built: MPF's `machine: balls_installed` and `min_balls`; MPF's ball devices (troughs, plunger lanes, kickers, locks): counting by ball switches or an entrance switch, eject confirmation, retries, jam and retry pulses, missing and unexpected balls, chained ejects, collecting balls (at startup and before a game), simulated as on smart_virtual; the playfield's ball count. Hold-coil ejectors and `confirm_eject_type` come later. | [Ball devices](devices/ball-devices.md) |

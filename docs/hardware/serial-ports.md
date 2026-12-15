@@ -25,6 +25,25 @@ Keep this section in a shared file so every environment knows the port's
 name, even the ones that never open it. A machine whose device has a
 different path can set `port:` again in `config/environments/production.yaml`.
 
+### Found by its USB ID
+
+A USB board's device name (`/dev/ttyACM0`, `/dev/ttyUSB1`) can change from
+one boot to the next, or from one computer to another. Give `port: auto` and
+the board's `usb_id` instead, and vukery finds its port as it opens it, with
+no udev rule:
+
+```yaml
+serial_ports:
+  score_displays:
+    port: auto
+    usb_id: 2341:0043     # vendor:product, in hex: an Arduino Uno
+```
+
+`lsusb` shows the ID (`ID 2341:0043 Arduino SA Uno R3`). If no port has it,
+the machine won't start, and says the board isn't connected. If two boards
+share the ID (two Arduino Unos), vukery can't tell which is which: give each
+one its `port:` from `/dev/serial/by-id/`, whose names stay the same.
+
 ## Writing to it
 
 A mode gets the port by name and writes bytes to it:

@@ -144,6 +144,28 @@ def describe_vuk_it_media_controllers():
         expect(_started(monkeypatch, capsys, tmp_path, "dual_display")).to_equal(["main", "apron"])
 
 
+def describe_vuk_us_failing_to_start():
+    def it_logs_why(monkeypatch, capsys, tmp_path):
+        from tests.helpers import basic_machine
+        from vukery import cli
+
+        def missing_board(config):
+            config["serial_ports"] = {"score_displays": {"port": "/dev/vukery-nothing-here"}}
+
+        game = basic_machine(tmp_path, edit=missing_board)
+        monkeypatch.setenv("VUK_ENV", "development")
+        monkeypatch.setattr(cli, "_start_media_controllers", lambda *_: [])
+        log_dir = tmp_path / "log"
+
+        code = cli.main(["-C", str(game), "us", "--hardware", "--log-dir", str(log_dir)])
+
+        expect(code).to_equal(1)
+        # as a service, the log is all there is to read
+        log = (log_dir / "development.log").read_text()
+        expect(log).to_contain("vuk us: serial_ports: score_displays: can't open")
+        capsys.readouterr()
+
+
 def describe_vuk_me():
     """vuk me runs the game with the dashboard instead of display windows."""
 

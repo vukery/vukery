@@ -4,6 +4,9 @@ A mode writes to one by name::
 
     self.serial_port("score_displays").write(b"...")
 
+Its ``port`` is the device (``/dev/ttyUSB0``), or ``auto`` with the board's ``usb_id``
+(``2341:0043``, as ``lsusb`` shows it), found as the port opens: no udev rule needed.
+
 Whether the real port opens follows the environment, so game code never checks it:
 
 - ``test`` never opens it: what's written is kept in ``written``, for specs;
@@ -15,6 +18,7 @@ the game runs (unplugged) logs the error once and drops what's written after it,
 on without the board.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,9 +26,11 @@ from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.platforms.interfaces import PlatformHost, SerialPort
 
-SETTINGS = frozenset({"port", "baud"})
+SETTINGS = frozenset({"port", "baud", "usb_id"})
 DEFAULT_BAUD = 115200
 READ_SIZE = 4096
+AUTO = "auto"
+USB_ID = re.compile(r"([0-9a-fA-F]{4}):([0-9a-fA-F]{4})")
 
 
 @dataclass(frozen=True)
@@ -32,8 +38,9 @@ class SerialPortConfig:
     """One entry of the ``serial_ports:`` section."""
 
     name: str
-    port: str                   # the device, e.g. /dev/ttyUSB0
+    port: str                   # the device, e.g. /dev/ttyUSB0, or auto: found by its usb_id
     baud: int = DEFAULT_BAUD
+    usb_id: tuple[int, int] | None = None   # (vendor, product), for port: auto
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> SerialPortConfig:
@@ -45,7 +52,52 @@ class SerialPortConfig:
         if not port:
             raise ConfigError(f"serial_ports: {name}: needs a port, e.g. port: /dev/ttyUSB0")
 
-        return cls(name=name, port=str(port), baud=int(data.get("baud", DEFAULT_BAUD)))
+        usb_id = _usb_id(name, data.get("usb_id"))
+        match str(port), usb_id:
+            case "auto", None:
+                raise ConfigError(
+                    f"serial_ports: {name}: port: auto needs the board's usb_id, "
+                    "e.g. usb_id: 2341:0043 (lsusb shows it)"
+                )
+            case "auto", _:
+                pass
+            case _, None:
+                pass
+            case _:
+                raise ConfigError(
+                    f"serial_ports: {name}: usb_id is for port: auto, and port names the device"
+                )
+
+        return cls(
+            name=name,
+            port=str(port),
+            baud=int(data.get("baud", DEFAULT_BAUD)),
+            usb_id=usb_id,
+        )
+
+    @property
+    def shown(self) -> str:
+        """The port as the config says it: the device, or the USB ID it's found by."""
+        if self.usb_id is None:
+            return self.port
+
+        vendor, product = self.usb_id
+        return f"USB {vendor:04x}:{product:04x}"
+
+
+def _usb_id(name: str, value: Any) -> tuple[int, int] | None:
+    """``2341:0043`` (vendor:product, in hex) as two numbers."""
+    if value is None:
+        return None
+
+    found = USB_ID.fullmatch(str(value)) if isinstance(value, str) else None
+    if found is None:
+        raise ConfigError(
+            f"serial_ports: {name}: usb_id: {value!r} isn't vendor:product in hex, "
+            "like 2341:0043 (as lsusb shows it; quote it if it's all digits)"
+        )
+
+    return int(found[1], 16), int(found[2], 16)
 
 
 class GameSerialPort(Logs):
@@ -62,7 +114,7 @@ class GameSerialPort(Logs):
         self._closed = False
 
     def __repr__(self) -> str:
-        return f"<serial port {self.name} ({self.config.port})>"
+        return f"<serial port {self.name} ({self.config.shown})>"
 
     @property
     def is_open(self) -> bool:
@@ -70,14 +122,41 @@ class GameSerialPort(Logs):
 
     async def open(self, host: PlatformHost) -> None:
         """Open the real port (the machine decides when). Raises ``ConfigError`` if it can't."""
+        device = self._device(host)
         try:
-            self._port = await host.open_serial(self.config.port, self.config.baud)
+            self._port = await host.open_serial(device, self.config.baud)
         except OSError as e:
-            message = f"serial_ports: {self.name}: can't open {self.config.port}: {e}"
+            message = f"serial_ports: {self.name}: can't open {device}: {e}"
             raise ConfigError(message) from e
 
-        self.info_log("Opened %s at %d baud", self.config.port, self.config.baud)
+        self.info_log("Opened %s at %d baud", device, self.config.baud)
         host.create_task(self._read(self._port))
+
+    def _device(self, host: PlatformHost) -> str:
+        """The device to open: the configured one, or the one port with the board's USB ID."""
+        if self.config.usb_id is None:
+            return self.config.port
+
+        found = [
+            port.device
+            for port in host.list_serial_ports()
+            if (port.vid, port.pid) == self.config.usb_id
+        ]
+        match found:
+            case [device]:
+                self.info_log("Found %s on %s", self.config.shown, device)
+                return device
+            case []:
+                raise ConfigError(
+                    f"serial_ports: {self.name}: port: auto found no {self.config.shown}. "
+                    "Is it connected?"
+                )
+            case _:
+                raise ConfigError(
+                    f"serial_ports: {self.name}: port: auto found several "
+                    f"{self.config.shown} ({', '.join(found)}): name its port, from "
+                    "/dev/serial/by-id/"
+                )
 
     def write(self, data: bytes) -> None:
         """Send ``data`` to the board, or keep it when the port isn't open."""
