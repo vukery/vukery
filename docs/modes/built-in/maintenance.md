@@ -155,8 +155,10 @@ pulse), STRONG or STRONGEST, and the milliseconds that makes.
 - It's kept across restarts, and games play with it, flippers, slingshots and pop bumpers included.
 - **RESET COIL STRENGTHS,** last, puts them all back to NORMAL: start, then start again.
 
-If the config's pulse changes later, the strength still applies, to the new one. The log
-lists the coils that aren't at NORMAL each time vukery starts.
+**Changing a coil's pulse in the config clears its strength:** once `default_pulse_ms` or
+`default_pulse_power` is different, that coil is back to NORMAL at the next start, and
+the log says so. The other coils keep theirs. Each time vukery starts, the log lists
+the coils that aren't at NORMAL.
 
 ![Making a coil stronger](../../images/maintenance/coil_strength.png)
 

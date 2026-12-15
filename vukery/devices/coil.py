@@ -81,15 +81,9 @@ def _at_strength(pulse_ms: int, strength: str) -> int:
 class Coil:
     """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware."""
 
-    def __init__(
-        self,
-        config: CoilConfig,
-        platform: Any,
-        max_pulse_ms: int,
-        strength: str = NORMAL,
-    ):
+    def __init__(self, config: CoilConfig, platform: Any, max_pulse_ms: int):
         self.config = config
-        self.strength = strength      # an operator's choice, one of STRENGTHS
+        self.strength = NORMAL        # an operator's choice, one of STRENGTHS
         self.name = config.name
         self.platform_max_pulse_ms = max_pulse_ms
         self.pulses = 0        # how many times the engine has pulsed it (for vuk me)
@@ -115,6 +109,10 @@ class Coil:
         if not 0 <= pulse_ms <= limit:
             raise CoilLimitError(f"Coil {self.name}: pulse of {pulse_ms}ms is outside 0-{limit}ms")
         return min(limit, _at_strength(pulse_ms, strength or self.strength))
+
+    def configured_pulse(self) -> dict[str, float]:
+        """The config's pulse, whatever the strength."""
+        return {"pulse_ms": self.pulse_ms(strength=NORMAL), "pulse_power": self.pulse_power()}
 
     def strengths(self) -> dict[str, int]:
         """The strengths that make a difference here, softest first, each with its pulse. A coil

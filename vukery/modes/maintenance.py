@@ -44,7 +44,8 @@ off without it (``vuk it``'s production config says so).
 - **Coil strength:** each coil, and how hard it fires: SOFTEST, SOFT, NORMAL
   (the config's pulse), STRONG or STRONGEST. Start changes it (the flippers
   choose), and start again saves it and fires it, to see. It's kept across
-  restarts. RESET COIL STRENGTHS (start twice) puts them all back to NORMAL.
+  restarts, until the config's pulse for that coil changes. RESET COIL
+  STRENGTHS (start twice) puts them all back to NORMAL.
 - **Audits:** the totals (games and balls played, play time, the average
   game), the high scores, then the auditor's events, players and switches
   that haven't closed in a while (unless ``auditor: enabled: false``); the

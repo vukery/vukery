@@ -10,7 +10,7 @@ The latest is **<!--version-->0.0.87<!--/version-->**. Check yours with `vuk --v
 
 - **Coil strength, in maintenance:** make a coil softer or stronger on the machine, in five
   steps from 70% to 130% of the config's pulse. It fires as you save it, and it's kept across
-  restarts. See [Coil strength](modes/built-in/maintenance.md#coil-strength).
+  restarts, until that coil's pulse changes in the config. See [Coil strength](modes/built-in/maintenance.md#coil-strength).
 
 ## 0.0.86 (2026-12-13)
 

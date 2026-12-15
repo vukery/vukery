@@ -89,6 +89,7 @@ change how hard each one fires, without touching the config:
   what's usual for its kind. The spread comes from the machines above: for every kind of
   coil there, 130% of the usual pulse is still within what most machines use.
 - A step is a millisecond at least, so short pulses change too.
+- **Changing the coil's pulse in the config clears it:** that's the new NORMAL.
 - **It scales every pulse the coil gets,** a ball device's retries and a game's own
   `pulse(pulse_ms=…)` too. Hold power doesn't change.
 - `max_pulse_ms` is still the limit. Set it on a coil that mustn't go higher.

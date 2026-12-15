@@ -118,10 +118,53 @@ def describe_strength():
         with pytest.raises(ConfigError, match="no strength 'mighty'"):
             rig.machine.set_coil_strength("c_limited", "mighty")
 
+    def describe_once_its_config_changes():
+        def _started(tmp_path, folder, **settings):
+            """The machine with these settings for c_x, and what it kept from before."""
+            (tmp_path / folder).mkdir()
+
+            def edit(config):
+                config["coils"]["c_x"] = {"number": "9", **settings}
+                config["coils"]["c_y"] = {"number": "10"}
+
+            return GameRig(
+                basic_machine(tmp_path / folder, edit=edit),
+                data_dir=tmp_path / "kept",
+            )
+
+        def _after(tmp_path, folder, **settings):
+            game = _started(tmp_path, folder, **settings)
+            game.stop()
+            return {name: game.machine.coils[name].strength for name in ("c_x", "c_y")}
+
+        @pytest.fixture(autouse=True)
+        def strong(tmp_path):
+            game = _started(tmp_path, "first", default_pulse_ms=20)
+            game.machine.set_coil_strength("c_x", "strong")
+            game.machine.set_coil_strength("c_y", "soft")
+            game.stop()
+
+        def it_stays_while_the_config_does(tmp_path):
+            kept = _after(tmp_path, "same", default_pulse_ms=20, max_hold_power=0.5)
+            expect(kept).to_equal({"c_x": "strong", "c_y": "soft"})
+
+        def it_is_dropped_for_that_coil_only(tmp_path):
+            kept = _after(tmp_path, "retuned", default_pulse_ms=24)
+            expect(kept).to_equal({"c_x": "normal", "c_y": "soft"})
+
+        def it_is_dropped_when_the_pulses_power_changes(tmp_path):
+            kept = _after(tmp_path, "weaker", default_pulse_ms=20, default_pulse_power=0.5)
+            expect(kept["c_x"]).to_equal("normal")
+
+        def it_doesnt_come_back_with_the_old_config(tmp_path):
+            _after(tmp_path, "retuned", default_pulse_ms=24)
+            expect(_after(tmp_path, "back", default_pulse_ms=20)["c_x"]).to_equal("normal")
+
     def it_is_normal_when_the_saved_one_makes_no_sense(tmp_path):
         data = tmp_path / "kept"
         data.mkdir()
-        (data / "machine_vars.yaml").write_text("coil_strength_c_left_flipper: mighty\n")
+        saved = "coil_strength_c_left_flipper: {strength: mighty}\n"
+        (data / "machine_vars.yaml").write_text(saved)
         game = GameRig(basic_machine(tmp_path), data_dir=data)
         try:
             expect(game.machine.coils["c_left_flipper"].strength).to_equal("normal")
