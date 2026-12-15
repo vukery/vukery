@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.86<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.87<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.87 (2026-12-14)
+
+- **Coil strength, in maintenance:** make a coil softer or stronger on the machine, in five
+  steps from 70% to 130% of the config's pulse. It fires as you save it, and it's kept across
+  restarts, until that coil's pulse changes in the config. See [Coil strength](modes/built-in/maintenance.md#coil-strength).
 
 ## 0.0.86 (2026-12-13)
 

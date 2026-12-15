@@ -41,7 +41,7 @@ def _pick(game, item):
     game.switch("s_start")
 
 
-TESTS, ADJUSTMENTS, AUDITS = 0, 1, 2       # their places in the menu, from 0
+TESTS, ADJUSTMENTS, STRENGTH, AUDITS = 0, 1, 2, 3       # their places in the menu, from 0
 
 
 def _to(game, line):
@@ -83,7 +83,7 @@ def describe_getting_in():
         expect(game.mode("maintenance")).to_be_running()
         expect(game).to_have_posted("service_mode_entered")
         expect(game.game).to_be_none()                              # start didn't start a game
-        expect(game.screen()).to_equal(["MAINTENANCE", "TESTS", "1/3", ""])
+        expect(game.screen()).to_equal(["MAINTENANCE", "TESTS", "1/4", ""])
 
     def it_needs_the_whole_hold(game):
         game.switch("s_left_flipper", "s_right_flipper", state="active")
@@ -117,10 +117,14 @@ def describe_getting_in():
     def it_is_off_wherever_its_turned_off(tmp_path):
         def edit(config):
             config["maintenance"] = {"enabled": False}
+            config["switches"]["s_service_enter"] = {"number": "40", "tags": "service_enter"}
 
         game = GameRig(basic_machine(tmp_path, edit=edit))
         try:
             expect(list(game.machine.modes.modes)).not_to_contain("maintenance")
+            game.switch("s_service_enter")
+            _enter(game)                                  # the combo: start just starts a game
+            expect(game).not_to_have_posted("service_mode_entered")
         finally:
             game.stop()
 
@@ -128,12 +132,12 @@ def describe_getting_in():
 def describe_getting_around():
     def it_moves_with_the_flippers_and_backs_out_with_both(game):
         _enter(game)
-        expect(game.screen()).to_equal(["MAINTENANCE", "TESTS", "1/3", ""])
+        expect(game.screen()).to_equal(["MAINTENANCE", "TESTS", "1/4", ""])
         game.switch("s_right_flipper")
-        expect(game.screen()[1:3]).to_equal(["ADJUSTMENTS", "2/3"])
+        expect(game.screen()[1:3]).to_equal(["ADJUSTMENTS", "2/4"])
         game.switch("s_left_flipper")
         game.switch("s_left_flipper")                                 # wraps around to the last
-        expect(game.screen()[1:3]).to_equal(["AUDITS", "3/3"])
+        expect(game.screen()[1:3]).to_equal(["AUDITS", "4/4"])
         game.switch("s_right_flipper")
         _pick(game, 0)                                                # TESTS
         expect(game.screen()[:3]).to_equal(["TESTS", "SWITCHES", "1/3"])
@@ -666,7 +670,7 @@ def describe_high_scores():
             _to(game, "GRAND CHAMPION")
             expect(game.screen()[2]).to_equal("ACE 999,000")
             _both_flippers(game)                            # back to the menu, on AUDITS
-            game.switch("s_left_flipper")
+            game.switch("s_left_flipper", times=2)
             game.switch("s_start")                          # ADJUSTMENTS
             _to(game, "RESET HIGH SCORES")
             game.switch("s_start", times=2)
@@ -755,9 +759,9 @@ def describe_a_games_own_items():
         )
         try:
             _enter(game)
-            _pick(game, 3)
+            _pick(game, 4)
             expect(game).to_have_posted("high_score_reset", times=1)
-            expect(game.screen()).to_equal(["MAINTENANCE", "CLEAR HIGH SCORES", "4/5", "CLEARED"])
+            expect(game.screen()).to_equal(["MAINTENANCE", "CLEAR HIGH SCORES", "5/6", "CLEARED"])
             game.advance(2)
             expect(game.screen()[3]).to_equal("")
             game.switch("s_right_flipper")
@@ -767,12 +771,104 @@ def describe_a_games_own_items():
             game.stop()
 
 
+def describe_coil_strength():
+    def _strength(game):
+        _enter(game)
+        _pick(game, STRENGTH)
+
+    def it_makes_a_coil_stronger_and_fires_it_to_see(game):
+        coil = game.machine.coils["c_left_flipper"]
+        _strength(game)
+        _to(game, "C_LEFT_FLIPPER")
+        expect(game.screen()[2:]).to_equal(["NORMAL 30 MS", "2/6"])
+
+        game.switch("s_start")
+        expect(game.screen()[2:]).to_equal(["NORMAL 30 MS", "2/6  START SAVES AND FIRES"])
+        game.switch("s_right_flipper")
+        expect(game.screen()[2]).to_equal("STRONG 34 MS")
+        expect((coil.pulses, coil.pulse_ms())).to_equal((0, 30))       # not yet
+
+        game.switch("s_start")
+        expect((coil.pulses, coil.pulse_ms())).to_equal((1, 34))
+        expect(game.screen()[2:]).to_equal(["STRONG 34 MS", "2/6"])
+
+    def it_stops_at_the_ends(game):
+        _strength(game)
+        game.switch("s_start")
+        game.switch("s_right_flipper", times=5)
+        expect(game.screen()[2]).to_equal("STRONGEST 26 MS")
+        game.switch("s_left_flipper", times=9)
+        expect(game.screen()[2]).to_equal("SOFTEST 14 MS")
+
+    def it_leaves_it_as_it_was_with_both_flippers(game):
+        _strength(game)
+        game.switch("s_start")
+        game.switch("s_right_flipper")
+        _both_flippers(game)
+        expect(game.screen()[:3]).to_equal(["COIL STRENGTH", "C_TROUGH_EJECT", "NORMAL 20 MS"])
+        expect(game.machine.coils["c_trough_eject"].strength).to_equal("normal")
+
+    def it_plays_the_next_game_and_the_next_start_that_way(tmp_path):
+        folder = basic_machine(tmp_path, example="display", edit=_lights)
+        data = tmp_path / "kept"
+        game = GameRig(folder, data_dir=data)
+        try:
+            _strength(game)
+            _to(game, "C_LEFT_FLIPPER")
+            game.switch("s_start")
+            game.switch("s_right_flipper")
+            game.switch("s_start")
+            _both_flippers(game)
+            _both_flippers(game)
+            game.start_game()
+            rule = game.machine.flippers["left_flipper"]._driver_settings()
+            expect(rule.pulse_settings.duration).to_equal(34)
+        finally:
+            game.stop()
+
+        game = GameRig(folder, data_dir=data)
+        try:
+            expect(game.machine.coils["c_left_flipper"].pulse_ms()).to_equal(34)
+        finally:
+            game.stop()
+
+    def it_puts_them_all_back(game):
+        game.machine.set_coil_strength("c_left_flipper", "strong")
+        game.machine.set_coil_strength("c_trough_eject", "softest")
+        _strength(game)
+        game.switch("s_left_flipper")                       # the last line
+        expect(game.screen()[1:3]).to_equal(["RESET COIL STRENGTHS", "START RESETS"])
+        game.switch("s_start", times=2)
+        strengths = {coil.strength for coil in game.machine.coils.values()}
+        expect(strengths).to_equal({"normal"})
+
+    def it_leaves_out_coils_that_arent_wired(tmp_path):
+        def edit(config):
+            config["coils"]["c_knocker"] = {"number": "9", "wired": False}
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
+        try:
+            _strength(game)
+            expect([name for name, _ in game.mode("maintenance")._entries("strength")]).to_equal(
+                [
+                    "C_TROUGH_EJECT",
+                    "C_LEFT_FLIPPER",
+                    "C_RIGHT_FLIPPER",
+                    "C_LEFT_SLING",
+                    "C_RIGHT_SLING",
+                    "RESET COIL STRENGTHS",
+                ]
+            )
+        finally:
+            game.stop()
+
+
 def describe_restart():
     def it_closes_vukery_for_the_service_to_start_again(game):
         game.machine.is_service = True
         _enter(game)
         game.switch("s_left_flipper")                       # the last item
-        expect(game.screen()[:3]).to_equal(["MAINTENANCE", "RESTART", "4/4"])
+        expect(game.screen()[:3]).to_equal(["MAINTENANCE", "RESTART", "5/5"])
 
         game.switch("s_start")
         expect(game.screen()[3]).to_equal("RESTARTING")

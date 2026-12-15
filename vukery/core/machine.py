@@ -40,7 +40,7 @@ from vukery.devices.ball_device import BallDevice, BallDeviceConfig
 from vukery.devices.ball_hold import BallHold, BallHoldConfig
 from vukery.devices.ball_save import BallSave, BallSaveConfig
 from vukery.devices.ball_search import BallSearch, PlayfieldConfig
-from vukery.devices.coil import Coil, CoilConfig
+from vukery.devices.coil import NORMAL, STRENGTHS, Coil, CoilConfig
 from vukery.devices.drop_target import (
     DropTarget,
     DropTargetBank,
@@ -308,6 +308,34 @@ class Machine(Logs):
         """Everything's loaded: attract, and whatever else runs between games, starts."""
         self.events.post("reset_complete")
 
+    def set_coil_strength(self, name: str, strength: str) -> None:
+        """Make a coil softer or stronger, from now on: it's kept across restarts."""
+        if strength not in STRENGTHS:
+            choices = ", ".join(STRENGTHS)
+            raise ConfigError(f"Coil {name}: no strength {strength!r} (there are: {choices})")
+        coil = self.coils[name]
+        coil.strength = strength
+        saved = {"strength": strength, **coil.configured_pulse()}
+        self.variables.set(f"coil_strength_{name}", saved, persist=True)
+
+    def _restore_strength(self, coil: Coil) -> None:
+        """The strength an operator chose, unless the config's pulse has changed since: whoever
+        changed it tuned the coil again, so the choice is dropped for good."""
+        match self.variables.get(f"coil_strength_{coil.name}"):
+            case {"strength": str() as strength, **pulse} if strength in STRENGTHS:
+                pass
+            case _:
+                return
+        if strength == NORMAL:
+            return
+
+        if pulse == coil.configured_pulse():
+            coil.strength = strength
+            return
+        self.info_log("Coil %s: its pulse changed in the config, so it's not %s any more",
+                      coil.name, strength)
+        self.set_coil_strength(coil.name, NORMAL)
+
     def _platform_of(self, config: SwitchConfig | CoilConfig | LightConfig) -> Any:
         return self.platform if config.wired else self.unwired
 
@@ -320,6 +348,10 @@ class Machine(Logs):
             coil = CoilConfig.from_yaml(name, entry or {})
             platform = self._platform_of(coil)
             self.coils[name] = Coil(coil, platform, self.platform.features["max_pulse"])
+            self._restore_strength(self.coils[name])
+        if changed := [c for c in self.coils.values() if c.strength != NORMAL]:
+            listed = ", ".join(f"{c.name} {c.strength} ({c.pulse_ms()} ms)" for c in changed)
+            self.info_log("Coil strengths set in maintenance: %s", listed)
         for name, entry in config.section("lights").items():
             light = LightConfig.from_yaml(name, entry or {})
             self.lights[name] = Light(light, self._platform_of(light), self.lights, self.now)

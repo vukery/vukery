@@ -185,6 +185,15 @@ def describe_fast_nano():
             with pytest.raises(CoilLimitError):
                 rig.coils["c_test"].pulse(pulse_power=1.5)
 
+        def it_tells_the_board_about_a_stronger_pulse(rig):     # an operator's, in maintenance
+            coil = rig.coils["c_test"]
+            normal = coil.pulse_ms()
+            coil.strength = "strong"
+            coil.pulse()
+            rig.settle()
+            expect(coil.pulse_ms()).to_be_greater_than(normal)
+            expect(int(coil.hw_driver.current_driver_config.param1, 16)).to_equal(coil.pulse_ms())
+
     def describe_hardware_rules():
         def it_sets_two_rules_on_one_switch(rig):  # MPF: _test_two_rules_one_switch
             rig.boards["com6"].expected_commands = {"TN:04,00,03": "TN:P", "TN:06,00,03": "TN:P"}

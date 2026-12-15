@@ -13,8 +13,8 @@ off without it (``vuk it``'s production config says so).
 - **Around:** a flipper moves through the items (left back, right on), start
   picks one, and both flippers together go back, and out from the top.
   Service buttons do the same: up, down, enter, esc.
-- **The menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS, AUDITS, then
-  the game's own items (``items``): picking one runs it. Last, when ``vuk on``'s
+- **The menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS, COIL STRENGTH,
+  AUDITS, then the game's own items (``items``): picking one runs it. Last, when ``vuk on``'s
   service runs the machine, RESTART: vukery closes, and the service starts it
   again, with the config as it is then.
 - **The tests are grids** of every switch, coil or light, in the config's
@@ -41,6 +41,11 @@ off without it (``vuk it``'s production config says so).
   chosen, everything already playing plays at the choice. Then RESET
   SETTINGS (to their defaults) and RESET HIGH SCORES (with the high score
   mode), start twice each.
+- **Coil strength:** each coil, and how hard it fires: SOFTEST, SOFT, NORMAL
+  (the config's pulse), STRONG or STRONGEST. Start changes it (the flippers
+  choose), and start again saves it and fires it, to see. It's kept across
+  restarts, until the config's pulse for that coil changes. RESET COIL
+  STRENGTHS (start twice) puts them all back to NORMAL.
 - **Audits:** the totals (games and balls played, play time, the average
   game), the high scores, then the auditor's events, players and switches
   that haven't closed in a while (unless ``auditor: enabled: false``); the
@@ -57,7 +62,7 @@ from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.switches import Switch
-from vukery.devices.coil import Coil
+from vukery.devices.coil import NORMAL, Coil
 from vukery.devices.light import Light
 from vukery.media.fonts import DEFAULT
 from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
@@ -149,6 +154,16 @@ def maintenance_adjustments() -> Scene:
 
 
 @scene
+def maintenance_strength() -> Scene:
+    return Scene(
+        Text("COIL STRENGTH", y=0.85, size=0.1, color=TITLE),
+        Text("{maintenance.name}", y=0.6, size=0.1),
+        Text("{maintenance.value}", y=0.4, size=0.13, color="{maintenance.value_color}"),
+        Text("{maintenance.position}", y=0.15, size=0.07),
+    )
+
+
+@scene
 def maintenance_audits() -> Scene:
     return Scene(
         Text("AUDITS", y=0.85, size=0.1, color=TITLE),
@@ -179,9 +194,14 @@ RESET_AUDITS = "RESET AUDITS"
 RESET_EARNINGS = "RESET EARNINGS"          # with the credits mode
 RESET_SETTINGS = "RESET SETTINGS"          # every setting back to its default
 RESET_HIGH_SCORES = "RESET HIGH SCORES"
+RESET_STRENGTHS = "RESET COIL STRENGTHS"   # every coil back to the config's pulse
 MENUS = {"menu": "MAINTENANCE", "tests": "TESTS"}
 TESTS = ("switches", "coils", "lights")
-UP = {"tests": "menu", "adjustments": "menu", "audits": "menu"} | dict.fromkeys(TESTS, "tests")
+LISTS = ("adjustments", "strength", "audits")      # a line at a time
+UP: dict[str, str] = {
+    **{page: "menu" for page in ("tests", *LISTS)},
+    **{page: "tests" for page in TESTS},
+}
 
 
 class Maintenance(BuiltInMode, built_in=True):
@@ -199,6 +219,7 @@ class Maintenance(BuiltInMode, built_in=True):
         coils: SceneFunction = maintenance_coils
         lights: SceneFunction = maintenance_lights
         adjustments: SceneFunction = maintenance_adjustments
+        strength: SceneFunction = maintenance_strength
         audits: SceneFunction = maintenance_audits
 
     message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
@@ -212,11 +233,11 @@ class Maintenance(BuiltInMode, built_in=True):
         super().__init__(machine)
         self.door: MaintenanceDoor | None = None   # set by the machine
         self.inside = False
-        # menu, tests, switches, coils, lights, adjustments or audits
+        # menu, tests, switches, coils, lights, adjustments, strength or audits
         self.page = "menu"
-        pages: tuple[str, ...] = ("menu", "tests", *TESTS, "adjustments", "audits")
+        pages: tuple[str, ...] = ("menu", "tests", *TESTS, *LISTS)
         self.index: dict[str, int] = dict.fromkeys(pages, 0)
-        # the value being chosen for a setting (None: not editing)
+        # the value being chosen for a setting, or a coil's strength (None: not editing)
         self.editing: Any = None
         self._confirming = False           # start pressed once on a RESET line
         self.all_on = False                # the light test: every light on
@@ -315,6 +336,7 @@ class Maintenance(BuiltInMode, built_in=True):
             "menu": look.menu,
             **sized,
             "adjustments": look.adjustments,
+            "strength": look.strength,
             "audits": look.audits,
         }
 
@@ -329,6 +351,7 @@ class Maintenance(BuiltInMode, built_in=True):
         pages: list[tuple[str, str | MenuItem]] = [
             ("TESTS", "tests"),
             ("ADJUSTMENTS", "adjustments"),
+            ("COIL STRENGTH", "strength"),
             ("AUDITS", "audits"),
         ]
         items = (*self.items, RESTART) if self.machine.is_service else self.items
@@ -418,7 +441,12 @@ class Maintenance(BuiltInMode, built_in=True):
                 choices = list(self._setting().values)
                 self.editing = choices[(choices.index(self.editing) + by) % len(choices)]
                 self._try_volume()
-            case "adjustments" | "audits" as page if self._entries(page):
+            case "strength" if self.editing is not None:
+                choices = list(self._coil().strengths())
+                # it stops at the ends: past the strongest isn't the softest
+                index = choices.index(self.editing) + by
+                self.editing = choices[min(max(index, 0), len(choices) - 1)]
+            case "adjustments" | "strength" | "audits" as page if self._entries(page):
                 self._confirming = False
                 self.index[page] = (self.index[page] + by) % len(self._entries(page))
             case "switches":
@@ -439,7 +467,9 @@ class Maintenance(BuiltInMode, built_in=True):
                         self._go(target)
                     case (_, MenuItem() as item):
                         self._run(item)
-            case "adjustments" | "audits" as page if (reset := self._reset(page)) is not None:
+            case "adjustments" | "strength" | "audits" as page if (
+                (reset := self._reset(page)) is not None
+            ):
                 if self._confirming:
                     label, action = reset
                     action()
@@ -458,6 +488,9 @@ class Maintenance(BuiltInMode, built_in=True):
                     self.editing = None
                 self._try_volume()
                 self._refresh()
+            case "strength" if self._entries("strength"):
+                self._pick_strength(self._coil())
+                self._refresh()
             case "lights" if self._things("lights"):
                 self.all_on = not self.all_on
                 self._refresh()
@@ -465,6 +498,17 @@ class Maintenance(BuiltInMode, built_in=True):
                 self._fire(coils[self.index["coils"]])
             case _:
                 pass
+
+    def _pick_strength(self, coil: Coil) -> None:
+        """Start choosing a coil's strength, or keep the choice, and fire it to see."""
+        if self.editing is None:
+            self.editing = coil.strength if coil.strength in coil.strengths() else NORMAL
+            return
+
+        self.machine.set_coil_strength(coil.name, self.editing)
+        self.info_log("Coil strength: %s %s (%s ms)", coil.name, self.editing, coil.pulse_ms())
+        self.editing = None
+        self._fire(coil.name)
 
     def _fire(self, name: str) -> None:
         """Pulse a coil. A ball device's eject coil, with a ball in the device, ejects it through
@@ -484,7 +528,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def _back(self) -> None:
         if self.page == "menu":
             self.exit()
-        elif self.page == "adjustments" and self.editing is not None:
+        elif self.editing is not None:
             self.editing = None   # back out of a change without saving it
             self._try_volume()
             self._refresh()
@@ -528,7 +572,7 @@ class Maintenance(BuiltInMode, built_in=True):
                     item=menu[self.index[page]][0],
                     position=f"{self.index[page] + 1}/{len(menu)}",
                 )
-            case "adjustments" | "audits" as page:
+            case "adjustments" | "strength" | "audits" as page:
                 self._publish_entry(page)
             case "switches" | "coils" | "lights" as page:
                 self._publish_grid(page)
@@ -552,14 +596,29 @@ class Maintenance(BuiltInMode, built_in=True):
     def _setting(self) -> Any:
         return self.machine.settings.entries()[self.index["adjustments"]]
 
+    def _strength_coils(self) -> list[Coil]:
+        """The coils with a strength to choose: those that pulse, and are wired."""
+        coils = [self.machine.coils[name] for name in self._things("coils")]
+        return [coil for coil in coils if coil.config.wired and coil.pulse_ms() > 0]
+
+    def _coil(self) -> Coil:
+        return self._strength_coils()[self.index["strength"]]
+
+    def _reset_strengths(self) -> None:
+        for coil in self.machine.coils.values():
+            if coil.strength != NORMAL:
+                self.machine.set_coil_strength(coil.name, NORMAL)
+
     def _resets(self, page: str) -> dict[str, Callable[[], None]]:
-        """The RESET lines at the end of the adjustments or audits page, and what each does."""
+        """The RESET lines at the end of a page, and what each does."""
         match page:
             case "adjustments":
                 resets = {RESET_SETTINGS: self.machine.settings.reset}
                 if (high_score := self._high_score()) is not None:
                     resets[RESET_HIGH_SCORES] = high_score.reset
                 return resets
+            case "strength" if self._strength_coils():
+                return {RESET_STRENGTHS: self._reset_strengths}
             case "audits":
                 resets = {RESET_AUDITS: self.machine.auditor.reset}
                 if (credit := self._credits()) is not None:
@@ -579,12 +638,17 @@ class Maintenance(BuiltInMode, built_in=True):
         return None if action is None else (label, action)
 
     def _entries(self, page: str) -> list[tuple[str, str]]:
-        """The adjustments or audits pages' lines: a name and its value, then the RESET lines."""
+        """A page's lines: a name and its value, then the RESET lines."""
         match page:
             case "adjustments":
                 settings = self.machine.settings
                 lines = [
                     (s.label.upper(), settings.label(s.name).upper()) for s in settings.entries()
+                ]
+            case "strength":
+                lines = [
+                    (coil.name.upper(), _strength(coil.strength, coil.pulse_ms()))
+                    for coil in self._strength_coils()
                 ]
             case "audits":
                 lines = self._audits()
@@ -665,11 +729,17 @@ class Maintenance(BuiltInMode, built_in=True):
         index = self.index[page] = min(self.index[page], len(entries) - 1)
         name, value = entries[index]
         color, hint = WHITE, ""
-        if page == "adjustments" and self.editing is not None:
-            value = self._setting().values[self.editing].upper()
-            color, hint = TITLE, "  START SAVES"
-        elif name in self._resets(page):
-            value = "START AGAIN TO RESET" if self._confirming else "START RESETS"
+        match page:
+            case "adjustments" if self.editing is not None:
+                value = self._setting().values[self.editing].upper()
+                color, hint = TITLE, "  START SAVES"
+            case "strength" if self.editing is not None:
+                value = _strength(self.editing, self._coil().strengths()[self.editing])
+                color, hint = TITLE, "  START SAVES AND FIRES"
+            case _ if name in self._resets(page):
+                value = "START AGAIN TO RESET" if self._confirming else "START RESETS"
+            case _:
+                pass
         self.publish(
             name=name,
             value=value,
@@ -803,6 +873,10 @@ class Maintenance(BuiltInMode, built_in=True):
         self._publish_grid("switches")
         if state and self.switch_sound is not None:
             self.play_sound(self.switch_sound)
+
+
+def _strength(strength: str, pulse_ms: int) -> str:
+    return f"{strength.upper()} {pulse_ms} MS"
 
 
 def _duration(seconds: float) -> str:

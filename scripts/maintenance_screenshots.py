@@ -167,6 +167,14 @@ def shoot(game: GameRig, camera: Camera) -> None:
     _back(game)
 
     right()
+    start()                                    # COIL STRENGTH
+    start()
+    right()
+    camera.shoot("coil_strength")
+    _back(game)
+    _back(game)
+
+    right()
     start()                                    # AUDITS
     camera.shoot("audits")
     missing = game.machine.auditor.missing_switches()
