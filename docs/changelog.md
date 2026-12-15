@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.95<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.96<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.96 (2026-12-15)
+
+- **`vuk in CODE` sends a game to a machine vukery-os is installing:** type the code on the
+  installer's screen, in the game's folder. It checks the machine's key against the code, then
+  sends the game and your SSH keys over SSH, and prints the machine's deploy key to add on the
+  git host. [The vuk command](tools/cli.md), [vukery-os](running/vukery-os.md)
 
 ## 0.0.95 (2026-12-14)
 
