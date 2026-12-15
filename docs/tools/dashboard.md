@@ -13,6 +13,16 @@ that you can resize or make full screen. `vuk us` is how a machine runs:
 the game and its displays full screen, with no dashboard. See
 [The vuk command](cli.md).
 
+![The dashboard: modes, switches, a DMD and a playfield](../images/dashboard/combat.webp)
+
+*[COMBAT](https://github.com/deathsave/combat) on ball 1: its modes by priority, the switches
+(the ball's in the trough's second slot), its DMD, and its playfield with the lights lit.*
+
+![The dashboard: modes, a backbox, an apron display and a playfield](../images/dashboard/grand-prix.webp)
+
+*[Grand Prix](https://github.com/deathsave/grand-prix) on ball 1, with its own backbox and
+playfield art, and its apron display.*
+
 ## What's on it
 
 | Pane | What it shows |
