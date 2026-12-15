@@ -297,6 +297,20 @@ def describe_sounds():
             expect(len(_sent(game, "stop"))).to_equal(1)
             expect(len(_sent(game, "stop_looping"))).to_equal(1)
 
+        def it_stops_a_sound_still_waiting_on_its_delay(game):
+            _base(game).play_sound("callout", delay=2)
+            _base(game).play_sound("boom", delay=2)
+            _base(game).stop_sound("callout")
+            game.advance(3)
+            expect(game).not_to_have_played("callout")
+            expect(game).to_have_played("boom")
+
+        def it_stops_a_delayed_pool_by_its_name(game):
+            _base(game).play_sound("pings", delay=1)
+            _base(game).stop_sound("pings")
+            game.advance(2)
+            expect(game).not_to_have_played("pings")
+
         def it_forgets_a_delayed_sound_when_the_mode_stops(game):
             _base(game).play_sound("callout", delay=2)
             game.drain()

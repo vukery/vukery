@@ -17,6 +17,14 @@ def game(tmp_path):
 
 
 def describe_the_game():
+    def it_logs_every_players_final_score(game, caplog):   # kept if the display goes black
+        caplog.set_level("INFO")
+        game.start_game(players=2)
+        game.player.score = 12_340
+        game.game.end_game()
+        game.advance(1)
+        expect(caplog.text).to_contain("Game over. player 1: 12,340, player 2: 0")
+
     def describe_player_variables():
         # MPF: player_vars: initial_value:
         def it_starts_each_player_with_the_configured_values(game):

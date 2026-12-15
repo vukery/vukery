@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.87<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.88<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.88 (2026-12-14)
+
+- **The log has every game's final scores,** as the game ends ("Game over. player 1:
+  12,340, player 2: 0"), so they're kept if the display isn't.
+- **Fixed:** `stop_sound` didn't stop a sound still waiting on `play_sound(delay=…)`: it
+  played later anyway.
+- Docs: coil strength in the maintenance and settings summaries.
 
 ## 0.0.87 (2026-12-14)
 

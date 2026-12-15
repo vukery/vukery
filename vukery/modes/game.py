@@ -112,10 +112,16 @@ class Game(BuiltInMode, built_in=True):
             else:
                 self._player = self.players[player.number % len(self.players)]
 
+        self._log_scores()
         await events.post_async("game_will_end")
         await events.post_queue_async("game_ending")
         self.machine.modes.stop_game_modes()
         await events.post_async("game_ended")
+
+    def _log_scores(self) -> None:
+        """Each player's final score, in the log: kept even if the display isn't."""
+        scores = ", ".join(f"player {p.number}: {p.score:,}" for p in self.players)
+        self.info_log("Game over. %s", scores)
 
     async def _start_turn(self) -> None:
         events, player = self.machine.events, self._current()
