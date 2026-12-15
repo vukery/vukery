@@ -19,6 +19,12 @@ def _plunger_lane(config):
     }
 
 
+def _auto_kicker(config):
+    """The plunger lane also has a coil, to launch a ball by itself."""
+    config["coils"]["c_auto_kicker"] = {"number": "20"}
+    config["ball_devices"]["bd_shooter_lane"]["eject_coil"] = "c_auto_kicker"
+
+
 def _devices(config):
     """A playfield switch, a kicker (entrance switch) and a two-ball lock."""
     switches, coils = config["switches"], config["coils"]
@@ -578,3 +584,61 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_refuses_a_setting_it_doesnt_know(tmp_path):
         with pytest.raises(ConfigError, match="machine: unknown setting"):
             _rig(tmp_path, _counts(balls=3))
+
+
+
+def describe_a_plunger_lane_with_an_auto_kicker():
+    @pytest.fixture
+    def kicker(tmp_path):
+        rig = _rig(tmp_path, _devices, _plunger_lane, _auto_kicker)
+        rig.start_game()
+        rig.plunge()
+        rig.switch("s_target")
+        yield rig
+        rig.stop()
+
+    def it_waits_for_the_player_with_the_balls_it_doesnt_launch(kicker):
+        kicker.machine.playfield.add_ball(player_controlled=True)
+        kicker.advance(5)
+        expect(kicker.machine.switches["s_shooter_lane"]).to_be_active()
+        expect(kicker.machine.coils["c_auto_kicker"]).to_have_pulsed(times=0)
+
+    def it_takes_a_ball_plunged_by_hand_for_the_launch_it_was_waiting_for(kicker):
+        kicker.machine.playfield.add_ball(2)
+        kicker.advance(3)                                    # one launched, one waiting behind it
+        kicker.switch("s_shooter_lane", state="inactive")     # the player plunged that one
+        kicker.advance(1)
+        kicker.switch("s_target")
+        kicker.switch("s_target")
+        kicker.drain()                                       # 3 in play: one comes home
+
+        kicker.machine.playfield.add_ball(player_controlled=True)
+        kicker.advance(5)
+
+        expect(kicker.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
+        expect(kicker.machine.switches["s_shooter_lane"]).to_be_active()   # the player's ball
+
+
+def describe_a_ball_caught_before_its_eject_is_confirmed():
+    def it_doesnt_count_it_on_the_playfield(tmp_path):
+        rig = _rig(tmp_path, _devices, _plunger_lane)
+        rig.start_game()
+        rig.plunge()
+
+        # straight into the kicker, with no playfield switch on the way
+        rig.switch("s_kicker", state="active")
+        rig.advance(0.1)
+
+        expect(rig.machine.playfield.balls).to_equal(0)
+        rig.stop()
+
+    def it_counts_the_kicker_ball_once_it_kicks_it_out(tmp_path):
+        rig = _rig(tmp_path, _devices, _plunger_lane)
+        rig.start_game()
+        rig.plunge()
+        rig.switch("s_kicker", state="active")
+        rig.advance(2)                                       # it kicks the ball out
+        rig.switch("s_target")
+
+        expect(rig.machine.playfield.balls).to_equal(1)
+        rig.stop()
