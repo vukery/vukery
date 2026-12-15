@@ -97,6 +97,19 @@ def describe_high_score():
         finally:
             again.stop()
 
+    def it_starts_from_the_defaults_when_a_power_cut_spoiled_the_file(tmp_path):
+        _rig(tmp_path).stop()                               # the machine's folder
+        data_dir = tmp_path / "data"
+        data_dir.mkdir()
+        # cut off mid-write, as an old version could leave it
+        (data_dir / "high_scores.yaml").write_text("score:\n- [VUK, 50000]\n- [ZO")
+        again = GameRig(tmp_path / "machine", data_dir=data_dir)
+        try:
+            expect(again.display.values["high_score"]["score1_name"]).to_equal("VUK")
+            expect(again.display.values["high_score"]["score2_name"]).to_equal("ERY")
+        finally:
+            again.stop()
+
     def it_gives_up_waiting_for_initials(game):
         _play(game, [11])
         game.advance(20)

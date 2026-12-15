@@ -16,8 +16,16 @@ folder's `data/`, beside the high scores:
 | `data/high_scores.yaml` | the [high score](../modes/built-in/high-score.md) tables |
 
 A change is written within a second, and anything left is written when the
-machine stops. Each file is written whole, so a power cut leaves the old file
-or the new one. Specs use a temporary `data/` folder.
+machine stops. **Switching the machine off at the wall is fine:**
+
+- each file is written whole beside the old one and put on the disk (fsync)
+  before it replaces it, so a power cut leaves the old file or the new one,
+  never half of one;
+- at worst, the change from the last second is lost;
+- a file that can't be read (cut off by an older version) counts as missing:
+  the machine starts it over from its defaults, and logs it.
+
+Specs use a temporary `data/` folder.
 
 ## Machine variables
 
