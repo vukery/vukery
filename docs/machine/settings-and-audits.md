@@ -11,7 +11,7 @@ folder's `data/`, beside the high scores:
 
 | File | What's in it |
 |---|---|
-| `data/machine_vars.yaml` | machine variables that persist, settings included |
+| `data/machine_vars.yaml` | machine variables that persist, settings and [coil strengths](../modes/built-in/maintenance.md#coil-strength) included |
 | `data/audits.yaml` | the auditor's counts |
 | `data/high_scores.yaml` | the [high score](../modes/built-in/high-score.md) tables |
 
