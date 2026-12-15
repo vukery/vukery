@@ -79,6 +79,7 @@ nav:
           - Ball search: devices/ball-search.md
   - Running a machine:
       - running/index.md
+      - vukery-os: running/vukery-os.md
       - FAST hardware: hardware/fast.md
       - CobraPin hardware: hardware/cobrapin.md
       - Serial ports: hardware/serial-ports.md

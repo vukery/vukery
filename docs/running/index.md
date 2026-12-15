@@ -32,6 +32,9 @@ section, ports and boards. Game code never asks which environment it's in.
 
 ## From boot: `vuk on`
 
+On a desktop Linux (Xubuntu, Ubuntu), `vuk on` sets the machine up. For a
+machine with no desktop at all, see [vukery-os](vukery-os.md) (planned).
+
 On the machine (Linux), once, in the game's folder:
 
 ```console
