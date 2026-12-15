@@ -33,7 +33,7 @@ nothing else runs:
       before wiping it;
     - a name for the machine, suggested from the game (`grand-prix`): it's
      `<name>.local` on the network, so each machine needs its own;
-    - your user name and password;
+    - a new password for `vukery` (Enter keeps `pinball`);
     - the network: wired or Wi-Fi, automatic or a fixed address;
     - the time zone;
     - which way up the screen is mounted (Grand Prix's is upside down);
@@ -78,7 +78,8 @@ the game uses it:
 - **the game:** `git`, and `uv`, with Python 3.15 already installed;
 - **finding it:** the machine answers as `<name>.local` (`ssh you@grand-prix.local`),
   by systemd-resolved's multicast DNS, with no extra daemon;
-- **access:** SSH, and `sudo` for your user;
+- **access:** SSH as `vukery` (password `pinball` unless you changed it; keys only, once
+  yours are in), with `sudo`;
 - **the network:** wired or Wi-Fi (iwd), set up by the installer.
 
 ## How it boots
