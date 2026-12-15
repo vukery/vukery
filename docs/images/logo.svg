@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 326 133" width="326" height="133" role="img" aria-label="vuk_">
+  <title>vukery</title>
+  <rect width="326" height="133" rx="18" fill="#101014"/>
+  <g fill="#F4F1EA">
+  <path transform="translate(40.0 103.0) scale(0.1 -0.1)" d="M221 0 36 550H167L273 216Q283 186 290.5 155.5Q298 125 301 103Q305 125 311.5 155.5Q318 186 327 215L432 550H564L380 0Z"/>
+  <path transform="translate(100.0 103.0) scale(0.1 -0.1)" d="M300 -10Q195 -10 135.0 48.5Q75 107 75 208V550H200V209Q200 157 226.0 128.0Q252 99 300 99Q347 99 373.5 128.0Q400 157 400 209V550H525V208Q525 107 464.0 48.5Q403 -10 300 -10Z"/>
+  <path transform="translate(160.0 103.0) scale(0.1 -0.1)" d="M82 0V730H207V334H295L426 550H565L402 284L571 0H429L295 228H207V0Z"/>
+  </g>
+  <rect x="230.0" y="90.0" width="56.0" height="13.0" fill="#B6F35C">
+    <animate attributeName="opacity" values="1;0" keyTimes="0;0.5" dur="1.1s" calcMode="discrete" repeatCount="indefinite"/>
+  </rect>
+</svg>

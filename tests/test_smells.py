@@ -33,6 +33,10 @@ def _hunt(body):
     return {"modes/hunt/mode.py": MODE.replace("{body}", lines)}
 
 
+def _class(code):
+    return next(line for line in code.splitlines() if line.startswith("class "))
+
+
 def _about(found, word):
     return [line for line in found if word in line]
 
@@ -156,6 +160,21 @@ def mode_start(self):
         lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
         found = sniff(_hunt(f"def mode_start(self):\n{lines}"))
         expect(len(_about(found, "a mode of its own"))).to_equal(1)
+
+    def it_points_at_the_class_so_it_can_be_left_alone(sniff):
+        lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
+        files = _hunt(f"def mode_start(self):\n{lines}")
+        code = files["modes/hunt/mode.py"]
+        expect(_about(sniff(files), "a mode of its own")[0]).to_contain(
+            f"modes/hunt/mode.py:{code.splitlines().index(_class(code)) + 1}"
+        )
+
+    def it_leaves_a_big_mode_alone_that_says_so_on_its_class(sniff):
+        lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
+        files = _hunt(f"def mode_start(self):\n{lines}")
+        code = files["modes/hunt/mode.py"]
+        files["modes/hunt/mode.py"] = code.replace(_class(code), f"{_class(code)}   # smells fine")
+        expect(_about(sniff(files), "a mode of its own")).to_equal([])
 
     def it_finds_a_mode_that_imports_from_another(sniff):
         code = _hunt("def mode_start(self):\n    self.log(LIMIT)")["modes/hunt/mode.py"]
