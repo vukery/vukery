@@ -1,0 +1,170 @@
+"""vuk in: a game onto a machine vukery-os is installing, paired by the code on its screen. The
+installer's side is played here by shell commands in a folder (its install login's home)."""
+
+import base64
+import hashlib
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from vukery import pairing
+from vukery.pairing import Code, PairingError, Stick
+from vukery.testing import expect
+
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEeEXu1Gf0ry6y2sLZKY7bZ6sLz0Hq7pXHbcW0Fqk3vb"
+
+
+def _fingerprint_of(key):
+    return hashlib.sha256(base64.b64decode(key.split()[1])).hexdigest()[:4]
+
+
+class StickHere(Stick):
+    """The installer, as shell commands run in ``home`` (its login's home): what it wants is in
+    the wants file, as on the stick."""
+
+    def __init__(self, home, wants):
+        super().__init__("vukery-installer.local", Code("4821-7730", "a3f9"), home)
+        self.home = home
+        (home / "wants").write_text(wants)
+
+    def trust(self):
+        pass
+
+    def run(self, command, stdin=None):
+        return subprocess.run(
+            ["sh", "-c", command],
+            cwd=self.home,
+            input=stdin,
+            capture_output=True,
+            check=True,
+        ).stdout
+
+    def send(self, command):
+        return subprocess.Popen(["sh", "-c", command], cwd=self.home, stdin=subprocess.PIPE)
+
+
+def _game(folder):
+    (folder / "config").mkdir(parents=True)
+    (folder / "config" / "game.yaml").write_text("game:\n  balls_per_game: 3\n")
+    (folder / "modes").mkdir()
+    (folder / "modes" / "base.py").write_text("# the base mode\n")
+    return folder
+
+
+def _computer(tmp_path):
+    home = tmp_path / "me"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".ssh" / "id_ed25519.pub").write_text(f"{KEY} me@laptop\n")
+    return home
+
+
+def describe_the_code():
+    def it_takes_the_password_and_the_fingerprint():
+        expect(pairing.parse_code("4821-7730-a3f9")).to_equal(Code("4821-7730", "a3f9"))
+
+    def it_takes_it_without_dashes_and_in_capitals():
+        expect(pairing.parse_code(" 48217730A3F9 ")).to_equal(Code("4821-7730", "a3f9"))
+
+    def it_refuses_what_isnt_one():
+        with pytest.raises(PairingError, match="isn't a pairing code"):
+            pairing.parse_code("4821-7730")
+
+    def it_names_a_host_key_by_the_start_of_its_sha256():
+        expect(pairing.fingerprint(KEY)).to_equal(_fingerprint_of(KEY))
+        expect(len(pairing.fingerprint(KEY))).to_equal(4)
+
+
+def describe_trusting_the_stick():
+    def _scanned(monkeypatch, output):
+        def run(command, **_options):
+            return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+
+        monkeypatch.setattr(pairing.subprocess, "run", run)
+
+    def it_trusts_the_key_the_code_names(tmp_path, monkeypatch):
+        _scanned(monkeypatch, f"vukery-installer.local {KEY}\n")
+        stick = Stick("vukery-installer.local", Code("4821-7730", _fingerprint_of(KEY)), tmp_path)
+        stick.trust()
+        expect((tmp_path / "known_hosts").read_text()).to_equal(f"vukery-installer {KEY}\n")
+
+    def it_refuses_a_machine_with_another_key(tmp_path, monkeypatch):
+        _scanned(monkeypatch, f"vukery-installer.local {KEY}\n")
+        stick = Stick("vukery-installer.local", Code("4821-7730", "0000"), tmp_path)
+        with pytest.raises(PairingError, match="isn't the one on the screen"):
+            stick.trust()
+        expect((tmp_path / "known_hosts").exists()).to_be_false()
+
+    def it_says_how_to_reach_it_when_nothing_answers(tmp_path, monkeypatch):
+        _scanned(monkeypatch, "")
+        stick = Stick("vukery-installer.local", Code("4821-7730", "a3f9"), tmp_path)
+        with pytest.raises(PairingError, match="vuk in CODE ADDRESS"):
+            stick.trust()
+
+
+def describe_what_of_the_game_is_sent():
+    def it_sends_what_git_has_and_doesnt_ignore(tmp_path):
+        game = _game(tmp_path / "game")
+        (game / ".gitignore").write_text("log/\n")
+        (game / "log").mkdir()
+        (game / "log" / "production.log").write_text("noise\n")
+        subprocess.run(["git", "init", "-q", str(game)], check=True)
+        subprocess.run(["git", "-C", str(game), "add", "config"], check=True)
+        names = [str(path) for path in pairing.game_files(game)]
+        expect("config/game.yaml" in names).to_be_true()
+        expect("modes/base.py" in names).to_be_true()                # not added yet: still sent
+        expect("log/production.log" in names).to_be_false()          # ignored
+        expect(any(name.startswith(".git/") for name in names)).to_be_true()
+
+    def it_leaves_out_the_venv_logs_and_data_without_git(tmp_path):
+        game = _game(tmp_path / "game")
+        for folder in (".venv", "data", "log"):
+            (game / folder).mkdir()
+            (game / folder / "file").write_text("x\n")
+        names = [str(path) for path in pairing.game_files(game)]
+        expect(names).to_equal(["config/game.yaml", "modes/base.py"])
+
+    def it_refuses_a_folder_that_isnt_a_game(tmp_path):
+        with pytest.raises(PairingError, match="isn't a game"):
+            pairing.game_files(tmp_path)
+
+
+def describe_pairing():
+    def it_sends_the_game_and_keys_and_brings_back_the_deploy_key(tmp_path):
+        game = _game(tmp_path / "grand-prix")
+        stick_home = tmp_path / "stick"
+        stick_home.mkdir()
+        (stick_home / "deploy-key.pub").write_text("ssh-ed25519 AAAAdeploy vukery-os\n")
+        (stick_home / "deploy-for").write_text("git@github.com:deathsave/grand-prix.git\n")
+        stick = StickHere(stick_home, "game keys deploy\n")
+        said = pairing.pair(game, stick, _computer(tmp_path))
+        copied = stick_home / "game" / "config" / "game.yaml"
+        expect(copied.read_text()).to_equal("game:\n  balls_per_game: 3\n")
+        expect((stick_home / "keys").read_text()).to_equal(f"{KEY} me@laptop\n")
+        expect((stick_home / "done").exists()).to_be_true()
+        expect("  ssh-ed25519 AAAAdeploy vukery-os" in said).to_be_true()
+        expect(said[-1]).to_equal("Done: the installer carries on.")
+
+    def it_sends_only_what_the_installer_wants(tmp_path):
+        game = _game(tmp_path / "grand-prix")
+        stick_home = tmp_path / "stick"
+        stick_home.mkdir()
+        stick = StickHere(stick_home, "keys\n")
+        pairing.pair(game, stick, _computer(tmp_path))
+        expect((stick_home / "game").exists()).to_be_false()
+        expect((stick_home / "keys").exists()).to_be_true()
+
+    def it_says_so_when_there_are_no_keys_to_send(tmp_path):
+        stick_home = tmp_path / "stick"
+        stick_home.mkdir()
+        home = tmp_path / "me"
+        (home / ".ssh").mkdir(parents=True)
+        said = pairing.pair(tmp_path, StickHere(stick_home, "keys\n"), home)
+        expect(said[0]).to_start_with("No SSH keys")
+        expect((stick_home / "keys").exists()).to_be_false()
+
+
+def describe_vuk_in():
+    def it_says_what_went_wrong_and_exits_1(capsys):
+        expect(pairing.main(Path("."), "nope", None)).to_equal(1)
+        expect(capsys.readouterr().err).to_start_with("vuk in: nope isn't a pairing code")

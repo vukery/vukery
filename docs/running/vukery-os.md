@@ -43,19 +43,18 @@ nothing else runs:
       password. A public game still comes over https if the key isn't added;
     - SSH keys, to log in without the password: copied over the network, or
       downloaded at the first boot (`https://github.com/you.keys`);
-    - **copying over the network,** if anything above needs it: the stick joins
-      the network and shows a one-time password and what to run from a computer
-      on the same network:
+    - **pairing,** if anything above needs the network: the stick joins it and
+      shows a code. On a computer on the same network, in the game's folder:
 
       ```sh
-      scp -r ./grand-prix install@vukery-installer.local:game     # the game
-      scp ~/.ssh/id_ed25519.pub install@vukery-installer.local:keys # your key
-      scp install@vukery-installer.local:deploy-key.pub .        # the machine's
+      vuk in 4821-7730-a3f9
       ```
 
-      The last one is the machine's deploy key, to add on the git host (the
-      screen shows it too). If the name isn't found, the screen shows the
-      stick's address. Press Enter when done: the login is closed;
+      It checks it's talking to that stick (the code holds the start of its key),
+      sends the game and your SSH keys, and prints the machine's deploy key to add
+      on the git host. The installer moves on by itself. If
+      `vukery-installer.local` isn't found, add the address the screen shows:
+      `vuk in 4821-7730-a3f9 192.168.1.23`;
     - a name for the machine, suggested from the game (`grand-prix`): it's
       `<name>.local` on the network, so each machine needs its own;
     - the time zone;

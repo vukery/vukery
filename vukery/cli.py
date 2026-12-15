@@ -103,6 +103,17 @@ def _parser() -> argparse.ArgumentParser:
     )
     off.add_argument("--remove", action="store_true", help="take the service away for good")
 
+    into = commands.add_parser(
+        "in",
+        help="send the game to a machine vukery-os is installing, with the code on its screen",
+    )
+    into.add_argument("code", help="the pairing code on the installer's screen (4821-7730-a3f9)")
+    into.add_argument(
+        "address",
+        nargs="?",
+        help="the installer's address, if vukery-installer.local isn't found",
+    )
+
     commands.add_parser("up", help="what's up: a terminal view of a running game (MPF: mpf -t)")
     commands.add_parser(
         "update",
