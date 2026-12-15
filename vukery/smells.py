@@ -489,13 +489,20 @@ def _shape(steps: list[ast.stmt]) -> str:
     return re.sub(r"Constant\(value=(?:'[^']*'|\"[^\"]*\"|[^'\"),]+)", "Constant(", dumped)
 
 
+def _class_line(source: Any) -> int:
+    """Where a smell about a whole file points: its first class (a mode's), so ``# smells fine``
+    has a line to go on. Line 1 without one."""
+    classes = [node.lineno for node in source.tree.body if isinstance(node, ast.ClassDef)]
+    return classes[0] if classes else 1
+
+
 def big_modes(game: Game) -> Iterator[Smell]:
     for source in game.sources:
         code = [line for line in source.lines if line.strip() and not line.strip().startswith("#")]
         if source.path.name == "mode.py" and len(code) > BIG_MODE:
             yield Smell(
                 "Modes doing too much",
-                game.where(source.path, 1),
+                game.where(source.path, _class_line(source)),
                 f"{len(code)} lines: a part of it may be a mode of its own",
             )
 
@@ -508,7 +515,7 @@ def tangled_modes(game: Game) -> Iterator[Smell]:
         if len(others) >= MANY_MODES and source.mode != "shared":
             yield Smell(
                 "Modes doing too much",
-                game.where(source.path, 1),
+                game.where(source.path, _class_line(source)),
                 f"it names {len(others)} other modes ({', '.join(sorted(others))}): "
                 "tags on those may say what it's after",
             )
