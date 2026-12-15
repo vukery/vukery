@@ -88,6 +88,7 @@ VUK_LOG=debug vuk us
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
 | `vuk on` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](../running/index.md#from-boot-vuk-on)). `--status` says whether it's running; `--print` shows the files it would install. | |
 | `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk on`). `--remove` takes it away. | |
+| `vuk update` | **works** | Brings a game from git up to its newest release (or `main`'s tip, with no releases yet), as the maintenance menu's [UPDATE](../modes/built-in/maintenance.md#update) does. Restart the game to run it. | |
 | `vuk up` | planned | What's up: a terminal view of a running game; works over SSH | `mpf -t` |
 | `vuk with` | planned | A Python prompt in the running game | `mpf service` |
 | `vuk around scan` | planned | Lists boards and firmware | `mpf hardware scan` |

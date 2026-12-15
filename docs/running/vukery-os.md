@@ -38,8 +38,9 @@ nothing else runs:
       to copy over the network. For git, SSH is best (`git@github.com:you/game.git`;
       a GitHub, GitLab or Bitbucket https URL is turned into one): the machine gets
       its own key, to add to the repository as a read-only deploy key. Then a
-      private game downloads, and later pulls, with no user name or password. A
-      public game still comes over https if the key isn't added;
+      private game downloads, and later updates (UPDATE in the
+      [maintenance menu](../modes/built-in/maintenance.md#update)), with no user name or
+      password. A public game still comes over https if the key isn't added;
     - SSH keys, to log in without the password: copied over the network, or
       downloaded at the first boot (`https://github.com/you.keys`);
     - **copying over the network,** if anything above needs it: the stick joins

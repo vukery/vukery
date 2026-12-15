@@ -6,6 +6,7 @@ import yaml
 
 from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
+from vukery.core.update import Update
 from vukery.testing import GameRig, expect
 
 OFF = (0, 0, 0)
@@ -878,6 +879,50 @@ def describe_restart():
 
     def it_isnt_there_when_nothing_would_start_it_again(game):
         expect([label for label, _ in game.mode("maintenance").menu()]).not_to_contain("RESTART")
+
+
+def describe_update():
+    @pytest.fixture
+    def from_git(game):
+        game.machine.is_service = True
+        (game.machine.config.game_dir / ".git").mkdir()
+        return game
+
+    def _updates_to(monkeypatch, result):
+        async def update(game_dir, progress):
+            progress("FETCHING")
+            return result
+
+        monkeypatch.setattr("vukery.modes.maintenance.update", update)
+
+    def it_is_there_for_a_game_from_git(from_git):
+        labels = [label for label, _ in from_git.mode("maintenance").menu()]
+        expect(labels[-2:]).to_equal(["UPDATE", "RESTART"])
+
+    def it_isnt_there_for_a_game_copied_over(game):
+        game.machine.is_service = True
+        expect([label for label, _ in game.mode("maintenance").menu()]).not_to_contain("UPDATE")
+
+    def it_restarts_into_the_new_version(from_git, monkeypatch):
+        _updates_to(monkeypatch, Update("v0.3.17", changed=True))
+        _enter(from_git)
+        _to(from_git, "UPDATE")
+
+        from_git.switch("s_start")
+        expect(from_git.screen()[3]).to_equal("v0.3.17: RESTARTING")
+        from_git.advance(1.1)
+        expect(from_git.machine.stopped.is_set()).to_be_true()
+
+    def it_says_why_it_didnt_and_carries_on(from_git, monkeypatch):
+        _updates_to(monkeypatch, Update("LOCAL CHANGES"))
+        _enter(from_git)
+        _to(from_git, "UPDATE")
+
+        from_git.switch("s_start")
+        expect(from_git.screen()[3]).to_equal("LOCAL CHANGES")
+        from_git.advance(5)
+        expect(from_git.machine.stopped.is_set()).to_be_false()
+        expect(from_git.screen()[3]).to_equal("")
 
 
 def describe_its_font():

@@ -1,0 +1,222 @@
+"""Updating a game from git: its newest release, or main's tip with no releases."""
+
+import asyncio
+import os
+import subprocess
+
+import pytest
+
+from vukery.core import update as updating
+from vukery.core.update import update, uv_sync
+from vukery.testing import expect
+
+SYNCED = ["true"]          # stands in for uv sync --locked
+SYNC_FAILS = ["false"]
+
+
+def _git(folder, *args):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "spec",
+        "GIT_AUTHOR_EMAIL": "spec@example.com",
+        "GIT_COMMITTER_NAME": "spec",
+        "GIT_COMMITTER_EMAIL": "spec@example.com",
+    }
+    result = subprocess.run(
+        ["git", "-C", str(folder), *args],
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def _commit(folder, text):
+    (folder / "game.txt").write_text(text)
+    _git(folder, "add", "game.txt")
+    _git(folder, "commit", "--quiet", "-m", text)
+    return _git(folder, "rev-parse", "HEAD")
+
+
+class Repos:
+    """The game's repo (``origin``, where releases are made) and the machine's clone of it."""
+
+    def __init__(self, tmp_path):
+        self.origin = tmp_path / "origin"
+        self.machine = tmp_path / "machine"
+        self.origin.mkdir()
+        _git(self.origin, "init", "--quiet", "--initial-branch=main")
+        (self.origin / ".gitignore").write_text("data/\n")
+        _git(self.origin, "add", ".gitignore")
+        self.first = _commit(self.origin, "first")
+
+    def clone(self):
+        _git(self.origin.parent, "clone", "--quiet", str(self.origin), str(self.machine))
+
+    def release(self, tag, text=None):
+        commit = _commit(self.origin, text or tag)
+        _git(self.origin, "tag", tag)
+        return commit
+
+    def head(self):
+        return _git(self.machine, "rev-parse", "HEAD")
+
+    def update(self, sync=SYNCED):
+        return asyncio.run(update(self.machine, sync=sync))
+
+
+@pytest.fixture
+def repos(tmp_path):
+    return Repos(tmp_path)
+
+
+def describe_a_game_with_releases():
+    def it_moves_to_the_newest(repos):
+        repos.release("v0.1.0")
+        repos.clone()
+        repos.release("v0.1.9")
+        newest = repos.release("v0.1.10")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("v0.1.10")
+        expect(result.changed).to_be_true()
+        expect(repos.head()).to_equal(newest)
+
+    def it_leaves_out_whats_on_main_after_it(repos):
+        repos.clone()
+        release = repos.release("v0.1.0")
+        _commit(repos.origin, "not released yet")
+
+        repos.update()
+
+        expect(repos.head()).to_equal(release)
+
+    def it_leaves_out_tags_that_arent_releases(repos):
+        repos.clone()
+        release = repos.release("v0.1.0")
+        repos.release("v0.2.0-rc1")
+
+        repos.update()
+
+        expect(repos.head()).to_equal(release)
+
+    def it_says_when_its_up_to_date(repos):
+        repos.release("v0.1.0")
+        repos.clone()
+        _git(repos.machine, "checkout", "--quiet", "v0.1.0")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("UP TO DATE: v0.1.0")
+        expect(result.changed).to_be_false()
+
+    def it_never_goes_back(repos):
+        repos.release("v0.1.0")
+        ahead = _commit(repos.origin, "past the release")
+        repos.clone()
+
+        result = repos.update()
+
+        expect(result.message).to_equal("AHEAD OF v0.1.0")
+        expect(repos.head()).to_equal(ahead)
+
+
+def describe_a_game_with_no_releases():
+    def it_follows_main(repos):
+        repos.clone()
+        tip = _commit(repos.origin, "second")
+
+        result = repos.update()
+
+        expect(result.message).to_equal(f"main {tip[:7]}")
+        expect(repos.head()).to_equal(tip)
+
+
+def describe_what_stops_it():
+    def it_needs_releases_or_main(repos):
+        _git(repos.origin, "branch", "--quiet", "--move", "main", "trunk")
+        repos.clone()
+
+        result = repos.update()
+
+        expect(result.message).to_equal("NO RELEASES")
+
+    def it_needs_a_game_from_git(tmp_path):
+        result = asyncio.run(update(tmp_path, sync=SYNCED))
+
+        expect(result.message).to_equal("NOT FROM GIT")
+
+    def it_keeps_the_machines_own_changes(repos):
+        repos.clone()
+        repos.release("v0.1.0")
+        (repos.machine / "game.txt").write_text("changed on the machine")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("LOCAL CHANGES")
+        expect(repos.head()).to_equal(repos.first)
+
+    def it_doesnt_mind_the_machines_data(repos):
+        repos.clone()
+        repos.release("v0.1.0")
+        (repos.machine / "data").mkdir()
+        (repos.machine / "data" / "audits.yaml").write_text("games_played: 12\n")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("v0.1.0")
+        expect((repos.machine / "data" / "audits.yaml").read_text()).to_contain("12")
+
+    def it_says_when_it_cant_reach_the_repo(repos, tmp_path):
+        repos.clone()
+        repos.origin.rename(tmp_path / "gone")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("CAN'T REACH GIT")
+        expect(repos.head()).to_equal(repos.first)
+
+
+def describe_installing_its_packages():
+    def it_installs_them_in_the_game_folder(repos):
+        repos.clone()
+        repos.release("v0.1.0")
+
+        repos.update(sync=["touch", "synced"])
+
+        expect((repos.machine / "synced").exists()).to_be_true()
+
+    def it_uses_the_uv_running_the_game(monkeypatch):
+        monkeypatch.setenv("UV", "/opt/uv/bin/uv")
+        expect(uv_sync()).to_equal(["/opt/uv/bin/uv", "sync", "--locked"])
+
+    def it_goes_back_without_uv(repos):
+        repos.clone()
+        repos.release("v0.1.0")
+
+        result = repos.update(sync=["/nowhere/uv", "sync"])
+
+        expect(result.message).to_equal("UPDATE FAILED")
+        expect(repos.head()).to_equal(repos.first)
+
+    def it_goes_back_when_they_take_too_long(repos, monkeypatch):
+        monkeypatch.setattr(updating, "SYNC_SECONDS", 0.2)
+        repos.clone()
+        repos.release("v0.1.0")
+
+        result = repos.update(sync=["sleep", "5"])
+
+        expect(result.message).to_equal("UPDATE FAILED")
+        expect(repos.head()).to_equal(repos.first)
+
+    def it_goes_back_when_they_dont_install(repos):
+        repos.clone()
+        repos.release("v0.1.0")
+
+        result = repos.update(sync=SYNC_FAILS)
+
+        expect(result.message).to_equal("UPDATE FAILED")
+        expect(result.changed).to_be_false()
+        expect(repos.head()).to_equal(repos.first)

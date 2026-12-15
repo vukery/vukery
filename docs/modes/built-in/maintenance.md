@@ -3,8 +3,8 @@
 !!! note "0.0.x"
     Built: getting in with the buttons or service buttons, the switch, coil
     and light tests (grids, with where each is wired), the adjustments, coil
-    strength and audits pages, items a game adds to the menu, and RESTART
-    under `vuk on`.
+    strength and audits pages, items a game adds to the menu, and UPDATE and
+    RESTART under `vuk on`.
 
 A [built-in mode](index.md) for working on the machine from the machine
 itself, with its buttons and its display, and no laptop. It's vukery's
@@ -50,7 +50,7 @@ still applies.
 
 | Menu | Items |
 |---|---|
-| MAINTENANCE | TESTS, ADJUSTMENTS, [COIL STRENGTH](#coil-strength), AUDITS, then the game's own [items](#a-games-own-items), and [RESTART](#restart) under `vuk on` |
+| MAINTENANCE | TESTS, ADJUSTMENTS, [COIL STRENGTH](#coil-strength), AUDITS, then the game's own [items](#a-games-own-items), and [UPDATE](#update) and [RESTART](#restart) under `vuk on` |
 | TESTS | SWITCHES, COILS, LIGHTS |
 
 Both flippers (or esc) go back up a level, and out from the top.
@@ -203,6 +203,28 @@ modes as they are then: after changing them over the network, say. Credits, sett
 audits and high scores are kept.
 
 It isn't there when you run `vuk us` yourself, as nothing would start it again.
+
+## Update
+
+When the game came from git (its folder is a clone, as the
+[vukery-os installer](../../running/vukery-os.md) makes it), **UPDATE** comes before
+RESTART. It brings the game up to its newest release, the highest tag like `v0.3.17`, or,
+in a repo with no releases yet, to the tip of `main`. The display says what it's doing
+(FETCHING, INSTALLING), then restarts into the new version (`v0.3.17: RESTARTING`).
+`vuk update` does the same from a terminal.
+
+It only moves forward, and changes nothing when it can't:
+
+| It says | Because |
+|---|---|
+| `UP TO DATE: v0.3.17` | the game is on it already |
+| `LOCAL CHANGES` | files git tracks were changed on the machine: the log lists them |
+| `AHEAD OF v0.3.17` | the game is past the newest release (on `main`, say) |
+| `CAN'T REACH GIT` | no network, or the repo won't let the machine in (its deploy key) |
+| `UPDATE FAILED` | the new version's packages didn't install (`uv sync --locked`): the game goes back to the version it had |
+
+Credits, settings, audits and high scores are in `data/`, which a game leaves out of git:
+an update keeps them.
 
 ## A game's own items
 

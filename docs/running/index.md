@@ -92,6 +92,6 @@ vuk on --print       # show the files vuk on writes, install nothing
 Run `vuk on` again after changing the game: it rewrites the files and
 restarts the service. **RESTART**, in the machine's own
 [maintenance menu](../modes/built-in/maintenance.md#restart), restarts the game without a
-terminal. `vuk us` stops cleanly on SIGTERM, which is how systemd
+terminal, and **UPDATE** brings a game from git up to its newest release and restarts into it. `vuk us` stops cleanly on SIGTERM, which is how systemd
 stops it. Only one `vuk us` can run the hardware at a time: a second one says
 which process has it.

@@ -544,3 +544,9 @@ def describe_the_handoff():  # plain vuk, in a machine folder, runs the machine'
         monkeypatch.setattr("vukery.cli.Path.home", lambda: tmp_path / "nobody")
 
         expect(handoff(folder, {}, "/elsewhere")).to_be_none()
+
+
+def describe_vuk_update():
+    def it_says_a_game_copied_over_cant_update(tmp_path, capsys):
+        expect(main(["-C", str(tmp_path), "update"])).to_equal(1)
+        expect(capsys.readouterr().out).to_contain("NOT FROM GIT")

@@ -5,6 +5,7 @@ with one verb per concept and options instead of combined command names.
 """
 
 import argparse
+import asyncio
 import os
 import platform
 import shutil
@@ -103,6 +104,10 @@ def _parser() -> argparse.ArgumentParser:
     off.add_argument("--remove", action="store_true", help="take the service away for good")
 
     commands.add_parser("up", help="what's up: a terminal view of a running game (MPF: mpf -t)")
+    commands.add_parser(
+        "update",
+        help="bring a game from git up to its newest release (or main's tip, with no releases)",
+    )
     commands.add_parser("with", help="a Python prompt in the running game (MPF: mpf service)")
 
     hardware = commands.add_parser(
@@ -694,6 +699,18 @@ def handoff(folder: Path, environ: dict[str, str], prefix: str) -> list[str] | N
     return [uv, "run", "vuk"]
 
 
+def _update(game_dir: Path) -> int:
+    """vuk update: the maintenance menu's UPDATE, from a terminal."""
+    from vukery.core.update import update
+
+    result = asyncio.run(update(game_dir.resolve(), progress=lambda step: print(step.lower())))
+    print(result.message)
+
+    if result.changed:
+        print("Restart the game to run it (vuk off, then vuk on, or RESTART in maintenance).")
+    return 0 if result.changed or result.message.startswith("UP TO DATE") else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     if sys.platform == "win32":
         print("vuk: vukery runs on Linux and macOS. Windows isn't supported.", file=sys.stderr)
@@ -740,6 +757,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             from vukery import service
 
             return service.off(Path(args.game_dir), remove=args.remove)
+        case "update":
+            return _update(Path(args.game_dir))
         case command:
             print(f"vuk {command} isn't built yet.", file=sys.stderr)
             return 2

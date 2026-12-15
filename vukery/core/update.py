@@ -1,0 +1,167 @@
+"""Updating a game from git: the maintenance menu's UPDATE, and ``vuk update``.
+
+A game folder that's a git checkout moves forward to its newest release (the highest tag like
+``v0.3.17``), or, in a repo with no releases yet, to the tip of ``main``. Only forward: a
+checkout with changes of its own, or already past that commit, stays as it is. Then
+``uv sync --locked`` installs what the new version locks (a newer vukery, say); if that fails,
+the checkout goes back to the commit it was on, and its packages with it.
+
+Settings, audits and high scores are in ``data/``, which games leave out of git: an update
+never touches them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import shutil
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from vukery.core.log import get_logger
+
+RELEASE = re.compile(r"v\d+(\.\d+)*")     # v0.3.17, not v1.0.0-rc1
+BRANCH = "main"                           # what a repo with no releases follows
+GIT_SECONDS = 30.0
+FETCH_SECONDS = 90.0
+SYNC_SECONDS = 600.0                      # a new vukery and its packages, on a slow network
+
+log = get_logger("update")
+
+
+@dataclass(frozen=True)
+class Update:
+    """How it went: ``message`` is short, for the display; ``changed``: there's a new version to
+    run."""
+
+    message: str
+    changed: bool = False
+
+
+def uv_sync() -> list[str]:
+    """``uv sync --locked`` with the uv running this game (``uv run`` names it in ``UV``)."""
+    uv = os.environ.get("UV") or shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+    return [uv, "sync", "--locked"]
+
+
+async def update(
+    game_dir: Path,
+    sync: Sequence[str] | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> Update:
+    """Bring ``game_dir`` up to its newest release (or ``main``'s tip, with no releases).
+    ``sync`` is the command that installs its packages (``uv sync --locked``); ``progress`` hears
+    each step, for the display."""
+    tell = progress or _quiet
+
+    if not (game_dir / ".git").exists():
+        return Update("NOT FROM GIT")
+    code, changes = await _git(game_dir, "status", "--porcelain", "--untracked-files=no")
+    if code:
+        return _failed("git status", changes)
+    if changes:
+        log.warning("Not updating: the game has changes of its own:\n%s", changes)
+        return Update("LOCAL CHANGES")
+
+    tell("FETCHING")
+    code, output = await _git(
+        game_dir,
+        "fetch",
+        "--quiet",
+        "--tags",
+        "--force",
+        "origin",
+        seconds=FETCH_SECONDS,
+    )
+    if code:
+        log.warning("Can't fetch: %s", output)
+        return Update("CAN'T REACH GIT")
+
+    target = await _target(game_dir)
+    if target is None:
+        return Update("NO RELEASES")
+    ref, name = target
+    head = await _commit(game_dir, "HEAD")
+    goal = await _commit(game_dir, ref)
+    if head == goal:
+        return Update(f"UP TO DATE: {name}")
+    code, _ = await _git(game_dir, "merge-base", "--is-ancestor", "HEAD", ref)
+    if code:
+        log.warning("Not updating: the game is past %s, or apart from it", name)
+        return Update(f"AHEAD OF {name}")
+
+    code, output = await _git(game_dir, "merge", "--ff-only", "--quiet", ref)
+    if code:
+        return _failed("git merge", output)
+
+    tell("INSTALLING")
+    command = list(sync or uv_sync())
+    code, output = await _run(command, SYNC_SECONDS, cwd=game_dir)
+    if code:
+        log.error("%s failed, going back to %s:\n%s", " ".join(command), head[:7], output)
+        await _git(game_dir, "reset", "--hard", "--quiet", head)
+        await _run(command, SYNC_SECONDS, cwd=game_dir)
+        return Update("UPDATE FAILED")
+
+    log.info("Updated %s to %s (%s)", game_dir.name, name, goal[:7])
+    return Update(name, changed=True)
+
+
+def _quiet(_step: str) -> None:
+    pass
+
+
+async def _target(game_dir: Path) -> tuple[str, str] | None:
+    """The newest release tag, or ``origin/main`` with none: its ref, and its name to show."""
+    _, tags = await _git(game_dir, "tag", "--list", "v*", "--sort=-v:refname")
+    releases = [tag for tag in tags.splitlines() if RELEASE.fullmatch(tag)]
+
+    if releases:
+        return f"refs/tags/{releases[0]}", releases[0]
+    branch = f"origin/{BRANCH}"
+    code, commit = await _git(game_dir, "rev-parse", "--verify", "--quiet", f"{branch}^{{commit}}")
+    if code:
+        return None
+    return branch, f"{BRANCH} {commit[:7]}"
+
+
+async def _commit(game_dir: Path, ref: str) -> str:
+    _, commit = await _git(game_dir, "rev-parse", f"{ref}^{{commit}}")
+    return commit
+
+
+def _failed(step: str, output: str) -> Update:
+    log.error("%s failed: %s", step, output)
+    return Update("GIT FAILED")
+
+
+async def _git(game_dir: Path, *args: str, seconds: float = GIT_SECONDS) -> tuple[int, str]:
+    return await _run(["git", "-C", str(game_dir), *args], seconds)
+
+
+async def _run(command: Sequence[str], seconds: float, cwd: Path | None = None) -> tuple[int, str]:
+    """Run ``command`` with nobody to answer a prompt: its exit code and its output."""
+    environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    environment.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *command,
+            cwd=cwd,
+            env=environment,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+    except OSError as e:
+        return 127, f"{command[0]}: {e}"
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(), seconds)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        return 124, f"{command[0]}: no answer in {seconds:.0f}s"
+    code = process.returncode if process.returncode is not None else 1
+    return code, output.decode(errors="replace").strip()

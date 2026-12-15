@@ -56,12 +56,14 @@ It posts MPF's ``service_mode_entered`` and ``service_mode_exited`` (ball
 saves turn off on the first, as in MPF).
 """
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.switches import Switch
+from vukery.core.update import update
 from vukery.devices.coil import NORMAL, Coil
 from vukery.devices.light import Light
 from vukery.media.fonts import DEFAULT
@@ -188,8 +190,15 @@ def _restart(mode: Any) -> str:
     return "RESTARTING"
 
 
+def _update(mode: Any) -> str:
+    """Bring the game up to its newest release, then restart into it."""
+    mode.start_update()
+    return "UPDATING"
+
+
 RESTART_SECONDS = 0.5
 RESTART = MenuItem("RESTART", _restart)
+UPDATE = MenuItem("UPDATE", _update)        # with RESTART, in a game that's a git checkout
 RESET_AUDITS = "RESET AUDITS"
 RESET_EARNINGS = "RESET EARNINGS"          # with the credits mode
 RESET_SETTINGS = "RESET SETTINGS"          # every setting back to its default
@@ -245,6 +254,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self._handlers: list[Any] = []
         self._pressed: set[str] = set()    # flippers down since the last chord ended
         self._chord: set[str] = set()      # every flipper down in this chord
+        self._updating: asyncio.Task[None] | None = None   # UPDATE, while git and uv work
 
         sounds = machine.sounds
         if self.switch_sound is not None and not (
@@ -354,8 +364,15 @@ class Maintenance(BuiltInMode, built_in=True):
             ("COIL STRENGTH", "strength"),
             ("AUDITS", "audits"),
         ]
-        items = (*self.items, RESTART) if self.machine.is_service else self.items
-        return [*pages, *((item.label, item) for item in items)]
+        return [*pages, *((item.label, item) for item in (*self.items, *self._service_items()))]
+
+    def _service_items(self) -> tuple[MenuItem, ...]:
+        """What only makes sense when vuk on's service starts vukery again after it closes."""
+        if not self.machine.is_service:
+            return ()
+        if (self.machine.config.game_dir / ".git").exists():
+            return (UPDATE, RESTART)
+        return (RESTART,)
 
     # --- in and out (the door below starts it)
 
@@ -539,6 +556,33 @@ class Maintenance(BuiltInMode, built_in=True):
         self.info_log("Menu item: %s", item.label)
         self.publish(message=item.action(self) or "DONE")
         self.delay("message", self.message_seconds, lambda: self.publish(message=""))
+
+    def start_update(self) -> None:
+        if self._updating is None or self._updating.done():
+            self._updating = self.machine.create_task(self._update())
+
+    async def _update(self) -> None:
+        result = await update(self.machine.config.game_dir, progress=self._show)
+        self.info_log("Update: %s", result.message)
+
+        if not result.changed:
+            self._show(result.message, seconds=self.message_seconds * 2)
+            return
+        if self.machine.game is not None:
+            self.warning_log("Updated, but a game started: it runs at the next restart")
+            return
+        self._show(f"{result.message}: RESTARTING")
+        self.machine.clock.call_later(
+            RESTART_SECONDS * 2,
+            lambda: self.machine.stop("UPDATE, in maintenance"),
+        )
+
+    def _show(self, message: str, seconds: float | None = None) -> None:
+        """A message under the menu, for ``seconds`` (as long as it takes, by default)."""
+        self.cancel_delay("message")
+        self.publish(message=message)
+        if seconds is not None:
+            self.delay("message", seconds, lambda: self.publish(message=""))
 
     # --- pages
 
