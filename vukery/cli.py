@@ -485,7 +485,7 @@ def _run(args: argparse.Namespace) -> int:
 
     from vukery.core.config import load_game_config
     from vukery.core.errors import VukeryError
-    from vukery.core.log import LoggingConfig, setup_logging
+    from vukery.core.log import LoggingConfig, get_logger, setup_logging
     from vukery.core.machine import Machine
     from vukery.service import runs_this_process
 
@@ -579,7 +579,8 @@ def _run(args: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         machine.stop("Ctrl-C")
     except VukeryError as e:
-        print(f"vuk {args.command}: {e}", file=sys.stderr)
+        # logged, not only printed: the log is all there is to read when it runs as a service
+        get_logger("vuk").error("vuk %s: %s", args.command, e)
         return 1
     finally:
         for signal_number in (signal.SIGTERM, signal.SIGINT):

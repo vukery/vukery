@@ -12,6 +12,7 @@ from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
 from vukery.core.machine import Machine
 from vukery.core.serial_ports import GameSerialPort, SerialPortConfig
+from vukery.platforms.interfaces import SerialPortInfo
 from vukery.testing import GameRig, expect
 
 BAUD = 115200   # a pseudo-terminal takes standard speeds
@@ -65,15 +66,26 @@ class _BrokenPort:
 
 
 class _Host:
-    def __init__(self, port: Any = None, error: OSError | None = None):
+    def __init__(
+        self,
+        port: Any = None,
+        error: OSError | None = None,
+        attached: list[SerialPortInfo] | None = None,
+    ):
         self.port = port
         self.error = error
+        self.attached = attached or []
+        self.opened: list[str] = []
         self.tasks: list[asyncio.Task[Any]] = []
 
     async def open_serial(self, port: str, baud: int) -> Any:
         if self.error is not None:
             raise self.error
+        self.opened.append(port)
         return self.port
+
+    def list_serial_ports(self) -> list[SerialPortInfo]:
+        return self.attached
 
     def create_task(self, coro: Any) -> asyncio.Task[Any]:
         task = asyncio.get_running_loop().create_task(coro)
@@ -99,6 +111,42 @@ def describe_serial_ports():
         def it_needs_a_port():
             with pytest.raises(ConfigError, match="score_displays: needs a port"):
                 SerialPortConfig.from_yaml("score_displays", {"baud": 9600})
+
+        def it_reads_a_usb_id_for_port_auto():
+            config = SerialPortConfig.from_yaml(
+                "score_displays",
+                {"port": "auto", "usb_id": "2341:0043"},
+            )
+
+            expect(config.usb_id).to_equal((0x2341, 0x0043))
+            expect(config.shown).to_equal("USB 2341:0043")
+
+        def it_needs_a_usb_id_for_port_auto():
+            with pytest.raises(ConfigError, match="port: auto needs the board's usb_id"):
+                SerialPortConfig.from_yaml("score_displays", {"port": "auto"})
+
+        def it_refuses_a_usb_id_with_a_named_port():
+            with pytest.raises(ConfigError, match="usb_id is for port: auto"):
+                SerialPortConfig.from_yaml(
+                    "score_displays",
+                    {"port": "/dev/ttyACM0", "usb_id": "2341:0043"},
+                )
+
+        def it_refuses_a_usb_id_that_isnt_vendor_and_product():
+            for wrong in ("2341", "2341:43", 140460, "arduino:uno"):
+                with pytest.raises(ConfigError, match="isn't vendor:product in hex"):
+                    SerialPortConfig.from_yaml(
+                        "score_displays",
+                        {"port": "auto", "usb_id": wrong},
+                    )
+
+        def it_reads_an_unquoted_usb_id_from_yaml():
+            import yaml
+
+            data = yaml.safe_load("port: auto\nusb_id: 2341:0043\n")
+            config = SerialPortConfig.from_yaml("score_displays", data)
+
+            expect(config.usb_id).to_equal((0x2341, 0x0043))
 
         def it_refuses_settings_it_doesnt_take():
             with pytest.raises(ConfigError, match="not supported: debug"):
@@ -166,6 +214,44 @@ def describe_serial_ports():
                     machine.loop.run_until_complete(machine.start())
             finally:
                 machine.loop.close()
+
+    def describe_port_auto():
+        def _auto() -> GameSerialPort:
+            config = SerialPortConfig.from_yaml(
+                "score_displays",
+                {"port": "auto", "usb_id": "2341:0043"},
+            )
+            return GameSerialPort(config)
+
+        def it_opens_the_one_port_with_the_usb_id():
+            host = _Host(
+                _BrokenPort(),
+                attached=[
+                    SerialPortInfo("/dev/ttyACM1", 0x04B4, 0x0002),
+                    SerialPortInfo("/dev/ttyACM3", 0x2341, 0x0043),
+                ],
+            )
+
+            _run(_auto().open(host))
+
+            expect(host.opened).to_equal(["/dev/ttyACM3"])
+
+        def it_says_when_the_board_isnt_there():
+            host = _Host(attached=[SerialPortInfo("/dev/ttyACM1", 0x04B4, 0x0002)])
+
+            with pytest.raises(ConfigError, match="found no USB 2341:0043. Is it connected"):
+                _run(_auto().open(host))
+
+        def it_asks_for_the_port_when_there_are_several():
+            host = _Host(
+                attached=[
+                    SerialPortInfo("/dev/ttyACM3", 0x2341, 0x0043),
+                    SerialPortInfo("/dev/ttyACM4", 0x2341, 0x0043),
+                ],
+            )
+
+            with pytest.raises(ConfigError, match=r"several .*ttyACM3, /dev/ttyACM4"):
+                _run(_auto().open(host))
 
     def describe_a_port_that_fails():
         def it_goes_on_without_the_board():

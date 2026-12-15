@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.90<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.91<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.91 (2026-12-14)
+
+- **A serial port can be found by its USB ID:** `port: auto` with `usb_id: 2341:0043` (as
+  `lsusb` shows it) opens the one port with that board on it, on any computer, with no udev
+  rule. [Serial ports](hardware/serial-ports.md)
+- **`vuk us` logs why it stopped** when the machine won't start (a board that isn't there), in
+  `log/production.log` as well as on the console: run as a service, the log is all there is.
 
 ## 0.0.90 (2026-12-14)
 
