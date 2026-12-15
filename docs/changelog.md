@@ -4,7 +4,16 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.94<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.95<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.95 (2026-12-14)
+
+- **UPDATE in maintenance:** a game from git, run by `vuk on`'s service, gets UPDATE before
+  RESTART. It brings the game up to its newest release (the highest tag like `v0.3.17`, or
+  `main`'s tip in a repo with no releases), installs its packages, and restarts into it. Local
+  changes, no network, or a release older than the game change nothing, and a failed install
+  goes back to the version it had. `vuk update` does the same from a terminal.
+  [Maintenance](modes/built-in/maintenance.md#update)
 
 ## 0.0.94 (2026-12-14)
 
