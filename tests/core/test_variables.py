@@ -1,10 +1,13 @@
 """Machine variables, operator settings and the auditor: what a machine remembers, in data/."""
 
+import os
+
 import pytest
 import yaml
 
 from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
+from vukery.core.variables import write_yaml
 from vukery.testing import GameRig, expect
 
 FREE_PLAY = {
@@ -320,3 +323,28 @@ def describe_vuk_what_audits():
 
         expect(main(["-C", str(tmp_path), "what", "audits"])).to_equal(0)
         expect(capsys.readouterr().out).to_contain("No audits yet")
+
+
+def describe_writing_a_data_file():
+    def it_puts_it_on_the_disk_before_it_replaces_the_old_one(tmp_path, monkeypatch):
+        synced = []
+        real_fsync = os.fsync
+
+        def fsync(descriptor):
+            synced.append(descriptor)
+            real_fsync(descriptor)
+
+        monkeypatch.setattr(os, "fsync", fsync)
+        path = tmp_path / "data" / "audits.yaml"
+        write_yaml(path, "audits", {"games": 3})
+        expect(yaml.safe_load(path.read_text())).to_equal({"games": 3})
+        expect([p.name for p in path.parent.iterdir()]).to_equal(["audits.yaml"])
+        # the file, then its folder
+        expect(len(synced)).to_equal(2)
+
+    def it_leaves_the_old_file_when_writing_the_new_one_fails(tmp_path):
+        path = tmp_path / "audits.yaml"
+        write_yaml(path, "audits", {"games": 3})
+        with pytest.raises(yaml.representer.RepresenterError):
+            write_yaml(path, "audits", {"games": object()})
+        expect(yaml.safe_load(path.read_text())).to_equal({"games": 3})

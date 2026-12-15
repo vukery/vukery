@@ -31,10 +31,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
 
-import yaml
-
 from vukery.core.errors import ConfigError
 from vukery.core.modes import on
+from vukery.core.variables import read_yaml, write_yaml
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
 
@@ -171,9 +170,8 @@ class HighScore(BuiltInMode, built_in=True):
         return self.machine.data_dir / "high_scores.yaml"
 
     def _load(self) -> dict[str, list[tuple[str, int]]]:
-        saved: dict[str, Any] = {}
-        if self.file.is_file():
-            saved = yaml.safe_load(self.file.read_text()) or {}
+        # a file a power cut left unreadable counts as none: the defaults (logged)
+        saved = read_yaml(self.file)
         tables: dict[str, list[tuple[str, int]]] = {}
         for category, labels in self.categories.items():
             rows = saved.get(category) or self.defaults.get(category, [])
@@ -181,14 +179,16 @@ class HighScore(BuiltInMode, built_in=True):
         return tables
 
     def _save(self) -> None:
-        self.file.parent.mkdir(parents=True, exist_ok=True)
         data = {
             category: [[name, value] for name, value in rows]
             for category, rows in self.tables.items()
         }
-        self.file.write_text(
-            "# vukery's high scores (the high_score mode keeps this file up to date)\n"
-            + yaml.safe_dump(data, sort_keys=False)
+
+        # whole, so a power cut leaves the old tables or the new ones
+        write_yaml(
+            self.file,
+            "vukery's high scores (the high_score mode keeps this file up to date)",
+            data,
         )
 
     def reset(self) -> None:

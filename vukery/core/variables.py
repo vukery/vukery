@@ -47,11 +47,33 @@ SAVE_SECONDS = 1.0
 
 def write_yaml(path: Path, header: str, data: Any) -> None:
     """Write a data file whole, so a power cut leaves the old file or the new one, never half of
-    one."""
+    one: it's written beside the old one and on the disk (fsync) before it takes its place, and
+    the folder's on the disk too, so the change itself isn't lost. Machines are often switched
+    off at the wall."""
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
-    partial.write_text(f"# {header}\n" + yaml.safe_dump(data, sort_keys=False))
+    text = f"# {header}\n" + yaml.safe_dump(data, sort_keys=False)
+
+    with partial.open("w") as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
     os.replace(partial, path)
+    _sync_folder(path.parent)
+
+
+def _sync_folder(folder: Path) -> None:
+    """The folder's entries on the disk: a rename is only kept once its folder is."""
+    try:
+        descriptor = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(descriptor)
+    except OSError:
+        pass
+    finally:
+        os.close(descriptor)
 
 
 def read_yaml(path: Path) -> dict[str, Any]:
