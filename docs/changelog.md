@@ -4,7 +4,19 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.93<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.94<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.94 (2026-12-14)
+
+- **Launches stay in order in a plunger lane with an auto launch coil.** Two things could leave
+  an automatic launch waiting in the lane, so the next ball launched by itself and a ball save's
+  ball waited for a plunge:
+    - a ball caught before anything confirmed its launch (plunged straight into a hole, or
+      drained without touching a switch) was still counted on the playfield;
+    - a ball plunged by hand while the lane was busy with the one before it counted as a new
+      shot, behind the launch meant for it.
+
+  [Ball devices](devices/ball-devices.md)
 
 ## 0.0.93 (2026-12-14)
 
