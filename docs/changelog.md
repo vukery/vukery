@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.91<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.92<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.92 (2026-12-14)
+
+- **JPEG pictures show on Linux:** vukery now comes with Pillow, which pyglet decodes pictures
+  with. Without it, a JPEG didn't load on Linux, and PNGs were decoded in plain Python, slowly
+  enough that a game's pictures could still be loading when attract started.
 
 ## 0.0.91 (2026-12-14)
 

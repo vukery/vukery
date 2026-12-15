@@ -160,6 +160,8 @@ def attract():
 - vukery reads each image's size when the machine starts. A scene that
   shows an image that isn't in `assets/images/`, or one that isn't a PNG or
   JPEG it can read, stops the machine with a message saying which.
+- The display decodes pictures with Pillow, which comes with vukery, so PNG
+  and JPEG work the same on Linux and macOS.
 
 ### `Video`
 
