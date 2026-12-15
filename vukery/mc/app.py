@@ -9,7 +9,11 @@ here and in the dashboard, so the engine never needs it.
 
 import asyncio
 import sys
+import time
 from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 from vukery.core.log import get_logger
@@ -25,6 +29,14 @@ FRAME_SECONDS = 1 / 60
 WAITING = "brace for vukery…"
 WAITING_AT_LEAST = 3.0          # seconds, so it can be read
 WAITING_AT_MOST = 30.0          # for sounds and pictures to load: then the rest load as they play
+# above it, vukery's logo: "vuk" and a blinking cursor (vukery-os boots to the same screen)
+LOGO = "vuk"
+LOGO_FONT = Path(__file__).parent / "fonts" / "vuk-logo.ttf"   # JetBrains Mono Bold, "vuk" only
+LOGO_FAMILY = "vukery logo"
+LOGO_COLOR = (244, 241, 234)
+CURSOR_COLOR = (182, 243, 92)
+WAITING_COLOR = (212, 209, 202)
+BLINK_SECONDS = 1.1             # the cursor's on for the first half
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -248,19 +260,104 @@ def _clip(x: float, y: float, width: float, height: float, pixel_ratio: float) -
     gl.glScissor(left, bottom, max(right - left, 0), max(top - bottom, 0))
 
 
-def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
-    """In the plain font: it's every machine's, and the game's hasn't loaded yet."""
+@dataclass(frozen=True)
+class WaitingLayout:
+    """Where the waiting screen's parts go, in window units: the logo's baseline sits in the
+    middle, with the cursor on it after "vuk" and the words under it."""
+
+    logo_size: float          # pixels
+    logo_x: float             # its left edge
+    baseline: float
+    cursor_x: float
+    cursor_width: float
+    cursor_height: float
+    words_size: float         # pixels
+    words_top: float
+    center_x: float
+
+
+def waiting_layout(
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    logo_width: float | None = None,
+) -> WaitingLayout:
+    """``logo_width``: how wide pyglet draws "vuk" (by default, a monospaced 0.6 of its size a
+    letter). Sized by the height, and smaller on a narrow display so the logo fits."""
+    logo_size = min(height * 0.18, width * 0.16)
+    logo_width = logo_width if logo_width is not None else len(LOGO) * logo_size * 0.6
+    gap, cursor_width = logo_size * 0.1, logo_size * 0.56
+    center_x, baseline = x + width / 2, y + height / 2
+    logo_x = center_x - (logo_width + gap + cursor_width) / 2
+
+    return WaitingLayout(
+        logo_size=logo_size,
+        logo_x=logo_x,
+        baseline=baseline,
+        cursor_x=logo_x + logo_width + gap,
+        cursor_width=cursor_width,
+        cursor_height=logo_size * 0.13,
+        words_size=max(height * 0.05, 10),
+        words_top=baseline - height * 0.08,
+        center_x=center_x,
+    )
+
+
+def cursor_on(now: float) -> bool:
+    """The cursor blinks: on for the first half of every ``BLINK_SECONDS``."""
+    return now % BLINK_SECONDS < BLINK_SECONDS / 2
+
+
+@cache
+def _waiting_screen(x: float, y: float, width: float, height: float) -> tuple[Any, ...]:
+    """The background, logo, cursor and words for a rect, made once (a label takes ms to make).
+    In the plain font: it's every machine's, and the game's hasn't loaded yet."""
     import pyglet
 
-    pyglet.shapes.Rectangle(x, y, width, height, color=(0, 0, 0)).draw()
-    pyglet.text.Label(
+    pyglet.font.add_file(str(LOGO_FONT))
+    background = pyglet.shapes.Rectangle(x, y, width, height, color=(0, 0, 0))
+    size = waiting_layout(x, y, width, height).logo_size
+    logo = pyglet.text.Label(
+        LOGO,
+        font_name=LOGO_FAMILY,
+        font_size=size,
+        weight="bold",
+        dpi=72,                           # so font sizes are pixels
+        color=(*LOGO_COLOR, 255),
+        anchor_y="baseline",
+    )
+    layout = waiting_layout(x, y, width, height, logo.content_width)
+    logo.position = (layout.logo_x, layout.baseline, 0)
+    cursor = pyglet.shapes.Rectangle(
+        layout.cursor_x,
+        layout.baseline,
+        layout.cursor_width,
+        layout.cursor_height,
+        color=CURSOR_COLOR,
+    )
+    words = pyglet.text.Label(
         WAITING,
-        font_size=max(int(height * 0.04), 8),
-        x=int(x + width / 2),
-        y=int(y + height / 2),
+        font_size=layout.words_size,
+        dpi=72,
+        color=(*WAITING_COLOR, 255),
+        x=int(layout.center_x),
+        y=int(layout.words_top),
         anchor_x="center",
-        anchor_y="center",
-    ).draw()
+        anchor_y="top",
+    )
+
+    return background, logo, cursor, words
+
+
+def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
+    background, logo, cursor, words = _waiting_screen(x, y, width, height)
+
+    background.draw()
+    logo.draw()
+    if cursor_on(time.monotonic()):
+        cursor.draw()
+    words.draw()
 
 
 def _draw_page(

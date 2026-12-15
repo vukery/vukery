@@ -1,3 +1,44 @@
-/* Theme: Material's defaults. The only custom rule hides content meant for
-   GitHub only (e.g. the "Read the documentation" link in README.md). */
+/* Theme: Material, in vukery's colors, those of its logo (`vuk` and a blinking cursor): a
+   near-black header, cream text and a lime accent. Dark first, with a light scheme. */
+:root {
+  --vuk-ink: #101014;
+  --vuk-cream: #f4f1ea;
+  --vuk-lime: #b6f35c;
+  --vuk-green: #3e8a12;      /* the lime, dark enough to read on white */
+}
+
+/* the header and tabs, in both schemes */
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: var(--vuk-ink);
+  --md-primary-fg-color--light: #1f1f26;
+  --md-primary-fg-color--dark: #000000;
+  --md-primary-bg-color: var(--vuk-cream);
+  --md-primary-bg-color--light: rgba(244, 241, 234, 0.7);
+}
+
+/* light: links and accents in the darker green */
+[data-md-color-scheme="default"][data-md-color-accent="custom"] {
+  --md-accent-fg-color: var(--vuk-green);
+  --md-accent-fg-color--transparent: rgba(62, 138, 18, 0.1);
+  --md-typeset-a-color: var(--vuk-green);
+}
+
+/* dark: the logo's own background, cream text and lime links */
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: var(--vuk-ink);
+  --md-default-fg-color: rgba(244, 241, 234, 0.87);
+  --md-default-fg-color--light: rgba(244, 241, 234, 0.6);
+  --md-code-bg-color: #1a1a20;
+  --md-footer-bg-color: #0a0a0d;
+  --md-footer-bg-color--dark: #050507;
+}
+
+[data-md-color-scheme="slate"][data-md-color-accent="custom"] {
+  --md-accent-fg-color: var(--vuk-lime);
+  --md-accent-fg-color--transparent: rgba(182, 243, 92, 0.1);
+  --md-accent-bg-color: var(--vuk-ink);
+  --md-typeset-a-color: var(--vuk-lime);
+}
+
+/* content meant for GitHub only (e.g. the "Read the documentation" link in README.md) */
 .gh-only { display: none !important; }
