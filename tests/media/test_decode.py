@@ -2,9 +2,11 @@
 
 import array
 import math
+import os
 import shutil
 import struct
 import subprocess
+import sys
 import wave
 
 import pytest
@@ -17,19 +19,10 @@ needs_ffmpeg = pytest.mark.skipif(
     reason="the ffmpeg command isn't installed",
 )
 
-
-
-def _pyglet_media():
-    try:
-        import pyglet.media  # noqa: F401
-    except ImportError:          # pyglet's, for a library it can't find
-        return False
-    return True
-
-
+# pyglet.media opens the display as it's imported: Linux with none (CI) can't load it
 needs_pyglet_media = pytest.mark.skipif(
-    not _pyglet_media(),
-    reason="pyglet.media needs OpenGL, even for sound",
+    sys.platform == "linux" and not os.environ.get("DISPLAY"),
+    reason="pyglet.media needs a display, even for sound",
 )
 
 
