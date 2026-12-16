@@ -142,7 +142,13 @@ class Stick:
             text=True,
             check=False,                    # nothing found is said below
         )
-        keys = [line.split(maxsplit=1)[1] for line in scanned.stdout.splitlines() if " " in line]
+        # each key's line, "host ssh-ed25519 AAAA…"; newer ssh-keyscans also print a comment line
+        # ("# host:22 SSH-2.0-OpenSSH…") before it
+        keys = [
+            line.split(maxsplit=1)[1]
+            for line in scanned.stdout.splitlines()
+            if " " in line and not line.startswith("#")
+        ]
         if not keys:
             raise PairingError(
                 f"Can't reach the installer at {self.address}. Is this computer on the same "

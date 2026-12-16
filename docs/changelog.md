@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.102<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.103<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.103 (2026-12-15)
+
+- **`vuk in` pairs with the vukery-os installer again:** newer `ssh-keyscan`s print a comment
+  line before the stick's key, and `vuk in` stopped at it. [vukery-os](running/vukery-os.md)
+- **The windows open before the game loads:** `vuk us` starts the media controllers first, so
+  "brace for vukery…" is on the screen while the game loads, not a black screen.
+  [Displays](media/displays.md#as-the-machine-starts)
 
 ## 0.0.102 (2026-12-15)
 

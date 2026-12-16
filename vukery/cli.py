@@ -566,6 +566,15 @@ def _run(args: argparse.Namespace) -> int:
 
     media_controllers: list[Any] = []
     try:
+        # the windows open first, saying "brace for vukery…" while the game loads: the screen
+        # isn't left black (they connect once the engine is up)
+        if not dashboard:
+            media_controllers = _start_media_controllers(
+                game_dir,
+                machine.media_controllers(),
+                machine.plays_sound(),
+            )
+
         loop.run_until_complete(machine.start(wait_for_media=True))
         print(f"vukery is running {game_dir.name} ({config.environment}). Ctrl-C to stop.")
         if dashboard:
@@ -577,20 +586,10 @@ def _run(args: argparse.Namespace) -> int:
             ]
             loop.run_until_complete(until_stopped(until_closed(media_controllers[0])))
         elif config.platform == "development":
-            media_controllers = _start_media_controllers(
-                game_dir,
-                machine.media_controllers(),
-                machine.plays_sound(),
-            )
             if sys.stdin.isatty():
                 print("Type a switch name and press Enter to tap it, e.g. s_start.")
             loop.run_until_complete(until_stopped(type_switches()))
         else:
-            media_controllers = _start_media_controllers(
-                game_dir,
-                machine.media_controllers(),
-                machine.plays_sound(),
-            )
             loop.run_until_complete(machine.stopped.wait())
     except KeyboardInterrupt:
         machine.stop("Ctrl-C")
