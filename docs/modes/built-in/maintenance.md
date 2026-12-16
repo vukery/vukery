@@ -4,7 +4,7 @@
     Built: getting in with the buttons or service buttons, the switch, coil
     and light tests (grids, with where each is wired), the adjustments, coil
     strength and audits pages, items a game adds to the menu, and UPDATE and
-    RESTART under `vuk on`.
+    RESTART under `vuk on` or vukery-os.
 
 A [built-in mode](index.md) for working on the machine from the machine
 itself, with its buttons and its display, and no laptop. It's vukery's
@@ -50,7 +50,7 @@ still applies.
 
 | Menu | Items |
 |---|---|
-| MAINTENANCE | TESTS, ADJUSTMENTS, [COIL STRENGTH](#coil-strength), AUDITS, then the game's own [items](#a-games-own-items), and [UPDATE](#update) and [RESTART](#restart) under `vuk on` |
+| MAINTENANCE | TESTS, ADJUSTMENTS, [COIL STRENGTH](#coil-strength), AUDITS, then the game's own [items](#a-games-own-items), and [UPDATE](#update) and [RESTART](#restart) under `vuk on` or vukery-os |
 | TESTS | SWITCHES, COILS, LIGHTS |
 
 Both flippers (or esc) go back up a level, and out from the top.
@@ -197,8 +197,8 @@ it.*
 ## Restart
 
 When [`vuk on`](../../running/index.md#from-boot-vuk-on)'s service runs the
-machine, the menu ends with **RESTART**. vukery closes, which turns everything off,
-and the service starts it again about three seconds later, with the machine's config and
+machine, or [vukery-os](../../running/vukery-os.md)'s, the menu ends with **RESTART**.
+vukery closes, which turns everything off, and the service starts it again about three seconds later, with the machine's config and
 modes as they are then: after changing them over the network, say. Credits, settings,
 audits and high scores are kept.
 
@@ -225,6 +225,10 @@ It only moves forward, and changes nothing when it can't:
 
 Credits, settings, audits and high scores are in `data/`, which a game leaves out of git:
 an update keeps them.
+
+Over SSH (`git@github.com:you/game.git`), it never asks for anything, and it trusts the git
+host the first time it sees it, as the installer does: a machine whose game was copied over by
+hand needs nothing more than its key added to the repo.
 
 ## A game's own items
 

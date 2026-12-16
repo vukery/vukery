@@ -178,6 +178,24 @@ def describe_what_stops_it():
         expect(result.message).to_equal("CAN'T REACH GIT")
         expect(repos.head()).to_equal(repos.first)
 
+    def it_trusts_a_git_host_the_machine_hasnt_seen_yet(repos, tmp_path, monkeypatch):
+        # a stand-in ssh, which says how it was run
+        tools = tmp_path / "tools"
+        tools.mkdir()
+        (tools / "ssh").write_text(f'#!/bin/sh\necho "$@" > {tmp_path / "ssh.txt"}\nexit 255\n')
+        (tools / "ssh").chmod(0o755)
+        monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+        monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+        repos.clone()
+        _git(repos.machine, "remote", "set-url", "origin", "git@git.example:game.git")
+
+        result = repos.update()
+
+        ran = (tmp_path / "ssh.txt").read_text()
+        expect(result.message).to_equal("CAN'T REACH GIT")
+        expect(ran).to_contain("BatchMode=yes")                       # nobody to answer
+        expect(ran).to_contain("StrictHostKeyChecking=accept-new")    # GitHub's key, the first time
+
 
 def describe_installing_its_packages():
     def it_installs_them_in_the_game_folder(repos):

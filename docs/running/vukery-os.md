@@ -96,6 +96,39 @@ Changes that need the network happen at the next boot. Over SSH, `iwctl`
 Repair works on machines installed from vukery-os 0.0.4 or later. One from an
 older release moves over with a fresh install, keeping the game's data.
 
+## Copying a game over SSH
+
+On a machine that's already installed, a game can also come straight from your computer, over
+SSH, with no stick. In the game's folder, leaving out what's only your computer's (its Python
+packages, its data and logs):
+
+```sh
+COPYFILE_DISABLE=1 tar --no-mac-metadata \
+  --exclude ./.venv --exclude ./data --exclude ./log --exclude __pycache__ \
+  -czf - . | ssh vukery@grandprix.local 'mkdir -p ~/game && tar -C ~/game -xzf -'
+```
+
+(`COPYFILE_DISABLE=1` and `--no-mac-metadata` keep a Mac's `tar` from adding its `._` files;
+on Linux, leave them out.) Then, on the machine, set up its packages and start it:
+
+```sh
+ssh vukery@grandprix.local
+cd ~/game
+UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python uv sync
+sudo systemctl restart vukery
+sudo journalctl -u vukery -f   # watch it start (or tail -f log/production.log, no sudo)
+```
+
+Copying again writes your files over the machine's, but doesn't delete the ones you've
+removed. With `.git` copied along, UPDATE still works: for an SSH repo, give the machine a key
+(`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`) and add `~/.ssh/id_ed25519.pub` to the repo
+as a read-only deploy key.
+
+**After a reinstall, SSH warns that the machine's identification has changed:** it has a new
+host key, made when it was installed. `ssh-keygen -R grandprix.local` forgets the old one; check
+the new one's fingerprint against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` at the
+machine if you want to be sure.
+
 ## Updating vukery-os
 
 The system sits read-only in one of two slots on the disk, and an update goes
@@ -179,5 +212,6 @@ the game uses it:
 ## Planned
 
 - `vuk on` noticing vukery-os.
+- `rsync` on the machine, to copy a game over with what you've deleted deleted too.
 - Signed updates: today, an update is checked against the release's
   `SHA256SUMS`, downloaded over HTTPS.

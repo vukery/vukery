@@ -399,7 +399,33 @@ def describe_who_runs_this_process():
     def it_knows_by_the_services_group(tmp_path, group, ours):
         cgroup = tmp_path / "cgroup"
         cgroup.write_text(group + "\n")
-        expect(service.runs_this_process(GAME, cgroup)).to_equal(ours)
+        expect(service.runs_this_process(GAME, cgroup, {}, tmp_path / "no")).to_equal(ours)
 
     def it_isnt_the_service_without_systemd(tmp_path):
-        expect(service.runs_this_process(GAME, tmp_path / "none")).to_be_false()
+        runs = service.runs_this_process(GAME, tmp_path / "none", {}, tmp_path / "no")
+        expect(runs).to_be_false()
+
+    def describe_on_vukery_os():   # its service starts the game in a login session
+        @pytest.fixture
+        def vukery_os(tmp_path):
+            session = tmp_path / "session"
+            session.write_text("#!/bin/sh\n")
+            cgroup = tmp_path / "cgroup"
+            cgroup.write_text("0::/user.slice/user-1000.slice/session-c1.scope\n")
+            return session, cgroup
+
+        def it_knows_its_service_started_it(vukery_os):
+            session, cgroup = vukery_os
+            started = {"INVOCATION_ID": "5d5e5b4a57dd40efa551bf5472cfb249"}
+            expect(service.runs_this_process(GAME, cgroup, started, session)).to_be_true()
+
+        def it_isnt_the_service_over_ssh(vukery_os):   # sshd starts a login with no INVOCATION_ID
+            session, cgroup = vukery_os
+            expect(service.runs_this_process(GAME, cgroup, {}, session)).to_be_false()
+
+        def it_needs_vukery_os(tmp_path):   # a desktop's terminal can be a service, too
+            cgroup = tmp_path / "cgroup"
+            cgroup.write_text("0::/user.slice/user-1000.slice/user@1000.service/app.slice\n")
+            started = {"INVOCATION_ID": "5d5e5b4a57dd40efa551bf5472cfb249"}
+            on_a_desktop = service.runs_this_process(GAME, cgroup, started, tmp_path / "no")
+            expect(on_a_desktop).to_be_false()

@@ -112,18 +112,21 @@ def describe_vuk():
 def describe_vuk_it_media_controllers():
     """vuk us starts exactly the media controllers the config asks for."""
 
-    def _started(monkeypatch, capsys, tmp_path, example):
+    def _started(monkeypatch, capsys, tmp_path, example, order=None):
         import os
         from pathlib import Path
 
         from vukery import cli
 
         started = []
-        monkeypatch.setattr(
-            cli,
-            "_start_media_controllers",
-            lambda game_dir, displays, audio: started.extend(displays) or [],
-        )
+
+        def start(game_dir, displays, audio):
+            started.extend(displays)
+            if order is not None:
+                order.append("the windows open")
+            return []
+
+        monkeypatch.setattr(cli, "_start_media_controllers", start)
         read_end, write_end = os.pipe()  # vuk us reads switch names from stdin; send "quit"
         os.write(write_end, b"quit\n")
         os.close(write_end)
@@ -142,6 +145,23 @@ def describe_vuk_it_media_controllers():
 
     def it_starts_one_for_each_of_two_displays(monkeypatch, capsys, tmp_path):
         expect(_started(monkeypatch, capsys, tmp_path, "dual_display")).to_equal(["main", "apron"])
+
+    def it_opens_the_windows_before_the_game_loads(monkeypatch, capsys, tmp_path):
+        from vukery.core.machine import Machine
+
+        order = []
+        start = Machine.start
+
+        async def loading(machine, **options):
+            order.append("the game loads")
+            await start(machine, **options)
+
+        monkeypatch.setattr(Machine, "start", loading)
+
+        _started(monkeypatch, capsys, tmp_path, "display", order)
+
+        # "brace for vukery…" from the start, not a black screen
+        expect(order).to_equal(["the windows open", "the game loads"])
 
 
 def describe_vuk_us_failing_to_start():
