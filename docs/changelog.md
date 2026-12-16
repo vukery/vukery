@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.104<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.105<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.105 (2026-12-15)
+
+- **The vukery-os installer's screens** in its docs: the first screen, the pairing code and the
+  sound question. Also there: Wi-Fi typed in for the machine to join at its boot, and sound cards
+  that say what they play to, with a test tone (vukery-os 0.0.5).
+  [vukery-os](running/vukery-os.md#installing-a-machine)
 
 ## 0.0.104 (2026-12-15)
 

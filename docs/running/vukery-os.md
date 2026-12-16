@@ -31,13 +31,21 @@ nothing else runs:
    with git later), then eject it. A game on another USB drive works too.
 4. In the PC's firmware settings: boot in UEFI mode, with Secure Boot off.
 5. Boot from the stick. It asks for:
+
+    ![The installer's first screen: Install, Repair or Restart](../images/vukery-os/start.png)
+
     - Install or Repair (below);
     - the disk to install to (16 GB or more), and asks you to type `erase`
       before wiping it. If it already has vukery-os with a game, it offers to
       keep the game's data (audits, settings, high scores): it goes back into
       the game at the first boot, once the game is in place;
     - a new password for `vukery` (Enter keeps `pinball`);
-    - the network: wired or Wi-Fi, automatic or a fixed address;
+    - the network: wired or Wi-Fi, automatic or a fixed address. For Wi-Fi, pick
+      a network in reach (the stick joins it, so a wrong password shows now), or
+      type its name and password, and the machine joins it at its first boot. On
+      some PCs the stick drops out when the Wi-Fi card starts: typing it in
+      leaves the stick's Wi-Fi off, and copying over the network then needs a
+      cable;
     - the game: the one it found on a drive, one to download with git, or one
       to copy over the network. For git, SSH is best (`git@github.com:you/game.git`;
       a GitHub, GitLab or Bitbucket https URL is turned into one): the machine gets
@@ -54,6 +62,8 @@ nothing else runs:
       vuk in 4821-7730-a3f9
       ```
 
+      ![The pairing screen, with its vuk in line](../images/vukery-os/pairing.png)
+
       It checks it's talking to that stick (the code holds the start of its key),
       sends the game and your SSH keys, and prints the machine's deploy key to add
       on the git host. The installer moves on by itself. If
@@ -63,7 +73,11 @@ nothing else runs:
       `<name>.local` on the network, so each machine needs its own;
     - the time zone;
     - which way up the screen is mounted (Grand Prix's is upside down);
-    - the sound card the game plays on.
+    - the sound card the game plays on. Each card says what it plays to; one
+      that only plays to the screen (HDMI) comes last, marked, and a test tone
+      plays on the card picked: no tone, try the next.
+
+      ![The sound question, after the test tone](../images/vukery-os/sound.png)
 
 6. Take the stick out and restart, with the network plugged in. The first
    boot downloads what's left (a game from git, keys from a URL; then SSH takes
