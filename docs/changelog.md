@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.99<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.100<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.100 (2026-12-15)
+
+- **The vukery-os page covers vukery-os 0.0.4:** the system is read-only, in two slots, and
+  `sudo vukery-os update` (or Repair on a newer stick) puts a new version in the other one. The
+  next power-on runs it, and it goes back to the old one if it can't boot. Machines need a 16 GB
+  disk, reinstalling keeps the game's data, and the boot shows vukery's loading screen.
+  [vukery-os](running/vukery-os.md)
 
 ## 0.0.99 (2026-12-15)
 

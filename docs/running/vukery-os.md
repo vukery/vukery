@@ -15,7 +15,9 @@ nothing else runs:
 
 - nothing can blank the screen, ask for a password, show a notification or
   install updates mid-game;
-- every machine gets the same image.
+- every machine gets the same image;
+- the system is read-only, so switching off at the wall can't break it, and an
+  update only takes over once all of it is written (vukery-os 0.0.4 and later).
 
 ## Installing a machine
 
@@ -30,8 +32,10 @@ nothing else runs:
 4. In the PC's firmware settings: boot in UEFI mode, with Secure Boot off.
 5. Boot from the stick. It asks for:
     - Install or Repair (below);
-    - the disk to install to (8 GB or more), and asks you to type `erase`
-      before wiping it;
+    - the disk to install to (16 GB or more), and asks you to type `erase`
+      before wiping it. If it already has vukery-os with a game, it offers to
+      keep the game's data (audits, settings, high scores): it goes back into
+      the game at the first boot, once the game is in place;
     - a new password for `vukery` (Enter keeps `pinball`);
     - the network: wired or Wi-Fi, automatic or a fixed address;
     - the game: the one it found on a drive, one to download with git, or one
@@ -83,10 +87,46 @@ the machine's:
 - the `vukery` password;
 - SSH keys, copied over the network or downloaded at the next boot;
 - game, from a drive (put it in the stick's `game` folder), by git, or copied
-  over the network: the one there now is kept as `game.previous`.
+  over the network: the one there now is kept as `game.previous`;
+- system: **Update vukery-os** to the stick's version, with no network.
 
 Changes that need the network happen at the next boot. Over SSH, `iwctl`
 (Wi-Fi) and `networkctl` work as on any Debian.
+
+Repair works on machines installed from vukery-os 0.0.4 or later. One from an
+older release moves over with a fresh install, keeping the game's data.
+
+## Updating vukery-os
+
+The system sits read-only in one of two slots on the disk, and an update goes
+into the other one. Over SSH:
+
+```sh
+vukery-os                 # the version running, both slots, what boots next
+sudo vukery-os update     # the latest release, into the other slot
+```
+
+The next power-on runs the new version, and the old one stays in its slot. It's
+safe to switch off at any point: the new version only becomes what boots once
+all of it is written. If it can't get through a boot in three tries, the
+machine goes back to the old one by itself.
+
+With no network, flash the new release to a stick, boot it and choose
+**Repair**, then **Update vukery-os**.
+
+Updates only happen when you ask. There's no `apt install` on a machine: what's
+in the system comes with a release. The game updates on its own, with git (UPDATE
+in the [maintenance menu](../modes/built-in/maintenance.md#update)).
+
+## What's on the disk
+
+- **The ESP:** the boot menu (hidden: hold Space as it starts to see it), and a
+  kernel for each version, which names its slot;
+- **two system slots** of 4 GB, read-only, each labeled with its version, or
+  empty;
+- **the state partition,** the rest of the disk: everything the machine
+  writes. It's layered over the system's `/etc`, `/var`, `/home` (the game is in
+  `/home/vukery/game`) and `/root`, so the system itself never changes.
 
 ## What's on it
 
@@ -116,9 +156,13 @@ the game uses it:
 - **Restarts:** when the game stops, X stops with it, and both start again.
 - **The `vukery` user** runs the game and is the login, over SSH or on the
   second console (Ctrl+Alt+F2), with `sudo`.
-- **Switching it off at the wall is fine:** the disk is checked and repaired
-  at every boot (`fsck.repair=yes`), and vukery writes each data file whole
-  and on the disk before it replaces the old one.
+- **Switching it off at the wall is fine:** the system can't be written to,
+  the state partition is checked and repaired at every boot
+  (`fsck.repair=yes`), and vukery writes each data file whole and on the disk
+  before it replaces the old one.
+- **The splash:** from early in the boot, the screen shows vukery's loading
+  screen (`vuk`, the blinking cursor, "brace for vukery…"), turned the way the
+  screen is mounted, until the game draws the same screen.
 - **The boot is quiet:** no status lines over the game's screen, and no TPM
   services (they fail with no TPM). `systemctl --failed` and `journalctl -b`
   still have it all.
@@ -134,9 +178,6 @@ the game uses it:
 
 ## Planned
 
-- Releases to download, once the image has booted on a machine.
-- A boot splash: vukery's logo, the same screen the game shows while it
-  loads.
-- Scanning for Wi-Fi networks in the installer, and updating a game without
-  the stick or SSH.
 - `vuk on` noticing vukery-os.
+- Signed updates: today, an update is checked against the release's
+  `SHA256SUMS`, downloaded over HTTPS.
