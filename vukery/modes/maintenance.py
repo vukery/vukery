@@ -17,10 +17,11 @@ off without it (``vuk it``'s production config says so).
   AUDITS, then the game's own items (``items``): picking one runs it. Last, when ``vuk on``'s
   service runs the machine, RESTART: vukery closes, and the service starts it
   again, with the config as it is then.
-- **The tests are grids** of every switch, coil or light, in the config's
-  order, a page at a time: each cell has the name, and under it the board
-  and number it's wired to (its ``number``). Each test's grid follows the
-  first display: cells as big as fit them all on a page (up to twice 480 by
+- **The tests are grids** of every switch and coil, in the config's order,
+  and every light by name (``l_ball2`` before ``l_ball10``), a page at a
+  time: each cell has the name, and under it the board and number it's wired
+  to (its ``number``). Each test's grid follows the first display: cells as
+  big as fit them all on a page (up to twice 480 by
   80 pixels), or, with more than fit, cells of about 480 by 80 (4 by 9 on
   1920x720), a page at a time. ``maintenance: columns`` and ``rows`` fix it.
   - **Switches:** white while open, green while closed, red when it hasn't
@@ -57,6 +58,7 @@ saves turn off on the first, as in MPF).
 """
 
 import asyncio
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -797,8 +799,9 @@ class Maintenance(BuiltInMode, built_in=True):
         match page:
             case "switches":
                 return list(self.machine.switches.switches)
+            # by name, so similar lights are together: a config often lists them by board
             case "lights":
-                return list(self.machine.lights)
+                return sorted(self.machine.lights, key=_by_name)
             # not a flipper's hold coil: a hold winding isn't made to be pulsed on its own
             case "coils":
                 holds = {
@@ -980,3 +983,8 @@ class MaintenanceDoor:
 
     def _switch_changed(self, name: str, state: int) -> None:
         self.mode.switch_changed(name, state)
+
+
+def _by_name(name: str) -> list[Any]:
+    """Sorts names as people do: the numbers in them by their value (``l_ball2``, ``l_ball10``)."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", name)]

@@ -63,8 +63,9 @@ location.*
 
 ## The tests
 
-Each test is a grid of every switch, coil or light, in the config's order,
-down the columns. **Each cell has the name, and under it, smaller, the board
+Each test is a grid of every switch and coil, in the config's order, or
+every light, by name (`l_ball2` before `l_ball10`, so lights with the same
+start are together, whatever boards they're on), down the columns. **Each cell has the name, and under it, smaller, the board
 and number it's wired to**: its `number` from the config (`bb0804-1` on FAST;
 a light's channels when it has those instead of a number).
 

@@ -451,6 +451,26 @@ def describe_leds():
         with pytest.raises(ConfigError, match="has no LED"):
             rigs(GRAND_PRIX, lights={"l": {"number": "0-0-0"}})
 
+    def describe_its_log():
+        def it_logs_a_change_under_the_chains_lights(rig, caplog):
+            caplog.set_level("DEBUG", logger="vukery.cobrapin")
+            rig.lights["l_two"].on()
+            rig.settle()
+
+            lights = [r for r in caplog.records if r.name.endswith(".lights")]
+            expect(len(lights)).to_equal(1)
+            expect(lights[0].getMessage()).to_contain("20 40 00 03 00 03")
+
+        def it_doesnt_log_saying_them_again_or_asking_for_the_inputs(rig, caplog):
+            rig.lights["l_two"].on()
+            rig.settle()
+            caplog.set_level("DEBUG", logger="vukery.cobrapin")
+            rig.platform._repeat_lights()
+            rig.platform._repeat_mappings()
+            rig.settle()
+
+            expect(caplog.text).to_equal("")
+
 
 def describe_lamps():
     @pytest.fixture

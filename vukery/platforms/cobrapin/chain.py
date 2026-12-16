@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from vukery.core.errors import HardwareError
-from vukery.core.log import Logs
+from vukery.core.log import Logs, get_logger
 from vukery.platforms.cobrapin import protocol
 from vukery.platforms.cobrapin.config import AUTO, ChainConfig, CobraPinConfig
 from vukery.platforms.interfaces import PlatformHost, SerialPort
@@ -123,6 +123,8 @@ class Chain(Logs):
         self.boards: dict[int, Board] = {}   # by card number
         self.switches: dict[int, bool] = {}  # the configured ones, by number: NC?
         self.configure_logging(f"cobrapin.{self.name}", config.debug)
+        # lamp and LED changes: many a second in a light show, so they can be switched on alone
+        self.lights_log = get_logger(f"cobrapin.{self.name}.lights")
         self._port: SerialPort | None = None
         self._buffer = bytearray()
         self._tasks: list[asyncio.Task[None]] = []
@@ -316,10 +318,16 @@ class Chain(Logs):
             self.host.create_task(self._poll()),
         ]
 
-    def send(self, data: bytes) -> None:
+    def send(self, data: bytes, quiet: bool = False, lights: bool = False) -> None:
+        """Send ``data`` to the boards. It's logged (debug) unless it's ``quiet``: a poll, or
+        something said again that's no news. ``lights``: a lamp or LED change, logged on its own
+        (``cobrapin.<chain>.lights``)."""
         if self._port is None:
             return
-        self.debug_log(">>> %s", protocol.spelled(data))
+        if lights:
+            self.lights_log.debug(">>> %s", protocol.spelled(data))
+        elif not quiet:
+            self.debug_log(">>> %s", protocol.spelled(data))
         try:
             self._port.write(data)
         except OSError as e:
@@ -332,7 +340,7 @@ class Chain(Logs):
         while True:
             self._answered.clear()
             self._waiting_for = set(self.boards)
-            self.send(question)
+            self.send(question, quiet=True)
             try:
                 await asyncio.wait_for(self._answered.wait(), POLL_SECONDS)
                 heard_at = self.host.now()

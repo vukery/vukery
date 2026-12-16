@@ -55,7 +55,9 @@ from typing import TYPE_CHECKING, Any, cast
 import yaml
 
 from vukery.core.errors import ConfigError
+from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping, names
+from vukery.devices.light import SHOW_KEY
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
@@ -381,7 +383,8 @@ class RunningShow:
         self.priority, self.speed, self.loops = priority, speed, loops
         self.events = events
         self.on_stop = on_stop
-        self.context = f"show:{show.name}:{next(shows.ids)}"   # the key its lights use on the stack
+        # the key its lights use on the stack
+        self.context = f"{SHOW_KEY}{show.name}:{next(shows.ids)}"
         self.stopped = False
         self.paused = False
         self.outlasts_mode = False   # it plays to its end, whenever its mode stops
@@ -400,6 +403,7 @@ class RunningShow:
         if self.stopped:
             return
         self.stopped = True
+        self.shows.debug_log("Stopped %s (%s)", self.show.name, self.key)
         self._cancel()
         for light in self._lit:
             self.machine.lights[light].remove(self.context)
@@ -477,11 +481,13 @@ def _required(function: Callable[..., Any]) -> bool:
     return any(parameter.default is parameter.empty for parameter in parameters)
 
 
-class Shows:
-    """The machine's shows, from every mode's folder, and the ones playing."""
+class Shows(Logs):
+    """The machine's shows, from every mode's folder, and the ones playing. Each one played and
+    stopped is logged (debug), as ``shows``."""
 
     def __init__(self, machine: Machine):
         self.machine = machine
+        self.configure_logging("shows")
         self.shows: dict[str, Show] = {name: Show(name, data) for name, data in BUILT_IN.items()}
         self.playing: dict[tuple[str, str], RunningShow] = {}   # (mode, key) -> show
         self.ids = count(1)
@@ -569,6 +575,14 @@ class Shows:
         self.stop(mode.name, key)  # the same key replaces what's playing under it (MPF)
         if speed <= 0:
             raise ValueError(f"show {show.name}: speed must be above 0, got {speed}")
+        self.debug_log(
+            "Playing %s (%s) for %s, priority %s, %s",
+            show.name,
+            key,
+            mode.name,
+            mode.priority + priority,
+            "looping" if loops < 0 else f"{loops + 1} time(s)",
+        )
         running = RunningShow(
             self,
             show,

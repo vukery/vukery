@@ -170,3 +170,12 @@ def describe_strength():
             expect(game.machine.coils["c_left_flipper"].strength).to_equal("normal")
         finally:
             game.stop()
+
+
+def describe_its_log():
+    def it_logs_each_pulse_with_its_strength(rig, caplog):
+        caplog.set_level("DEBUG", logger="vukery.devices.coil")
+        rig.machine.coils["c_limited"].pulse()
+
+        expect(caplog.text).to_contain("coil.c_limited")
+        expect(caplog.text).to_contain("Pulse: 20 ms at 0.5, normal")

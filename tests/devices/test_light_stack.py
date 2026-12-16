@@ -110,3 +110,20 @@ def describe_light_groups():
 
         with pytest.raises(ConfigError, match=message):
             GameRig(basic_machine(tmp_path, edit=edit))
+
+
+def describe_its_log():
+    def it_logs_a_color_a_mode_puts_on_and_takes_off(rig, caplog):
+        caplog.set_level("DEBUG", logger="vukery.devices.light")
+        light = rig.machine.lights["l_lane_1"]
+        light.color("ff0000", priority=50, key="backbox_lights")
+        light.remove("backbox_lights")
+
+        expect(caplog.text).to_contain("ff0000 from backbox_lights, priority 50")
+        expect(caplog.text).to_contain("backbox_lights's color taken off: showing off")
+
+    def it_leaves_out_a_shows_frames(rig, caplog):
+        caplog.set_level("DEBUG", logger="vukery.devices.light")
+        rig.machine.lights["l_lane_1"].color("ff0000", key="show:attract:1")
+
+        expect(caplog.text).to_equal("")
