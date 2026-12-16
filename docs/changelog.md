@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.98<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.99<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.99 (2026-12-15)
+
+- **Looping sounds loop:** a sound played with `loops=-1` (or more than once) went quiet after its
+  first pass, unless it loops from partway in (`loop_start_at`) or is long enough to stream. It
+  was waiting on a message from pyglet that nothing handed it. The media controller and
+  `vuk me` both hand it over now. [Sound](media/sound.md)
 
 ## 0.0.98 (2026-12-15)
 
