@@ -4,7 +4,19 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.105<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.106<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.106 (2026-12-16)
+
+- **Debug logs light enough to leave on for days:** at `debug`, each coil pulse, on and off; each
+  color a mode puts on a light or takes off; each show played and stopped; each scene shown and
+  sound played. A CobraPin chain no longer logs its polls and regular repeats, and logs its lamp
+  and LED changes apart (`cobrapin.0.lights`). [Logging](tools/logging.md#component-names)
+- **During a game, every change in what a light shows is logged at `debug`,** whatever changed it,
+  with the color it had (`now ffffff (was 000000)`): right after a switch's line, it says what the
+  hit lit. Not between games, where attract's light shows change hundreds a second.
+  [Logging](tools/logging.md#component-names)
+- **The maintenance light test lists lights by name.** [Maintenance](modes/built-in/maintenance.md)
 
 ## 0.0.105 (2026-12-15)
 
