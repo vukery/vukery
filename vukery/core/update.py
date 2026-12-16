@@ -144,7 +144,11 @@ async def _git(game_dir: Path, *args: str, seconds: float = GIT_SECONDS) -> tupl
 async def _run(command: Sequence[str], seconds: float, cwd: Path | None = None) -> tuple[int, str]:
     """Run ``command`` with nobody to answer a prompt: its exit code and its output."""
     environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    environment.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+    # no prompts, but a host it hasn't seen yet (GitHub, on a machine set up by hand) is trusted
+    environment.setdefault(
+        "GIT_SSH_COMMAND",
+        "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new",
+    )
 
     try:
         process = await asyncio.create_subprocess_exec(

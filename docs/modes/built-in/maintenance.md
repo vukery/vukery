@@ -226,6 +226,10 @@ It only moves forward, and changes nothing when it can't:
 Credits, settings, audits and high scores are in `data/`, which a game leaves out of git:
 an update keeps them.
 
+Over SSH (`git@github.com:you/game.git`), it never asks for anything, and it trusts the git
+host the first time it sees it, as the installer does: a machine whose game was copied over by
+hand needs nothing more than its key added to the repo.
+
 ## A game's own items
 
 `items` adds menu items after vukery's. Picking one runs its action, given
