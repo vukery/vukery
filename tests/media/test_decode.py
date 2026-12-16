@@ -18,6 +18,21 @@ needs_ffmpeg = pytest.mark.skipif(
 )
 
 
+
+def _pyglet_media():
+    try:
+        import pyglet.media   # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+needs_pyglet_media = pytest.mark.skipif(
+    not _pyglet_media(),
+    reason="pyglet.media needs OpenGL, even for sound",
+)
+
+
 @pytest.fixture
 def tone(tmp_path):
     """Two seconds of a 440 Hz tone, as .wav and (with ffmpeg) .flac."""
@@ -128,26 +143,36 @@ def describe_decoding():
 
     def it_loops_a_short_sound_from_memory_without_a_gap():
         once = _counting(2.0)
-        source = decode.loop_source(decode.memory_source(once))
-        source.seek(1.5)
+        around = decode.Around(once)
+        around.seek(int(1.5 * decode.BYTES_PER_SECOND))
 
-        # 4.5 seconds of it, a whole frame at a time: around twice
-        chunk = int(1.125 * decode.BYTES_PER_SECOND) // 4 * 4
-        wanted = chunk * 4
-        data = b"".join(source.get_audio_data(chunk).data for _ in range(4))
+        # 4.5 seconds of it, a quarter at a time: around twice
+        wanted = int(4.5 * decode.BYTES_PER_SECOND)
+        data = b"".join(around.read(wanted // 4) for _ in range(4))
 
         rest = once[int(1.5 * decode.BYTES_PER_SECOND) :]
-        expect(len(data)).to_equal(wanted)
-        expect(data == (rest + once * 3)[:wanted]).to_be_true()   # every sample in its place
+        expect(len(data)).to_equal(wanted // 4 * 4)
+        expect(data == (rest + once * 3)[: len(data)]).to_be_true()   # every sample in its place
 
     def it_loops_a_short_sound_back_to_where_its_loop_starts():
         once = _counting(2.0)
-        source = decode.loop_source(decode.memory_source(once), loop_start_at=1.5)
+        around = decode.Around(once, start=int(1.5 * decode.BYTES_PER_SECOND))
 
-        data = b"".join(source.get_audio_data(len(once) // 2).data for _ in range(4))
+        data = b"".join(around.read(len(once) // 2) for _ in range(4))
 
         rest = once[int(1.5 * decode.BYTES_PER_SECOND) :]
         expect(data == (once + rest * 6)[: len(data)]).to_be_true()   # every sample in its place
+
+    def it_doesnt_loop_from_past_the_end():
+        around = decode.Around(b"abcd", start=8)
+        expect(around.read(10)).to_equal(b"abcdabcdab")
+
+    @needs_pyglet_media
+    def it_makes_a_short_sound_that_loops_a_pyglet_source():
+        source = decode.loop_source(decode.memory_source(_counting(1.0)), loop_start_at=0.5)
+        first = source.get_audio_data(decode.BYTES_PER_SECOND * 2)
+        expect(len(first.data)).to_equal(decode.BYTES_PER_SECOND * 2)   # once, and round again
+        expect(source.get_audio_data(16).timestamp).to_equal(2.0)
 
     @needs_ffmpeg
     def it_explains_a_file_it_cant_decode(tmp_path):

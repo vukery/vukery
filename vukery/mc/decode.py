@@ -156,46 +156,56 @@ def memory_source(data: bytes) -> Any:
     return Decoded(data)
 
 
+class Around:
+    """A sound's bytes, read round and round: from the end straight back to ``start``."""
+
+    def __init__(self, data: bytes, start: int = 0) -> None:
+        self.data = data
+        self.start = start if start < len(data) else 0   # past the end: nothing to loop
+        self.at = 0
+
+    def seek(self, at: int) -> None:
+        self.at = min(at, len(self.data))
+
+    def read(self, count: int) -> bytes:
+        pieces: list[bytes] = []
+        got = 0
+        while got < count and self.data:
+            if self.at >= len(self.data):     # around again
+                self.at = self.start
+            piece = self.data[self.at : self.at + count - got]
+            pieces.append(piece)
+            got += len(piece)
+            self.at += len(piece)
+        return b"".join(pieces)
+
+
 def loop_source(sound: Any, loop_start_at: float = 0.0) -> Any:
     """A short sound already in memory (a static source), going around without a gap, back to
     ``loop_start_at`` each time, until the player stops. Each player needs its own."""
     from pyglet.media.codecs.base import AudioData, StreamingSource
 
-    data: bytes = sound._data or b""
     audio_format = sound.audio_format
     per_second = audio_format.bytes_per_second
-    start = audio_format.align(int(loop_start_at * per_second))
-    if start >= len(data):
-        start = 0             # past the end: there'd be nothing to loop
+    around = Around(sound._data or b"", audio_format.align(int(loop_start_at * per_second)))
 
     class LoopSource(StreamingSource):
         def __init__(self) -> None:
             self.audio_format = audio_format
-            self._duration = len(data) / per_second
-            self._at = 0      # where it reads next, in the file's bytes
+            self._duration = len(around.data) / per_second
             self._time = 0.0  # how long it's played, all the way round
 
         def seek(self, timestamp: float) -> None:
-            self._at = min(audio_format.align(int(timestamp * per_second)), len(data))
+            around.seek(audio_format.align(int(timestamp * per_second)))
             self._time = timestamp
 
         def get_audio_data(self, num_bytes: float, compensation_time: float = 0.0) -> Any:
-            wanted = audio_format.align(int(num_bytes))
-            pieces: list[bytes] = []
-            got = 0
-            while got < wanted and data:
-                if self._at >= len(data):     # around again
-                    self._at = start
-                piece = data[self._at : self._at + wanted - got]
-                pieces.append(piece)
-                got += len(piece)
-                self._at += len(piece)
-
-            if not got:
+            data = around.read(audio_format.align(int(num_bytes)))
+            if not data:
                 return None
             timestamp = self._time
-            self._time += got / per_second
-            return AudioData(b"".join(pieces), got, timestamp, got / per_second)
+            self._time += len(data) / per_second
+            return AudioData(data, len(data), timestamp, len(data) / per_second)
 
     return LoopSource()
 
