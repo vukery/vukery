@@ -119,6 +119,34 @@ def describe_decoding():
         rest = once[int(1.5 * decode.BYTES_PER_SECOND):]
         expect(data == (once + rest * 6)[:800_000]).to_be_true()   # every sample in its place
 
+    def it_loops_a_short_sound_from_memory_without_a_gap(tone):
+        import pyglet
+
+        static = pyglet.media.load(str(tone / "tone.wav"), streaming=False)
+        once = static._data
+        source = decode.loop_source(static)
+        source.seek(1.5)
+
+        # 4.5 seconds of it: around twice
+        wanted = int(4.5 * static.audio_format.bytes_per_second)
+        data = b"".join(source.get_audio_data(wanted // 4).data for _ in range(4))
+
+        rest = once[static.audio_format.align(int(1.5 * static.audio_format.bytes_per_second)) :]
+        expect(data == (rest + once * 3)[: len(data)]).to_be_true()   # every sample in its place
+        expect(len(data)).to_be_greater_than(wanted - 64)
+
+    def it_loops_a_short_sound_back_to_where_its_loop_starts(tone):
+        import pyglet
+
+        static = pyglet.media.load(str(tone / "tone.wav"), streaming=False)
+        once = static._data
+        source = decode.loop_source(static, loop_start_at=1.5)
+
+        data = b"".join(source.get_audio_data(len(once) // 2).data for _ in range(4))
+
+        rest = once[static.audio_format.align(int(1.5 * static.audio_format.bytes_per_second)) :]
+        expect(data == (once + rest * 6)[: len(data)]).to_be_true()   # every sample in its place
+
     @needs_ffmpeg
     def it_explains_a_file_it_cant_decode(tmp_path):
         broken = tmp_path / "broken.ogg"
