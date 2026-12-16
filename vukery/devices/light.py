@@ -103,8 +103,9 @@ SHOW_KEY = "show:"   # the start of a running show's key: its frames aren't logg
 
 
 class Light(Logs):
-    """A light made of one or more hardware channels. A color a mode puts on it, or takes off, is
-    logged (debug) as ``devices.light.<name>``; a show's frames aren't (the show is)."""
+    """A light made of one or more hardware channels. Logged (debug) as ``devices.light.<name>``:
+    a color a mode puts on it or takes off (a show's frames aren't: the show is), and every change
+    in what it shows during a game."""
 
     def __init__(
         self,
@@ -112,8 +113,11 @@ class Light(Logs):
         platform: Any,
         lights: Mapping[str, Light],
         now: Callable[[], float],
+        in_game: Callable[[], bool] = lambda: True,
     ):
         self.config = config
+        # what it shows is logged only in a game: attract's light shows change hundreds a second
+        self.in_game = in_game
         self.name = config.name
         self.configure_logging(f"devices.light.{config.name}")
         self.platform = platform
@@ -278,6 +282,11 @@ class Light(Logs):
 
     def _fade_to(self, target: Color, now: float, fade_ms: int) -> None:
         start = self.current_color(now)
+        was = self._fade[2]
+        if target != was and self.in_game():
+            # whatever changed it (a mode or a show's frame), and nothing if it's the same
+            self.debug_log("now %s (was %s)", _hex(target), _hex(was))
+
         target_time = now + fade_ms / 1000 if fade_ms > 0 else -1.0
         self._fade = (start, now, target, target_time)
         self._send(start, now, target, target_time)

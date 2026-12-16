@@ -122,8 +122,34 @@ def describe_its_log():
         expect(caplog.text).to_contain("ff0000 from backbox_lights, priority 50")
         expect(caplog.text).to_contain("backbox_lights's color taken off: showing off")
 
-    def it_leaves_out_a_shows_frames(rig, caplog):
+    def it_logs_only_what_a_shows_frame_changes(rig, caplog):
+        rig.start_game()
         caplog.set_level("DEBUG", logger="vukery.devices.light")
         rig.machine.lights["l_lane_1"].color("ff0000", key="show:attract:1")
+
+        expect(caplog.text).to_contain("now ff0000 (was 000000)")
+        expect(caplog.text).not_to_contain("show:attract:1")
+
+    def it_logs_what_a_light_shows_only_when_it_changes(rig, caplog):
+        rig.start_game()
+        caplog.set_level("DEBUG", logger="vukery.devices.light")
+        light = rig.machine.lights["l_lane_1"]
+        light.color("ff0000", priority=50, key="backbox_lights")
+        light.color("00ff00", priority=10, key="base")         # under it: still red
+        light.remove("backbox_lights")
+
+        expect(caplog.text.count("now ff0000 (was 000000)")).to_equal(1)
+        expect(caplog.text.count("now 00ff00 (was ff0000)")).to_equal(1)
+        expect(caplog.text.count("(was")).to_equal(2)
+
+    def it_leaves_out_what_a_light_shows_between_games(rig, caplog):
+        caplog.set_level("DEBUG", logger="vukery.devices.light")
+        rig.machine.lights["l_lane_1"].color("ff0000", key="show:attract:1")
+
+        expect(caplog.text).to_equal("")
+
+    def it_logs_nothing_more_at_info(rig, caplog):
+        caplog.set_level("INFO", logger="vukery.devices.light")
+        rig.machine.lights["l_lane_1"].color("ff0000", priority=50, key="backbox_lights")
 
         expect(caplog.text).to_equal("")

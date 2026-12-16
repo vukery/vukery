@@ -354,7 +354,13 @@ class Machine(Logs):
             self.info_log("Coil strengths set in maintenance: %s", listed)
         for name, entry in config.section("lights").items():
             light = LightConfig.from_yaml(name, entry or {})
-            self.lights[name] = Light(light, self._platform_of(light), self.lights, self.now)
+            self.lights[name] = Light(
+                light,
+                self._platform_of(light),
+                self.lights,
+                self.now,
+                in_game=lambda: self.game is not None,
+            )
         if not self.platform_is_simulated() and (names := self.not_wired()):
             self.warning_log("Not wired yet, so left out: %s", ", ".join(names))
         for name, members in config.section("light_groups").items():
