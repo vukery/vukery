@@ -31,7 +31,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,9 +73,24 @@ def service_name(game_dir: Path) -> str:
     return f"vukery-{game_dir.name}"
 
 
-def runs_this_process(game_dir: Path, cgroup: Path = Path("/proc/self/cgroup")) -> bool:
-    """Whether ``vuk on``'s service started this process: systemd keeps each service's in a group
-    named for it. Run by hand, with the service there or not, it isn't."""
+# vukery-os's own service starts the game through this, in a login session
+VUKERY_OS_SESSION = Path("/usr/lib/vukery-os/session")
+
+
+def runs_this_process(
+    game_dir: Path,
+    cgroup: Path = Path("/proc/self/cgroup"),
+    environment: Mapping[str, str] | None = None,
+    vukery_os: Path = VUKERY_OS_SESSION,
+) -> bool:
+    """Whether a service started this process, which starts it again when it closes. ``vuk on``'s:
+    systemd keeps each service's in a group named for it. vukery-os's starts it in a login session,
+    whose group is the session's: there, systemd's ``INVOCATION_ID`` says a service started it
+    (sshd starts a login with none). Run by hand, with the service there or not, it isn't."""
+    environment = os.environ if environment is None else environment
+    if vukery_os.exists() and environment.get("INVOCATION_ID"):
+        return True
+
     try:
         groups = cgroup.read_text().splitlines()
     except OSError:
