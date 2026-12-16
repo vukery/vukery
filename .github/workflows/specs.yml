@@ -20,7 +20,17 @@ jobs:
       - name: Install (uv installs Python 3.15 too)
         run: uv sync
       - name: Specs, with coverage
-        run: uv run vuk you --cov-report=term --cov-report=json:coverage.json
+        run: |
+          set -o pipefail
+          uv run vuk you --cov-report=term --cov-report=json:coverage.json 2>&1 | tee specs.log
+      # the failing specs and their first error lines, as one annotation anyone can read
+      - name: Say which specs failed
+        if: failure()
+        run: |
+          { grep -E "^(FAILED|ERROR) " specs.log; grep -E "^E  " specs.log | head -20; } \
+            | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }' \
+            | sed 's/^/::error title=Failing specs::/'
+          echo
       - name: Draw the coverage badge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: python3 scripts/coverage_badge.py coverage.json "$RUNNER_TEMP/coverage.svg"
