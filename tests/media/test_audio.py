@@ -34,6 +34,25 @@ class Player:
     def delete(self):
         self.deleted = True
 
+    def dispatch_event(self, event):
+        if event == "on_eos" and self.loop:   # pyglet's: a looping player starts over
+            self.at = 0.0
+
+
+class EventLoop:
+    """pyglet's application event queue, where the audio thread posts a sound's end."""
+
+    def __init__(self):
+        self.posted = []
+
+    def post_event(self, dispatcher, event):
+        self.posted.append((dispatcher, event))
+
+    def dispatch_posted_events(self):
+        posted, self.posted = self.posted, []
+        for dispatcher, event in posted:
+            dispatcher.dispatch_event(event)
+
 
 class Source:
     def __init__(self, file, streaming=True):
@@ -46,16 +65,19 @@ class Source:
 
 @pytest.fixture
 def pyglet(monkeypatch):
-    fake, media, exceptions = (
-        types.ModuleType(name) for name in ("pyglet", "pyglet.media", "pyglet.media.exceptions")
+    fake, media, exceptions, app = (
+        types.ModuleType(name)
+        for name in ("pyglet", "pyglet.media", "pyglet.media.exceptions", "pyglet.app")
     )
     exceptions.MediaException = type("MediaException", (Exception,), {})
     media.Player, media.load, media.exceptions = Player, Source, exceptions
-    fake.media = media
+    app.platform_event_loop = EventLoop()
+    fake.media, fake.app = media, app
     for name, module in (
         ("pyglet", fake),
         ("pyglet.media", media),
         ("pyglet.media.exceptions", exceptions),
+        ("pyglet.app", app),
     ):
         # so tools that inspect modules don't trip
         module.__spec__ = importlib.machinery.ModuleSpec(name, None)
@@ -126,6 +148,20 @@ def describe_audio():
         state.apply({"type": "volume", "volume": 7})       # never louder than full
         audio.frame()
         expect(audio.players[1].volume).to_be_close_to(0.4)
+
+    def it_loops_a_sound_once_pyglet_says_it_ended(pyglet, tmp_path):
+        state, _ = _connected(tmp_path)
+        audio = Audio(state)
+        _play(state, 1, loops=-1)
+        audio.frame()
+        player = audio.players[1]
+
+        # its file ran out, and pyglet's audio thread says so
+        player.at = 2.0
+        pyglet.app.platform_event_loop.post_event(player, "on_eos")
+        audio.frame()
+
+        expect(player.at).to_equal(0.0)
 
     def it_stops_a_player_when_the_sound_ends(pyglet, tmp_path):
         state, clock = _connected(tmp_path)
