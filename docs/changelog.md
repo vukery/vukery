@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.100<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.101<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.101 (2026-12-15)
+
+- **Loops go around without a gap:** a short sound that loops reads itself from memory and wraps
+  around, and a long one streams, so there's no silence at the end of each pass.
+  [Sound](media/sound.md)
 
 ## 0.0.100 (2026-12-15)
 
