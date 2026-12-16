@@ -88,6 +88,15 @@ def describe_trusting_the_stick():
         stick.trust()
         expect((tmp_path / "known_hosts").read_text()).to_equal(f"vukery-installer {KEY}\n")
 
+    def it_skips_the_comment_newer_ssh_keyscans_print_first(tmp_path, monkeypatch):
+        banner = "# vukery-installer.local:22 SSH-2.0-OpenSSH_10.0p2 Debian-7\n"
+        _scanned(monkeypatch, f"{banner}vukery-installer.local {KEY}\n")
+        stick = Stick("vukery-installer.local", Code("4821-7730", _fingerprint_of(KEY)), tmp_path)
+
+        stick.trust()
+
+        expect((tmp_path / "known_hosts").read_text()).to_equal(f"vukery-installer {KEY}\n")
+
     def it_refuses_a_machine_with_another_key(tmp_path, monkeypatch):
         _scanned(monkeypatch, f"vukery-installer.local {KEY}\n")
         stick = Stick("vukery-installer.local", Code("4821-7730", "0000"), tmp_path)
