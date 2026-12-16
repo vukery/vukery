@@ -71,6 +71,7 @@ class Audio:
             self._preload()
         assert self.mixer is not None
         try:
+            self._hear_ends()
             while self.state.sound_messages:
                 self.mixer.handle(self.state.sound_messages.popleft())
             self.mixer.update()
@@ -86,6 +87,14 @@ class Audio:
             log.exception("Sound output failed; carrying on without sound")
             self.broken = True
             self._stop_all()
+
+    def _hear_ends(self) -> None:
+        """Hand the players what pyglet's audio thread posted: a sound's file ran out, which is
+        when a looping player starts over. ``pyglet.app.run`` would, but vukery runs its own
+        loop."""
+        import pyglet
+
+        pyglet.app.platform_event_loop.dispatch_posted_events()
 
     def _start(self, sound: Any) -> Any:
         import pyglet
