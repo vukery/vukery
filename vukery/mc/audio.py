@@ -89,9 +89,8 @@ class Audio:
             self._stop_all()
 
     def _hear_ends(self) -> None:
-        """Hand the players what pyglet's audio thread posted: a sound's file ran out, which is
-        when a looping player starts over. ``pyglet.app.run`` would, but vukery runs its own
-        loop."""
+        """Hand the players what pyglet's audio thread posted (a sound's file ran out).
+        ``pyglet.app.run`` would, but vukery runs its own loop."""
         import pyglet
 
         pyglet.app.platform_event_loop.dispatch_posted_events()
@@ -106,9 +105,8 @@ class Audio:
         if source is not self._static.get(sound.sound):
             self._streams[sound.id] = source
         player = pyglet.media.Player()
+        # the mixer decides when a looping sound has played enough: its source goes around
         player.queue(source)
-        # the mixer decides when a looping sound has played enough
-        player.loop = loops
         assert self.mixer is not None
         if position := self.mixer.position(sound):   # start_at, or further if we joined late
             player.seek(position)
@@ -171,12 +169,11 @@ class Audio:
 
         file = self._file(sound)
         try:
-            if loop and loop_start_at > 0:   # a pyglet player can only go back to the beginning
-                return decode.pipe_source(file, self._length(sound), loop, loop_start_at)
-            # a streaming source plays once: open one each time
+            # a long one streams, and a streaming source plays once: open one each time. A loop
+            # goes around in the source, without a gap: a pyglet player stops before it goes back
             if Path(file).stat().st_size > STREAM_BYTES:
-                if decode.uses_ffmpeg(file):
-                    return decode.pipe_source(file, self._length(sound), loop=loop)
+                if loop or decode.uses_ffmpeg(file):
+                    return decode.pipe_source(file, self._length(sound), loop, loop_start_at)
                 return pyglet.media.load(file)
             if sound not in self._static:
                 self._static[sound] = (
@@ -184,6 +181,8 @@ class Audio:
                     if decode.uses_ffmpeg(file)
                     else pyglet.media.load(file, streaming=False)
                 )
+            if loop:
+                return decode.loop_source(self._static[sound], loop_start_at)
             return self._static[sound]
         except (OSError, decode.SoundDecodeError) as e:
             self._cant_play(sound, e)

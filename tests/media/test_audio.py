@@ -54,6 +54,17 @@ class EventLoop:
             dispatcher.dispatch_event(event)
 
 
+class Looped:
+    """``decode.loop_source``'s stand-in: one player's own way round a sound in memory."""
+
+    def __init__(self, source, loop_start_at=0.0):
+        self.source, self.loop_start_at, self.deleted = source, loop_start_at, False
+        self.streaming, self.duration = False, source.duration
+
+    def delete(self):
+        self.deleted = True
+
+
 class Source:
     def __init__(self, file, streaming=True):
         self.file, self.streaming, self.duration = file, streaming, 2.0
@@ -65,6 +76,9 @@ class Source:
 
 @pytest.fixture
 def pyglet(monkeypatch):
+    from vukery.mc import decode
+
+    monkeypatch.setattr(decode, "loop_source", Looped)
     fake, media, exceptions, app = (
         types.ModuleType(name)
         for name in ("pyglet", "pyglet.media", "pyglet.media.exceptions", "pyglet.app")
@@ -133,9 +147,9 @@ def describe_audio():
         _play(state, 1, start_at=0.5, loops=-1)
         audio.frame()
         player = audio.players[1]
-        expect((player.playing, player.loop, player.at)).to_equal((True, True, 0.5))
+        expect((player.playing, player.at)).to_equal((True, 0.5))
         expect(player.volume).to_be_close_to(0.4)          # 0.8 times the track's 0.5
-        expect(player.queued.streaming).to_be_false()      # a small file: decoded once
+        expect(player.queued.source.streaming).to_be_false()   # a small file: decoded once
 
     def it_follows_the_machines_volume(pyglet, tmp_path):
         state, _ = _connected(tmp_path)
@@ -149,14 +163,26 @@ def describe_audio():
         audio.frame()
         expect(audio.players[1].volume).to_be_close_to(0.4)
 
-    def it_loops_a_sound_once_pyglet_says_it_ended(pyglet, tmp_path):
+    def it_loops_a_short_sound_in_its_source_without_a_gap(pyglet, tmp_path):
+        state, _ = _connected(tmp_path)
+        audio = Audio(state)
+        _play(state, 1, loops=-1, loop_start_at=0.5)
+        _play(state, 2)
+        audio.frame()
+
+        looped, once = audio.players[1].queued, audio.players[2].queued
+        # its own way round the sound in memory, which it shares with a sound played once
+        expect((looped.source, looped.loop_start_at)).to_equal((once, 0.5))
+        expect(audio.players[1].loop).to_be_false()        # pyglet's would stop, then go back
+
+    def it_hands_on_what_pyglet_posts(pyglet, tmp_path):
         state, _ = _connected(tmp_path)
         audio = Audio(state)
         _play(state, 1, loops=-1)
         audio.frame()
         player = audio.players[1]
 
-        # its file ran out, and pyglet's audio thread says so
+        player.loop = True
         player.at = 2.0
         pyglet.app.platform_event_loop.post_event(player, "on_eos")
         audio.frame()
@@ -192,8 +218,11 @@ def describe_audio():
 
     def it_closes_every_stream_when_the_engine_starts_over(pyglet, tmp_path, monkeypatch):
         from vukery.mc import audio as audio_module
+        from vukery.mc import decode
 
         monkeypatch.setattr(audio_module, "STREAM_BYTES", 0)
+        # a long loop streams, even a .wav: it goes around without a gap
+        monkeypatch.setattr(decode, "pipe_source", lambda file, *_options: Source(file))
         state, _ = _connected(tmp_path)
         audio = Audio(state)
         _play(state, 1, loops=-1)
@@ -310,7 +339,7 @@ def describe_audio():
         monkeypatch.setattr(
             decode,
             "pipe_source",
-            lambda _file, _length, loop=False: streams.append(loop),
+            lambda _file, _length, loop=False, _loop_start_at=0.0: streams.append(loop),
         )
         audio = Audio(state)
 
@@ -319,7 +348,8 @@ def describe_audio():
         audio.frame()
         expect(streams[:2]).to_equal([True, False])
 
-    def it_streams_any_sound_that_loops_from_partway_in(pyglet, tmp_path, monkeypatch):
+    def it_streams_a_long_sound_that_loops_from_partway_in(pyglet, tmp_path, monkeypatch):
+        from vukery.mc import audio as audio_module
         from vukery.mc import decode
 
         state, _ = _connected(tmp_path)
@@ -329,10 +359,10 @@ def describe_audio():
             streams.append((loop, loop_start_at))
             return Source("boom.wav")
 
+        monkeypatch.setattr(audio_module, "STREAM_BYTES", 0)
         monkeypatch.setattr(decode, "pipe_source", pipe_source)
         audio = Audio(state)
         _play(state, 1, loops=-1, loop_start_at=0.5)
-        _play(state, 2, loop_start_at=0.5)                  # it plays once: nothing to go back to
         audio.frame()
         expect(streams).to_equal([(True, 0.5)])
 
