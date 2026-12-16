@@ -40,6 +40,13 @@ def tone(tmp_path):
     return tmp_path
 
 
+def _counting(seconds):
+    """Sound in vukery's own format whose every frame is different, so a sample out of place
+    shows."""
+    frames = int(seconds * decode.SAMPLE_RATE)
+    return array.array("h", (i % 30_000 for i in range(frames) for _ in range(2))).tobytes()
+
+
 def _peak(data):
     return max(abs(sample) for sample in array.array("h", bytes(data)))
 
@@ -119,32 +126,27 @@ def describe_decoding():
         rest = once[int(1.5 * decode.BYTES_PER_SECOND):]
         expect(data == (once + rest * 6)[:800_000]).to_be_true()   # every sample in its place
 
-    def it_loops_a_short_sound_from_memory_without_a_gap(tone):
-        import pyglet
-
-        static = pyglet.media.load(str(tone / "tone.wav"), streaming=False)
-        once = static._data
-        source = decode.loop_source(static)
+    def it_loops_a_short_sound_from_memory_without_a_gap():
+        once = _counting(2.0)
+        source = decode.loop_source(decode.memory_source(once))
         source.seek(1.5)
 
-        # 4.5 seconds of it: around twice
-        wanted = int(4.5 * static.audio_format.bytes_per_second)
-        data = b"".join(source.get_audio_data(wanted // 4).data for _ in range(4))
+        # 4.5 seconds of it, a whole frame at a time: around twice
+        chunk = int(1.125 * decode.BYTES_PER_SECOND) // 4 * 4
+        wanted = chunk * 4
+        data = b"".join(source.get_audio_data(chunk).data for _ in range(4))
 
-        rest = once[static.audio_format.align(int(1.5 * static.audio_format.bytes_per_second)) :]
-        expect(data == (rest + once * 3)[: len(data)]).to_be_true()   # every sample in its place
-        expect(len(data)).to_be_greater_than(wanted - 64)
+        rest = once[int(1.5 * decode.BYTES_PER_SECOND) :]
+        expect(len(data)).to_equal(wanted)
+        expect(data == (rest + once * 3)[:wanted]).to_be_true()   # every sample in its place
 
-    def it_loops_a_short_sound_back_to_where_its_loop_starts(tone):
-        import pyglet
-
-        static = pyglet.media.load(str(tone / "tone.wav"), streaming=False)
-        once = static._data
-        source = decode.loop_source(static, loop_start_at=1.5)
+    def it_loops_a_short_sound_back_to_where_its_loop_starts():
+        once = _counting(2.0)
+        source = decode.loop_source(decode.memory_source(once), loop_start_at=1.5)
 
         data = b"".join(source.get_audio_data(len(once) // 2).data for _ in range(4))
 
-        rest = once[static.audio_format.align(int(1.5 * static.audio_format.bytes_per_second)) :]
+        rest = once[int(1.5 * decode.BYTES_PER_SECOND) :]
         expect(data == (once + rest * 6)[: len(data)]).to_be_true()   # every sample in its place
 
     @needs_ffmpeg
