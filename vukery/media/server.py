@@ -269,6 +269,7 @@ class MediaServer(Logs):
             return
 
         self.showing[display] = top
+        self.debug_log("%s shows %s", display, top or "nothing")
         message: dict[str, Any] = {"type": "show", "display": display, "scene": top}
         if enter is not None and pushes:
             message["enter"] = asdict(enter)
@@ -359,6 +360,7 @@ class MediaServer(Logs):
 
     def _play(self, mode: Mode, name: str, sound: Sound, message: dict[str, Any]) -> None:
         played = _Played(next(self._sound_ids), name, sound, message, self.machine.clock.now())
+        self.debug_log("Sound %s, for %s", name, mode.name)
         mine = self._sounds.setdefault(mode.name, [])
         mine.append(played)
         # a mode that runs for hours plays thousands; the old ones are long over, but for the ones

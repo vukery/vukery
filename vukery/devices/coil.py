@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from vukery.core.errors import CoilLimitError, ConfigError
+from vukery.core.log import Logs
 from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSettings
 
@@ -78,11 +79,13 @@ def _at_strength(pulse_ms: int, strength: str) -> int:
     return pulse_ms + change if steps > 0 else max(1, pulse_ms - change)
 
 
-class Coil:
-    """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware."""
+class Coil(Logs):
+    """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware.
+    Each one is logged (debug), as ``devices.coil.<name>``."""
 
     def __init__(self, config: CoilConfig, platform: Any, max_pulse_ms: int):
         self.config = config
+        self.configure_logging(f"devices.coil.{config.name}")
         self.strength = NORMAL        # an operator's choice, one of STRENGTHS
         self.name = config.name
         self.platform_max_pulse_ms = max_pulse_ms
@@ -200,6 +203,7 @@ class Coil:
             self.timed_enable(pulse_ms=pulse_ms, pulse_power=pulse_power)
             return
         ms, power = self.pulse_ms(pulse_ms), self.pulse_power(pulse_power)
+        self.debug_log("Pulse: %s ms at %s, %s", ms, power, self.strength)
         self.hw_driver.pulse(PulseSettings(power=power, duration=ms))
         self.pulses += 1
 
@@ -219,6 +223,7 @@ class Coil:
                 f"Coil {self.name} can't be enabled: it has no hold power "
                 "(set default_hold_power, max_hold_power or allow_enable)"
             )
+        self.debug_log("On: %s ms at %s, then holding at %s", ms, power, hold)
         self.hw_driver.enable(PulseSettings(power=power, duration=ms), HoldSettings(power=hold))
         self.enabled = True
 
@@ -229,15 +234,23 @@ class Coil:
         pulse_ms: int | None = None,
         pulse_power: float | None = None,
     ) -> None:
-        self.hw_driver.timed_enable(
-            PulseSettings(power=self.pulse_power(pulse_power), duration=self.pulse_ms(pulse_ms)),
-            HoldSettings(
-                power=self.hold_power(hold_power),
-                duration=self.timed_enable_ms(timed_enable_ms),
-            ),
+        pulse = PulseSettings(power=self.pulse_power(pulse_power), duration=self.pulse_ms(pulse_ms))
+        hold = HoldSettings(
+            power=self.hold_power(hold_power),
+            duration=self.timed_enable_ms(timed_enable_ms),
         )
+
+        self.debug_log(
+            "On for %s ms: %s ms at %s, then holding at %s",
+            hold.duration,
+            pulse.duration,
+            pulse.power,
+            hold.power,
+        )
+        self.hw_driver.timed_enable(pulse, hold)
         self.pulses += 1
 
     def disable(self) -> None:
+        self.debug_log("Off")
         self.hw_driver.disable()
         self.enabled = False

@@ -37,7 +37,7 @@ class LightBatches:
 
         for batch in _batches(channels, now):
             if any(self._is_news(channel, now) for channel in batch):
-                self._send(batch, now)
+                self._send(batch, now, repeated=False)
 
     def repeat(self, now: float) -> None:
         """Say every color again, except the ones on their way: that would restart their fades."""
@@ -47,7 +47,7 @@ class LightBatches:
             if arrived <= now and channel not in self._changed
         )
         for batch in _batches(settled, now):
-            self._send(batch, now)
+            self._send(batch, now, repeated=True)
 
     def _is_news(self, channel: FadingChannel, now: float) -> bool:
         told = self._sent.get(channel)
@@ -56,7 +56,7 @@ class LightBatches:
         brightness, arrived = told
         return brightness != channel.brightness or arrived > now
 
-    def _send(self, batch: list[FadingChannel], now: float) -> None:
+    def _send(self, batch: list[FadingChannel], now: float, repeated: bool) -> None:
         first = batch[0]
         fade_ms = first.fade_ms(now)
         for channel in batch:
@@ -70,7 +70,9 @@ class LightBatches:
                 *protocol.two_bytes(len(batch)),
                 *protocol.two_bytes(fade_ms),
                 *(int(channel.brightness * 255) for channel in batch),
-            )
+            ),
+            quiet=repeated,
+            lights=not repeated,
         )
 
 

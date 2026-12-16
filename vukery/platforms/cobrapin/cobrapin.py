@@ -295,7 +295,7 @@ class CobraPinPlatform(Logs):
         for chain in self.chains.values():
             mine = [coil for coil in self.coils.values() if coil.board.chain is chain]
             if mappings := b"".join(coil.mappings() for coil in mine):
-                chain.send(mappings + bytes((protocol.END,)))
+                chain.send(mappings + bytes((protocol.END,)), quiet=True)
 
     # --- lights
 

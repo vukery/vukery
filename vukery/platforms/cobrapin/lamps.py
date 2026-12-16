@@ -63,12 +63,12 @@ class LegacyLamps:
         if lit == self._sent:
             return
         self._sent = lit
-        self.board.chain.send(all_lamps(self.board, lit))
+        self.board.chain.send(all_lamps(self.board, lit), lights=True)
 
     def repeat(self) -> None:
         """Say it again, in case the board didn't get it."""
         if self._sent is not None:
-            self.board.chain.send(all_lamps(self.board, self._sent))
+            self.board.chain.send(all_lamps(self.board, self._sent), quiet=True)
 
 
 def all_lamps(board: Board, lit: int) -> bytes:

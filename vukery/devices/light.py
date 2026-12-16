@@ -19,6 +19,7 @@ from itertools import count
 from typing import Any, cast
 
 from vukery.core.errors import ConfigError
+from vukery.core.log import Logs
 from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.devices.color_names import NAMED_RGB_COLORS
 
@@ -98,8 +99,12 @@ class StackEntry:
     order: int  # breaks ties: the latest wins
 
 
-class Light:
-    """A light made of one or more hardware channels."""
+SHOW_KEY = "show:"   # the start of a running show's key: its frames aren't logged, the show is
+
+
+class Light(Logs):
+    """A light made of one or more hardware channels. A color a mode puts on it, or takes off, is
+    logged (debug) as ``devices.light.<name>``; a show's frames aren't (the show is)."""
 
     def __init__(
         self,
@@ -110,6 +115,7 @@ class Light:
     ):
         self.config = config
         self.name = config.name
+        self.configure_logging(f"devices.light.{config.name}")
         self.platform = platform
         self.now = now
         self.hw_drivers: dict[str, list[Any]] = {}
@@ -243,6 +249,15 @@ class Light:
         self.stack = [e for e in self.stack if e.key != key]
         self.stack.append(entry)
         self.stack.sort(key=lambda e: (e.priority, e.order), reverse=True)
+
+        if not _from_show(key):
+            self.debug_log(
+                "%s from %s, priority %s%s",
+                _hex(target),
+                key,
+                priority,
+                "" if self.stack[0] is entry else ", under another",
+            )
         if self.stack[0] is entry:
             self._fade_to(target, now, fade_ms)
 
@@ -253,6 +268,10 @@ class Light:
             return
         was_top = self.stack[0].key == key
         self.stack = [e for e in self.stack if e.key != key]
+
+        if not _from_show(key):
+            showing = _hex(self.stack[0].color) if self.stack else "off"
+            self.debug_log("%s's color taken off: showing %s", key, showing)
         if was_top:
             fade_ms = self.config.fade_ms or 0 if fade_ms is None else fade_ms
             self._fade_to(self.stack[0].color if self.stack else (0, 0, 0), self.now(), fade_ms)
@@ -296,3 +315,12 @@ class Light:
                 return min(color) / 255
             case _:
                 raise ConfigError(f"Invalid light channel {channel!r}")
+
+
+def _from_show(key: str | None) -> bool:
+    return key is not None and key.startswith(SHOW_KEY)
+
+
+def _hex(color: Color) -> str:
+    red, green, blue = color
+    return f"{red:02x}{green:02x}{blue:02x}"

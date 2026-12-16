@@ -63,10 +63,29 @@ to everything under it, so `fast: debug` covers `fast.net`, `fast.rgb`,
 | `fast.switch` | Individual FAST switches |
 | `fast.driver` | Individual FAST drivers (coils) |
 | `fast.led` | FAST LEDs |
-| `cobrapin` | The CobraPin platform, and a name for each chain (`cobrapin.0`): its boards, and at `debug` every message |
+| `cobrapin` | The CobraPin platform, and a name for each chain (`cobrapin.0`): its boards, and at `debug` every message but the polls and the regular repeats (no news) |
+| `cobrapin.0.lights` | A chain's lamp and LED changes, at `debug`: many a second in a light show, so they're named apart, to switch on alone when hunting a light |
+| `devices.coil` | One name each (`devices.coil.c_kicker`): at `debug`, every pulse, on and off, with its strength |
+| `devices.light` | One name each (`devices.light.l_ball1`): at `debug`, every color a mode puts on it or takes off, and which mode. A show's frames aren't logged |
+| `shows` | At `debug`, every show played (its mode, priority, how many times) and stopped |
+| `media` | The media server: at `debug`, what each display shows, and every sound played |
+| `events` | At `debug`, every event, with its arguments: a player variable's change is one (`player_score`) |
 | `serial_ports` | The game's own [serial ports](../hardware/serial-ports.md), one name each (`serial_ports.score_displays`): what's written, and at `debug` what the board sends back |
 
 More names are added as more of vukery is built.
+
+**To log everything on a machine** while hunting a problem, `level: debug`
+keeps it light: about 1 KB a second in a game, almost nothing in attract.
+Give it room, so a game you want to read isn't rotated away:
+
+```yaml
+logging:
+  level: debug
+  max_file_mb: 50
+  backups: 20               # 1 GB in all: days of play
+  components:
+    cobrapin.0.lights: info # a light show changes many lights a second
+```
 
 ## Changing the level on the fly
 

@@ -268,16 +268,31 @@ def describe_the_light_test():
     def it_blinks_the_light_the_flippers_are_on(game):
         _test(game, LIGHTS)
         expect(_cell(game, "l_one")).to_equal(("l_one", "0", ("ffcc00", "000000")))   # picked
-        expect(_cell(game, "l_two")[2]).to_equal(("202020", "ffffff"))
-        expect((_color(game, "l_one"), _color(game, "l_two"))).to_equal((WHITE, OFF))
+        expect(_cell(game, "l_three")[2]).to_equal(("202020", "ffffff"))
+        expect((_color(game, "l_one"), _color(game, "l_three"))).to_equal((WHITE, OFF))
         game.advance(0.25)
         expect(_color(game, "l_one")).to_equal(OFF)                  # blinking
         game.advance(0.25)
         expect(_color(game, "l_one")).to_equal(WHITE)
-        game.switch("s_right_flipper")
-        expect(_cell(game, "l_two")[2]).to_equal(("ffcc00", "000000"))
-        expect(game.screen()[-1]).to_start_with("l_two")
+        game.switch("s_right_flipper")                               # the next by name
+        expect(_cell(game, "l_three")[2]).to_equal(("ffcc00", "000000"))
+        expect(game.screen()[-1]).to_start_with("l_three")
         expect(_color(game, "l_one")).to_equal(OFF)
+
+    def it_lists_them_by_name_with_numbers_counted(tmp_path):
+        def by_board(config):
+            config["lights"] = {
+                "l_ball10": {"number": 0},
+                "l_apron": {"number": 1},
+                "l_ball2": {"number": 2},
+            }
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=by_board))
+        try:
+            names = game.mode("maintenance")._things("lights")
+            expect(names).to_equal(["l_apron", "l_ball2", "l_ball10"])
+        finally:
+            game.stop()
 
     def it_turns_them_all_on_with_start(game):
         _test(game, LIGHTS)
