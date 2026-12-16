@@ -4,7 +4,12 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.103<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.104<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.104 (2026-12-15)
+
+- **The specs pass on Linux with no display again:** the ones that need pyglet's sound skip there,
+  as 0.0.101's gapless loops meant them to. No change to how vukery runs.
 
 ## 0.0.103 (2026-12-15)
 
