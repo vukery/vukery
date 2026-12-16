@@ -21,8 +21,8 @@ needs_ffmpeg = pytest.mark.skipif(
 
 def _pyglet_media():
     try:
-        import pyglet.media   # noqa: F401
-    except Exception:
+        import pyglet.media  # noqa: F401
+    except ImportError:          # pyglet's, for a library it can't find
         return False
     return True
 
