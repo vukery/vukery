@@ -52,6 +52,7 @@ from vukery.devices.light_group import LightGroup
 from vukery.devices.multiball import Multiball, MultiballConfig
 from vukery.devices.playfield import Playfield
 from vukery.devices.rules import AutofireCoil, Flipper
+from vukery.devices.segment_display import SegmentDisplay, segment_displays
 from vukery.devices.switch_group import SwitchGroup
 from vukery.media import dashboard, keyboard, protocol
 from vukery.media.scenes import build, scene_name
@@ -108,6 +109,7 @@ class Machine(Logs):
         self.coils: dict[str, Coil] = {}
         self.lights: dict[str, Light] = {}
         self.light_groups: dict[str, LightGroup] = {}
+        self.segment_displays: dict[str, SegmentDisplay] = {}
         self.switch_groups: dict[str, SwitchGroup] = {}
         self.ball_devices: dict[str, BallDevice] = {}
         self.flippers: dict[str, Flipper] = {}
@@ -365,6 +367,10 @@ class Machine(Logs):
             self.warning_log("Not wired yet, so left out: %s", ", ".join(names))
         for name, members in config.section("light_groups").items():
             self.light_groups[name] = LightGroup.from_yaml(name, members, self.lights)
+        self.segment_displays = segment_displays(
+            config.section("segment_displays"),
+            self.events.post,
+        )
         for name, members in config.section("switch_groups").items():
             self.switch_groups[name] = SwitchGroup.from_yaml(name, members, self.switches.switches)
         for name, entry in config.section("ball_devices").items():

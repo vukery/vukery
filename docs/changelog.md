@@ -4,7 +4,19 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.106<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.107<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.107 (2026-12-16)
+
+- **Segment displays:** MPF's `segment_displays:` (`number`, `size`) and their text stack. A mode
+  shows text with `self.segment_display("display1", "1986", flashing=True)`, given back as the
+  mode stops, as lights are. vukery drives no segment display board: as what one shows changes,
+  it posts `segment_display_changed`, and the game's own mode tells its board on a serial port.
+  Specs check them with `expect(game.segment_displays("display1")).to_show("1986")`.
+  [Segment displays](devices/segment-displays.md)
+- **`vuk me` draws segment displays,** as MPF-MC's emulator did: drag one from the list into the
+  backbox, and it shows its digits there, glowing, and blinking while it's flashing.
+  [The dashboard](tools/dashboard.md#placing-switches-and-lights)
 
 ## 0.0.106 (2026-12-16)
 

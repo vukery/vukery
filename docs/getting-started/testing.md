@@ -139,6 +139,7 @@ play many picks and only need the same ones on every run.
 | `game.mode("base")` | A mode |
 | `game.switches("s_target")` | A switch |
 | `game.lights("l_lane_a")` | A light |
+| `game.segment_displays("display1")` | A segment display |
 | `game.coils("c_knocker")` | A coil |
 | `game.scene()`, `game.screen()`, `game.images()` | The scene on a display, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
@@ -162,6 +163,7 @@ play many picks and only need the same ones on every run.
 | `expect(game.switches("s_hole")).to_be_active()` / `.to_be_inactive()` | |
 | `expect(game.lights("l_lane_a")).to_be_on()` / `.to_be_off()` | any color but black, once its fade is done |
 | `expect(game.lights("l_lane_a")).to_have_color("orange")` | a name, hex or `(r, g, b)` |
+| `expect(game.segment_displays("display1")).to_show("1986")` | its text as given (`""`: blank); `flashing=True` or `False` checks that too |
 | `expect(game).to_be_flashing("l_lane_a")` / `.not_to_be_flashing(...)` | it changes over the next 2 seconds (`within=`), which pass |
 | `expect(game.coils("c_knocker")).to_have_pulsed()` / `.not_to_have_pulsed()` | `times=` for exactly that many |
 | `expect(game).to_have_posted("ball_started")` | posted at least once |

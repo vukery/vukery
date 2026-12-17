@@ -106,4 +106,7 @@ MPF drives boards like these through a platform of their own (for example,
 `mypinballs:` for MyPinballs segment displays) and a config player
 (`segment_display_player:`). In vukery, a mode does that job: it writes the
 board's commands to a port from `serial_ports:`. The mode is named for what
-it does, like `ScoreDisplays`.
+it does, like `ScoreDisplays`. For segment displays, vukery keeps what each
+shows (`segment_displays:`) and posts `segment_display_changed`, so that
+mode only has to tell the board: see [Segment
+displays](../devices/segment-displays.md#telling-the-board).

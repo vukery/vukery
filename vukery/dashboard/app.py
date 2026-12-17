@@ -4,18 +4,19 @@ Runs as its own process, started by ``vuk me``, and connects to the engine as
 a media controller with ``"dashboard": true``. It opens as a 1280×800 window
 (doubled on a Retina display) that you can resize. The panes, left to right:
 
-1. the list: the game and its modes, then every switch, light, coil and
-   device. Scroll it with the wheel or its scrollbar;
+1. the list: the game and its modes, then every switch, light, segment
+   display, coil and device. Scroll it with the wheel or its scrollbar;
 2. the backbox, over a pane for each of the game's displays;
 3. the playfield.
 
 - **Click a switch** (in the list, the backbox or on the playfield) to press
   it: a quick click taps it, holding the button holds it. Right-click locks
   it on, or off again. That works on the simulated platforms only.
-- **Drag a switch or light** from the list into the backbox or onto the
-  playfield to place it there, or drag a placed one to move it. Drag it
-  back to the list to take it off. Positions are fractions of the pane, so
-  they move and scale with it.
+- **Drag a switch, light or segment display** from the list into the
+  backbox or onto the playfield to place it there, or drag a placed one to
+  move it. Drag it back to the list to take it off. Positions are fractions
+  of the pane, so they move and scale with it. A segment display shows its
+  digits there, and blinks when it's flashing.
 - **Drag the edge between two panes** to resize them.
 
 Layout changes are saved to ``config/dashboard.yaml``, unless
@@ -64,6 +65,10 @@ OFF = (60, 60, 70)
 SWITCH_ON = (80, 210, 120)
 COIL_ON = (245, 95, 60)
 DROP = (255, 205, 60)
+SEGMENT_ON = (255, 96, 40)
+SEGMENT_OFF = (50, 30, 26)    # unlit segments still show, as on the glass
+SEGMENT_GLASS = (12, 8, 8)
+FLASH = 0.3             # seconds a flashing segment display is on, then off
 
 FONT = 18               # the list's text, in points; it never resizes: the list scrolls instead
 SMALL = 14              # the list's hints and place tags
@@ -185,6 +190,8 @@ class DashboardView:
         self.list_hits: list[tuple[lay.Rect, str, str]] = []   # (rect before scrolling, name, kind)
         # (rect, name, kind) in the backbox and playfield
         self.spot_hits: list[tuple[lay.Rect, str, str]] = []
+        # (display, digit, segment letter, shape) of the placed segment displays
+        self.segments: list[tuple[str, int, str, Any]] = []
         self.hover: tuple[str, float, float] | None = None
         self.images: dict[str, Any] = {}
         self.take_layout()
@@ -226,21 +233,31 @@ class DashboardView:
                 row.kind,
             )
             for row in rows
-            if row.kind in ("switch", "light")
+            if row.kind in ("switch", "light", "segment_display")
         ]
         switches = {s["name"] for s in self.state.layout.get("switches", [])}
+        sizes = self.segment_display_sizes()
         self.spot_hits = []
         for place in PLACES:
             area = self.area(place)
             for name, (fx, fy) in self.positions[place].items():
                 x, y = area.at(fx, fy)
-                self.spot_hits.append(
-                    (
-                        lay.Rect(x - SPOT - 3, y - SPOT - 3, SPOT * 2 + 6, SPOT * 2 + 6),
-                        name,
-                        "switch" if name in switches else "light",
-                    )
-                )
+                spot = lay.Rect(x - SPOT - 3, y - SPOT - 3, SPOT * 2 + 6, SPOT * 2 + 6)
+                match name:
+                    case _ if name in sizes:
+                        hit = (lay.segment_display_rect(area, fx, fy, sizes[name]), name)
+                        self.spot_hits.append((*hit, "segment_display"))
+                    case _ if name in switches:
+                        self.spot_hits.append((spot, name, "switch"))
+                    case _:
+                        self.spot_hits.append((spot, name, "light"))
+
+    def segment_display_sizes(self) -> dict[str, int]:
+        """Each segment display's digits, by name."""
+        return {
+            display["name"]: int(display["size"])
+            for display in self.state.layout.get("segment_displays", [])
+        }
 
     def area(self, place: str) -> lay.Rect:
         """The backbox (square) or playfield (1:2), as large as fits in its pane below the title.
@@ -295,6 +312,7 @@ class DashboardView:
         )
         self.keep: list[Any] = []
         self.marks: list[tuple[str, str, Any]] = []   # (name, kind, shape): recolored every frame
+        self.segments = []
         self.flippers: list[tuple[str, Any]] = []
         for name, rect in self.panes.items():
             self.keep.append(
@@ -371,6 +389,7 @@ class DashboardView:
             )
             + (" · drag to place" if self.can_change() else ""),
             "Lights": "drag to place" if self.can_change() else "",
+            "Segment displays": "drag to place" if self.can_change() else "",
         }
         for row in rows:
             y = top - row.top - row.height  # the row's bottom, before scrolling
@@ -401,7 +420,7 @@ class DashboardView:
                                 group=text_group,
                             )
                         )
-                case "switch" | "light" | "coil":
+                case "switch" | "light" | "segment_display" | "coil":
                     cy, size = y + row.height / 2, 18
                     shape = (
                         pyglet.shapes.Circle(
@@ -518,6 +537,9 @@ class DashboardView:
                 or name not in self.positions[place]
             ):
                 continue
+            if kind == "segment_display":
+                self._build_segment_display(name, rect)
+                continue
             x, y = rect.x + rect.w / 2, rect.y + rect.h / 2
             shape = (
                 pyglet.shapes.Rectangle(
@@ -541,7 +563,45 @@ class DashboardView:
             )
             self.marks.append((name, kind, shape))
 
+    def _build_segment_display(self, name: str, rect: lay.Rect) -> None:
+        """Its glass, and every digit's seven segments, unlit: ``draw`` lights them."""
+        import pyglet
+
+        glass = pyglet.shapes.Rectangle(
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            color=SEGMENT_GLASS,
+            batch=self.batch,
+            group=self.groups[2],
+        )
+        self.keep.append(glass)
+
+        cells = lay.digit_cells(rect, self.segment_display_sizes()[name])
+        for digit, cell in enumerate(cells):
+            for letter, bar in lay.segments(cell).items():
+                shape = pyglet.shapes.Rectangle(
+                    bar.x,
+                    bar.y,
+                    bar.w,
+                    bar.h,
+                    color=SEGMENT_OFF,
+                    batch=self.batch,
+                    group=self.groups[3],
+                )
+                self.segments.append((name, digit, letter, shape))
+
     # --- drawing
+
+    def segment_lit(self, name: str, digit: int, letter: str) -> bool:
+        """Is this segment lit right now? A flashing display is dark every other ``FLASH``."""
+        digits, flashing = self.state.segment_display(name)
+        if flashing and int(self.now() / FLASH) % 2:
+            return False
+
+        shown = digits[digit] if digit < len(digits) else " "
+        return letter in lay.GLYPHS.get(shown, "")
 
     def draw(self) -> None:
         import pyglet
@@ -556,8 +616,13 @@ class DashboardView:
                     shape.color = SWITCH_ON if state.switch(name) else OFF
                 case "light":
                     shape.color = _light_color(state.light(name))
+                case "segment_display":
+                    showing = state.segment_display(name)[0].strip()
+                    shape.color = SEGMENT_ON if showing else OFF
                 case _:
                     shape.color = COIL_ON if state.coil_on(name) else OFF
+        for name, digit, letter, shape in self.segments:
+            shape.color = SEGMENT_ON if self.segment_lit(name, digit, letter) else SEGMENT_OFF
         for coil, up_line in self.flippers:
             up_line.visible = state.coil_on(coil)
         waiting: tuple[list[str], list[str]] = ([WAITING], [])
@@ -608,11 +673,11 @@ class DashboardView:
                 anchor_y="center",
             ).draw()
         elif self.hover:
-            name, hx, hy = self.hover
+            name, hx, top = self.hover
             label = pyglet.text.Label(
                 name,
                 x=int(hx),
-                y=int(hy + SPOT + 6),
+                y=int(top + 3),
                 font_size=LABEL,
                 color=WHITE,
                 anchor_x="center",
@@ -633,7 +698,8 @@ class DashboardView:
         return self.state.connected and not self.state.layout.get("arrangement_lock", False)
 
     def item_at(self, x: float, y: float) -> tuple[str, str] | None:
-        """The switch or light (name, kind) under the pointer, in a pane or in the list."""
+        """The switch, light or segment display (name, kind) under the pointer, in a pane or in
+        the list."""
         for rect, name, kind in self.spot_hits:
             if rect.contains(x, y):
                 return name, kind
@@ -650,9 +716,8 @@ class DashboardView:
 
     def hover_at(self, x: float, y: float) -> None:
         spot = next(((rect, name) for rect, name, _ in self.spot_hits if rect.contains(x, y)), None)
-        self.hover = (
-            (spot[1], spot[0].x + spot[0].w / 2, spot[0].y + spot[0].h / 2) if spot else None
-        )
+        # its name goes above it
+        self.hover = (spot[1], spot[0].x + spot[0].w / 2, spot[0].y + spot[0].h) if spot else None
 
     # --- input
 

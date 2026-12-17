@@ -227,13 +227,14 @@ See [Multiballs](../devices/multiballs.md),
 | `self.every("name", seconds, callback)` | call again and again, the first time after `seconds`, until the mode stops |
 | `self.cancel_delay("name")` | cancel either |
 | `self.light(lights, color="on", priority=0, fade_ms=None)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
+| `self.segment_display(displays, text, priority=0, flashing=False)` | show text on a segment display or several until the mode stops; `None` gives it back: see [Segment displays](../devices/segment-displays.md#showing-text-from-a-mode) |
 | `self.show_scene(scene, display=None, priority=0, seconds=None, outlasts_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |
 | `self.stop()` | stop the mode |
-| `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
-| `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops. A mode's lights, shows, scenes and delays end with it, so `mode_stop` is for the rest |
+| `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `segment_displays`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
+| `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops. A mode's lights, segment display texts, shows, scenes and delays end with it, so `mode_stop` is for the rest |
 
 Another mode's methods are on `self.machine.modes["score_displays"]`, for a
 mode that's there to do something for the others. That isn't an import, so the
@@ -278,7 +279,7 @@ Starting and stopping post MPF's events, in this order:
 
 ```text
 start:  mode_<name>_will_start → mode_<name>_starting (queue) → (active) → mode_<name>_started → mode_start()
-stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelled, lights given back, shows stopped)
+stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelled, lights and segment display texts given back, shows stopped)
         → mode_<name>_stopping (queue) → mode_<name>_stopped → mode_stop() → (handlers and scenes removed)
 ```
 

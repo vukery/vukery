@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
 from vukery.dashboard import layout as lay
 from vukery.dashboard.state import DashboardState
@@ -52,6 +53,40 @@ def describe_the_engine_side():
         rig.machine.lights["l_frenzy"].color("ff8800")
         rig.advance(0.1)
         expect(rig.dashboard.light("l_frenzy")).to_equal("ff8800")
+
+    def it_has_no_segment_displays_unless_the_game_does(rig):
+        expect(rig.dashboard.layout["segment_displays"]).to_equal([])
+
+    def describe_segment_displays():
+        @pytest.fixture
+        def rig(tmp_path):
+            def edit(config):
+                config["segment_displays"] = {"display1": {"number": 1, "size": 4}}
+
+            game = GameRig(basic_machine(tmp_path, edit=edit), dashboard=True)
+            yield game
+            game.stop()
+
+        def it_sends_each_ones_size(rig):
+            expect(rig.dashboard.layout["segment_displays"]).to_equal(
+                [{"name": "display1", "size": 4}],
+            )
+
+        def it_follows_what_they_show(rig):
+            rig.machine.segment_displays["display1"].add_text("50", flashing=True)
+            rig.advance(0.1)
+            expect(rig.dashboard.segment_display("display1")).to_equal(("  50", True))
+
+        def it_can_place_them(tmp_path):
+            def edit(config):
+                config["segment_displays"] = {"display1": {}}
+                config["dashboard"] = {"backbox": {"display1": [0.5, 0.8]}}
+
+            game = GameRig(basic_machine(tmp_path, edit=edit), dashboard=True)
+            expect(game.dashboard.layout["positions"]["backbox"]).to_equal(
+                {"display1": [0.5, 0.8]},
+            )
+            game.stop()
 
     def it_shows_running_modes_highest_priority_first(rig):
         rig.start_game()
@@ -198,7 +233,7 @@ def describe_the_dashboard_config():
         config.write_text(
             config.read_text().replace("s_target: [0.5, 0.62]", "s_targte: [0.5, 0.62]")
         )
-        with pytest.raises(ConfigError, match="no switch or light named s_targte"):
+        with pytest.raises(ConfigError, match="no switch, light or segment display named s_targte"):
             GameRig(game)
 
     def it_needs_a_true_or_false_lock():
@@ -230,6 +265,32 @@ def describe_the_layout():
     def it_fits_a_display_in_its_pane_keeping_its_shape():
         screen = lay.fit(lay.Rect(0, 0, 400, 400), 1920, 720)
         expect((screen.w, round(screen.h), round(screen.y))).to_equal((400.0, 150, 125))
+
+    def it_lists_segment_displays_after_the_lights_when_there_are_any():
+        layout = {"segment_displays": [{"name": "display1", "size": 7}]}
+        rows, _ = lay.list_rows(layout)
+        expect([r.name for r in rows if r.kind == "title"]).to_equal(
+            ["Game", "Switches", "Lights", "Segment displays", "Coils", "Devices"]
+        )
+
+    def describe_a_segment_display():
+        def it_is_as_wide_as_its_digits_and_centered_where_its_placed():
+            area = lay.Rect(0, 0, 1000, 1000)
+            four, seven = (lay.segment_display_rect(area, 0.5, 0.5, n) for n in (4, 7))
+            expect(seven.w > four.w).to_equal(True)
+            expect((seven.x + seven.w / 2, seven.y + seven.h / 2)).to_equal((500.0, 500.0))
+
+        def it_puts_every_digit_and_segment_inside_its_glass():
+            display = lay.segment_display_rect(lay.Rect(0, 0, 1000, 1000), 0.5, 0.5, 7)
+            cells = lay.digit_cells(display, 7)
+            bars = [bar for cell in cells for bar in lay.segments(cell).values()]
+            inside = all(
+                display.contains(bar.x, bar.y)
+                and display.contains(bar.x + bar.w - 0.01, bar.y + bar.h - 0.01)
+                for bar in bars
+            )
+            expect((len(bars), inside)).to_equal((49, True))
+            expect(cells[0].x < cells[1].x).to_equal(True)
 
     def it_lists_the_game_then_switches_lights_coils_and_devices(rig):
         rows, _ = lay.list_rows(rig.dashboard.layout)
@@ -463,6 +524,46 @@ def describe_the_dashboard_window():
             field, box = view.area("playfield"), view.area("backbox")
             expect(round(field.h / field.w, 3)).to_equal(2.0)
             expect(round(box.h / box.w, 3)).to_equal(1.0)
+
+    def describe_a_segment_display():
+        def _with_display(tmp_path, positions=None, shows=("  1986", False)):
+            view, sent, clock = _view(tmp_path, positions=positions)
+            view.state.layout["segment_displays"] = [{"name": "display1", "size": 6}]
+            view.state.layout_version += 1
+            view.take_layout()
+            view.state.devices = {"segment_displays": {"display1": list(shows)}}
+            return view, sent, clock
+
+        def it_places_one_dragged_into_the_backbox(tmp_path):
+            view, sent, _ = _with_display(tmp_path)
+            box = view.area("backbox")
+            view.press(*_row(view, "display1"))
+            view.drag_to(*box.at(0.5, 0.75))
+            view.release(*box.at(0.5, 0.75))
+            expect(sent).to_equal([])
+            expect(_saved(tmp_path)["backbox"]).to_equal({"display1": [0.5, 0.75]})
+
+        def it_can_be_picked_up_anywhere_on_its_glass(tmp_path):
+            view, _, _ = _with_display(
+                tmp_path,
+                positions={"backbox": {"display1": [0.5, 0.5]}, "playfield": {}},
+            )
+            glass = lay.segment_display_rect(view.area("backbox"), 0.5, 0.5, 6)
+            expect(view.item_at(glass.x + 2, glass.y + 2)).to_equal(
+                ("display1", "segment_display"),
+            )
+
+        def it_lights_the_segments_of_each_digit(tmp_path):
+            view, _, _ = _with_display(tmp_path)
+            lit = [letter for letter in "abcdefg" if view.segment_lit("display1", 2, letter)]
+            expect("".join(lit)).to_equal("bc")                       # the 1 of 1986
+            expect(view.segment_lit("display1", 0, "g")).to_equal(False)   # a blank
+
+        def it_blinks_while_its_flashing(tmp_path):
+            view, _, clock = _with_display(tmp_path, shows=("  1986", True))
+            on = view.segment_lit("display1", 5, "a")
+            clock["now"] = 0.35
+            expect((on, view.segment_lit("display1", 5, "a"))).to_equal((True, False))
 
     def it_scrolls_the_list_with_the_wheel_but_not_past_its_end(tmp_path):
         view, _, _ = _view(tmp_path)

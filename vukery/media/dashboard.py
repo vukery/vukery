@@ -3,8 +3,8 @@
 The dashboard is a media controller with ``"dashboard": true`` in its hello.
 Besides scenes and player variables, it gets:
 
-- ``layout(machine)`` in its welcome: every switch, light, coil, ball device,
-  flipper, autofire coil and mode; the panes' sizes; and which switches and
+- ``layout(machine)`` in its welcome: every switch, light, segment display,
+  coil, ball device, flipper, autofire coil and mode; the panes' sizes; and which switches and
   lights are placed in the backbox and on the playfield. The last two are
   the ``dashboard:`` section, usually in ``config/dashboard.yaml``, which
   the dashboard rewrites when you change the layout;
@@ -36,8 +36,9 @@ class DashboardConfig:
 
     - ``panes:``: each pane's size;
     - ``arrangement_lock:``: true stops vuk me from changing the layout;
-    - ``backbox:`` and ``playfield:``: switches and lights placed in those
-      panes, as ``[x, y]`` fractions from the pane's bottom-left corner.
+    - ``backbox:`` and ``playfield:``: switches, lights and segment displays
+      placed in those panes, as ``[x, y]`` fractions from the pane's
+      bottom-left corner (a segment display's middle).
       Anything not placed is only in the list.
     """
 
@@ -79,15 +80,19 @@ class DashboardConfig:
 
 
 def config(machine: Machine) -> DashboardConfig:
-    """The machine's ``dashboard:`` config, checked against its switches, lights and displays."""
+    """The machine's ``dashboard:`` config, checked against its switches, lights, segment displays
+    and displays."""
     displays = list(machine.config.section("displays"))
     if clash := sorted(set(displays) & {"list", *PLACES}):
         raise ConfigError(f"displays: {', '.join(clash)}: that name is taken by a vuk me pane")
     result = DashboardConfig.from_yaml(machine.config.section("dashboard"), displays)
-    known = set(machine.switches.switches) | set(machine.lights)
+    known = set(machine.switches.switches) | set(machine.lights) | set(machine.segment_displays)
     for place, placed in result.positions.items():
         if unknown := sorted(set(placed) - known):
-            raise ConfigError(f"dashboard: {place}: no switch or light named {', '.join(unknown)}")
+            raise ConfigError(
+                f"dashboard: {place}: no switch, light or segment display named "
+                f"{', '.join(unknown)}"
+            )
     return result
 
 
@@ -100,6 +105,9 @@ def layout(machine: Machine) -> dict[str, Any]:
             for s in machine.switches.switches.values()
         ],
         "lights": [{"name": name} for name in machine.lights],
+        "segment_displays": [
+            {"name": name, "size": d.config.size} for name, d in machine.segment_displays.items()
+        ],
         "coils": [{"name": name} for name in machine.coils],
         "ball_devices": [
             {"name": name, "switches": list(d.config.ball_switches)}
@@ -148,6 +156,10 @@ def snapshot(machine: Machine) -> dict[str, Any]:
     return {
         "switches": {name: s.state for name, s in machine.switches.switches.items()},
         "lights": {name: _hex(light.current_color()) for name, light in machine.lights.items()},
+        # what each shows, digit by digit, and whether it's flashing
+        "segment_displays": {
+            name: [d.digits, d.flashing] for name, d in machine.segment_displays.items()
+        },
         "coils": {
             name: {"pulses": c.pulses, "on": c.enabled or name in driven}
             for name, c in machine.coils.items()

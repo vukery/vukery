@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.0.106<!--/version-->**, in early development. This page lists what exists today, so the
+This page is for vukery **<!--version-->0.0.107<!--/version-->**, in early development. This page lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |
@@ -27,6 +27,7 @@ rest of the docs never describe something as if it already works.
 | Drop targets | Built: MPF's `drop_targets:` and `drop_target_banks:` (reset and knockdown coils, keep up, ignoring the switches while a coil fires, reset retries, reset on complete, ball search). MPF's coil queueing (`*_max_wait_ms`) comes later. | [Drop targets](devices/drop-targets.md) |
 | Flippers, autofire coils | Built: [flippers](devices/flippers.md), single- and dual-wound, with or without EOS (as MPF's), slingshots and pop bumpers. | [Flippers and autofire coils](devices/flippers.md) |
 | Lights | Built: MPF's channel numbering, colors, fades, RGBW, MPF's priority stack, light groups. | [Lights](devices/lights.md) |
+| Segment displays | Built: MPF's `segment_displays:` (`number`, `size`), the text stack, texts from a mode that end with it, flashing, and an event as what shows changes, for a game's own mode to tell its board; drawn in `vuk me`'s backbox. vukery drives no segment display board itself. Colors, transitions, flash masks, dots and commas come later. | [Segment displays](devices/segment-displays.md) |
 | FAST Neuron and EXP boards | Planned, after [COMBAT](https://github.com/deathsave/combat). | |
 | Built-in modes | Built: attract and game (core), [bonus](modes/built-in/bonus.md), [credits](modes/built-in/credits.md), [high score](modes/built-in/high-score.md), [match](modes/built-in/match.md), [replay](modes/built-in/replay.md) (with levels and auto-adjusting) and [tilt](modes/built-in/tilt.md) (optional). Sealed: a game changes only what each declares, and replaces only the optional ones. | [Modes](modes/index.md#built-in-modes) |
 | Groups, banks and ladders | Built: `switch_groups:` (`@on.switch` on a group, with `index`), light groups, `Bank` (lane change, in order) and `Ladder`, each kept per player. Ordering by playfield position is planned. | [Groups, banks and ladders](modes/groups.md) |
@@ -39,7 +40,7 @@ rest of the docs never describe something as if it already works.
 | Settings and audits | Built: MPF's `machine_vars:` (kept in `data/machine_vars.yaml`), `settings:` and the auditor (on for every machine, as in MPF: switches, events and player audits, missing switches, in `data/audits.yaml`; MPF's file is read as is), `vuk what audits`. Every machine has `volume`, `balls_per_game` and `free_play` settings, and keeps its totals (games, balls, play time). The maintenance mode changes settings (ADJUSTMENTS, with RESET SETTINGS and RESET HIGH SCORES) and shows the audits. | [Settings, machine variables and audits](machine/settings-and-audits.md) |
 | Sound | Built: sounds from `assets/sounds/` (a folder for each track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks; `play_sound` with MPF's `sound_player` options; a playing sound's volume can change; mixed with priorities, queueing, stealing (a sound never waits behind itself; MPF's `simultaneous_limit`), loops (MPF's `loop_start_at`), fades and crossfades, and ducking; events as a sound starts and ends; played by `vuk me` and by `vuk us`. Markers and sounds in shows come later. | [Sound](media/sound.md) |
 | Sprite sheets | Planned. | |
-| `vuk me` dashboard | Built: a scrolling list of the game, switches, lights, coils and devices; the backbox, a pane per display, and the playfield; clicking switches; MPF's `keyboard:` keys for switches and events; dragging switches and lights into the backbox or onto the playfield; resizable panes; all saved to `config/dashboard.yaml` (`arrangement_lock`). Your own playfield and backbox pictures from `assets/images/`. Never fires coils. | [The dashboard](tools/dashboard.md) |
+| `vuk me` dashboard | Built: a scrolling list of the game, switches, lights, segment displays, coils and devices; the backbox, a pane per display, and the playfield; clicking switches; MPF's `keyboard:` keys for switches and events; dragging switches, lights and segment displays into the backbox or onto the playfield, where segment displays show their digits; resizable panes; all saved to `config/dashboard.yaml` (`arrangement_lock`). Your own playfield and backbox pictures from `assets/images/`. Never fires coils. | [The dashboard](tools/dashboard.md) |
 
 ## What vukery is tested against
 

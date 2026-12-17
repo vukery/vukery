@@ -75,10 +75,10 @@ class SpinnerFrenzy(Mode):
   variables. Those are for what a player has: progress, counts, awards.
 - **A mode shows its own ending,** with
   [`outlasts_mode=True`](../media/scenes.md#a-modes-last-scene).
-- **Leave the cleaning up to vukery.** A mode's lights (`self.light`), shows,
-  scenes and delays end with it, and a looping sound stops at the end of the pass
-  it's on (or as its [`mode_end_action`](../media/sound.md) says). Many modes
-  need no `mode_stop`.
+- **Leave the cleaning up to vukery.** A mode's lights (`self.light`), segment
+  display texts (`self.segment_display`), shows, scenes and delays end with it,
+  and a looping sound stops at the end of the pass it's on (or as its
+  [`mode_end_action`](../media/sound.md) says). Many modes need no `mode_stop`.
 - **Say how long a scene stays** as you show it:
   `self.show_scene(jackpot, seconds=3)`.
 

@@ -41,6 +41,7 @@ SUPPORTED_SECTIONS = {
     "player_vars",
     "logging",
     "displays",
+    "segment_displays",
     "media",
     "dashboard",
     "light_groups",
@@ -85,8 +86,11 @@ CONFIG_FILES: dict[str, tuple[str, str]] = {
         "game player_vars ball_saves ball_holds multiballs",
     ),
     "media.yaml": (
-        "what draws and plays: the media controller, displays and the sound system",
-        "media displays sound_system",
+        (
+            "what draws and plays: the media controller, displays, segment displays and the sound "
+            "system"
+        ),
+        "media displays segment_displays sound_system",
     ),
     "sounds.yaml": ("sounds and sound pools", "sounds sound_pools"),
     "hardware.yaml": (

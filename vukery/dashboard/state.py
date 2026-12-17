@@ -49,6 +49,14 @@ class DashboardState(MediaState):
     def light(self, name: str) -> str:
         return str(mapping(self.devices.get("lights")).get(name, "000000"))
 
+    def segment_display(self, name: str) -> tuple[str, bool]:
+        """What a segment display shows, digit by digit, and whether it's flashing."""
+        match mapping(self.devices.get("segment_displays")).get(name):
+            case [str() as digits, bool() as flashing]:
+                return digits, flashing
+            case _:
+                return "", False
+
     def coil_on(self, name: str) -> bool:
         """Held on, driven by a hardware rule, or pulsed in the last moment."""
         coil = mapping(mapping(self.devices.get("coils")).get(name))
