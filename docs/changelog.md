@@ -4,7 +4,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.107<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.108<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.108 (2026-12-16)
+
+- **`vuk with`:** Python inside the running game, as MPF's `mpf service`: a prompt, or
+  `vuk with FILE` to run a script there. `machine` and `asyncio` are at hand, and `await` works at
+  the top level, so a script can let the game play on and look again: rehearse a moment in
+  `vuk me` as you watch it. What it prints comes back as it's printed; an error comes back as its
+  traceback, and the game carries on. The game listens on `data/vuk-with.sock`, which only whoever
+  runs it can open, in development and production, never in specs.
+  [The vuk command](tools/cli.md#vuk-with)
 
 ## 0.0.107 (2026-12-16)
 
