@@ -17,6 +17,7 @@ segment_displays:
   display2:
     number: 2
     size: 6       # six digits
+    default_color: blue
 ```
 
 ## Settings
@@ -25,6 +26,7 @@ segment_displays:
 |---|---|
 | `number` | What its board calls it, for the mode that tells the board. Default: none. |
 | `size` | How many digits. Default `7`. |
+| `default_color` | What its digits glow in `vuk me`: hex (`"2e8bff"`), `(red, green, blue)` or a color name, as [lights](lights.md#colors-and-fades) take. Default `ff6028`, orange-red. A board's own color is up to the board. |
 
 ## Showing text from a mode
 
@@ -83,7 +85,8 @@ class ScoreDisplays(Mode):
 
 [Drag a segment display](../tools/dashboard.md#placing-switches-and-lights)
 from the list into the backbox, where it is on your machine. It's drawn as
-glowing seven-segment digits that blink while it's flashing.
+seven-segment digits, glowing in its `default_color`, that blink while it's
+flashing. Unlit segments show faintly, as on the glass.
 
 ## Specs
 
@@ -97,7 +100,7 @@ expect(game.segment_displays("display2")).to_show("")     # blank
 
 | MPF | vukery |
 |---|---|
-| `segment_displays:` with `number` and `size` | the same |
+| `segment_displays:` with `number`, `size` and `default_color` | the same (`default_color` is one color, for `vuk me`) |
 | `segment_display_player:` | `self.segment_display(...)` in a mode |
 | `action: add` with `priority` and `key` | `self.segment_display(...)`, or `add_text(text, priority, key)` |
 | `action: remove` | `self.segment_display(..., None)`, `remove_text_by_key(key)`, or the mode stopping |
@@ -105,4 +108,5 @@ expect(game.segment_displays("display2")).to_show("")     # blank
 | a platform for the board (`mypinballs:`) | a mode that handles `segment_display_changed` and writes to a [serial port](../hardware/serial-ports.md) |
 | MPF's segment display emulator in MPF-MC | `vuk me`, in the backbox |
 
-Not here yet: colors, transitions, `flash_mask`, and dots and commas.
+Not here yet: colors per text or per digit, transitions, `flash_mask`, and
+dots and commas.

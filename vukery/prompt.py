@@ -70,6 +70,7 @@ class PromptServer(Logs):
     def __init__(self, machine: Machine):
         self.machine = machine
         self._server: asyncio.Server | None = None
+        self._made_folder = False     # data/ wasn't there: it goes again, if nothing else is in it
         self.configure_logging("prompt")
 
     @property
@@ -83,6 +84,7 @@ class PromptServer(Logs):
             self.warning_log("vuk with can't connect: the game's folder is too deep (%s)", path)
             return
 
+        self._made_folder = not path.parent.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             if await _answers(path):
@@ -105,6 +107,11 @@ class PromptServer(Logs):
         self._server.close()
         self._server = None
         self.path.unlink(missing_ok=True)
+        if self._made_folder:
+            try:
+                self.path.parent.rmdir()
+            except OSError:
+                pass        # the game kept something there (high scores, audits)
 
     async def _connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         def send(message: dict[str, Any]) -> None:

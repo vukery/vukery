@@ -98,8 +98,9 @@ or onto the playfield, and drop it where it is on your machine:
 - **To take it off,** drag it back to the list.
 - **Only placed switches, lights and segment displays appear** in those
   panes. The list shows each one's place.
-- **A segment display** is drawn as glowing seven-segment digits, centered
-  where you drop it, showing what the game puts on it and blinking while
+- **A segment display** is drawn as seven-segment digits glowing in its
+  [`default_color`](../devices/segment-displays.md#settings), centered where
+  you drop it, showing what the game puts on it and blinking while
   it's flashing. It's as wide as its digits, scaled with the backbox.
 
 Positions are saved as fractions of the pane, from its bottom-left corner,

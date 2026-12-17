@@ -65,9 +65,9 @@ OFF = (60, 60, 70)
 SWITCH_ON = (80, 210, 120)
 COIL_ON = (245, 95, 60)
 DROP = (255, 205, 60)
-SEGMENT_ON = (255, 96, 40)
-SEGMENT_OFF = (50, 30, 26)    # unlit segments still show, as on the glass
-SEGMENT_GLASS = (12, 8, 8)
+SEGMENT_COLOR = "ff6028"      # a segment display's, unless the engine says (default_color)
+UNLIT = 0.2             # unlit segments still show, as on the glass: this much of the color
+GLASS = 0.04            # and the glass behind them, tinted by it
 FLASH = 0.3             # seconds a flashing segment display is on, then off
 
 FONT = 18               # the list's text, in points; it never resizes: the list scrolls instead
@@ -89,6 +89,12 @@ SHAPES = {"backbox": (1, 1), "playfield": (1, 2)}
 
 def _rgb(color: str) -> tuple[int, int, int]:
     return int(color[0:2], 16), int(color[2:4], 16), int(color[4:6], 16)
+
+
+def _shade(color: tuple[int, int, int], amount: float, floor: int = 0) -> tuple[int, int, int]:
+    """``color`` darkened to ``amount`` of itself, over ``floor``."""
+    red, green, blue = (floor + int(c * amount) for c in color)
+    return red, green, blue
 
 
 def _light_color(color: str) -> tuple[int, int, int]:
@@ -258,6 +264,12 @@ class DashboardView:
             display["name"]: int(display["size"])
             for display in self.state.layout.get("segment_displays", [])
         }
+
+    def segment_color(self, name: str) -> tuple[int, int, int]:
+        """What a segment display's digits glow in (its ``default_color``)."""
+        displays = self.state.layout.get("segment_displays", [])
+        color = next((d.get("color") for d in displays if d["name"] == name), None)
+        return _rgb(str(color or SEGMENT_COLOR))
 
     def area(self, place: str) -> lay.Rect:
         """The backbox (square) or playfield (1:2), as large as fits in its pane below the title.
@@ -572,7 +584,7 @@ class DashboardView:
             rect.y,
             rect.w,
             rect.h,
-            color=SEGMENT_GLASS,
+            color=_shade(self.segment_color(name), GLASS, floor=8),
             batch=self.batch,
             group=self.groups[2],
         )
@@ -586,7 +598,7 @@ class DashboardView:
                     bar.y,
                     bar.w,
                     bar.h,
-                    color=SEGMENT_OFF,
+                    color=_shade(self.segment_color(name), UNLIT),
                     batch=self.batch,
                     group=self.groups[3],
                 )
@@ -618,11 +630,13 @@ class DashboardView:
                     shape.color = _light_color(state.light(name))
                 case "segment_display":
                     showing = state.segment_display(name)[0].strip()
-                    shape.color = SEGMENT_ON if showing else OFF
+                    shape.color = self.segment_color(name) if showing else OFF
                 case _:
                     shape.color = COIL_ON if state.coil_on(name) else OFF
         for name, digit, letter, shape in self.segments:
-            shape.color = SEGMENT_ON if self.segment_lit(name, digit, letter) else SEGMENT_OFF
+            color = self.segment_color(name)
+            lit = self.segment_lit(name, digit, letter)
+            shape.color = color if lit else _shade(color, UNLIT)
         for coil, up_line in self.flippers:
             up_line.visible = state.coil_on(coil)
         waiting: tuple[list[str], list[str]] = ([WAITING], [])

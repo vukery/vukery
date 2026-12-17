@@ -106,7 +106,8 @@ def layout(machine: Machine) -> dict[str, Any]:
         ],
         "lights": [{"name": name} for name in machine.lights],
         "segment_displays": [
-            {"name": name, "size": d.config.size} for name, d in machine.segment_displays.items()
+            {"name": name, "size": d.config.size, "color": _hex(d.config.default_color)}
+            for name, d in machine.segment_displays.items()
         ],
         "coils": [{"name": name} for name in machine.coils],
         "ball_devices": [

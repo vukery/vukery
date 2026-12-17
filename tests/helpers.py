@@ -16,7 +16,8 @@ def basic_machine(tmp_path: Path, edit: Callable[[dict[str, Any]], None] | None 
     """A copy of an example (basic by default): ``edit`` changes its machine.yaml; ``files`` adds or
     replaces files."""
     folder = tmp_path / "machine"
-    shutil.copytree(EXAMPLES / example, folder)
+    # never what a game running in the example keeps (data/)
+    shutil.copytree(EXAMPLES / example, folder, ignore=shutil.ignore_patterns("data"))
     if edit:
         path = folder / "config" / "machine.yaml"
         config = yaml.safe_load(path.read_text())

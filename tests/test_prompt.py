@@ -112,6 +112,20 @@ def describe_vuk_with():
 
         expect(socket.exists()).to_be_false()   # gone once the game stops
 
+    def it_takes_the_data_folder_away_again_if_it_made_it(short):
+        folder = basic_machine(short)
+        with Running(folder):
+            expect((folder / "data").is_dir()).to_be_true()
+
+        expect((folder / "data").exists()).to_be_false()
+
+    def it_leaves_the_data_folder_with_the_games_files_in_it(short):
+        folder = basic_machine(short)
+        with Running(folder):
+            (folder / "data" / "high_scores.yaml").write_text("{}\n")
+
+        expect((folder / "data" / "high_scores.yaml").exists()).to_be_true()
+
     def it_runs_a_script_in_the_running_game(short, tmp_path, capsys):
         folder = basic_machine(short)
         source = "print(machine.game is None)\nawait asyncio.sleep(0.01)\nprint('still here')\n"
