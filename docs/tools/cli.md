@@ -91,7 +91,7 @@ VUK_LOG=debug vuk us
 | `vuk update` | **works** | Brings a game from git up to its newest release (or `main`'s tip, with no releases yet), as the maintenance menu's [UPDATE](../modes/built-in/maintenance.md#update) does. Restart the game to run it. | |
 | `vuk in CODE` | **works** | Sends the game (and your SSH keys) to a machine that [vukery-os](../running/vukery-os.md) is installing: type the code its screen shows. It checks the machine's key against the code, then copies over SSH and brings back the machine's deploy key. `vuk in CODE ADDRESS` if `vukery-installer.local` isn't found. | |
 | `vuk up` | planned | What's up: a terminal view of a running game; works over SSH | `mpf -t` |
-| `vuk with` | planned | A Python prompt in the running game | `mpf service` |
+| `vuk with` | **works** | A Python prompt in the running game, or `vuk with FILE` to run a script in it: see [below](#vuk-with) | `mpf service` |
 | `vuk around scan` | planned | Lists boards and firmware | `mpf hardware scan` |
 | `vuk around switches` | planned | Shows switch changes live | |
 | `vuk around lights` | planned | Walks every LED | |
@@ -114,6 +114,43 @@ config. (MPF chose with `mpf game` versus `mpf both`, and `--no-sound`.)
 | `--log-dir DIR` | works | Where log files go (default `log/`) | `-l` |
 | `--hardware` | works | Allow real hardware in development | |
 | `--preload` | planned | Load every asset at startup | `-f` |
+
+### `vuk with`
+
+`vuk with` is Python inside the game that's running in this folder (`vuk me` or `vuk us`): a
+prompt, or, given a file, a script run there.
+
+```console
+$ vuk with
+>>> machine.game.player.score
+12450
+>>> machine.modes["base"].score(1000)
+>>> await asyncio.sleep(2)        # let the game play on for two seconds
+```
+
+```python
+# rehearse.py: vuk with rehearse.py plays this in the running game, as you watch
+for _ in range(10):
+    machine.set_switch("s_target", 1)
+    await asyncio.sleep(0.05)
+    machine.set_switch("s_target", 0)
+    await asyncio.sleep(0.3)
+
+print(machine.game.player.score)
+```
+
+- `machine` is the running machine, and `asyncio` is there too. Each `vuk with` keeps its own
+  names.
+- `await` works at the top level: while code waits, the game plays on. Code that doesn't wait
+  holds the game up while it runs, as the game's own code does.
+- What the code prints comes back as it's printed, and at the prompt, an expression's value. An
+  error comes back as its traceback; the game carries on. `vuk with FILE` exits with 1 after one.
+- The game listens on `data/vuk-with.sock`, which only whoever runs the game can open. It does in
+  development and production, never in specs. A socket's path can't be much over 100 characters,
+  so a game in a very deep folder says `vuk with` can't connect, and plays on without it.
+- It's the game's own code, so it can do anything the game can. Switches can be set from it only
+  on the simulated platforms, as from `vuk me`; a coil it pulses on real hardware still keeps to
+  its pulse and hold limits.
 
 ### Global options
 
