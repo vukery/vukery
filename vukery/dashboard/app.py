@@ -77,7 +77,8 @@ PANE_TITLE = 13         # the other panes' titles
 LABEL = 11              # names shown on the backbox and playfield
 LINE = 30               # line height of the game and devices text
 SCROLLBAR = 10
-SPOT = 7                # radius of a placed switch or light
+SPOT = 14               # radius of a placed switch or light
+LIGHT_OPACITY = 128     # a placed light is half see-through, so the artwork shows under it
 HOLD = 0.15             # seconds a press waits, to tell a click from a drag
 TAP = 0.08              # how long a quick click holds a switch
 DRAG_START = 6          # how far (in window units) the pointer moves before a press becomes a drag
@@ -568,11 +569,23 @@ class DashboardView:
                     x,
                     y,
                     SPOT,
-                    color=OFF,
+                    color=(*OFF, LIGHT_OPACITY),
                     batch=self.batch,
                     group=self.groups[2],
                 )
             )
+            if kind == "light":
+                # a 1 px black ring, over the fill
+                ring = pyglet.shapes.Arc(
+                    x,
+                    y,
+                    SPOT,
+                    closed=True,
+                    color=(0, 0, 0),
+                    batch=self.batch,
+                    group=self.groups[3],
+                )
+                self.keep.append(ring)
             self.marks.append((name, kind, shape))
 
     def _build_segment_display(self, name: str, rect: lay.Rect) -> None:
