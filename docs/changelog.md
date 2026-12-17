@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.108<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.109<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.109 (2026-12-17)
+
+- **A segment display's color:** MPF's `default_color` (`segment_displays:`), which `vuk me` draws
+  its digits in, as on the machine. Default `ff6028`, orange-red.
+  [Segment displays](devices/segment-displays.md#settings)
+- **`vuk with` takes away the `data/` folder it made** as the game stops, if nothing else is in it.
 
 ## 0.0.108 (2026-12-16)
 
