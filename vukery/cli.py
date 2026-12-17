@@ -119,7 +119,11 @@ def _parser() -> argparse.ArgumentParser:
         "update",
         help="bring a game from git up to its newest release (or main's tip, with no releases)",
     )
-    commands.add_parser("with", help="a Python prompt in the running game (MPF: mpf service)")
+    prompt = commands.add_parser(
+        "with",
+        help="a Python prompt in the running game, or a script run in it (MPF: mpf service)",
+    )
+    prompt.add_argument("file", nargs="?", help="a Python file to run in the game, not a prompt")
 
     hardware = commands.add_parser(
         "around",
@@ -769,6 +773,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return service.off(Path(args.game_dir), remove=args.remove)
         case "update":
             return _update(Path(args.game_dir))
+        case "with":
+            from vukery import prompt
+
+            return prompt.main(Path(args.game_dir), args.file)
         case "in":
             from vukery import pairing
 

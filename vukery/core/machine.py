@@ -70,6 +70,7 @@ from vukery.modes.replay import Replay
 from vukery.modes.tilt import Tilt
 from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
+from vukery.prompt import PromptServer
 
 BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, Game)   # always loaded
 # when listed in modes:
@@ -167,6 +168,8 @@ class Machine(Logs):
                 if displays or dashboard or self.sounds.sounds
                 else None
             )
+            # what vuk with connects to (not in test: specs run the game themselves)
+            self.prompt = PromptServer(self)
         except BaseException:
             if clock is None:  # the loop is ours: don't leave it (and its sockets) open
                 self.loop.close()
@@ -300,6 +303,8 @@ class Machine(Logs):
                     self.media.define(scene_name(function), build(function), mode.name, mode.font)
             if self.environment != "test":
                 await self.media.serve()
+        if self.environment != "test":
+            await self.prompt.serve()
         self.events.post("init_done")
         self.events.post("machine_reset_phase_3")   # MPF's: devices reset (drop targets go up)
         if wait_for_media and self.media is not None and self.media.wait_until_loaded(self.begin):
@@ -493,6 +498,7 @@ class Machine(Logs):
         self.auditor.save()
         if self.media is not None:
             self.media.stop()
+        self.prompt.stop()
         self.platform.stop()
         for port in self.serial_ports.values():
             port.close()
