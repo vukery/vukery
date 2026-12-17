@@ -19,9 +19,11 @@ from typing import Any
 
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
+from vukery.devices.light import Color, parse_color
 
-SETTINGS = frozenset({"number", "size"})
+SETTINGS = frozenset({"number", "size", "default_color"})
 DEFAULT_SIZE = 7
+DEFAULT_COLOR: Color = (255, 96, 40)   # orange-red, as old LED displays glow
 CHANGED = "segment_display_changed"
 
 
@@ -32,6 +34,7 @@ class SegmentDisplayConfig:
     name: str
     number: str | None = None     # what its board calls it
     size: int = DEFAULT_SIZE      # how many digits
+    default_color: Color = DEFAULT_COLOR   # what its digits glow in vuk me
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> SegmentDisplayConfig:
@@ -43,8 +46,18 @@ class SegmentDisplayConfig:
         if isinstance(size, bool) or not isinstance(size, int) or size < 1:
             raise ConfigError(f"segment_displays: {name}: size: a number of digits, got {size!r}")
 
+        try:
+            color = parse_color(data.get("default_color", DEFAULT_COLOR))
+        except ConfigError as e:
+            raise ConfigError(f"segment_displays: {name}: default_color: {e}") from None
+
         number = data.get("number")
-        return cls(name=name, number=None if number is None else str(number), size=size)
+        return cls(
+            name=name,
+            number=None if number is None else str(number),
+            size=size,
+            default_color=color,
+        )
 
 
 @dataclass(frozen=True)

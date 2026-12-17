@@ -61,6 +61,18 @@ def describe_the_config():
     def it_keeps_the_number_its_board_calls_it(rig):
         expect(rig.segment_displays("display1").config.number).to_equal("1")
 
+    def it_glows_orange_red_unless_its_default_color_says(rig):
+        expect(rig.segment_displays("display1").config.default_color).to_equal((255, 96, 40))
+
+    @pytest.mark.parametrize("color", ["blue", "0000ff", [0, 0, 255]])
+    def it_takes_a_default_color_as_lights_do(color):
+        config = SegmentDisplayConfig.from_yaml("display1", {"default_color": color})
+        expect(config.default_color).to_equal((0, 0, 255))
+
+    def it_names_a_color_it_cant_read():
+        with pytest.raises(ConfigError, match="display1: default_color"):
+            SegmentDisplayConfig.from_yaml("display1", {"default_color": "bluish"})
+
     def it_refuses_settings_it_doesnt_take():
         with pytest.raises(ConfigError, match="not supported: color"):
             SegmentDisplayConfig.from_yaml("display1", {"color": "red"})

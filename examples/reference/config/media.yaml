@@ -20,6 +20,8 @@ segment_displays:                 # rows of digits, on a board vukery has no pla
   score1:                         # shows text on one (self.segment_display), and tells the board
     number: 1                     # what its board calls it, for that mode (default: none)
     size: 7                       # how many digits (default: 7)
+    default_color: 2e8bff         # what its digits glow in vuk me: a color, as lights take
+                                  # (default: ff6028, orange-red)
 
 sound_system:
   buffer: 2048                    # MPF's; pyglet picks these itself

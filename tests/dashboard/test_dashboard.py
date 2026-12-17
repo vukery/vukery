@@ -61,15 +61,17 @@ def describe_the_engine_side():
         @pytest.fixture
         def rig(tmp_path):
             def edit(config):
-                config["segment_displays"] = {"display1": {"number": 1, "size": 4}}
+                config["segment_displays"] = {
+                    "display1": {"number": 1, "size": 4, "default_color": "2e8bff"},
+                }
 
             game = GameRig(basic_machine(tmp_path, edit=edit), dashboard=True)
             yield game
             game.stop()
 
-        def it_sends_each_ones_size(rig):
+        def it_sends_each_ones_size_and_color(rig):
             expect(rig.dashboard.layout["segment_displays"]).to_equal(
-                [{"name": "display1", "size": 4}],
+                [{"name": "display1", "size": 4, "color": "2e8bff"}],
             )
 
         def it_follows_what_they_show(rig):
@@ -526,9 +528,10 @@ def describe_the_dashboard_window():
             expect(round(box.h / box.w, 3)).to_equal(1.0)
 
     def describe_a_segment_display():
-        def _with_display(tmp_path, positions=None, shows=("  1986", False)):
+        def _with_display(tmp_path, positions=None, shows=("  1986", False), color=None):
             view, sent, clock = _view(tmp_path, positions=positions)
-            view.state.layout["segment_displays"] = [{"name": "display1", "size": 6}]
+            display = {"name": "display1", "size": 6} | ({"color": color} if color else {})
+            view.state.layout["segment_displays"] = [display]
             view.state.layout_version += 1
             view.take_layout()
             view.state.devices = {"segment_displays": {"display1": list(shows)}}
@@ -558,6 +561,12 @@ def describe_the_dashboard_window():
             lit = [letter for letter in "abcdefg" if view.segment_lit("display1", 2, letter)]
             expect("".join(lit)).to_equal("bc")                       # the 1 of 1986
             expect(view.segment_lit("display1", 0, "g")).to_equal(False)   # a blank
+
+        def it_glows_in_its_color(tmp_path):
+            blue = _with_display(tmp_path, color="2e8bff")[0]
+            expect(blue.segment_color("display1")).to_equal((46, 139, 255))
+            orange = _with_display(tmp_path)[0]                      # an engine that doesn't say
+            expect(orange.segment_color("display1")).to_equal((255, 96, 40))
 
         def it_blinks_while_its_flashing(tmp_path):
             view, _, clock = _with_display(tmp_path, shows=("  1986", True))
