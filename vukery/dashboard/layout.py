@@ -3,8 +3,8 @@
 Window units, with the origin at the bottom left (pyglet's). The panes'
 sizes come from an ``Arrangement`` (``config/dashboard.yaml``):
 
-1. ``list``: the game, switches, lights, coils and devices, each in two
-   columns, scrolling;
+1. ``list``: the game, switches, lights, segment displays, coils and devices,
+   each in two columns, scrolling;
 2. the ``backbox`` over a pane per display, taking whatever width is left;
 3. the ``playfield``, as wide as its 1:2 shape needs, up to a third of the
    window.
@@ -136,7 +136,8 @@ class ListRow:
     scrolling; ``column`` is 0 or 1 (a title spans both).
     """
 
-    kind: str   # "title", "switch", "light", "coil", "game" or "devices"
+    # "title", "switch", "light", "segment_display", "coil", "game" or "devices"
+    kind: str
     name: str
     top: float
     height: float
@@ -183,10 +184,14 @@ def list_rows(layout: dict[str, Any], line_height: float = 30) -> tuple[list[Lis
     for name, kind, key in (
         ("Switches", "switch", "switches"),
         ("Lights", "light", "lights"),
+        ("Segment displays", "segment_display", "segment_displays"),
         ("Coils", "coil", "coils"),
     ):
-        title(name)
         items = layout.get(key, [])
+        if kind == "segment_display" and not items:
+            continue          # most games have none
+
+        title(name)
         per_column = halves(len(items))
         for i, item in enumerate(items):
             rows.append(
@@ -229,3 +234,61 @@ def flipper_spots(layout: dict[str, Any]) -> dict[str, tuple[float, float, float
         left = "left" in name or ("right" not in name and i % 2 == 0)
         result[name] = (0.24 if left else 0.72, 0.215, 1.0 if left else -1.0)
     return result
+
+
+# --- segment displays, drawn digit by digit
+
+DIGIT_WIDTH = 0.021     # of the backbox's width: seven digits fill a fifth of it
+DIGIT_SHAPE = 1.8       # a digit's height : width
+DIGIT_GAP = 0.3         # between digits, and around them: of a digit's width
+SEGMENT = 0.18          # a segment's thickness: of a digit's width
+# which segments light for each character: a (top), b, c clockwise, d (bottom), e, f, g (middle)
+GLYPHS = {
+    "0": "abcdef",
+    "1": "bc",
+    "2": "abdeg",
+    "3": "abcdg",
+    "4": "bcfg",
+    "5": "acdfg",
+    "6": "acdefg",
+    "7": "abc",
+    "8": "abcdefg",
+    "9": "abcdfg",
+    "-": "g",
+}
+
+
+def segment_display_rect(area: Rect, fx: float, fy: float, size: int) -> Rect:
+    """A segment display of ``size`` digits, centered at fractions ``fx``, ``fy`` of ``area``."""
+    digit = area.w * DIGIT_WIDTH
+    gap = digit * DIGIT_GAP
+    width = size * digit + (size + 1) * gap
+    height = digit * DIGIT_SHAPE + 2 * gap
+    x, y = area.at(fx, fy)
+    return Rect(x - width / 2, y - height / 2, width, height)
+
+
+def digit_cells(display: Rect, size: int) -> list[Rect]:
+    """Where each digit goes in a display's rect, left to right."""
+    gap = display.h / (DIGIT_SHAPE / DIGIT_GAP + 2)
+    digit = gap / DIGIT_GAP
+    return [
+        Rect(display.x + gap + i * (digit + gap), display.y + gap, digit, digit * DIGIT_SHAPE)
+        for i in range(size)
+    ]
+
+
+def segments(cell: Rect) -> dict[str, Rect]:
+    """A digit's seven segments, by letter (see ``GLYPHS``)."""
+    x, y, w, h = cell.x, cell.y, cell.w, cell.h
+    t = w * SEGMENT
+    half = h / 2 - 1.5 * t      # a side segment's length
+    return {
+        "a": Rect(x + t, y + h - t, w - 2 * t, t),
+        "b": Rect(x + w - t, y + h / 2 + t / 2, t, half),
+        "c": Rect(x + w - t, y + t, t, half),
+        "d": Rect(x + t, y, w - 2 * t, t),
+        "e": Rect(x, y + t, t, half),
+        "f": Rect(x, y + h / 2 + t / 2, t, half),
+        "g": Rect(x + t, y + h / 2 - t / 2, w - 2 * t, t),
+    }

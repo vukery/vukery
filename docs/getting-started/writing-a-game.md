@@ -42,7 +42,7 @@ A section works in any file, but by convention each has its own:
 | `coils.yaml` | Coils, and the hardware rules that fire them: flippers and autofire coils | `coils`, `flippers`, `autofire_coils` |
 | `playfield.yaml` | The playfield and what balls go through: ball devices and drop targets | `playfields`, `ball_devices`, `drop_targets`, `drop_target_banks` |
 | `game.yaml` | The game: balls, players, ball saves, ball holds and multiballs | `game`, `player_vars`, `ball_saves`, `ball_holds`, `multiballs` |
-| `media.yaml` | What draws and plays: the media controller, displays and the sound system | `media`, `displays`, `sound_system` |
+| `media.yaml` | What draws and plays: the media controller, displays, segment displays and the sound system | `media`, `displays`, `segment_displays`, `sound_system` |
 | `sounds.yaml` | Sounds and sound pools | `sounds`, `sound_pools` |
 | `hardware.yaml` | The hardware platform and its boards (or in environments/production.yaml), and the game's own serial ports | `hardware`, `fast`, `cobrapin`, `serial_ports` |
 | `keyboard.yaml` | Vuk me's keys | `keyboard` |

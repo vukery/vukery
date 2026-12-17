@@ -27,8 +27,8 @@ playfield art, and its apron display.*
 
 | Pane | What it shows |
 |---|---|
-| **List** (left, full height, up to half the window) | **Game**: whose turn it is, the ball and every player's score, beside the running modes with their priorities. Then every **switch** (green while active), **light** (in its current color), **coil** (orange while held, or for a moment after a pulse) and **device** (balls in each trough; whether each flipper and autofire coil is enabled). Each section is in two columns, in large text that stays one size: scroll with the wheel or the scrollbar. |
-| **Backbox** | A virtual backbox, with any switches and lights you've placed in it |
+| **List** (left, full height, up to half the window) | **Game**: whose turn it is, the ball and every player's score, beside the running modes with their priorities. Then every **switch** (green while active), **light** (in its current color), [**segment display**](../devices/segment-displays.md) (lit while it shows something, if the game has any), **coil** (orange while held, or for a moment after a pulse) and **device** (balls in each trough; whether each flipper and autofire coil is enabled). Each section is in two columns, in large text that stays one size: scroll with the wheel or the scrollbar. |
+| **Backbox** | A virtual backbox, with any switches, lights and segment displays you've placed in it |
 | **One pane per display** | What each of the game's displays shows, drawn just as `vuk us` draws it, keeping the display's shape |
 | **Playfield** | A virtual playfield with the switches and lights you've placed on it. A flipper is drawn raised, in orange, while its coil is on. |
 
@@ -37,7 +37,7 @@ and keep their shape: the backbox is square and the playfield twice as tall
 as it's wide. The playfield pane is as wide as that shape needs at full
 height, but never more than a third of the window; the backbox and displays
 take whatever width is left.
-Point at a switch or light on them to see its name.
+Point at a switch, light or segment display on them to see its name.
 
 ## Playing with switches
 
@@ -92,12 +92,15 @@ needed. MPF's names (`slash`, `spacebar`) work too. A section-wide
 
 ## Placing switches and lights
 
-**Drag a switch or light from the list** into the backbox or onto the
-playfield, and drop it where it is on your machine:
+**Drag a switch, light or segment display from the list** into the backbox
+or onto the playfield, and drop it where it is on your machine:
 - **To move it,** drag it again.
 - **To take it off,** drag it back to the list.
-- **Only placed switches and lights appear** in those panes. The list
-  shows each one's place.
+- **Only placed switches, lights and segment displays appear** in those
+  panes. The list shows each one's place.
+- **A segment display** is drawn as glowing seven-segment digits, centered
+  where you drop it, showing what the game puts on it and blinking while
+  it's flashing. It's as wide as its digits, scaled with the backbox.
 
 Positions are saved as fractions of the pane, from its bottom-left corner,
 so they move and scale with it when you resize the pane:
@@ -106,13 +109,14 @@ so they move and scale with it when you resize the pane:
 dashboard:
   backbox:
     l_shoot_again: [0.5, 0.2]
+    display1: [0.5, 0.75]   # a segment display: where its middle is
   playfield:
     s_target: [0.5, 0.62]   # [x, y], each from 0 to 1
     l_frenzy: [0.5, 0.54]
 ```
 
-A switch or light can be in the backbox or on the playfield, not both, and
-the names have to be switches or lights in the machine config.
+A switch, light or segment display can be in the backbox or on the
+playfield, not both, and the names have to be in the machine config.
 
 ## Your own playfield and backbox
 
@@ -198,6 +202,7 @@ playfield and backbox pictures. Planned: trying it against real hardware
 | MPF | vukery |
 |---|---|
 | `mpf both` plus `mpf monitor` | `vuk me` |
+| MPF-MC's segment display emulator | segment displays placed in the backbox |
 | MPF Monitor's `monitor.yaml` positions | `dashboard: playfield:` and `backbox:` in `config/dashboard.yaml` |
 | dragging a device onto the playfield image in MPF Monitor | dragging it from the list onto the playfield or backbox |
 | MPF Monitor's `playfield.jpg` | `assets/images/playfield.jpg` (positions from `monitor.yaml` line up with it) |

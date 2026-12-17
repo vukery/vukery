@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from vukery.core.player import Player
     from vukery.core.serial_ports import GameSerialPort
     from vukery.devices.light import Light
+    from vukery.devices.segment_display import SegmentDisplay
 
 __all__ = ["BLOCK", "Block", "Mode", "on"]
 
@@ -157,6 +158,7 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self._lit: dict[str, Light] = {}   # what light() has lit
+        self._written: dict[str, SegmentDisplay] = {}   # what segment_display() has shown on
         self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
         self.configure_logging(f"modes.{self.name}")
         for part in self._parts():
@@ -259,23 +261,55 @@ class Mode(Logs):
         for light in lights_named(self, lights, f"{type(self).__name__}.light"):
             match color:
                 case None:
-                    light.remove(self._light_key, fade_ms)
+                    light.remove(self._key, fade_ms)
                     self._lit.pop(light.name, None)
                     continue
                 case "on":
-                    light.on(fade_ms, self.priority + priority, self._light_key)
+                    light.on(fade_ms, self.priority + priority, self._key)
                 case _:
-                    light.color(color, fade_ms, self.priority + priority, self._light_key)
+                    light.color(color, fade_ms, self.priority + priority, self._key)
             self._lit[light.name] = light
 
     @property
-    def _light_key(self) -> str:
+    def _key(self) -> str:
         return f"mode:{self.name}"
 
-    def _give_lights_back(self) -> None:
+    def _give_back(self) -> None:
         for light in self._lit.values():
-            light.remove(self._light_key)
+            light.remove(self._key)
         self._lit = {}
+        for display in self._written.values():
+            display.remove_text_by_key(self._key)
+        self._written = {}
+
+    def segment_display(
+        self,
+        displays: str | Iterable[str],
+        text: Any,
+        *,
+        priority: int = 0,
+        flashing: bool = False,
+    ) -> None:
+        """Show ``text`` on a segment display, or several, until the mode stops (MPF:
+        ``segment_display_player``).
+
+        ``text``: digits and spaces, against the right; ``""`` blanks it, over what's under it.
+        None gives it back, showing what's under it. ``priority`` is added to the mode's.
+        """
+        listed = [displays] if isinstance(displays, str) else list(displays)
+        known = self.machine.segment_displays
+        if unknown := [name for name in listed if name not in known]:
+            where = f"{type(self).__name__}.segment_display"
+            raise ConfigError(f"{where}: no segment display named {', '.join(unknown)}")
+
+        for display in (known[name] for name in listed):
+            if text is None:
+                display.remove_text_by_key(self._key)
+                self._written.pop(display.name, None)
+                continue
+
+            display.add_text(str(text), self.priority + priority, self._key, flashing)
+            self._written[display.name] = display
 
     def serial_port(self, name: str) -> GameSerialPort:
         """One of the game's own boards, from ``serial_ports:``: ``write`` bytes to it. Whether
@@ -522,14 +556,14 @@ class Mode(Logs):
         for part in self._parts():
             # banks and ladders give their lights back too
             inspect.getattr_static(type(self), part).mode_stopped(self)
-        self._give_lights_back()
+        self._give_back()
         self.machine.shows.stop_with(self.name)   # they give their lights back too
         self.events.post_queue(f"mode_{self.name}_stopping", callback=lambda: self._stopped(kwargs))
 
     def _stopped(self, kwargs: dict[str, Any]) -> None:
         def finish() -> None:
             self._call(self.mode_stop, kwargs)
-            self._give_lights_back()   # lit since, as it stopped
+            self._give_back()   # lit since, as it stopped
             self.machine.shows.stop_with(self.name)
             if self._wait_queue is not None:
                 self._wait_queue.clear()

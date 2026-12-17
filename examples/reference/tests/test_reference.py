@@ -23,6 +23,7 @@ from vukery.devices import ball_device, ball_hold, ball_save, ball_search, drop_
 from vukery.devices.coil import CoilConfig
 from vukery.devices.light import LightConfig
 from vukery.devices.rules import AutofireCoil, Flipper
+from vukery.devices.segment_display import SETTINGS as SEGMENT_DISPLAY_SETTINGS
 from vukery.media import dashboard, keyboard, sounds
 from vukery.media.server import DisplayConfig
 from vukery.platforms.cobrapin import coils as cobrapin_coils
@@ -65,6 +66,7 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("hardware",): set(core_config.HARDWARE_SETTINGS),
     ("media",): set(core_config.MEDIA_SETTINGS),
     ("displays", EACH): set(DisplayConfig.SETTINGS),
+    ("segment_displays", EACH): set(SEGMENT_DISPLAY_SETTINGS),
     ("sound_system",): set(sounds.SYSTEM_SETTINGS),
     ("sound_system", "tracks", EACH): set(sounds.TRACK_SETTINGS),
     ("sounds", EACH): set(sounds.SOUND_SETTINGS),

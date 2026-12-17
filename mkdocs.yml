@@ -68,6 +68,7 @@ nav:
       - Switches, lights and coils:
           - Switches: devices/switches.md
           - Lights: devices/lights.md
+          - Segment displays: devices/segment-displays.md
           - Coils: devices/coils.md
           - Flippers and autofire coils: devices/flippers.md
           - Drop targets: devices/drop-targets.md

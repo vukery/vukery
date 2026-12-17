@@ -214,3 +214,4 @@ the tokens `lights` and `color`.
 | a light listed in every step | a `frames` grid over a light group |
 | light tags in shows | light groups |
 | `light_player` | a show, or `light.color(...)` in Python |
+| `segment_display_player` | `self.segment_display(...)` in a mode: see [Segment displays](../devices/segment-displays.md) |

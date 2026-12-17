@@ -1,4 +1,5 @@
-# reference: what draws and plays: the media controller, displays and the sound system.
+# reference: what draws and plays: the media controller, displays, segment displays and the sound
+# system.
 # vuk it --organize keeps each config section in its file.
 
 # --- displays and sound -----------------------------------------------------
@@ -14,6 +15,11 @@ media:
   font: DejaVu Sans               # every text's font, unless its scene or mode names one: a file in
                                   # assets/fonts/ by name, or a system font (vuk what fonts lists both).
                                   # Default: none, the media controller's own
+
+segment_displays:                 # rows of digits, on a board vukery has no platform for: a mode
+  score1:                         # shows text on one (self.segment_display), and tells the board
+    number: 1                     # what its board calls it, for that mode (default: none)
+    size: 7                       # how many digits (default: 7)
 
 sound_system:
   buffer: 2048                    # MPF's; pyglet picks these itself

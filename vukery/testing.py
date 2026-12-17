@@ -38,6 +38,7 @@ from vukery.core.switches import Switch
 from vukery.dashboard.state import DashboardState
 from vukery.devices.coil import Coil
 from vukery.devices.light import Light, parse_color
+from vukery.devices.segment_display import SegmentDisplay
 from vukery.mc.state import MediaState
 
 __all__ = ["GameRig", "expect"]
@@ -272,6 +273,12 @@ class GameRig:
             raise ConfigError(f"There's no coil named {name!r}")
         return self.machine.coils[name]
 
+    def segment_displays(self, name: str) -> SegmentDisplay:
+        """A segment display, for ``expect(game.segment_displays("display1")).to_show("1000")``."""
+        if name not in self.machine.segment_displays:
+            raise ConfigError(f"There's no segment display named {name!r}")
+        return self.machine.segment_displays[name]
+
     def serial_port(self, name: str) -> GameSerialPort:
         """One of the game's own boards: never opened in specs, it keeps what was written
         (``written``)."""
@@ -503,6 +510,18 @@ class Expectation:
     def not_to_be_playing(self, sound: str) -> None:
         assert not self._rig().is_playing(sound), f"expected {sound!r} not to be playing, but it is"
 
+    def to_show(self, text: str, flashing: bool | None = None) -> None:
+        """A segment display shows ``text`` (``""``: blank), as it was given, and is flashing or
+        not (``flashing``: either, if left out)."""
+        display = self._segment_display()
+        assert display.text == text, (
+            f"expected {display.name} to show {text!r}, but it shows {display.text!r}"
+        )
+        if flashing is not None:
+            assert display.flashing == flashing, (
+                f"expected {display.name} {'' if flashing else 'not '}to be flashing"
+            )
+
     def to_have_written(self, data: bytes, times: int | None = None) -> None:
         """A serial port was sent ``data`` in one write (``times``: exactly that many)."""
         port = self._serial_port()
@@ -549,6 +568,13 @@ class Expectation:
                 return switch
             case _:
                 raise TypeError(f"expected a switch, got {self.value!r}")
+
+    def _segment_display(self) -> SegmentDisplay:
+        match self.value:
+            case SegmentDisplay() as display:
+                return display
+            case _:
+                raise TypeError(f"expected a segment display, got {self.value!r}")
 
     def _serial_port(self) -> GameSerialPort:
         match self.value:
