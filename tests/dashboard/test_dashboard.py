@@ -230,7 +230,7 @@ def describe_the_dashboard_config():
         import shutil
 
         game = tmp_path / "game"
-        shutil.copytree(EXAMPLES / "basic", game)
+        shutil.copytree(EXAMPLES / "basic", game, ignore=shutil.ignore_patterns("data"))
         config = game / "config" / "dashboard.yaml"
         config.write_text(
             config.read_text().replace("s_target: [0.5, 0.62]", "s_targte: [0.5, 0.62]")

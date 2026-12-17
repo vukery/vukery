@@ -14,7 +14,7 @@ BASIC = Path(__file__).parents[2] / "examples" / "basic"
 @pytest.fixture
 def machine(tmp_path):
     folder = tmp_path / "machine"
-    shutil.copytree(BASIC, folder)
+    shutil.copytree(BASIC, folder, ignore=shutil.ignore_patterns("data"))
     return folder
 
 
