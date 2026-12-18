@@ -266,6 +266,55 @@ player variable 'rmaps': did you mean 'ramps'?* `score`, `ball` and
 [scoring](scoring.md) table's `Award` names (from the first one awarded).
 MPF's `player_vars:` section declares them too.
 
+## Cues
+
+A mode's `cue` says how to get the machine to where it starts. `vuk me` runs it
+when the mode is [clicked in its list](../tools/dashboard.md#cueing-a-mode), and
+specs run it with `game.cue("name")`. Every mode has one: by default it starts
+a game (for a game mode), shoots the ball from the plunger lane, and starts the
+mode. A mode that needs more first says what, with the steps a spec would take:
+
+```python
+class Grooveline(Mode):
+    start_on = "grooveline_lit"
+
+    def cue(self, cue):
+        cue.mode("green_flag")                 # Green Flag's own cue first
+        cue.player(grooveline_chain=4)
+        cue.switch("s_target_multiball")
+```
+
+| Step | |
+|---|---|
+| `cue.start_game(players=1)` | a game, its first ball started, unless one's on |
+| `cue.plunge()` | shoot the ball from the plunger lane, once it's there |
+| `cue.switch("s_target", state=None, times=1)` | tap a switch, or set it `"active"` or `"inactive"` and leave it |
+| `cue.player(ramps=3)` | set the current player's variables |
+| `cue.post("event_name", **args)` | post an event |
+| `cue.mode("green_flag")` | another mode's cue, unless that mode's running |
+| `cue.start("green_flag")` | start a mode by itself, as its `start_on` event would |
+| `cue.wait(2)` | let 2 seconds pass |
+
+The steps run one after another, each waiting for what it needs (a game, a ball
+in the plunger lane) for up to 10 seconds. A built-in mode's subclass can have
+a cue too: it changes nothing in how the mode works.
+
+### Elevated modes
+
+Some modes come with the machine or a game: they start on an event vukery posts
+at power-on or as a game and its ball start (`reset_complete`, `game_started`,
+`ball_starting`, `ball_started`…), or as another such mode starts
+(`mode_pit_started`, when the pit starts on `ball_starting`). Starting a game
+gets them going, and the default cue does just that.
+
+The rest are **elevated**: they start on the game's own events
+(`grooveline_qualifier_hit`, `bombs_complete`), or the end of a ball or a game,
+or code starts them. They make sense only with some state behind them, so the
+default cue won't start one by itself: it logs that the mode needs a cue, and
+`vuk me` dims it. vukery works out which modes are elevated from their
+`start_on` and `tags`; there's nothing to declare.
+[`vuk what smells`](../tools/smells.md) lists a game's elevated modes with no cue.
+
 ## Built-in modes
 
 vukery ships the modes every pinball machine needs: attract and game, and

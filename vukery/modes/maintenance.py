@@ -378,6 +378,10 @@ class Maintenance(BuiltInMode, built_in=True):
 
     # --- in and out (the door below starts it)
 
+    def cue(self, cue: Any) -> None:
+        """Its door opens it, with no game on: so does a cue."""
+        cue.start(self.name)
+
     def mode_start(self, **_: Any) -> None:
         self.info_log("Entering maintenance")
         self.inside = True

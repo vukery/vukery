@@ -81,6 +81,10 @@ class SpinnerFrenzy(Mode):
   [`mode_end_action`](../media/sound.md) says). Many modes need no `mode_stop`.
 - **Say how long a scene stays** as you show it:
   `self.show_scene(jackpot, seconds=3)`.
+- **An [elevated](../modes/index.md#elevated-modes) mode has a
+  [`cue`](../modes/index.md#cues),** the way a player gets there, so it can be
+  clicked in `vuk me` and its specs start with `game.cue("name")`.
+  [`vuk what smells`](../tools/smells.md) lists the ones without.
 
 ## Before you commit
 

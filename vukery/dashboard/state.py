@@ -49,6 +49,9 @@ class DashboardState(MediaState):
     def light(self, name: str) -> str:
         return str(mapping(self.devices.get("lights")).get(name, "000000"))
 
+    def mode_running(self, name: str) -> bool:
+        return any(running == name for running, _ in self.devices.get("modes", []))
+
     def segment_display(self, name: str) -> tuple[str, bool]:
         """What a segment display shows, digit by digit, and whether it's flashing."""
         match mapping(self.devices.get("segment_displays")).get(name):
@@ -78,7 +81,7 @@ class DashboardState(MediaState):
         return lines
 
     def game_lines(self) -> list[str]:
-        """The game pane: whose turn it is, every player's score, and the running modes."""
+        """The game pane: whose turn it is, and every player's score."""
         lines: list[str] = []
         if self.current is None:
             lines.append("No game in progress")
@@ -93,15 +96,12 @@ class DashboardState(MediaState):
                     if isinstance(score, int)
                     else f"{marker} P{number}  {score}"
                 )
-        lines += ["", "Modes (priority)"]
-        lines += [f"  {name}  {priority}" for name, priority in self.devices.get("modes", [])]
         return lines
 
     def game_columns(self) -> tuple[list[str], list[str]]:
-        """The game section in two columns: whose turn and every score; the running modes."""
-        lines = self.game_lines()
-        split = lines.index("")
-        return lines[:split], lines[split + 1 :]
+        """The game section in two columns: whose turn and every score on the left. The modes
+        have a section of their own."""
+        return self.game_lines(), []
 
     def device_columns(self) -> tuple[list[str], list[str]]:
         """The devices section in two columns, the left one filling first."""

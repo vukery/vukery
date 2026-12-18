@@ -187,6 +187,32 @@ def mode_start(self):
         expect(len(_about(sniff(files), "game.random"))).to_equal(1)
 
 
+def describe_modes_vuk_me_cant_cue():
+    ELEVATED = """
+from vukery import Mode
+
+
+class Hurry(Mode):
+    start_on = "frenzy_lit"
+{cue}
+"""
+
+    def _hurry(cue=""):
+        return {"modes/hurry/mode.py": ELEVATED.replace("{cue}", cue)}
+
+    def it_finds_an_elevated_mode_with_no_cue(sniff):
+        found = _about(sniff(_hurry()), "def cue")
+        says = "hurry starts on frenzy_lit: a cue (def cue) says how a player gets there"
+        expect(found).to_equal([f"modes/hurry/mode.py:5: {says}"])
+
+    def it_leaves_one_with_a_cue(sniff):
+        cue = "\n    def cue(self, cue):\n        cue.switch(\"s_target\", times=3)\n"
+        expect(_about(sniff(_hurry(cue)), "def cue")).to_equal([])
+
+    def it_leaves_a_mode_that_comes_with_the_ball(sniff):
+        expect(_about(sniff(_hunt("pass")), "def cue")).to_equal([])
+
+
 def describe_on_purpose():
     def it_leaves_out_a_line_that_says_so(sniff):
         files = _hunt("""

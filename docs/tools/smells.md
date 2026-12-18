@@ -39,6 +39,7 @@ Run it before you commit. An LLM working on your machine should too: the
 | **Colors without a name** | the same color typed in three files or more |
 | **Written twice** | two functions with the same steps, whatever names and numbers are in them |
 | **Modes doing too much** | a `mode.py` over 300 lines, one that names five other modes or more, and one that imports from another mode |
+| **Modes vuk me can't cue** | an [elevated](../modes/index.md#elevated-modes) mode with no `cue`, so `vuk me` and `game.cue` can't get to it |
 | **Chance specs can't fix** | `import random`, where `self.machine.random` can be [fixed in a spec](../getting-started/testing.md#fixing-what-chance-picks) |
 
 A name the code builds counts as used: `f"l_lane_{n}"` is every `l_lane_`

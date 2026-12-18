@@ -136,7 +136,7 @@ class ListRow:
     scrolling; ``column`` is 0 or 1 (a title spans both).
     """
 
-    # "title", "switch", "light", "segment_display", "coil", "game" or "devices"
+    # "title", "mode", "switch", "light", "segment_display", "coil", "game" or "devices"
     kind: str
     name: str
     top: float
@@ -150,8 +150,8 @@ def halves(count: int) -> int:
 
 
 def game_lines_needed(layout: dict[str, Any]) -> int:
-    """Room for the game section: whose turn and each player on the left; the modes on the right."""
-    return max(1 + int(layout.get("max_players", 4)), 1 + len(layout.get("modes", [])))
+    """Room for the game section: whose turn, and each player."""
+    return 1 + int(layout.get("max_players", 4))
 
 
 def device_lines_needed(layout: dict[str, Any]) -> int:
@@ -182,6 +182,7 @@ def list_rows(layout: dict[str, Any], line_height: float = 30) -> tuple[list[Lis
     title("Game")
     text("game", game_lines_needed(layout))
     for name, kind, key in (
+        ("Modes", "mode", "modes"),
         ("Switches", "switch", "switches"),
         ("Lights", "light", "lights"),
         ("Segment displays", "segment_display", "segment_displays"),

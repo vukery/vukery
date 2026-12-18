@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from vukery.core.clock import VirtualClock, settle
+from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
 from vukery.core.machine import Machine
 from vukery.core.modes import Mode
@@ -231,6 +232,18 @@ class GameRig:
     def post(self, event: str, **kwargs: Any) -> None:
         self.machine.events.post(event, **kwargs)
         self.advance()
+
+    def cue(self, mode: str, most: float = 60.0) -> None:
+        """Run the mode's cue, as ``vuk me``'s mode list does, until it's done (for at most
+        ``most`` seconds of the game's time)."""
+        cue = Cue(self.machine)
+        cue.run(mode)
+        waited = 0.0
+        while cue.running and waited < most:
+            self.advance(0.1)
+            waited += 0.1
+        if cue.running:
+            raise AssertionError(f"Cueing {mode} took more than {most} seconds")
 
     def stop(self) -> None:
         if self.loop.is_closed():

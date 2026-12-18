@@ -10,6 +10,7 @@ It finds:
 - display text kept in player variables;
 - a color typed in file after file, and the same function written twice;
 - modes that have grown big, name many others, or import from one;
+- elevated modes with no cue, which ``vuk me`` can't get to;
 - chance that specs can't fix (``import random``).
 """
 
@@ -23,9 +24,11 @@ from pathlib import Path
 from typing import Any, cast
 
 from vukery.core.config import GameConfig, load_game_config
-from vukery.core.machine import NOT_MODES, game_modes
+from vukery.core.cue import elevated
+from vukery.core.machine import BUILT_IN_MODES, NOT_MODES, OPTIONAL_MODES, game_modes
 from vukery.core.yaml_values import mapping, names
 from vukery.devices.color_names import NAMED_RGB_COLORS
+from vukery.modes.maintenance import Maintenance
 
 FINE = re.compile(r"#.*\bsmells fine\b")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -533,6 +536,82 @@ def tangled_modes(game: Game) -> Iterator[Smell]:
                     pass
 
 
+def _strings(node: ast.expr | None) -> tuple[str, ...]:
+    """A ``start_on`` or ``tags`` written as a string or a tuple (or list) of them."""
+    match node:
+        case ast.Constant(value=str() as value):
+            return (value,)
+        case ast.Tuple(elts=parts) | ast.List(elts=parts):
+            return tuple(
+                p.value for p in parts if isinstance(p, ast.Constant) and isinstance(p.value, str)
+            )
+        case _:
+            return ()
+
+
+def _mode_class(source: Source) -> ast.ClassDef | None:
+    """The mode in a ``mode.py``: its first class, or the first that says when it starts."""
+    classes = [node for node in source.tree.body if isinstance(node, ast.ClassDef)]
+    starting = [c for c in classes if _assigned(c, "start_on") is not None]
+    return (starting or classes or [None])[0]
+
+
+def _assigned(cls: ast.ClassDef, name: str) -> ast.expr | None:
+    for node in cls.body:
+        match node:
+            case ast.Assign(targets=[ast.Name(id=target)], value=value) if target == name:
+                return value
+            case _:
+                pass
+    return None
+
+
+def _defines(cls: ast.ClassDef, method: str) -> bool:
+    return any(isinstance(node, ast.FunctionDef) and node.name == method for node in cls.body)
+
+
+def cueless(game: Game) -> Iterator[Smell]:
+    """The game's elevated modes with no cue: ``vuk me`` can't start them, nor ``game.cue``."""
+    built_ins = {mode.name: mode for mode in (*BUILT_IN_MODES, Maintenance)}
+    listed = [name for name in game.config.modes if name in OPTIONAL_MODES]
+    built_ins |= {name: OPTIONAL_MODES[name] for name in listed}
+    starts: dict[str, tuple[str, ...]] = {}
+    tags: dict[str, tuple[str, ...]] = {}
+    for name, built_in in built_ins.items():
+        start_on = built_in.start_on
+        starts[name] = (start_on,) if isinstance(start_on, str) else tuple(start_on)
+        tags[name] = (built_in.tags,) if isinstance(built_in.tags, str) else tuple(built_in.tags)
+
+    # a cue can come from a class in the game the mode is built on (modes/shared/)
+    cued_bases = {
+        node.name
+        for source in game.sources
+        for node in ast.walk(source.tree)
+        if isinstance(node, ast.ClassDef) and _defines(node, "cue")
+    }
+    own: dict[str, tuple[Source, ast.ClassDef]] = {}
+    for source in game.sources:
+        if source.path.name != "mode.py" or source.mode not in game.modes:
+            continue
+        if source.mode in built_ins or (cls := _mode_class(source)) is None:
+            continue
+        own[source.mode] = (source, cls)
+        starts[source.mode] = _strings(_assigned(cls, "start_on"))
+        tags[source.mode] = _strings(_assigned(cls, "tags"))
+
+    for name in sorted(elevated(starts, tags) & set(own)):
+        source, cls = own[name]
+        bases = {base.id for base in cls.bases if isinstance(base, ast.Name)}
+        if _defines(cls, "cue") or bases & cued_bases:
+            continue
+        events = ", ".join(starts[name]) or "what its code says"
+        yield Smell(
+            "Modes vuk me can't cue",
+            game.where(source.path, cls.lineno),
+            f"{name} starts on {events}: a cue (def cue) says how a player gets there",
+        )
+
+
 def own_chance(game: Game) -> Iterator[Smell]:
     for source in game.sources:
         for node in ast.walk(source.tree):
@@ -561,6 +640,7 @@ CHECKS = (
     copies,
     big_modes,
     tangled_modes,
+    cueless,
     own_chance,
 )
 

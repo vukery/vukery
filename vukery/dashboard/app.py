@@ -63,6 +63,7 @@ DIM: Color = (130, 130, 140, 255)
 WHITE: Color = (255, 255, 255, 255)
 OFF = (60, 60, 70)
 SWITCH_ON = (80, 210, 120)
+MODE_ON = (182, 243, 92)      # a running mode: vukery's lime
 COIL_ON = (245, 95, 60)
 DROP = (255, 205, 60)
 SEGMENT_COLOR = "ff6028"      # a segment display's, unless the engine says (default_color)
@@ -86,6 +87,7 @@ RIGHT_BUTTON = 4        # pyglet.window.mouse.RIGHT
 FIXED_PANES = ("list", "backbox", "playfield")
 # width : height, kept however the panes are sized
 SHAPES = {"backbox": (1, 1), "playfield": (1, 2)}
+PLACE_TAGS = {"backbox": "bb", "playfield": "pf"}   # beside what's placed there, in the list
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -240,7 +242,7 @@ class DashboardView:
                 row.kind,
             )
             for row in rows
-            if row.kind in ("switch", "light", "segment_display")
+            if row.kind in ("mode", "switch", "light", "segment_display")
         ]
         switches = {s["name"] for s in self.state.layout.get("switches", [])}
         sizes = self.segment_display_sizes()
@@ -392,9 +394,17 @@ class DashboardView:
         top = self.list_area.y + self.list_area.h
         column_width = self.list_area.w / lay.COLUMNS
         place_of = {name: place for place in PLACES for name in self.positions[place]}
+        modes = self.state.layout.get("modes", [])
+        priorities = {str(mode["name"]): str(mode["priority"]) for mode in modes}
+        needs_cue = {str(mode["name"]) for mode in modes if mode.get("needs_cue")}
         self.game_labels: list[Any] = []
         self.devices_labels: list[Any] = []
         hints = {
+            "Modes": (
+                "click to cue · dimmed: needs a cue"
+                if self.state.layout.get("switch_input")
+                else ""
+            ),
             "Switches": (
                 "click: press · right-click: lock"
                 if self.state.layout.get("switch_input")
@@ -433,7 +443,7 @@ class DashboardView:
                                 group=text_group,
                             )
                         )
-                case "switch" | "light" | "segment_display" | "coil":
+                case "mode" | "switch" | "light" | "segment_display" | "coil":
                     cy, size = y + row.height / 2, 18
                     shape = (
                         pyglet.shapes.Circle(
@@ -456,14 +466,27 @@ class DashboardView:
                         )
                     )
                     self.marks.append((row.name, row.kind, shape))
-                    tag = {"backbox": "bb", "playfield": "pf"}.get(place_of.get(row.name, ""), "")
-                    room = column_width - size - 24 - (SMALL * 2.4 if tag else 0)
-                    self._fitted_label(row.name, x + size + 10, cy, room, text_group)
-                    if tag:  # where it's placed: bb (backbox) or pf (playfield)
+                    # a mode's priority, or where it's placed: bb (backbox) or pf (playfield)
+                    place = PLACE_TAGS.get(place_of.get(row.name, ""), "")
+                    tag = priorities.get(row.name, "") if row.kind == "mode" else place
+                    # room for the tag: about two thirds of its size a character
+                    tag_width = SMALL * (0.7 * len(tag) + 1) if tag else 0
+                    room = column_width - size - 24 - tag_width
+                    # an elevated mode with no cue: a click can't get to it
+                    dimmed = row.kind == "mode" and row.name in needs_cue
+                    self._fitted_label(
+                        row.name,
+                        x + size + 10,
+                        cy,
+                        room,
+                        text_group,
+                        DIM if dimmed else TEXT,
+                    )
+                    if tag:
                         self.keep.append(
                             self._label(
                                 tag,
-                                x + column_width - SMALL * 2.6,
+                                x + column_width - tag_width - SMALL * 0.2,
                                 cy,
                                 SMALL,
                                 DIM,
@@ -499,9 +522,17 @@ class DashboardView:
                 case _:
                     pass
 
-    def _fitted_label(self, text: str, x: float, y: float, room: float, group: Any) -> None:
+    def _fitted_label(
+        self,
+        text: str,
+        x: float,
+        y: float,
+        room: float,
+        group: Any,
+        color: Color = TEXT,
+    ) -> None:
         """A list name, shortened with … if it's wider than its column."""
-        label = self._label(text, x, y, FONT, TEXT, group=group)
+        label = self._label(text, x, y, FONT, color, group=group)
         if label.content_width > room:
             short = text
             while short and label.content_width > room:
@@ -637,6 +668,8 @@ class DashboardView:
         state = self.state
         for name, kind, shape in self.marks:
             match kind:
+                case "mode":
+                    shape.color = MODE_ON if state.mode_running(name) else OFF
                 case "switch":
                     shape.color = SWITCH_ON if state.switch(name) else OFF
                 case "light":
@@ -721,6 +754,13 @@ class DashboardView:
 
     # --- what's under the pointer
 
+    def needs_cue(self, mode: str) -> bool:
+        """An elevated mode with no cue: clicking it does nothing."""
+        return any(
+            entry["name"] == mode and entry.get("needs_cue")
+            for entry in self.state.layout.get("modes", [])
+        )
+
     def can_change(self) -> bool:
         return self.state.connected and not self.state.layout.get("arrangement_lock", False)
 
@@ -780,6 +820,7 @@ class DashboardView:
         elif (
             (p := self.pending)
             and not p.pressed
+            and p.kind != "mode"            # modes aren't placed anywhere
             and self.can_change()
             and math.hypot(x - p.x, y - p.y) > DRAG_START
         ):
@@ -795,6 +836,15 @@ class DashboardView:
         elif self.carried is not None:
             self.drop(self.carried.name, x, y)
             self.carried = None
+        elif (p := self.pending) is not None and p.kind == "mode":
+            self.pending = None
+            # let go on the same row: a cue (only on the simulated platforms)
+            if (
+                self.state.layout.get("switch_input")
+                and self.item_at(x, y) == (p.name, "mode")
+                and not self.needs_cue(p.name)
+            ):
+                self.send({"type": "cue", "mode": p.name})
         elif (p := self.pending) is not None:
             self.pending = None
             if (

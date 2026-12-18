@@ -41,8 +41,9 @@ ALWAYS_ALLOWED = {
     "__orig_bases__",
     "__parameters__",
     "name",
-    "font",
-}  # any mode's scenes can change font
+    "font",   # any mode's scenes can change font
+    "cue",    # how vuk me and specs get to it: it changes nothing in how it works
+}
 
 
 class BuiltInMode(Mode):
