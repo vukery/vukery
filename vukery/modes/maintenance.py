@@ -65,7 +65,7 @@ from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.switches import Switch
-from vukery.core.update import update, update_os
+from vukery.core.update import reboot, update, update_os
 from vukery.devices.coil import NORMAL, Coil
 from vukery.devices.light import Light
 from vukery.media.fonts import DEFAULT
@@ -200,6 +200,9 @@ def _update(mode: Any) -> str:
 
 RESTART_SECONDS = 0.5
 RESTART = MenuItem("RESTART", _restart)
+REBOOT_PROMPT = "NEW VUKERY-OS INSTALLED, PRESS START TO REBOOT"
+REBOOTING = "REBOOTING"
+CANT_REBOOT = "CAN'T REBOOT: SWITCH IT OFF AND ON"    # an older vukery-os
 UPDATE = MenuItem("UPDATE", _update)        # with RESTART, in a game that's a git checkout
 RESET_AUDITS = "RESET AUDITS"
 RESET_EARNINGS = "RESET EARNINGS"          # with the credits mode
@@ -257,6 +260,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self._pressed: set[str] = set()    # flippers down since the last chord ended
         self._chord: set[str] = set()      # every flipper down in this chord
         self._updating: asyncio.Task[None] | None = None   # UPDATE, while git and uv work
+        self._reboot_ready = False         # UPDATE installed a new vukery-os: start reboots
 
         sounds = machine.sounds
         if self.switch_sound is not None and not (
@@ -385,6 +389,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def mode_start(self, **_: Any) -> None:
         self.info_log("Entering maintenance")
         self.inside = True
+        self._reboot_ready = False         # a prompt left last time doesn't wait for start now
         # no searching (and pulsing coils) while someone works on it
         self.machine.ball_search.block()
         events = self.machine.events
@@ -483,6 +488,12 @@ class Maintenance(BuiltInMode, built_in=True):
         self._refresh()
 
     def _pick(self) -> None:
+        if self._reboot_ready:
+            self._reboot_ready = False
+            self._show(REBOOTING)
+            self.machine.create_task(self._reboot())
+            return
+
         match self.page:
             case "menu" | "tests" as page:
                 match self.menu(page)[self.index[page]]:
@@ -577,6 +588,11 @@ class Maintenance(BuiltInMode, built_in=True):
         if system is not None:
             self.info_log("vukery-os update: %s", system.message)
 
+        if system is not None and system.changed:
+            # the reboot starts the new game too
+            self._reboot_ready = True
+            self._show(REBOOT_PROMPT)
+            return
         if not result.changed:
             self._show(said, seconds=self.message_seconds * 2)
             return
@@ -588,6 +604,10 @@ class Maintenance(BuiltInMode, built_in=True):
             RESTART_SECONDS * 2,
             lambda: self.machine.stop("UPDATE, in maintenance"),
         )
+
+    async def _reboot(self) -> None:
+        if not await reboot():
+            self._show(CANT_REBOOT)
 
     def _show(self, message: str, seconds: float | None = None) -> None:
         """A message under the menu, for ``seconds`` (as long as it takes, by default)."""

@@ -216,9 +216,9 @@ in a repo with no releases yet, to the tip of `main`. The display says what it's
 
 **On a machine that runs [vukery-os](../../running/vukery-os.md), UPDATE updates
 vukery-os too,** once the game is done: it downloads vukery-os's newest release
-into its other slot, which the next power-on runs. The game doesn't wait for
-that: a new game version still restarts at once. The message says both, as in
-`v0.3.17, OS 0.0.6 AT POWER-ON: RESTARTING`.
+into its other slot. Then it says `NEW VUKERY-OS INSTALLED, PRESS START TO REBOOT`,
+and start reboots into it (and into a new game version, if there's one too).
+Leave maintenance instead, and the next power-on runs it.
 
 It only moves forward, and changes nothing when it can't:
 
@@ -229,7 +229,8 @@ It only moves forward, and changes nothing when it can't:
 | `AHEAD OF v0.3.17` | the game is past the newest release (on `main`, say) |
 | `CAN'T REACH GIT` | no network, or the repo won't let the machine in (its deploy key) |
 | `UPDATE FAILED` | the new version's packages didn't install (`uv sync --locked`): the game goes back to the version it had |
-| `OS 0.0.6 AT POWER-ON` | vukery-os 0.0.6 is in the other slot: the next power-on runs it |
+| `NEW VUKERY-OS INSTALLED, PRESS START TO REBOOT` | a new vukery-os is in the other slot: start reboots into it |
+| `CAN'T REBOOT: SWITCH IT OFF AND ON` | this vukery-os (0.0.6) doesn't let the game reboot: power it off and on |
 | `OS UP TO DATE` | vukery-os is on its newest release |
 | `OS NEEDS SSH` | this vukery-os (0.0.5 or before) doesn't let the game update it: once, over SSH, `sudo vukery-os update` |
 | `OS UPDATE FAILED` | it couldn't download it (the log says why): the machine runs the version it has |
