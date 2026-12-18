@@ -696,6 +696,29 @@ def describe_high_scores():
         finally:
             game.stop()
 
+    def it_shows_them_as_their_category_reads(tmp_path):
+        mode = """
+from vukery.modes import HighScore
+
+
+class Fastest(HighScore):
+    categories = {"score": ["LAP RECORD"]}
+    defaults = {"score": [("RIX", 7_900)]}
+    reverse_sort = {"score"}
+    formats = {"score": lambda ms: f"{ms / 1000:.1f} s"}
+"""
+        files = {"modes/high_score/mode.py": mode}
+        game = GameRig(
+            basic_machine(tmp_path, example="display", edit=_with_high_score, files=files),
+        )
+        try:
+            _enter(game)
+            _pick(game, AUDITS)
+            _to(game, "LAP RECORD")
+            expect(game.screen()[2]).to_equal("RIX 7.9 s")
+        finally:
+            game.stop()
+
     def it_has_no_reset_line_without_the_high_score_mode(game):
         _enter(game)
         _pick(game, ADJUSTMENTS)

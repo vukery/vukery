@@ -11,6 +11,9 @@ A game customizes it with a subclass (``modes/high_score/mode.py``):
 
 - ``categories``: player variable → its labels, best first (one entry per label);
 - ``defaults``: player variable → the starting table, ``[(name, value), …]``;
+- ``reverse_sort``: the categories where the lowest wins (a lap time), as MPF's;
+- ``formats``: category → how its value reads (``lambda ms: f"{ms / 1000:.1f} s"``),
+  published as ``{high_score.formatted}`` (default: with thousands commas);
 - ``enter_initials_seconds``, ``award_seconds``;
 - ``look``: ``HighScore.Look(enter_initials=..., award=..., music=...)``.
 
@@ -18,15 +21,17 @@ Or replaces it (a game's own ``high_score`` mode that isn't a subclass).
 
 **Scenes** read what it publishes: ``{high_score.player}``,
 ``{high_score.award}``, ``{high_score.initials}``, ``{high_score.letter}``
-(the one being chosen), ``{high_score.name}``, ``{high_score.value}``, and the
-tables as MPF's machine variables do: ``{high_score.score1_name}``,
-``{high_score.score1_value}``, ``{high_score.score1_label}``.
+(the one being chosen), ``{high_score.name}``, ``{high_score.value}``,
+``{high_score.formatted}``, and the tables as MPF's machine variables do:
+``{high_score.score1_name}``, ``{high_score.score1_value}``,
+``{high_score.score1_label}``, ``{high_score.score1_formatted}``.
 
 **Events** (MPF's): ``high_score_enter_initials`` (player_num, award),
 ``high_score_award_display`` (player_name, award, value),
 ``high_score_complete``. The tables are saved in ``data/high_scores.yaml``.
 """
 
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
@@ -103,7 +108,15 @@ class Award:
 class HighScore(BuiltInMode, built_in=True):
     optional = True
     customizable = frozenset(
-        {"categories", "defaults", "enter_initials_seconds", "award_seconds", "look"}
+        {
+            "categories",
+            "defaults",
+            "reverse_sort",
+            "formats",
+            "enter_initials_seconds",
+            "award_seconds",
+            "look",
+        }
     )
     priority = 500                     # over everything, as in MPF
     start_on = "game_ending"
@@ -128,6 +141,8 @@ class HighScore(BuiltInMode, built_in=True):
             ("LZZ", 10_000),
         ],
     }
+    reverse_sort: ClassVar[Collection[str]] = ()            # the lowest wins in these
+    formats: ClassVar[dict[str, Callable[[int], str]]] = {}
     enter_initials_seconds: ClassVar[float] = 20
     award_seconds: ClassVar[float] = 4
     look: ClassVar[Look] = Look()
@@ -159,6 +174,12 @@ class HighScore(BuiltInMode, built_in=True):
                 raise ConfigError(
                     f"{type(self).__name__}: defaults: {category} has more entries than labels"
                 )
+        for setting, named in (("reverse_sort", self.reverse_sort), ("formats", self.formats)):
+            for category in named:
+                if category not in self.categories:
+                    raise ConfigError(
+                        f"{type(self).__name__}: {setting}: {category} isn't one of the categories"
+                    )
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         return (self.look.enter_initials, self.look.award)
@@ -210,8 +231,21 @@ class HighScore(BuiltInMode, built_in=True):
                     f"{category}{i}_name": name,
                     f"{category}{i}_value": value,
                     f"{category}{i}_label": label,
+                    f"{category}{i}_formatted": self.formatted(category, value) if name else "",
                 }
         self.publish(**values)
+
+    def formatted(self, category: str, value: int) -> str:
+        """How ``category``'s ``value`` reads: its ``formats``, or with thousands commas."""
+        match self.formats.get(category):
+            case None:
+                return f"{value:,}"
+            case format_value:
+                return format_value(value)
+
+    def better(self, category: str, value: int) -> int:
+        """A sort key that puts the best first: the highest, or the lowest in ``reverse_sort``."""
+        return value if category in self.reverse_sort else -value
 
     def awards(self) -> list[Award]:
         """Who beat which entry, best first in each category. A tie doesn't beat an entry."""
@@ -228,7 +262,7 @@ class HighScore(BuiltInMode, built_in=True):
                 if value > 0:
                     rows.append((player.number, value))
             # on a tie, the table's entry stays ahead
-            rows.sort(key=lambda row: (-row[1], row[0] is not None))
+            rows.sort(key=lambda row: (self.better(category, row[1]), row[0] is not None))
             for rank, (player, value) in enumerate(rows[: len(labels)]):
                 if player is not None:
                     found.append(Award(player, category, labels[rank], value))
@@ -295,7 +329,8 @@ class HighScore(BuiltInMode, built_in=True):
             rows: list[tuple[str, int]] = list(self.tables[category])
             for award in (a for a in self._awards if a.category == category):
                 rows.append((self._names[award.player], award.value))
-            rows.sort(key=lambda row: -row[1])   # a stable sort: older entries stay ahead on a tie
+            # a stable sort: older entries stay ahead on a tie
+            rows.sort(key=lambda row: self.better(category, row[1]))
             self.tables[category] = rows[: len(self.categories[category])]
         if self._awards:
             self._save()
@@ -315,6 +350,11 @@ class HighScore(BuiltInMode, built_in=True):
             award=award.label,
             value=award.value,
         )
-        self.publish(name=name, award=award.label, value=award.value)
+        self.publish(
+            name=name,
+            award=award.label,
+            value=award.value,
+            formatted=self.formatted(award.category, award.value),
+        )
         self.show_scene(self.look.award)
         self.delay("award", self.award_seconds, lambda: self._show_awards(rest))

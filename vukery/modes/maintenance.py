@@ -745,7 +745,7 @@ class Maintenance(BuiltInMode, built_in=True):
             return []
 
         return [
-            (label.upper(), f"{name} {value:,}")
+            (label.upper(), f"{name} {high_score.formatted(category, value)}")
             for category, rows in high_score.tables.items()
             for label, (name, value) in zip(high_score.categories[category], rows, strict=False)
         ]
