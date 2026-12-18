@@ -275,3 +275,16 @@ def describe_updating_vukery_os():
 
     def it_never_waits_for_a_password():
         expect(updating.SUDO).to_equal(("sudo", "--non-interactive"))
+
+
+def describe_rebooting():
+    def it_reboots_with_systemctl(tmp_path):
+        said = tmp_path / "said"
+        systemctl = tmp_path / "systemctl"
+        systemctl.write_text(f"#!/bin/sh\necho \"$@\" >{said}\n")
+        systemctl.chmod(0o755)
+        expect(asyncio.run(updating.reboot(sudo=(), systemctl=str(systemctl)))).to_be_true()
+        expect(said.read_text().strip()).to_equal("reboot")
+
+    def it_says_when_it_cant():
+        expect(asyncio.run(updating.reboot(sudo=(), systemctl="false"))).to_be_false()

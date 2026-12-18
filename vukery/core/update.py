@@ -11,7 +11,8 @@ never touches them.
 
 On a machine that runs vukery-os, ``update_os`` then updates the system too: ``vukery-os update``
 (which vukery-os lets the game's user run with ``sudo``, and nothing else) downloads the newest
-release into its other slot, and the next power-on runs it.
+release into its other slot, and the next power-on runs it, or ``reboot`` now (vukery-os lets the
+game's user run ``systemctl reboot`` too).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ VUKERY_OS = Path("/usr/bin/vukery-os")    # there on a machine that runs vukery-
 SUDO = ("sudo", "--non-interactive")      # never waits for a password: fails instead
 OS_SECONDS = 1800.0                       # a whole system, on a slow network
 OS_READY = re.compile(r"vukery-os (\S+) is ready")
+SYSTEMCTL = "/usr/bin/systemctl"
 
 log = get_logger("update")
 
@@ -145,6 +147,14 @@ async def update_os(
         case _:
             log.error("vukery-os update failed:\n%s", output)
             return Update("OS UPDATE FAILED")
+
+
+async def reboot(sudo: Sequence[str] = SUDO, systemctl: str = SYSTEMCTL) -> bool:
+    """Reboot the machine, into a new vukery-os. False: it can't (an older vukery-os)."""
+    code, output = await _run([*sudo, systemctl, "reboot"], GIT_SECONDS)
+    if code:
+        log.warning("Can't reboot: %s", output)
+    return code == 0
 
 
 def _quiet(_step: str) -> None:

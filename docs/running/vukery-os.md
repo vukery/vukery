@@ -163,9 +163,10 @@ With no network, flash the new release to a stick, boot it and choose
 
 Or from the machine itself: **UPDATE** in the
 [maintenance menu](../modes/built-in/maintenance.md#update) updates the game (with git),
-then vukery-os, with no password. vukery-os lets the game's user run
-`sudo vukery-os update` without one, and nothing else as root. That's from 0.0.6:
-update an older machine once over SSH.
+then vukery-os, with no password, and offers to reboot into it (press start).
+vukery-os lets the game's user run `sudo vukery-os update` and `sudo systemctl reboot`
+without one, and nothing else as root: updating from 0.0.6, rebooting from 0.0.7. Update
+an older machine once over SSH.
 
 Updates only happen when you ask. There's no `apt install` on a machine: what's
 in the system comes with a release.

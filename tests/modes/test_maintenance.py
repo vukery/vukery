@@ -956,25 +956,65 @@ def describe_update():
         from_git.advance(1.1)
         expect(from_git.machine.stopped.is_set()).to_be_true()
 
-    def it_updates_vukery_os_too_for_the_next_power_on(from_git, monkeypatch):
-        system = Update("OS 0.0.6 AT POWER-ON", changed=True)
-        _updates_to(monkeypatch, Update("UP TO DATE: v0.3.17"), system)
+    def it_says_vukery_os_is_up_to_date_too(from_git, monkeypatch):
+        _updates_to(monkeypatch, Update("UP TO DATE: v0.3.17"), Update("OS UP TO DATE"))
         _enter(from_git)
         _to(from_git, "UPDATE")
 
         from_git.switch("s_start")
-        expect(from_git.screen()[3]).to_equal("UP TO DATE: v0.3.17, OS 0.0.6 AT POWER-ON")
-        from_git.advance(5)
-        expect(from_git.machine.stopped.is_set()).to_be_false()
+        expect(from_git.screen()[3]).to_equal("UP TO DATE: v0.3.17, OS UP TO DATE")
 
-    def it_restarts_into_a_new_game_with_a_new_vukery_os_waiting(from_git, monkeypatch):
-        system = Update("OS 0.0.6 AT POWER-ON", changed=True)
-        _updates_to(monkeypatch, Update("v0.3.17", changed=True), system)
-        _enter(from_git)
-        _to(from_git, "UPDATE")
+    def describe_a_new_vukery_os():
+        @pytest.fixture
+        def reboots(monkeypatch):
+            asked = []
 
-        from_git.switch("s_start")
-        expect(from_git.screen()[3]).to_equal("v0.3.17, OS 0.0.6 AT POWER-ON: RESTARTING")
+            async def reboot():
+                asked.append(True)
+                return True
+
+            monkeypatch.setattr("vukery.modes.maintenance.reboot", reboot)
+            return asked
+
+        def _installed(from_git, monkeypatch, game=None):
+            system = Update("OS 0.0.6 AT POWER-ON", changed=True)
+            _updates_to(monkeypatch, game or Update("UP TO DATE: v0.3.17"), system)
+            _enter(from_git)
+            _to(from_git, "UPDATE")
+            from_git.switch("s_start")
+
+        def it_asks_for_start_to_reboot(from_git, monkeypatch, reboots):
+            _installed(from_git, monkeypatch)
+            expect(from_git.screen()[3]).to_equal("NEW VUKERY-OS INSTALLED, PRESS START TO REBOOT")
+            from_git.advance(10)
+            expect(reboots).to_equal([])
+
+            from_git.switch("s_start")
+            expect(reboots).to_equal([True])
+            expect(from_git.screen()[3]).to_equal("REBOOTING")
+
+        def it_reboots_into_a_new_game_too(from_git, monkeypatch, reboots):
+            _installed(from_git, monkeypatch, game=Update("v0.3.18", changed=True))
+            from_git.advance(5)
+            expect(from_git.machine.stopped.is_set()).to_be_false()     # no restart: the reboot
+            expect(from_git.screen()[3]).to_equal("NEW VUKERY-OS INSTALLED, PRESS START TO REBOOT")
+
+        def it_forgets_the_prompt_once_its_left(from_git, monkeypatch, reboots):
+            _installed(from_git, monkeypatch)
+            from_git.mode("maintenance").exit()
+            from_git.advance(1)
+            _enter(from_git)
+            from_git.switch("s_start")
+            expect(reboots).to_equal([])
+
+        def it_says_when_it_cant(from_git, monkeypatch):
+            async def reboot():
+                return False
+
+            monkeypatch.setattr("vukery.modes.maintenance.reboot", reboot)
+            _installed(from_git, monkeypatch)
+            from_git.switch("s_start")
+            expect(from_git.screen()[3]).to_equal("CAN'T REBOOT: SWITCH IT OFF AND ON")
 
     def it_says_why_it_didnt_and_carries_on(from_git, monkeypatch):
         _updates_to(monkeypatch, Update("LOCAL CHANGES"))
