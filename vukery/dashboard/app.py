@@ -53,6 +53,7 @@ from vukery.media.arrangement import PLACES, Arrangement, write_config
 
 log = get_logger("dashboard")
 ASSETS = Path(__file__).parents[1] / "assets"
+ICON = Path(__file__).parent / "icon.png"   # docs/images/favicon.svg, with macOS's margin
 WINDOW = (1280, 800)    # in points: pyglet doubles it on a Retina display
 
 Color = tuple[int, int, int, int]
@@ -919,6 +920,15 @@ class DashboardView:
             log.warning("Couldn't save the dashboard layout to %s: %s", path, e)
 
 
+def set_icon(window: Any) -> None:
+    """Give the window vukery's icon, in place of Python's: in the Dock on macOS, in the taskbar
+    elsewhere."""
+    import pyglet
+
+    with ICON.open("rb") as file:   # pyglet leaves a file it opens itself open
+        window.set_icon(pyglet.image.load(ICON.name, file=file))
+
+
 def run(port: int, size: tuple[int, int] = WINDOW) -> int:
     """Open the dashboard window until it's closed or the engine stops. It plays the machine's
     sounds."""
@@ -929,6 +939,7 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
     state = DashboardState(audio=True)
     link: dict[str, Any] = {}
     window = pyglet.window.Window(*size, caption="vukery: vuk me", resizable=True)
+    set_icon(window)
 
     def send(message: dict[str, Any]) -> None:
         if writer := link.get("writer"):

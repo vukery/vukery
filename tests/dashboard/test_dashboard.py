@@ -457,6 +457,16 @@ class _Window:  # what the view needs from a pyglet window, for specs
 
 
 def describe_the_dashboard_window():
+    def it_has_vukerys_icon():
+        from vukery.dashboard.app import set_icon
+
+        icons = []
+        window = _Window()
+        window.set_icon = lambda *images: icons.extend(images)
+        set_icon(window)
+
+        expect([(icon.width, icon.height) for icon in icons]).to_equal([(256, 256)])
+
     def _view(tmp_path, lock=False, positions=None):
         from vukery.dashboard.app import DashboardView
 

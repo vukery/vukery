@@ -9,7 +9,8 @@ vuk me              # Esc closes the dashboard and stops the game
 ```
 
 It opens as a 1280×800 window (twice that many pixels on a Retina display)
-that you can resize or make full screen. `vuk us` is how a machine runs:
+that you can resize or make full screen, with vukery's `v_` as its icon in the
+Dock or taskbar. `vuk us` is how a machine runs:
 the game and its displays full screen, with no dashboard. See
 [The vuk command](cli.md).
 
