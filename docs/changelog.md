@@ -4,7 +4,12 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.116<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.117<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.117 (2026-12-18)
+
+- **Outlined texts:** `Text(..., outline_width=5, outline_color="000000")` draws a border around
+  each letter, so a text reads over a busy picture. [`Text`](media/scenes.md#text)
 
 ## 0.0.116 (2026-12-18)
 
