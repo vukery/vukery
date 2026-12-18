@@ -181,6 +181,11 @@ def attract():
 | `image` | (required) | A file in `assets/images/`, by name; it may hold [live values](#values-from-modes) |
 | `x`, `y` | `0.5`, `0.5` | Where its center goes, as a fraction of its scene |
 | `width`, `height` | as big as fits | Fractions of its scene. Give one and the other follows the image's proportions; give both to stretch it |
+| `crossfade` | none | Seconds: when its name changes (it holds a live value), the new picture fades in over the old one instead of taking its place at once |
+
+`Image("flag-{green_flag.countdown}", crossfade=0.8)` fades each flag into the
+next as the countdown goes. A scene that comes up starts with the picture it has
+then, with no fade.
 
 - With no size, an image is as big as it can be in its scene without being
   cut off or stretched. A picture the same shape as the display fills it.

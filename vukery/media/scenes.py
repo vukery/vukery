@@ -262,11 +262,15 @@ class Image(Actor):
     ``width`` and ``height`` are fractions of its scene. Neither: as big as fits, in proportion.
     One: the other keeps its proportions. Both: stretched to that. The name can hold live values,
     as a text can: ``fuel-{player.level_fuel}``.
+
+    ``crossfade``: when its name changes, the new picture fades in over the old one for this many
+    seconds, instead of taking its place at once.
     """
 
     image: str = ""
     width: float | None = None
     height: float | None = None
+    crossfade: float | None = None
 
     def __init__(
         self,
@@ -276,6 +280,7 @@ class Image(Actor):
         width: float | None = None,
         height: float | None = None,
         *,
+        crossfade: float | None = None,
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
@@ -289,12 +294,15 @@ class Image(Actor):
         for name, value in (("width", width), ("height", height)):
             if value is not None and value <= 0:
                 raise ConfigError(f"Image {image!r}: {name} must be above 0, not {value}")
+        if crossfade is not None and crossfade <= 0:
+            raise ConfigError(f"Image {image!r}: crossfade is seconds above 0, not {crossfade}")
         for name, value in (
             ("image", image),
             ("x", x),
             ("y", y),
             ("width", width),
             ("height", height),
+            ("crossfade", crossfade),
             ("enter", enter),
             ("exit", exit),
             ("motion", motion),

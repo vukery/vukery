@@ -20,6 +20,8 @@ from vukery.core.yaml_values import mapping
 
 # where an actor comes from or goes to, in display fractions: one display away
 OFFSTAGE = {"left": (-1.0, 0.0), "right": (1.0, 0.0), "top": (0.0, 1.0), "bottom": (0.0, -1.0)}
+# seconds: an image drawn longer ago than this is on a scene that has come up again: no crossfade
+FRESH = 0.25
 
 
 class _Formatter(string.Formatter):
@@ -264,6 +266,7 @@ class MediaState:
         self.leaving: dict[str, tuple[str, float, float, bool]] = {}
         self.pushes: dict[str, _Push] = {}             # displays with a scene sliding in
         self.overlays: dict[str, list[str]] = {}       # display -> its overlays, lowest first
+        self._crossfades: dict[int, _Crossfade] = {}   # by the image actor's data
         # (display, overlay) -> when it was shown; and the ones already up when we connected
         self.overlaid_at: dict[tuple[str, str], float] = {}
         self.settled_overlays: set[tuple[str, str]] = set()
@@ -280,6 +283,7 @@ class MediaState:
             case {"type": "welcome"}:
                 self.displays = mapping(message.get("displays"))
                 self.scenes = mapping(message.get("scenes"))
+                self._crossfades.clear()             # they were the old scenes' images
                 font = message.get("font")
                 self.font = font if isinstance(font, str) else None
                 self.fonts = mapping(message.get("fonts"))
@@ -511,6 +515,38 @@ class MediaState:
     def _player(self) -> SimpleNamespace:
         return SimpleNamespace(**self.players.get(self.current or 0, {}), number=self.current or "")
 
+    def _image_box(
+        self,
+        actor: dict[str, Any],
+        name: str,
+        width: float,
+        height: float,
+    ) -> tuple[float, float]:
+        known = mapping(self.images.get(name))
+        pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
+        return image_box(actor, (width, height), pixels, self._aspect)
+
+    def _crossfade(
+        self,
+        actor: dict[str, Any],
+        name: str,
+        seconds: float,
+    ) -> tuple[str | None, float]:
+        """The picture an image is fading from (none) and how far it has faded in (0 to 1). One
+        that wasn't drawn a moment ago (its scene just came up) starts as it is, with no fade."""
+        now = self.now()
+        kept = self._crossfades.get(id(actor))
+        if kept is None or now - kept.drawn_at > FRESH:
+            kept = self._crossfades[id(actor)] = _Crossfade(name, None, now, now)
+        if kept.name != name:
+            kept.before, kept.name, kept.at = kept.name, name, now
+        kept.drawn_at = now
+
+        done = min((now - kept.at) / seconds, 1.0)
+        if done >= 1:
+            kept.before = None
+        return kept.before, done
+
     def _flatten(
         self,
         scene: dict[str, Any],
@@ -588,11 +624,15 @@ class MediaState:
                         if name not in self.images:
                             continue             # no picture for that value (yet)
 
-                    known = mapping(self.images.get(name))
-                    pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
-                    w, h = image_box(actor, (width, height), pixels, self._aspect)
                     angle = _heading(actor, t, width * self._aspect / height)
-                    out.append(DrawImage(name, x, y, w, h, seen, angle))
+                    if seconds := float(actor.get("crossfade") or 0):
+                        before, done = self._crossfade(actor, name, seconds)
+                        if before in self.images:
+                            box = self._image_box(actor, before, width, height)
+                            out.append(DrawImage(before, x, y, *box, seen, angle))
+                            seen *= done
+                    box = self._image_box(actor, name, width, height)
+                    out.append(DrawImage(name, x, y, *box, seen, angle))
                 case "video":
                     name = str(actor["video"])
                     known = mapping(self.videos.get(name))
@@ -612,6 +652,17 @@ class MediaState:
                     self._flatten(actor, inner_clock, inner, seen, out, font)
                 case _:
                     pass
+
+
+@dataclass
+class _Crossfade:
+    """An image that crossfades: the picture it shows, the one it's fading from, since when, and
+    when it was last drawn."""
+
+    name: str
+    before: str | None
+    at: float
+    drawn_at: float
 
 
 @dataclass(frozen=True)

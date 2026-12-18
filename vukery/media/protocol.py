@@ -23,7 +23,8 @@ The engine decides what's shown; media controllers only render.
    An ``image`` actor names one of ``images``; its ``width`` and ``height`` (fractions
    of its scene) are optional, and the image keeps its proportions when one is missing.
    Its name may hold live values, as a text may (``fuel-{player.level_fuel}``): fill them in
-   as it's drawn, and draw nothing while no image has that name.
+   as it's drawn, and draw nothing while no image has that name. With ``crossfade`` (seconds),
+   a new name fades in over the old picture instead of replacing it at once.
 
    ``videos`` are listed as ``images`` are. A ``video`` actor names one, and plays it once, from
    when its scene is shown.
