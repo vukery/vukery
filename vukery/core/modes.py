@@ -40,6 +40,7 @@ from vukery.core.shows import Show
 from vukery.media.scenes import Move, SceneFunction, scene_name
 
 if TYPE_CHECKING:
+    from vukery.core.cue import Cue
     from vukery.core.machine import Machine
     from vukery.core.player import Player
     from vukery.core.serial_ports import GameSerialPort
@@ -504,6 +505,15 @@ class Mode(Logs):
     def mode_stop(self) -> None:
         """Called once the mode has stopped. Its lights, shows, scenes and sounds end with it, so
         there's only the rest to see to."""
+
+    def cue(self, cue: Cue) -> None:
+        """How to get the machine to where this mode starts, for ``vuk me``'s mode list and
+        ``game.cue(name)`` in specs (see vukery.core.cue). By default: a game with its ball shot,
+        for a game mode, then the mode started. Override it when more has to be true first."""
+        if self.game_mode:
+            cue.start_game()
+            cue.plunge()
+        cue.start(self.name)
 
     # --- lifecycle
 

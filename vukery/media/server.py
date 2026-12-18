@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass, replace
 from itertools import count
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
@@ -127,6 +128,7 @@ class MediaServer(Logs):
         self._clients: list[Callable[[dict[str, Any]], None]] = []
         self._dashboards: list[Callable[[dict[str, Any]], None]] = []
         self._last_state: dict[str, Any] | None = None
+        self._cueing: Cue | None = None     # a mode's cue, from vuk me's mode list
         self._poller: Any = None
         self._server: asyncio.Server | None = None
         # mode -> what it published for scenes: {mode.key}
@@ -556,8 +558,9 @@ class MediaServer(Logs):
 
         A media controller says when it has loaded everything, and when a sound with events starts
         and ends. A dashboard's others are acted on
-        only on the simulated platforms: a switch change (a click, or a key), or an event (a key
-        from ``keyboard:``). Nothing a client sends can fire a coil on real hardware.
+        only on the simulated platforms: a switch change (a click, or a key), an event (a key
+        from ``keyboard:``), or a mode's cue (a click in its mode list). Nothing a client sends
+        can fire a coil on real hardware.
         """
         match message:
             case {"type": "loaded"}:
@@ -583,8 +586,22 @@ class MediaServer(Logs):
                     self.warning_log("Ignoring switch %s from the dashboard: no such switch", name)
                 else:
                     self.machine.set_switch(name, state)
+            case {"type": "cue", "mode": str() as name} if from_dashboard:
+                self._cue(name)
             case _:
                 self.debug_log("Ignoring a message from a media controller: %s", message)
+
+    def _cue(self, name: str) -> None:
+        """Run a mode's cue (a click in vuk me's mode list), one at a time."""
+        if not self.machine.platform_is_simulated():
+            self.warning_log("Ignoring a cue for %s: switches come from the hardware", name)
+        elif name not in self.machine.modes.modes:
+            self.warning_log("Ignoring a cue for %s: no such mode", name)
+        elif self._cueing is not None and self._cueing.running:
+            self.warning_log("Ignoring a cue for %s: still cueing %s", name, self._cueing.target)
+        else:
+            self._cueing = Cue(self.machine)
+            self._cueing.run(name)
 
     def _send(self, message: dict[str, Any]) -> None:
         for receive in list(self._clients):

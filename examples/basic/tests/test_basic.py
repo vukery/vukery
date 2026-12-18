@@ -101,6 +101,11 @@ def describe_basic():
         def _light_frenzy(game):
             game.switch("s_target", times=3)  # 3000 points, and Frenzy lights
 
+        def it_can_be_cued(game):   # as vuk me's mode list does
+            game.cue("frenzy")
+            expect(game.mode("frenzy")).to_be_running()
+            expect(game.player.score).to_equal(3000)    # it got there the way a player would
+
         def it_starts_after_three_targets(game):
             game.start_game()
             game.switch("s_target", times=2)

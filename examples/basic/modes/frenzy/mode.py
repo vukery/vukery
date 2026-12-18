@@ -26,6 +26,12 @@ class Frenzy(Mode):
         "s_right_sling": 100,
     }
 
+    # how to get here: what vuk me's mode list runs when Frenzy is clicked, and game.cue("frenzy")
+    # in specs. Without one, a mode's cue starts a game and then starts the mode by itself.
+    def cue(self, cue):
+        cue.start_game()
+        cue.switch("s_target", times=3)        # the way a player lights it
+
     def mode_start(self):       # called once the mode has started
         # Stop after 10 seconds. Delays are cancelled automatically if the mode stops
         # first (e.g. the ball drains: a game mode ends with the ball).

@@ -47,6 +47,9 @@ vuk me                  # play it here, simulated
   shows, scenes and delays end with it. Don't clean them up by hand. `outlasts_mode=True` keeps a mode's last scene or show up
   until it's over.
 - What a scene says is published (`self.publish`), not kept in player variables.
+- A mode that needs more than a game to start has a `cue(self, cue)`: the way a
+  player gets there (`cue.mode("green_flag")`, `cue.switch("s_target", times=3)`).
+  `vuk me` runs it when the mode is clicked, and specs start with `game.cue("name")`.
 - A number is written once, and comments don't repeat it. The second copy of some
   steps moves to `modes/shared/`.
 - Numbers have names at the top of the file (`LASTS = 15`), and a mode's

@@ -122,7 +122,11 @@ def layout(machine: Machine) -> dict[str, Any]:
             {"name": name, "coil": a.coil.name, "switch": a.switch.name}
             for name, a in machine.autofire_coils.items()
         ],
-        "modes": list(machine.modes.modes),
+        # highest priority first, as they stack
+        "modes": [
+            {"name": mode.name, "priority": mode.priority}
+            for mode in sorted(machine.modes.modes.values(), key=lambda m: -m.priority)
+        ],
         "max_players": int(machine.config.section("game").get("max_players", 4)),
         "positions": {
             place: {name: list(xy) for name, xy in placed.items()}

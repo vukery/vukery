@@ -41,7 +41,15 @@ def describe_the_engine_side():
         )
         expect(layout["positions"]["playfield"]["l_frenzy"]).to_equal([0.5, 0.54])
         expect(layout["positions"]["backbox"]).to_equal({})
-        expect(layout["modes"]).to_equal(["attract", "game", "base", "frenzy", "maintenance"])
+        expect([(m["name"], m["priority"]) for m in layout["modes"]]).to_equal(
+            [
+                ("maintenance", 2000000),
+                ("frenzy", 200),
+                ("base", 100),
+                ("game", 20),
+                ("attract", 10),
+            ]
+        )
         expect(layout["switch_input"]).to_equal(True)
 
     def it_follows_switches(rig):
@@ -186,6 +194,27 @@ def describe_what_the_dashboard_can_send():
     def it_ignores_switches_that_dont_exist(rig):
         _from_dashboard(rig, type="switch", name="s_nope", state=1)  # logged, not raised
 
+    def it_cues_a_mode(rig):
+        _from_dashboard(rig, type="cue", mode="frenzy")
+        rig.advance(2)
+        expect(rig.mode("frenzy")).to_be_running()
+        expect(rig.dashboard.mode_running("frenzy")).to_equal(True)
+
+    def it_cues_one_mode_at_a_time(rig):
+        _from_dashboard(rig, type="cue", mode="frenzy")
+        _from_dashboard(rig, type="cue", mode="maintenance")   # logged and left
+        rig.advance(2)
+        expect(rig.mode("maintenance")).to_be_stopped()
+
+    def it_ignores_a_cue_for_a_mode_that_doesnt_exist(rig):
+        _from_dashboard(rig, type="cue", mode="frenz")          # logged, not raised
+
+    def it_ignores_cues_on_real_hardware(rig, monkeypatch):
+        monkeypatch.setattr(rig.machine, "platform_is_simulated", lambda: False)
+        _from_dashboard(rig, type="cue", mode="frenzy")
+        rig.advance(2)
+        expect(rig.game).to_be_none()
+
     def it_ignores_switches_on_real_hardware(rig, monkeypatch):
         monkeypatch.setattr(rig.machine, "platform_is_simulated", lambda: False)
         _from_dashboard(rig, type="switch", name="s_target", state=1)
@@ -272,7 +301,13 @@ def describe_the_layout():
         layout = {"segment_displays": [{"name": "display1", "size": 7}]}
         rows, _ = lay.list_rows(layout)
         expect([r.name for r in rows if r.kind == "title"]).to_equal(
-            ["Game", "Switches", "Lights", "Segment displays", "Coils", "Devices"]
+            ["Game", "Modes", "Switches", "Lights", "Segment displays", "Coils", "Devices"]
+        )
+
+    def it_lists_every_mode_after_the_game(rig):
+        rows, _ = lay.list_rows(rig.dashboard.layout)
+        expect([r.name for r in rows if r.kind == "mode"]).to_equal(
+            ["maintenance", "frenzy", "base", "game", "attract"]     # highest priority first
         )
 
     def describe_a_segment_display():
@@ -294,10 +329,10 @@ def describe_the_layout():
             expect((len(bars), inside)).to_equal((49, True))
             expect(cells[0].x < cells[1].x).to_equal(True)
 
-    def it_lists_the_game_then_switches_lights_coils_and_devices(rig):
+    def it_lists_the_game_then_modes_switches_lights_coils_and_devices(rig):
         rows, _ = lay.list_rows(rig.dashboard.layout)
         expect([r.name for r in rows if r.kind == "title"]).to_equal(
-            ["Game", "Switches", "Lights", "Coils", "Devices"]
+            ["Game", "Modes", "Switches", "Lights", "Coils", "Devices"]
         )
 
     def it_puts_each_section_in_two_columns_the_left_one_first(rig):
@@ -331,13 +366,18 @@ def describe_the_game_pane():
         state = DashboardState()
         expect(state.game_lines()[0]).to_equal("No game in progress")
 
-    def it_lists_players_and_modes(rig):
+    def it_lists_the_players(rig):
         rig.start_game(players=2)
         rig.switch("s_target")
         rig.advance(0.1)
         lines = rig.dashboard.game_lines()
-        expect(lines[:3]).to_equal(["Player 1 of 2   Ball 1", "> P1  1,000", "  P2  0"])
-        expect("  base  100" in lines).to_equal(True)
+        expect(lines).to_equal(["Player 1 of 2   Ball 1", "> P1  1,000", "  P2  0"])
+
+    def it_knows_which_modes_are_running(rig):
+        rig.start_game()
+        rig.advance(0.1)
+        expect(rig.dashboard.mode_running("base")).to_equal(True)
+        expect(rig.dashboard.mode_running("frenzy")).to_equal(False)
 
 
 def describe_the_arrangement():
@@ -432,6 +472,10 @@ def describe_the_dashboard_window():
                     "arrangement_lock": lock,
                     "config_file": str(tmp_path / "dashboard.yaml"),
                     "switch_input": True,
+                    "modes": [
+                        {"name": "frenzy", "priority": 200},
+                        {"name": "base", "priority": 100},
+                    ],
                     "switches": [{"name": "s_target", "tags": []}],
                     "lights": [{"name": "l_frenzy"}],
                     "positions": positions or {"backbox": {}, "playfield": {}},
@@ -471,6 +515,21 @@ def describe_the_dashboard_window():
         expect(sent).to_equal([{"type": "switch", "name": "s_target", "state": 1}])
         view.release(*_row(view, "s_target"))
         expect(sent[-1]["state"]).to_equal(0)
+
+    def it_cues_a_mode_on_a_click(tmp_path):
+        view, sent, _ = _view(tmp_path)
+        view.press(*_row(view, "frenzy"))
+        view.release(*_row(view, "frenzy"))
+        expect(sent).to_equal([{"type": "cue", "mode": "frenzy"}])
+
+    def it_never_places_a_mode(tmp_path):
+        view, sent, _ = _view(tmp_path)
+        field = view.area("playfield")
+        view.press(*_row(view, "frenzy"))
+        view.drag_to(*field.at(0.5, 0.5))
+        view.release(*field.at(0.5, 0.5))
+        expect((tmp_path / "dashboard.yaml").exists()).to_equal(False)
+        expect(sent).to_equal([])                       # nor cues it, let go elsewhere
 
     def it_places_a_switch_dragged_onto_the_playfield(tmp_path):
         view, sent, _ = _view(tmp_path)
