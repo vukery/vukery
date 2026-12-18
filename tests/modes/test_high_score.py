@@ -230,3 +230,66 @@ def describe_customizing_it():
             """
                 },
             )
+
+    def it_checks_the_categories_it_reverses_and_formats(tmp_path):
+        with pytest.raises(ConfigError, match="reverse_sort: lap isn't one of the categories"):
+            _rig(
+                tmp_path,
+                files={
+                    "modes/high_score/mode.py": """
+                from vukery.modes import HighScore
+
+
+                class Mine(HighScore):
+                    reverse_sort = {"lap"}
+            """
+                },
+            )
+
+
+LOWEST_WINS = """
+from vukery.modes import HighScore
+
+
+class Fastest(HighScore):
+    categories = {"score": ["QUICKEST", "NEXT"]}
+    defaults = {"score": [("ZAC", 3_000), ("CAR", 5_000)]}
+    reverse_sort = {"score"}                       # the lowest wins, as a lap time does
+    formats = {"score": lambda value: f"{value / 1000:.1f} s"}
+"""
+
+
+def describe_where_the_lowest_wins():
+    @pytest.fixture
+    def fastest(tmp_path):
+        rig = _rig(tmp_path, files={"modes/high_score/mode.py": LOWEST_WINS})
+        yield rig
+        rig.stop()
+
+    def it_awards_a_lower_value(fastest):
+        _play(fastest, [2])
+        expect(fastest.display.values["high_score"]["award"]).to_equal("QUICKEST")
+
+    def it_passes_over_a_higher_one(fastest):
+        _play(fastest, [6])
+        expect(fastest.game).to_be_none()
+
+    def it_keeps_the_lowest_first(fastest):
+        _play(fastest, [4])
+        _enter(fastest, "RIX")
+        fastest.advance(5)
+        table = fastest.machine.modes["high_score"].tables["score"]
+        expect(table).to_equal([("ZAC", 3_000), ("RIX", 4_000)])
+
+    def it_reads_as_its_format_says(fastest):
+        values = fastest.display.values["high_score"]
+        expect(values["score1_formatted"]).to_equal("3.0 s")
+
+        _play(fastest, [2])
+        _enter(fastest, "RIX")
+        expect(fastest.display.values["high_score"]["formatted"]).to_equal("2.0 s")
+
+
+def describe_its_formatted_values():
+    def it_reads_with_thousands_commas_by_default(game):
+        expect(game.display.values["high_score"]["score1_formatted"]).to_equal("50,000")

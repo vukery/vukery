@@ -67,9 +67,27 @@ class CombatHighScore(HighScore):
 |---|---|---|
 | `categories` | `score`: GRAND CHAMPION, HIGH SCORE 1 to 4 | `categories` |
 | `defaults` | VUK, ERY, PIN, BAL, LZZ | `defaults` |
+| `reverse_sort` | none | `reverse_sort` |
+| `formats` | none: values read with thousands commas | none |
 | `enter_initials_seconds` | `20` | `enter_initials_timeout` |
 | `award_seconds` | `4` | `award_slide_display_time` |
 | `look` | vukery's two scenes, no music | `slide_player`, `sound_player` |
+
+### Where the lowest wins
+
+A lap time or a time to a goal is best when it's lowest. List its category
+in `reverse_sort`, as MPF does, and say how it reads in `formats`. The player
+variable starts at 0, which means none yet:
+
+```python
+class GrandPrixHighScore(HighScore):
+    categories = {
+        "score": ["Grand Champion", "1st Place", "2nd Place", "3rd Place"],
+        "best_lap": ["Lap Record"],                 # milliseconds
+    }
+    reverse_sort = {"best_lap"}
+    formats = {"best_lap": lambda ms: f"{ms / 1000:.1f} s"}
+```
 
 Overriding anything else (`mode_start`, say) is refused with a list of what
 can change. To do more, react to its events in a mode of your own; or
@@ -85,7 +103,8 @@ Scenes read what it publishes (see [publishing values](../../media/scenes.md#val
 | `{high_score.award}` | the award's label |
 | `{high_score.initials}`, `{high_score.letter}` | the letters taken, and the one being chosen |
 | `{high_score.name}`, `{high_score.value}` | the award being shown |
-| `{high_score.score1_name}`, `…_value`, `…_label` | the tables, as MPF's machine variables (`score1` to `score5`, `multiball_score1`…) |
+| `{high_score.formatted}` | its value as its category's `formats` reads it (`7.9 s`), or with thousands commas |
+| `{high_score.score1_name}`, `…_value`, `…_label`, `…_formatted` | the tables, as MPF's machine variables (`score1` to `score5`, `multiball_score1`…) |
 
 Events, with MPF's names: `high_score_enter_initials` (`player_num`,
 `award`), `high_score_award_display` (`player_name`, `award`, `value`),
