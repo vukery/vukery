@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 PATIENCE = 10.0        # seconds a step waits for what it needs
 POLL = 0.1             # how often it looks
 TAP = 0.05             # a tapped switch stays active this long
+BALL_STARTS = 1.0      # seconds after the first ball starts, as game.start_game() lets pass
 
 
 def _always() -> bool:
@@ -208,7 +209,7 @@ class Cue(Logs):
 
         taps = Cue(self.machine)
         taps.switch(start[0].name, times=players)
-        taps._add("the first ball", lambda _: None, ready=self._ball_started)
+        taps._add("the first ball", lambda _: None, ready=self._ball_started, after=BALL_STARTS)
         self.steps[0:0] = taps.steps
 
     def _has_player(self) -> bool:
