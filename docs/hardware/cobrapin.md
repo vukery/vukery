@@ -39,7 +39,7 @@ cobrapin:
 | `baud` | `115200` | |
 | `poll_hz` | `100` | How many times a second the switches are read, at most |
 | `incand_update_hz` | `25` | How many times a second legacy boards' lamps are updated |
-| `debug` | `false` | Log every serial message. The same as `cobrapin: debug` in [logging](../tools/logging.md) |
+| `debug` | `false` | Log every serial message but the light changes (see [below](#light-changes-in-the-log)). The same as `cobrapin: debug` in [logging](../tools/logging.md) |
 
 **`auto` finds the board by its USB ID:** legacy boards on a chain with
 `opp: true`, a CobraPin on one without. There's no need for udev rules that
@@ -131,6 +131,31 @@ to end before the rule comes back. Meanwhile the switch fires that pulse.
 The log says when each flipper goes on and off, and warns when a board's
 answer is garbled or missing (`cobrapin.<chain>`). Look there first if a
 flipper ever goes dead.
+
+### Light changes in the log
+
+!!! warning "Light changes are left out of the log, even at `debug`"
+    A light show changes lights many times a second, so the lamp and LED
+    messages sent to the boards are logged only when the config names them,
+    one chain at a time. `level: debug`, `VUK_LOG=debug` and `debug: true`
+    don't turn them on. A run logging at `debug` says so in its log, once
+    for each chain:
+
+    ```text
+    INFO : cobrapin.0 : Light changes aren't logged, even at debug: to log them, set logging: components: cobrapin.0.lights: debug
+    ```
+
+    To log them:
+
+    ```yaml
+    logging:
+      components:
+        cobrapin.0.lights: debug   # every lamp and LED change sent to chain 0's boards
+        cobrapin.1.lights: debug   # and chain 1's
+    ```
+
+    What each light shows, and which mode or show put it there, is logged at
+    `debug` either way (`devices.light`).
 
 Timed enables aren't available on these boards. A pulse is 255 ms at most.
 

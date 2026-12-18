@@ -93,14 +93,29 @@ to everything under it, so `fast: debug` covers `fast.net`, `fast.rgb`,
 
 More names are added as more of vukery is built.
 
-**Hunting a light on CobraPin?** Name the chain's light changes, the one thing
-`debug` leaves out:
+!!! warning "Light changes are left out of the log, even at `debug`"
+    A light show changes lights many times a second, so the lamp and LED
+    messages sent to the boards are logged only when the config names them,
+    one chain at a time. `level: debug`, `VUK_LOG=debug` and `debug: true`
+    don't turn them on. A run logging at `debug` says so in its log, once
+    for each chain:
 
-```yaml
-logging:
-  components:
-    cobrapin.0.lights: debug   # every lamp and LED change sent to the boards
-```
+    ```text
+    INFO : cobrapin.0 : Light changes aren't logged, even at debug: to log them, set logging: components: cobrapin.0.lights: debug
+    ```
+
+    To log them:
+
+    ```yaml
+    logging:
+      components:
+        cobrapin.0.lights: debug   # every lamp and LED change sent to chain 0's boards
+        cobrapin.1.lights: debug   # and chain 1's
+    ```
+
+    What each light shows, and which mode or show put it there, is logged at
+    `debug` either way (`devices.light`). See
+    [CobraPin](../hardware/cobrapin.md#light-changes-in-the-log).
 
 On FAST, the boards' traffic is logged with MPF's `debug: true` on the port
 (`fast: net: debug: true`).

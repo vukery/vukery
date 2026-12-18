@@ -129,6 +129,12 @@ class Chain(Logs):
         self.lights_log = get_logger(f"cobrapin.{self.name}.lights")
         if self.lights_log.level == logging.NOTSET:
             self.lights_log.setLevel(logging.INFO)
+            if self.log.isEnabledFor(logging.DEBUG):
+                self.log.info(
+                    "Light changes aren't logged, even at debug: to log them, set logging: "
+                    "components: %s: debug",
+                    self.lights_log.name.removeprefix("vukery."),
+                )
         self._port: SerialPort | None = None
         self._buffer = bytearray()
         self._tasks: list[asyncio.Task[None]] = []
