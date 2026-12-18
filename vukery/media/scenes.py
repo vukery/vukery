@@ -209,7 +209,10 @@ class Actor:
 
 @dataclass(frozen=True)
 class Text(Actor):
-    """A line of text. ``size`` is its height, as a fraction of its scene's."""
+    """A line of text. ``size`` is its height, as a fraction of its scene's.
+
+    ``outline_width``: a border this many of the display's pixels wide around each letter, in
+    ``outline_color`` (MPF's names), so it reads over a busy picture."""
 
     text: str = ""
     size: float = 0.1
@@ -217,6 +220,8 @@ class Text(Actor):
     anchor: str = "center"  # left, center or right: which part of the text is at x
     # a font in assets/fonts/ by file name, or a system font; none: its scene's
     font: str | None = None
+    outline_width: float = 0.0
+    outline_color: str = "000000"
 
     def __init__(
         self,
@@ -228,6 +233,8 @@ class Text(Actor):
         anchor: str = "center",
         *,
         font: str | None = None,
+        outline_width: float = 0.0,
+        outline_color: str = "000000",
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
@@ -235,7 +242,11 @@ class Text(Actor):
     ):
         if anchor not in ("left", "center", "right"):
             raise ConfigError(f"Text anchor must be left, center or right, got {anchor!r}")
+        if outline_width < 0:
+            raise ConfigError(f"A text's outline_width is pixels, 0 or more, not {outline_width}")
         for name, value in (
+            ("outline_width", outline_width),
+            ("outline_color", _color(outline_color)),
             ("text", text),
             ("x", x),
             ("y", y),
@@ -252,6 +263,8 @@ class Text(Actor):
 
     def to_data(self) -> dict[str, Any]:
         data = {"type": "text", **asdict(self)}
+        if not self.outline_width:
+            del data["outline_width"], data["outline_color"]
         return {k: v for k, v in data.items() if v is not None}
 
 
