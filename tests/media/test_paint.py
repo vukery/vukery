@@ -43,8 +43,15 @@ class Rectangle(Made):
 
 
 class RoundedRectangle(Made):
-    def __init__(self, x, y, width, height, radius, color):
-        super().__init__(position=(x, y), width=width, height=height, radius=radius, color=color)
+    def __init__(self, x, y, width, height, radius, segments, color):
+        super().__init__(
+            position=(x, y),
+            width=width,
+            height=height,
+            radius=radius,
+            segments=segments,
+            color=color,
+        )
 
 
 @pytest.fixture
@@ -113,6 +120,7 @@ def describe_paint():
         paint.start("main")
         paint.rectangle(0, 0, 100, 40, WHITE, 10, ("bottom_left",))
         expect(Made.drawn[0]["radius"]).to_equal((10, 0.0, 0.0, 0.0))   # pyglet's order: clockwise
+        expect(Made.drawn[0]["segments"]).to_equal((14, 1, 1, 1))       # a square corner has one
 
     def it_rounds_no_more_than_half_its_height(paint):
         paint.start("main")

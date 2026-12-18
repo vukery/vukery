@@ -83,12 +83,25 @@ class Paint:
             rounds("top_right"),
             rounds("bottom_right"),
         )
+        # pyglet's own count for a rounded corner, and one for a square one (none divides by 0)
+        bottom_left, top_left, top_right, bottom_right = (
+            max(14, int(radius / 1.25)) if corner else 1 for corner in radii
+        )
+        segments = (bottom_left, top_left, top_right, bottom_right)
         kept, number = self._next("rounded")
         shape = (width, height, radii)
         if number == len(kept) or kept[number][0] != shape:
             import pyglet
 
-            made = pyglet.shapes.RoundedRectangle(x, y, width, height, radii, color=color)
+            made = pyglet.shapes.RoundedRectangle(
+                x,
+                y,
+                width,
+                height,
+                radii,
+                segments,
+                color=color,
+            )
             if number == len(kept):
                 kept.append((shape, made))
             else:
