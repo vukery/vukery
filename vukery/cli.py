@@ -161,6 +161,14 @@ def _parser() -> argparse.ArgumentParser:
         help="run the specs, in the test environment, with coverage (MPF: mpf test)",
     )
     you.add_argument(
+        "--entirely",
+        action="store_true",
+        help=(
+            "then run every spec that leaves picks to chance once for each outcome, to find the "
+            "ones that can fail (without it, only flaky specs are)"
+        ),
+    )
+    you.add_argument(
         "pytest_args",
         nargs=argparse.REMAINDER,
         help="passed to pytest, e.g. -k scoring",
@@ -428,6 +436,10 @@ def _specs(args: argparse.Namespace) -> int:
 
     The whole suite runs on every core, when pytest-xdist is there; some of the
     specs (a path, ``-k``…) run in one process, in order. ``-n 0`` does that too.
+
+    Then flaky specs (passed and failed with the same code, says ``tests/log/``) are run once
+    for each outcome of the picks they leave to chance, to find the one they fail on;
+    ``--entirely``, every spec that leaves picks to chance (see ``vukery.flaky``).
     """
     import importlib.util
     from pathlib import Path
@@ -464,12 +476,64 @@ def _specs(args: argparse.Namespace) -> int:
         parallel = ["-n", "auto"]
     environment = {**os.environ, "VUK_ENV": "test"}  # specs always run in test: no hardware, ever
     # coverage options go last: a bare --cov would take a test path after it as its value
-    return subprocess.run(
+    finished = subprocess.run(
         [sys.executable, "-m", "pytest", *parallel, *args.pytest_args, *coverage],
         cwd=folder,
         env=environment,
         check=False,
-    ).returncode
+    )
+    _hunt(folder, entirely=args.entirely, parallel=importlib.util.find_spec("xdist") is not None)
+    return finished.returncode
+
+
+def _hunt(folder: Path, entirely: bool, parallel: bool) -> None:
+    """Find the outcome each flaky spec fails on (``--entirely``: every spec with picks left to
+    chance), and say how to fix it. Advice: it never changes how vuk you exits."""
+    from vukery.flaky import History, fingerprint, hunt, report, run_with_outcome
+
+    history = History(folder)
+    if not history.specs:
+        return
+
+    code = fingerprint(folder)
+    flaky = history.flaky(code)
+    chancy = [spec for spec in history.specs if history.picks(spec) and history.results(spec, code)]
+    specs = sorted({*flaky, *chancy}) if entirely else flaky
+    if not specs:
+        return
+
+    # a hunt's finding is kept with the code it was made on: the same code isn't hunted twice
+    kept = {spec: history.hunted(spec, code) for spec in specs}
+    findings = {spec: _finding(found) for spec, found in kept.items() if found is not None}
+    to_hunt = {spec: history.picks(spec) for spec in specs if kept[spec] is None}
+    if to_hunt:
+        print(f"\nvuk you: running {len(to_hunt)} spec(s) once for each outcome of their picks…")
+        for spec, finding in hunt(to_hunt, run_with_outcome(folder, parallel)).items():
+            history.found(spec, code, finding)
+            findings[spec] = finding
+        history.save()
+
+    found = [
+        report(spec, history.results(spec, code), findings.get(spec), bool(history.picks(spec)))
+        for spec in specs
+        if spec in flaky or findings.get(spec) is not None
+    ]
+    print("\n\n".join(found) if found else "vuk you: no outcome of a pick fails a spec.")
+
+
+def _finding(kept: dict[str, Any]) -> Any:
+    from vukery.flaky import Finding
+
+    match kept.get("finding"):
+        case {
+            "where": str() as where,
+            "call": str() as call,
+            "fails_on": fails_on,
+            "passes_on": passes_on,
+        }:
+            return Finding(where, call, fails_on, passes_on)
+        case _:
+            return None
 
 
 # the pytest options that pick some of the specs, stop at one, talk to it, or say how many at once

@@ -65,4 +65,5 @@ vuk me                  # play it here, simulated
   `it_` functions that take `game`.
 - `expect(...)` only, never a bare `assert`.
 - Fix what chance picks with `game.random(...)`. Game code picks with
-  `self.machine.random`.
+  `self.machine.random`. When `vuk you` says a spec is flaky, fix the pick it
+  names, as it says; `vuk you --entirely` finds the specs that can fail by chance.
