@@ -65,7 +65,7 @@ from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.switches import Switch
-from vukery.core.update import update
+from vukery.core.update import update, update_os
 from vukery.devices.coil import NORMAL, Coil
 from vukery.devices.light import Light
 from vukery.media.fonts import DEFAULT
@@ -568,16 +568,22 @@ class Maintenance(BuiltInMode, built_in=True):
             self._updating = self.machine.create_task(self._update())
 
     async def _update(self) -> None:
+        """The game, then vukery-os (on a machine that runs it): a new game restarts into it, a new
+        vukery-os runs from the next power-on."""
         result = await update(self.machine.config.game_dir, progress=self._show)
         self.info_log("Update: %s", result.message)
+        system = await update_os(progress=self._show)
+        said = ", ".join(r.message for r in (result, system) if r is not None)
+        if system is not None:
+            self.info_log("vukery-os update: %s", system.message)
 
         if not result.changed:
-            self._show(result.message, seconds=self.message_seconds * 2)
+            self._show(said, seconds=self.message_seconds * 2)
             return
         if self.machine.game is not None:
             self.warning_log("Updated, but a game started: it runs at the next restart")
             return
-        self._show(f"{result.message}: RESTARTING")
+        self._show(f"{said}: RESTARTING")
         self.machine.clock.call_later(
             RESTART_SECONDS * 2,
             lambda: self.machine.stop("UPDATE, in maintenance"),

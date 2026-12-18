@@ -926,12 +926,17 @@ def describe_update():
         (game.machine.config.game_dir / ".git").mkdir()
         return game
 
-    def _updates_to(monkeypatch, result):
+    def _updates_to(monkeypatch, result, system=None):
+        """The game updates to ``result``; vukery-os to ``system`` (none: it isn't vukery-os)."""
         async def update(game_dir, progress):
             progress("FETCHING")
             return result
 
+        async def update_os(progress):
+            return system
+
         monkeypatch.setattr("vukery.modes.maintenance.update", update)
+        monkeypatch.setattr("vukery.modes.maintenance.update_os", update_os)
 
     def it_is_there_for_a_game_from_git(from_git):
         labels = [label for label, _ in from_git.mode("maintenance").menu()]
@@ -950,6 +955,26 @@ def describe_update():
         expect(from_git.screen()[3]).to_equal("v0.3.17: RESTARTING")
         from_git.advance(1.1)
         expect(from_git.machine.stopped.is_set()).to_be_true()
+
+    def it_updates_vukery_os_too_for_the_next_power_on(from_git, monkeypatch):
+        system = Update("OS 0.0.6 AT POWER-ON", changed=True)
+        _updates_to(monkeypatch, Update("UP TO DATE: v0.3.17"), system)
+        _enter(from_git)
+        _to(from_git, "UPDATE")
+
+        from_git.switch("s_start")
+        expect(from_git.screen()[3]).to_equal("UP TO DATE: v0.3.17, OS 0.0.6 AT POWER-ON")
+        from_git.advance(5)
+        expect(from_git.machine.stopped.is_set()).to_be_false()
+
+    def it_restarts_into_a_new_game_with_a_new_vukery_os_waiting(from_git, monkeypatch):
+        system = Update("OS 0.0.6 AT POWER-ON", changed=True)
+        _updates_to(monkeypatch, Update("v0.3.17", changed=True), system)
+        _enter(from_git)
+        _to(from_git, "UPDATE")
+
+        from_git.switch("s_start")
+        expect(from_git.screen()[3]).to_equal("v0.3.17, OS 0.0.6 AT POWER-ON: RESTARTING")
 
     def it_says_why_it_didnt_and_carries_on(from_git, monkeypatch):
         _updates_to(monkeypatch, Update("LOCAL CHANGES"))

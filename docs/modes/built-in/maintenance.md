@@ -214,6 +214,12 @@ in a repo with no releases yet, to the tip of `main`. The display says what it's
 (FETCHING, INSTALLING), then restarts into the new version (`v0.3.17: RESTARTING`).
 `vuk update` does the same from a terminal.
 
+**On a machine that runs [vukery-os](../../running/vukery-os.md), UPDATE updates
+vukery-os too,** once the game is done: it downloads vukery-os's newest release
+into its other slot, which the next power-on runs. The game doesn't wait for
+that: a new game version still restarts at once. The message says both, as in
+`v0.3.17, OS 0.0.6 AT POWER-ON: RESTARTING`.
+
 It only moves forward, and changes nothing when it can't:
 
 | It says | Because |
@@ -223,6 +229,10 @@ It only moves forward, and changes nothing when it can't:
 | `AHEAD OF v0.3.17` | the game is past the newest release (on `main`, say) |
 | `CAN'T REACH GIT` | no network, or the repo won't let the machine in (its deploy key) |
 | `UPDATE FAILED` | the new version's packages didn't install (`uv sync --locked`): the game goes back to the version it had |
+| `OS 0.0.6 AT POWER-ON` | vukery-os 0.0.6 is in the other slot: the next power-on runs it |
+| `OS UP TO DATE` | vukery-os is on its newest release |
+| `OS NEEDS SSH` | this vukery-os (0.0.5 or before) doesn't let the game update it: once, over SSH, `sudo vukery-os update` |
+| `OS UPDATE FAILED` | it couldn't download it (the log says why): the machine runs the version it has |
 
 Credits, settings, audits and high scores are in `data/`, which a game leaves out of git:
 an update keeps them.
