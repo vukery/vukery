@@ -1,6 +1,10 @@
 """The vuk me dashboard: what the engine tells it, what it may send back, and where things go."""
 
+import struct
+import sys
+import types
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -457,15 +461,26 @@ class _Window:  # what the view needs from a pyglet window, for specs
 
 
 def describe_the_dashboard_window():
-    def it_has_vukerys_icon():
+    def it_has_vukerys_icon(monkeypatch):
         from vukery.dashboard.app import set_icon
 
+        # pyglet's loader needs a display, which CI hasn't: this reads the file it's given
+        def load(name, file):
+            data = file.read()
+            width, height = struct.unpack(">II", data[16:24])     # a PNG's header
+            return SimpleNamespace(name=name, width=width, height=height)
+
+        pyglet = types.ModuleType("pyglet")
+        pyglet.image = SimpleNamespace(load=load)
+        monkeypatch.setitem(sys.modules, "pyglet", pyglet)
         icons = []
         window = _Window()
         window.set_icon = lambda *images: icons.extend(images)
         set_icon(window)
 
-        expect([(icon.width, icon.height) for icon in icons]).to_equal([(256, 256)])
+        expect([(icon.name, icon.width, icon.height) for icon in icons]).to_equal(
+            [("icon.png", 256, 256)]
+        )
 
     def _view(tmp_path, lock=False, positions=None):
         from vukery.dashboard.app import DashboardView
