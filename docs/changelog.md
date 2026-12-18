@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.110<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.111<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.111 (2026-12-17)
+
+- **High scores where the lowest wins:** `reverse_sort`, as MPF's, for a lap time or a time to a goal.
+  **`formats`** says how a category's values read (`7.9 s`): `{high_score.formatted}` in the award
+  scene, `{<category>1_formatted}` for the tables, and the maintenance audits page.
+  [High score](modes/built-in/high-score.md#where-the-lowest-wins)
 
 ## 0.0.110 (2026-12-17)
 
