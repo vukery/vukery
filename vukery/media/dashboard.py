@@ -123,8 +123,13 @@ def layout(machine: Machine) -> dict[str, Any]:
             for name, a in machine.autofire_coils.items()
         ],
         # highest priority first, as they stack
+        # needs_cue: elevated, with no cue to get to it, so a click can't (vukery.core.cue)
         "modes": [
-            {"name": mode.name, "priority": mode.priority}
+            {
+                "name": mode.name,
+                "priority": mode.priority,
+                "needs_cue": machine.modes.is_elevated(mode.name) and not mode.has_own_cue(),
+            }
             for mode in sorted(machine.modes.modes.values(), key=lambda m: -m.priority)
         ],
         "max_players": int(machine.config.section("game").get("max_players", 4)),

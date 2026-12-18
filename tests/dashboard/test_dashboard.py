@@ -200,6 +200,10 @@ def describe_what_the_dashboard_can_send():
         expect(rig.mode("frenzy")).to_be_running()
         expect(rig.dashboard.mode_running("frenzy")).to_equal(True)
 
+    def it_says_which_modes_need_a_cue(rig):
+        needs = {m["name"] for m in rig.dashboard.layout["modes"] if m["needs_cue"]}
+        expect(needs).to_equal(set())         # frenzy has its cue; maintenance opens by itself
+
     def it_cues_one_mode_at_a_time(rig):
         _from_dashboard(rig, type="cue", mode="frenzy")
         _from_dashboard(rig, type="cue", mode="maintenance")   # logged and left
@@ -475,6 +479,7 @@ def describe_the_dashboard_window():
                     "modes": [
                         {"name": "frenzy", "priority": 200},
                         {"name": "base", "priority": 100},
+                        {"name": "hurry", "priority": 100, "needs_cue": True},
                     ],
                     "switches": [{"name": "s_target", "tags": []}],
                     "lights": [{"name": "l_frenzy"}],
@@ -521,6 +526,12 @@ def describe_the_dashboard_window():
         view.press(*_row(view, "frenzy"))
         view.release(*_row(view, "frenzy"))
         expect(sent).to_equal([{"type": "cue", "mode": "frenzy"}])
+
+    def it_does_nothing_for_a_mode_that_needs_a_cue(tmp_path):
+        view, sent, _ = _view(tmp_path)
+        view.press(*_row(view, "hurry"))
+        view.release(*_row(view, "hurry"))
+        expect(sent).to_equal([])
 
     def it_never_places_a_mode(tmp_path):
         view, sent, _ = _view(tmp_path)

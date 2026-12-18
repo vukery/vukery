@@ -299,6 +299,22 @@ The steps run one after another, each waiting for what it needs (a game, a ball
 in the plunger lane) for up to 10 seconds. A built-in mode's subclass can have
 a cue too: it changes nothing in how the mode works.
 
+### Elevated modes
+
+Some modes come with the machine or a game: they start on an event vukery posts
+at power-on or as a game and its ball start (`reset_complete`, `game_started`,
+`ball_starting`, `ball_started`…), or as another such mode starts
+(`mode_pit_started`, when the pit starts on `ball_starting`). Starting a game
+gets them going, and the default cue does just that.
+
+The rest are **elevated**: they start on the game's own events
+(`grooveline_qualifier_hit`, `bombs_complete`), or the end of a ball or a game,
+or code starts them. They make sense only with some state behind them, so the
+default cue won't start one by itself: it logs that the mode needs a cue, and
+`vuk me` dims it. vukery works out which modes are elevated from their
+`start_on` and `tags`; there's nothing to declare.
+[`vuk what smells`](../tools/smells.md) lists a game's elevated modes with no cue.
+
 ## Built-in modes
 
 vukery ships the modes every pinball machine needs: attract and game, and

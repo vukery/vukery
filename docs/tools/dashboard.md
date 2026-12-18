@@ -27,7 +27,7 @@ playfield art, and its apron display.*
 
 | Pane | What it shows |
 |---|---|
-| **List** (left, full height, up to half the window) | **Game**: whose turn it is, the ball and every player's score. **Modes**: every mode, highest priority first, with its priority, lit while it runs; click one to [cue it](#cueing-a-mode). Then every **switch** (green while active), **light** (in its current color), [**segment display**](../devices/segment-displays.md) (lit while it shows something, if the game has any), **coil** (orange while held, or for a moment after a pulse) and **device** (balls in each trough; whether each flipper and autofire coil is enabled). Each section is in two columns, in large text that stays one size: scroll with the wheel or the scrollbar. |
+| **List** (left, full height, up to half the window) | **Game**: whose turn it is, the ball and every player's score. **Modes**: every mode, highest priority first, with its priority, lit while it runs; click one to [cue it](#cueing-a-mode) (dimmed: it needs a cue first). Then every **switch** (green while active), **light** (in its current color), [**segment display**](../devices/segment-displays.md) (lit while it shows something, if the game has any), **coil** (orange while held, or for a moment after a pulse) and **device** (balls in each trough; whether each flipper and autofire coil is enabled). Each section is in two columns, in large text that stays one size: scroll with the wheel or the scrollbar. |
 | **Backbox** | A virtual backbox, with any switches, lights and segment displays you've placed in it |
 | **One pane per display** | What each of the game's displays shows, drawn just as `vuk us` draws it, keeping the display's shape |
 | **Playfield** | A virtual playfield with the switches and lights you've placed on it. A switch is a square, green while active; a light is a circle in its current color, half see-through so the artwork shows under it, with a thin black ring. A flipper is drawn raised, in orange, while its coil is on. |
@@ -76,6 +76,11 @@ a cue can take. Specs run the same cue with `game.cue("frenzy")`.
 Cues run on the simulated platforms only, one at a time, since they press
 switches. A mode that's already running isn't cued again, and the log says so
 when a cue ends without its mode running: its cue needs more.
+
+A mode that starts on the game's own events is
+[elevated](../modes/index.md#elevated-modes): the default cue can't honestly get
+there, so until it has a cue of its own it's dimmed in the list, and clicking it
+does nothing.
 
 ## Keys
 

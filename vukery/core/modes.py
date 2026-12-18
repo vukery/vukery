@@ -515,6 +515,11 @@ class Mode(Logs):
             cue.plunge()
         cue.start(self.name)
 
+    @classmethod
+    def has_own_cue(cls) -> bool:
+        """Whether it says how to get to it, or has the default (refused for an elevated mode)."""
+        return cls.cue is not Mode.cue
+
     # --- lifecycle
 
     def start(self, **kwargs: Any) -> None:
@@ -731,12 +736,14 @@ class ModeController:
     def __init__(self, machine: Machine):
         self.machine = machine
         self.modes: dict[str, Mode] = {}
+        self._elevated: set[str] | None = None
         # as MPF's: a ball's modes stop inside ball_ending, before lower-priority handlers (tilt)
         # wait on it
         machine.events.add_handler("ball_ending", self._ball_ending, priority=0)
 
     def add(self, mode: Mode) -> None:
         self.modes[mode.name] = mode
+        self._elevated = None
         events = self.machine.events
 
         def start(**kwargs: Any) -> None:
@@ -768,6 +775,17 @@ class ModeController:
             for tag in tags_of(mode):
                 if tag in self.modes:
                     raise ConfigError(f"modes: {mode.name}: the tag {tag!r} is a mode's name")
+
+    def is_elevated(self, name: str) -> bool:
+        """Whether the mode starts on the game's own events, not with the machine or a game and
+        its ball (see vukery.core.cue). Worked out once, as the modes are all there."""
+        if self._elevated is None:
+            from vukery.core.cue import elevated
+
+            starts = {mode.name: _start_events(mode) for mode in self.modes.values()}
+            tags = {mode.name: tags_of(mode) for mode in self.modes.values()}
+            self._elevated = elevated(starts, tags)
+        return name in self._elevated
 
     def running(self) -> list[Mode]:
         return sorted(

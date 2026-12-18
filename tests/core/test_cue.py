@@ -3,7 +3,7 @@
 import pytest
 
 from tests.helpers import basic_machine
-from vukery.core.cue import Cue
+from vukery.core.cue import Cue, elevated
 from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
@@ -29,6 +29,14 @@ class Encore(Mode):
         cue.post("encore_lit")
 """
 
+LANES = """
+from vukery import Mode
+
+
+class Lanes(Mode):
+    start_on = "ball_started"
+"""
+
 NOWHERE = """
 from vukery import Mode
 
@@ -52,7 +60,7 @@ def _rig(tmp_path, example="basic", **files):
 
 @pytest.fixture
 def game(tmp_path):
-    rig = _rig(tmp_path, hurry=HURRY, encore=LAYERED, nowhere=NOWHERE)
+    rig = _rig(tmp_path, hurry=HURRY, encore=LAYERED, nowhere=NOWHERE, lanes=LANES)
     yield rig
     rig.stop()
 
@@ -86,16 +94,21 @@ def describe_a_modes_own_cue():
 
 
 def describe_the_default_cue():
-    def it_starts_a_game_and_then_the_mode(game):
-        game.cue("hurry")
+    def it_starts_a_game_for_a_mode_that_comes_with_the_ball(game):
+        game.cue("lanes")
         expect(game.game).not_to_be_none()
-        expect(game.mode("hurry")).to_be_running()
+        expect(game.mode("lanes")).to_be_running()
+
+    def it_wont_start_an_elevated_mode_by_itself(game):
+        game.cue("hurry")                               # logged: hurry needs a cue
+        expect(game.game).to_be_none()
+        expect(game.mode("hurry")).to_be_stopped()
 
     def it_shoots_the_ball_from_a_plunger_lane(tmp_path):
-        rig = _rig(tmp_path, example="reference", hurry=HURRY)
+        rig = _rig(tmp_path, example="reference", lanes=LANES)
         try:
-            rig.cue("hurry")
-            expect(rig.mode("hurry")).to_be_running()
+            rig.cue("lanes")
+            expect(rig.mode("lanes")).to_be_running()
             expect(rig.switches("s_plunger")).to_be_inactive()
         finally:
             rig.stop()
@@ -114,3 +127,34 @@ def describe_what_it_refuses():
     def it_names_a_switch_that_doesnt_exist(game):
         with pytest.raises(ConfigError, match="s_nope"):
             Cue(game.machine).switch("s_nope")
+
+
+def describe_elevated_modes():
+    def it_is_a_mode_that_starts_on_the_games_own_events():
+        starts = {"base": ["ball_started"], "frenzy": ["frenzy_lit"]}
+        expect(elevated(starts)).to_equal({"frenzy"})
+
+    def it_follows_modes_that_start_with_another():
+        starts = {
+            "pit": ["ball_starting"],
+            "skill_shots": ["mode_pit_started"],
+            "grooveline": ["mode_green_flag_started"],
+            "green_flag": ["green_flag"],
+        }
+        expect(elevated(starts)).to_equal({"green_flag", "grooveline"})
+
+    def it_follows_tags():
+        starts = {"pit": ["ball_starting"], "radio": ["mode_racing_started"]}
+        expect(elevated(starts, {"pit": ["racing"]})).to_equal(set())
+
+    def it_counts_a_mode_started_by_code():
+        expect(elevated({"door": []})).to_equal({"door"})
+
+    def it_counts_the_end_of_a_ball_or_a_game():
+        expect(elevated({"bonus": ["ball_ending"], "match": ["game_ending"]})).to_equal(
+            {"bonus", "match"}
+        )
+
+    def it_knows_a_running_machines(game):
+        expect(game.machine.modes.is_elevated("frenzy")).to_equal(True)
+        expect(game.machine.modes.is_elevated("base")).to_equal(False)

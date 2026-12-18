@@ -15,11 +15,17 @@ The steps are written down first, then run one after another on the
 machine's clock: each waits for what it needs (a game, a ball in the plunger
 lane) for up to ``PATIENCE`` seconds. Only on the simulated platforms, since
 switches are set by code.
+
+A mode is *elevated* when it starts on the game's own events (a qualifier hit,
+a full chain), not with the machine or a game and its ball: those make sense
+only with some state behind them. The default cue won't start an elevated mode
+by itself: it needs a cue of its own.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -33,6 +39,69 @@ PATIENCE = 10.0        # seconds a step waits for what it needs
 POLL = 0.1             # how often it looks
 TAP = 0.05             # a tapped switch stays active this long
 BALL_STARTS = 1.0      # seconds after the first ball starts, as game.start_game() lets pass
+
+
+# what vukery posts at power-on, and as a game and its ball start: a mode that starts on one of
+# these, or as such a mode starts, comes with the machine or the game
+LIFECYCLE = frozenset(
+    {
+        "init_done",
+        "reset_complete",
+        "game_start",
+        "game_will_start",
+        "game_starting",
+        "game_started",
+        "game_ended",
+        "player_will_add",
+        "player_adding",
+        "player_added",
+        "player_turn_will_start",
+        "player_turn_starting",
+        "player_turn_started",
+        "ball_will_start",
+        "ball_starting",
+        "ball_started",
+        "single_player_ball_started",
+        "multi_player_ball_started",
+    }
+)
+MODE_STARTS = re.compile(r"mode_(\w+?)_(?:will_start|starting|started)")
+
+
+def elevated(
+    starts: Mapping[str, Iterable[str]],
+    tags: Mapping[str, Iterable[str]] | None = None,
+) -> set[str]:
+    """The elevated modes, from each mode's ``start_on`` events (``starts``) and its ``tags``.
+
+    A mode isn't elevated when one of its events is in ``LIFECYCLE``, or is another such mode's
+    (or tag's) ``mode_<name>_started``. One that starts on nothing (code starts it) is elevated.
+    """
+    tagged: dict[str, set[str]] = {}
+    for mode, names in (tags or {}).items():
+        for tag in names:
+            tagged.setdefault(tag, set()).add(mode)
+
+    comes_along: set[str] = set()
+
+    def along(event: str) -> bool:
+        if event in LIFECYCLE:
+            return True
+        match MODE_STARTS.fullmatch(event):
+            case None:
+                return False
+            case started:
+                name = started.group(1)
+                return name in comes_along or bool(tagged.get(name, set()) & comes_along)
+
+    grew = True
+    while grew:
+        grew = False
+        for mode, events in starts.items():
+            if mode not in comes_along and any(along(event) for event in events):
+                comes_along.add(mode)
+                grew = True
+    return set(starts) - comes_along
 
 
 def _always() -> bool:
@@ -194,6 +263,11 @@ class Cue(Logs):
         mode = self.machine.modes[name]
         if mode.active or mode.starting:
             return
+        if not mode.has_own_cue() and self.machine.modes.is_elevated(name):
+            events = ", ".join(_start_events(mode)) or "what its code says"
+            self.warning_log("%s needs a cue: it starts on %s", name, events)
+            self._stop()
+            return
 
         inner = Cue(self.machine)
         mode.cue(inner)
@@ -233,3 +307,7 @@ class Cue(Logs):
             for switch in device.config.ball_switches
             if self.machine.switches[switch].state
         ]
+
+
+def _start_events(mode: Any) -> tuple[str, ...]:
+    return (mode.start_on,) if isinstance(mode.start_on, str) else tuple(mode.start_on)
