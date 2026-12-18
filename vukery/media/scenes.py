@@ -262,11 +262,15 @@ class Image(Actor):
     ``width`` and ``height`` are fractions of its scene. Neither: as big as fits, in proportion.
     One: the other keeps its proportions. Both: stretched to that. The name can hold live values,
     as a text can: ``fuel-{player.level_fuel}``.
+
+    ``crossfade``: when its name changes, the new picture fades in over the old one for this many
+    seconds, instead of taking its place at once.
     """
 
     image: str = ""
     width: float | None = None
     height: float | None = None
+    crossfade: float | None = None
 
     def __init__(
         self,
@@ -276,6 +280,7 @@ class Image(Actor):
         width: float | None = None,
         height: float | None = None,
         *,
+        crossfade: float | None = None,
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
@@ -289,12 +294,15 @@ class Image(Actor):
         for name, value in (("width", width), ("height", height)):
             if value is not None and value <= 0:
                 raise ConfigError(f"Image {image!r}: {name} must be above 0, not {value}")
+        if crossfade is not None and crossfade <= 0:
+            raise ConfigError(f"Image {image!r}: crossfade is seconds above 0, not {crossfade}")
         for name, value in (
             ("image", image),
             ("x", x),
             ("y", y),
             ("width", width),
             ("height", height),
+            ("crossfade", crossfade),
             ("enter", enter),
             ("exit", exit),
             ("motion", motion),
@@ -359,10 +367,16 @@ class Video(Actor):
         return {k: v for k, v in data.items() if v is not None}
 
 
+CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
+
+
 @dataclass(frozen=True)
 class Scene(Actor):
     """A container: a background and its actors, drawn in order. Placed inside another scene,
-    ``width`` and ``height`` are fractions of that scene."""
+    ``width`` and ``height`` are fractions of that scene.
+
+    ``corner_radius``: round its background's ``corners`` (all four, or some of ``CORNERS``), this
+    far in, as a fraction of its height."""
 
     actors: tuple[Actor, ...] = ()
     background: str | None = None
@@ -370,8 +384,26 @@ class Scene(Actor):
     height: float = 1.0
     # for the texts in it (and in scenes inside it) that don't name their own
     font: str | None = None
+    corner_radius: float = 0.0
+    corners: tuple[str, ...] = CORNERS
 
-    def __init__(self, *actors: Actor, background: str | None = None, font: str | None = None):
+    def __init__(
+        self,
+        *actors: Actor,
+        background: str | None = None,
+        font: str | None = None,
+        corner_radius: float = 0.0,
+        corners: tuple[str, ...] = CORNERS,
+    ):
+        if not 0 <= corner_radius <= 0.5:
+            raise ConfigError(
+                "A scene's corner_radius is a fraction of its height, 0 to 0.5, "
+                f"not {corner_radius}"
+            )
+        if unknown := [corner for corner in corners if corner not in CORNERS]:
+            raise ConfigError(f"Not a corner: {unknown[0]!r} (corners are {', '.join(CORNERS)})")
+        object.__setattr__(self, "corner_radius", corner_radius)
+        object.__setattr__(self, "corners", tuple(corners))
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(
@@ -414,6 +446,9 @@ class Scene(Actor):
             "height": self.height,
             "actors": [actor.to_data() for actor in self.actors],
         }
+        if self.corner_radius:
+            data["corner_radius"] = self.corner_radius
+            data["corners"] = list(self.corners)
         for key, value in (
             ("background", self.background),
             ("font", self.font),

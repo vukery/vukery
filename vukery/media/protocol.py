@@ -16,12 +16,15 @@ The engine decides what's shown; media controllers only render.
         "Stencil Std"}}, "images": {"attract": {"file": "/.../assets/images/attract.png", "width":
         1920, "height": 1080}}}
 
+   A scene's ``background`` may have a ``corner_radius`` (a fraction of its height) for the
+   ``corners`` it lists (``bottom_left``, ``top_left``, ``top_right``, ``bottom_right``).
    A scene or text may have a ``font``: one of ``fonts`` by name, a system font, or ``default``
    (the media controller's own, whatever the machine's ``font`` is).
    An ``image`` actor names one of ``images``; its ``width`` and ``height`` (fractions
    of its scene) are optional, and the image keeps its proportions when one is missing.
    Its name may hold live values, as a text may (``fuel-{player.level_fuel}``): fill them in
-   as it's drawn, and draw nothing while no image has that name.
+   as it's drawn, and draw nothing while no image has that name. With ``crossfade`` (seconds),
+   a new name fades in over the old picture instead of replacing it at once.
 
    ``videos`` are listed as ``images`` are. A ``video`` actor names one, and plays it once, from
    when its scene is shown.
@@ -40,6 +43,9 @@ The engine decides what's shown; media controllers only render.
        # the scene that's there already
        {"type": "show", "display": "main", "scene": "tip",
         "enter": {"side": "right", "seconds": 0.3}}
+       # the scenes drawn over it, lowest first, whatever it is (the welcome has "overlays" too).
+       # No background but their own: what's under them shows through
+       {"type": "overlays", "display": "main", "scenes": ["tip_hint"]}
        {"type": "player", "number": 1, "vars": {"score": 1000}}   # player variables
        {"type": "turn", "number": 2}               # whose turn it is (null: no game)
        # for scenes: {high_score.initials}

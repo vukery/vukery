@@ -327,6 +327,7 @@ class Mode(Logs):
         outlasts_mode: bool = False,
         enters: str | None = None,
         enter_seconds: float = 0.3,
+        overlay: bool = False,
     ) -> None:
         """Show one of the game's scenes (MPF: ``slide_player``): its function, or its name.
 
@@ -337,7 +338,15 @@ class Mode(Logs):
         ``enters``: the side it slides in from (``left``, ``right``, ``top`` or ``bottom``), pushing
         out what was there as it looked just then (MPF: a ``push`` transition). The same scene can
         push itself out: show it, then publish its new values.
+        ``overlay``: draw it over whatever scene the display shows, as it changes (MPF: a widget
+        on the display); overlays go over one another by priority. Its background, if it has one,
+        is drawn in its place, and only there.
         """
+        if overlay and enters:
+            raise ValueError(
+                f"Scene {scene_name(scene)!r} is an overlay: it can't push the display's scene out "
+                "(its actors can enter)"
+            )
         if outlasts_mode and seconds is None:
             raise ValueError(
                 f"Scene {scene_name(scene)!r} outlasts its mode, so say for how long: seconds="
@@ -353,7 +362,14 @@ class Mode(Logs):
                 self.delay(_scene_timer(scene), seconds, lambda: self.remove_scene(scene))
         if self.machine.media is not None:
             enter = Move(enters, enter_seconds) if enters else None
-            self.machine.media.show(self, scene_name(scene), display, priority, enter)
+            self.machine.media.show(
+                self,
+                scene_name(scene),
+                display,
+                priority,
+                enter,
+                overlay,
+            )
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         """The scenes this mode can show (its ``scenes``; a built-in mode may take them from its

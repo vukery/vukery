@@ -14,12 +14,14 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 from vukery.core.yaml_values import mapping
 
 # where an actor comes from or goes to, in display fractions: one display away
 OFFSTAGE = {"left": (-1.0, 0.0), "right": (1.0, 0.0), "top": (0.0, 1.0), "bottom": (0.0, -1.0)}
+# seconds: an image drawn longer ago than this is on a scene that has come up again: no crossfade
+FRESH = 0.25
 
 
 class _Formatter(string.Formatter):
@@ -65,6 +67,8 @@ class DrawRect:
     height: float
     color: str
     opacity: float = 1.0
+    radius: float = 0.0               # its rounded corners', in fractions of the display's height
+    corners: tuple[str, ...] = ()     # which: bottom_left, top_left, top_right, bottom_right
 
 
 @dataclass(frozen=True)
@@ -103,7 +107,7 @@ class Page:
     """A whole scene as it's drawn now, and how far it's moved from its place, in displays. There's
     one on a display, or more while one pushes another out."""
 
-    background: str
+    background: str | None            # none: drawn over what's there (the overlays)
     draws: tuple[Draw, ...]
     dx: float = 0.0
     dy: float = 0.0
@@ -227,6 +231,13 @@ def _volume(value: Any) -> float:
     return min(max(float(value), 0.0), 1.0)
 
 
+def _names(value: Any) -> list[str]:
+    """A list of scene names from a message (anything else: none)."""
+    if not isinstance(value, list):
+        return []
+    return [str(name) for name in cast(list[Any], value)]
+
+
 class MediaState:
     def __init__(self, now: Callable[[], float] = time.monotonic, audio: bool = False) -> None:
         self.now = now
@@ -254,6 +265,11 @@ class MediaState:
         # display -> (scene, left, shown, settled)
         self.leaving: dict[str, tuple[str, float, float, bool]] = {}
         self.pushes: dict[str, _Push] = {}             # displays with a scene sliding in
+        self.overlays: dict[str, list[str]] = {}       # display -> its overlays, lowest first
+        self._crossfades: dict[int, _Crossfade] = {}   # by the image actor's data
+        # (display, overlay) -> when it was shown; and the ones already up when we connected
+        self.overlaid_at: dict[tuple[str, str], float] = {}
+        self.settled_overlays: set[tuple[str, str]] = set()
         self.players: dict[int, dict[str, Any]] = {}
         self.values: dict[str, dict[str, Any]] = {}   # what modes published: {high_score.initials}
         self.current: int | None = None
@@ -267,6 +283,7 @@ class MediaState:
             case {"type": "welcome"}:
                 self.displays = mapping(message.get("displays"))
                 self.scenes = mapping(message.get("scenes"))
+                self._crossfades.clear()             # they were the old scenes' images
                 font = message.get("font")
                 self.font = font if isinstance(font, str) else None
                 self.fonts = mapping(message.get("fonts"))
@@ -275,6 +292,16 @@ class MediaState:
                 self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
                 self.shown_at = dict.fromkeys(self.showing, self.now())
                 self.settled = set(self.showing)  # already in place: no entrances
+                self.overlays = {
+                    str(display): _names(names)
+                    for display, names in mapping(message.get("overlays")).items()
+                }
+                self.overlaid_at = {
+                    (display, name): self.now()
+                    for display, names in self.overlays.items()
+                    for name in names
+                }
+                self.settled_overlays = set(self.overlaid_at)
                 self.pushes.clear()
                 players = mapping(message.get("players"))
                 self.players = {int(k): mapping(v) for k, v in players.items()}
@@ -296,7 +323,12 @@ class MediaState:
                 enter = mapping(message.get("enter"))
                 if enter:
                     # everything there goes with it, so nothing exits on its own
-                    pages = tuple(page for page in self.pages(display) if page.in_view)
+                    # but the overlays, which stay
+                    pages = tuple(
+                        page
+                        for page in self.pages(display)
+                        if page.in_view and page.background is not None
+                    )
                     self.pushes[display] = _Push(enter, self.now(), pages)
                     self.leaving.pop(display, None)
                 else:
@@ -313,6 +345,14 @@ class MediaState:
                 self.showing[display] = scene
                 self.shown_at[display] = self.now()
                 self.settled.discard(display)
+            case {"type": "overlays", "display": str() as display, "scenes": names}:
+                overlays = _names(names)
+                for name in overlays:
+                    self.overlaid_at.setdefault((display, name), self.now())
+                for name in set(self.overlays.get(display, [])) - set(overlays):
+                    self.overlaid_at.pop((display, name), None)
+                    self.settled_overlays.discard((display, name))
+                self.overlays[display] = overlays
             case {"type": "player", "number": int() as number, "vars": dict()}:
                 self.players.setdefault(number, {}).update(mapping(message["vars"]))
             case {"type": "turn", "number": number}:
@@ -366,23 +406,47 @@ class MediaState:
         return text[:6], int(text[6:] or "ff", 16) / 255
 
     def pages(self, display: str, now: float | None = None) -> list[Page]:
-        """What to draw on ``display`` now: its scene, over any it's still pushing out."""
+        """What to draw on ``display`` now: its scene, over any it's still pushing out, then its
+        overlays, over everything."""
         now = self.now() if now is None else now
         page = Page(self.background(display), tuple(self._scene_draws(display, now)))
+        overlays = self._overlay_pages(display, now)
         push = self.pushes.get(display)
         if push is None:
-            return [page]
+            return [page, *overlays]
 
         progress = _progress(now - push.at, push.enter)
         if progress >= 1:
             del self.pushes[display]
-            return [page]
+            return [page, *overlays]
 
         x, y = OFFSTAGE[push.enter["side"]]
         done = _ease_out(progress)
         left = 1 - done
         leaving = [gone.moved(-x * done, -y * done) for gone in push.pages]
-        return [*leaving, page.moved(x * left, y * left)]
+        return [*leaving, page.moved(x * left, y * left), *overlays]
+
+    def _overlay_pages(self, display: str, now: float) -> list[Page]:
+        """The overlays on ``display``, lowest first: no background of their own but where they
+        say, and they stay put while scenes push one another out under them."""
+        pages: list[Page] = []
+        for name in self.overlays.get(display, []):
+            scene = self.scenes.get(name)
+            if not scene:
+                continue
+            draws: list[Draw] = []
+            shown = self.overlaid_at.get((display, name), now)
+            entering = (display, name) not in self.settled_overlays
+            self._flatten(
+                scene,
+                _Clock(now - shown, None, entering),
+                (0.5, 0.5, 1.0, 1.0),
+                1.0,
+                draws,
+                self.font,
+            )
+            pages.append(Page(None, tuple(draws)))
+        return pages
 
     def draws(self, display: str, now: float | None = None) -> list[Draw]:
         """Everything to draw on ``display`` now, in order, where it is now."""
@@ -451,6 +515,38 @@ class MediaState:
     def _player(self) -> SimpleNamespace:
         return SimpleNamespace(**self.players.get(self.current or 0, {}), number=self.current or "")
 
+    def _image_box(
+        self,
+        actor: dict[str, Any],
+        name: str,
+        width: float,
+        height: float,
+    ) -> tuple[float, float]:
+        known = mapping(self.images.get(name))
+        pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
+        return image_box(actor, (width, height), pixels, self._aspect)
+
+    def _crossfade(
+        self,
+        actor: dict[str, Any],
+        name: str,
+        seconds: float,
+    ) -> tuple[str | None, float]:
+        """The picture an image is fading from (none) and how far it has faded in (0 to 1). One
+        that wasn't drawn a moment ago (its scene just came up) starts as it is, with no fade."""
+        now = self.now()
+        kept = self._crossfades.get(id(actor))
+        if kept is None or now - kept.drawn_at > FRESH:
+            kept = self._crossfades[id(actor)] = _Crossfade(name, None, now, now)
+        if kept.name != name:
+            kept.before, kept.name, kept.at = kept.name, name, now
+        kept.drawn_at = now
+
+        done = min((now - kept.at) / seconds, 1.0)
+        if done >= 1:
+            kept.before = None
+        return kept.before, done
+
     def _flatten(
         self,
         scene: dict[str, Any],
@@ -473,7 +569,11 @@ class MediaState:
         background, solid = self._color(scene.get("background"), "")
         if background and not top:
             left, bottom = cx - width / 2, cy - height / 2
-            out.append(DrawRect(left, bottom, width, height, background, opacity * solid))
+            rect = DrawRect(left, bottom, width, height, background, opacity * solid)
+            if radius := float(scene.get("corner_radius") or 0):
+                corners = tuple(str(corner) for corner in scene.get("corners") or ())
+                rect = replace(rect, radius=radius * height, corners=corners)
+            out.append(rect)
         for actor in scene.get("actors", []):
             entrance = (
                 float(actor["enter"]["seconds"]) if "enter" in actor and clock.entering else 0.0
@@ -524,11 +624,15 @@ class MediaState:
                         if name not in self.images:
                             continue             # no picture for that value (yet)
 
-                    known = mapping(self.images.get(name))
-                    pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
-                    w, h = image_box(actor, (width, height), pixels, self._aspect)
                     angle = _heading(actor, t, width * self._aspect / height)
-                    out.append(DrawImage(name, x, y, w, h, seen, angle))
+                    if seconds := float(actor.get("crossfade") or 0):
+                        before, done = self._crossfade(actor, name, seconds)
+                        if before in self.images:
+                            box = self._image_box(actor, before, width, height)
+                            out.append(DrawImage(before, x, y, *box, seen, angle))
+                            seen *= done
+                    box = self._image_box(actor, name, width, height)
+                    out.append(DrawImage(name, x, y, *box, seen, angle))
                 case "video":
                     name = str(actor["video"])
                     known = mapping(self.videos.get(name))
@@ -548,6 +652,17 @@ class MediaState:
                     self._flatten(actor, inner_clock, inner, seen, out, font)
                 case _:
                     pass
+
+
+@dataclass
+class _Crossfade:
+    """An image that crossfades: the picture it shows, the one it's fading from, since when, and
+    when it was last drawn."""
+
+    name: str
+    before: str | None
+    at: float
+    drawn_at: float
 
 
 @dataclass(frozen=True)

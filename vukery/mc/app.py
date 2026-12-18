@@ -372,7 +372,8 @@ def _draw_page(
     images: ImageBook,
 ) -> None:
     paint = images.paint
-    paint.rectangle(x, y, width, height, (*_rgb(page.background), 255))
+    if page.background is not None:
+        paint.rectangle(x, y, width, height, (*_rgb(page.background), 255))
     for item in page.draws:
         match item:
             case DrawRect():
@@ -382,6 +383,8 @@ def _draw_page(
                     item.width * width,
                     item.height * height,
                     (*_rgb(item.color), _alpha(item.opacity)),
+                    item.radius * height,
+                    item.corners,
                 )
             case DrawImage() | DrawVideo():
                 if isinstance(item, DrawImage):

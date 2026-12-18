@@ -269,3 +269,62 @@ def describe_the_media_controllers_images():
         expect(book.image(_state(), "nope")).to_be_none()
         expect(caplog.text).to_contain("didn't load: bad file")
         expect(caplog.text).to_contain("Image 'nope' isn't in assets/images/")
+
+
+def describe_a_crossfade():
+    class Clock:   # the media controller's, moved by hand
+        time = 0.0
+
+        def __call__(self):
+            return self.time
+
+    @pytest.fixture
+    def clock():
+        return Clock()
+
+    @pytest.fixture
+    def state(clock):
+        scene = Scene(Image("flag-{countdown.number}", crossfade=1)).to_data()
+        flags = {f"flag-{n}": {"file": "x.png", "width": 800, "height": 480} for n in (1, 2, 3)}
+        state = MediaState(now=clock)
+        state.apply(
+            {
+                "type": "welcome",
+                "displays": {"main": {"width": 800, "height": 480}},
+                "scenes": {"countdown": scene},
+                "showing": {"main": "countdown"},
+                "images": flags,
+                "values": {"countdown": {"number": 3}},
+            }
+        )
+        return state
+
+    def _seen(state):
+        return [(p.image, round(p.opacity, 2)) for p in state.pictures("main")]
+
+    def _later(state, clock, seconds):
+        """Drawn frame by frame, as a media controller does."""
+        for _ in range(round(seconds / 0.05)):
+            clock.time += 0.05
+            _seen(state)
+        return _seen(state)
+
+    def _count(state, number):
+        state.apply({"type": "values", "mode": "countdown", "values": {"number": number}})
+        _seen(state)                               # the next frame, at once
+
+    def it_fades_the_new_picture_in_over_the_old(state, clock):
+        expect(_seen(state)).to_equal([("flag-3", 1)])
+        _count(state, 2)
+        expect(_later(state, clock, 0.5)).to_equal([("flag-3", 1), ("flag-2", 0.5)])
+        expect(_later(state, clock, 0.5)).to_equal([("flag-2", 1)])
+
+    def it_starts_with_the_picture_its_scene_comes_up_with(state, clock):
+        expect(_seen(state)).to_equal([("flag-3", 1)])
+        clock.time = 5                             # not drawn since: shown again, say
+        _count(state, 1)
+        expect(_seen(state)).to_equal([("flag-1", 1)])
+
+    def it_refuses_seconds_that_arent_above_0():
+        with pytest.raises(ConfigError, match="crossfade is seconds above 0"):
+            Image("flag", crossfade=0)
