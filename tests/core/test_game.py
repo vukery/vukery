@@ -21,9 +21,35 @@ def describe_the_game():
         caplog.set_level("INFO")
         game.start_game(players=2)
         game.player.score = 12_340
+        started = game.game.id
         game.game.end_game()
         game.advance(1)
-        expect(caplog.text).to_contain("Game over. player 1: 12,340, player 2: 0")
+        expect(caplog.text).to_contain(f"Game {started} over. player 1: 12,340, player 2: 0")
+
+    def it_logs_the_games_start_with_its_id(game, caplog):
+        caplog.set_level("INFO")
+        game.start_game()
+        expect(game.game.id).to_match(r"^\d{4}-\d\d-\d\d-\d{6}$")
+        expect(caplog.text).to_contain(f"Game {game.game.id} started")
+
+    def it_logs_each_player_added_and_whose_ball_it_is(game, caplog):
+        caplog.set_level("INFO")
+        game.start_game(players=2)
+        game.drain()
+        game.advance(1)
+
+        expect(caplog.text).to_contain("Player 2 added")
+        expect(caplog.text).to_contain("Player 1, ball 1")
+        expect(caplog.text).to_contain("Player 2, ball 1")
+
+    def it_says_when_a_ball_is_an_extra_ball(game, caplog):
+        caplog.set_level("INFO")
+        game.start_game()
+        game.player.extra_balls = 1
+        game.drain()
+        game.advance(1)
+
+        expect(caplog.text).to_contain("Player 1, ball 1 (extra ball)")
 
     def describe_player_variables():
         # MPF: player_vars: initial_value:

@@ -4,6 +4,8 @@ The coil, rule and light messages are the ones MPF's own tests expect
 (tests/mpf_ported/cobrapin/test_OPP.py), moved to these boards' addresses.
 """
 
+import logging
+
 import pytest
 
 from tests.platforms.cobrapin.rig import COBRAPIN, GRAND_PRIX, CobraPinRig
@@ -452,8 +454,34 @@ def describe_leds():
             rigs(GRAND_PRIX, lights={"l": {"number": "0-0-0"}})
 
     def describe_its_log():
-        def it_logs_a_change_under_the_chains_lights(rig, caplog):
+        def it_says_light_changes_need_naming_when_logging_at_debug(rigs, caplog):
+            _unnamed_lights()
             caplog.set_level("DEBUG", logger="vukery.cobrapin")
+            rigs(GRAND_PRIX)
+
+            expect(caplog.text).to_contain(
+                "Light changes aren't logged, even at debug: to log them, set logging: "
+                "components: cobrapin.0.lights: debug"
+            )
+
+        def it_says_nothing_about_them_below_debug(rigs, caplog):
+            _unnamed_lights()
+            caplog.set_level("INFO", logger="vukery.cobrapin")
+            rigs(GRAND_PRIX)
+
+            expect(caplog.text).not_to_contain("Light changes aren't logged")
+
+        def it_keeps_quiet_about_light_changes_unless_theyre_named(rig, caplog):
+            caplog.set_level("DEBUG", logger="vukery.cobrapin")
+            rig.lights["l_two"].on()
+            rig.settle()
+
+            lights = [r for r in caplog.records if r.name.endswith(".lights")]
+            expect(lights).to_equal([])
+
+        def it_logs_a_change_under_the_chains_lights(rig, caplog):
+            (chain,) = rig.platform.chains.values()
+            caplog.set_level("DEBUG", logger=chain.lights_log.name)
             rig.lights["l_two"].on()
             rig.settle()
 
@@ -469,7 +497,15 @@ def describe_leds():
             rig.platform._repeat_mappings()
             rig.settle()
 
-            expect(caplog.text).to_equal("")
+            told = [r for r in caplog.records if r.name.startswith("vukery.cobrapin")]
+            expect(told).to_equal([])
+
+
+def _unnamed_lights():
+    """The chains' light loggers as a new run finds them: not named in the config."""
+    for name, logger in logging.root.manager.loggerDict.items():
+        if name.endswith(".lights") and isinstance(logger, logging.Logger):
+            logger.setLevel(logging.NOTSET)
 
 
 def describe_lamps():

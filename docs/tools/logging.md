@@ -7,6 +7,11 @@ vukery's logs look like MPF's, but each environment writes to one file
 instead of a new one every run, and every component can be switched on or
 off.
 
+**The file keeps everything (`debug`) by default,** so when something odd
+happens on a machine, it's in the log afterwards, without having turned
+anything on first. It's light: about 1 KB a second in a game. A machine
+[on route](../running/index.md#putting-a-machine-on-route) can log less.
+
 ## Where logs go
 
 One file per environment, in the game's `log/` folder:
@@ -16,35 +21,49 @@ log/development.log
 log/production.log
 ```
 
-Each run is appended after a separator line:
+Each run is appended after a line naming vukery's version and the game's: its
+folder, and its release and commit if it's a git checkout (`-dirty` with changes
+not committed). Any log can be matched to the code that wrote it:
 
 ```text
-===== vukery started 2026-11-25 21:04:10 (development) =====
-2026-11-25 21:04:10,651 : INFO : fast.net : Connected to FP-CPU-002-2 with firmware v01.05
+===== vukery 0.0.120 started 2026-12-18 21:30:04 (production): grand-prix v0.3.35 (ce1861a) =====
+2026-12-18 21:30:04,651 : INFO : fast.net : Connected to FP-CPU-002-2 with firmware v01.05
 ```
 
-As each game ends, the log has every player's final score, so it's there even if the
-display wasn't:
+Each game is easy to find: it has an id (when it started), and every ball says
+whose it is. As the game ends, the log has every player's final score, so it's
+there even if the display wasn't:
 
 ```text
-2026-12-14 21:47:03,112 : INFO : modes.game : Game over. player 1: 1,240,550, player 2: 87,300
+2026-12-18 21:31:10,204 : INFO : modes.game : Game 2026-12-18-213110 started
+2026-12-18 21:31:10,205 : INFO : modes.game : Player 1 added
+2026-12-18 21:31:10,207 : INFO : modes.game : Player 1, ball 1
+2026-12-18 21:31:12,880 : INFO : modes.game : Player 2 added
+2026-12-18 21:33:41,019 : INFO : modes.game : Player 2, ball 1
+2026-12-18 21:47:03,112 : INFO : modes.game : Game 2026-12-18-213110 over. player 1: 1,240,550, player 2: 87,300
 ```
 
-Files rotate when they reach 10 MB, and the last 5 are kept. The `test`
-environment writes no file.
+Files rotate when they reach 50 MB, gzipped (`production.log.1.gz`, about a tenth
+of the size), and the last 20 are kept: months of play. Read one with `zless` or
+`zgrep`. The `test` environment writes no file.
+
+The console shows `info`, so `vuk me` in a terminal says what's happening
+without the detail. **In production it shows only warnings and errors:** the
+service's console goes to the system journal (`journalctl -u vukery` on vukery-os), which
+keeps what matters for a game that won't start, and the file has the rest.
 
 ## The `logging:` config
 
 ```yaml
 logging:
-  level: info        # the default for every component
-  console: info      # the most detail the console shows
-  file: debug        # the most detail the log file gets
+  level: debug       # the default for every component (default: debug)
+  console: info      # the most detail the console shows (default: info; production: warning)
+  file: debug        # the most detail the log file gets (default: debug)
   components:        # per component; everything under a name follows it
-    fast: debug      # all FAST logging
-    fast.rgb: off    # except the RGB port
-  max_file_mb: 10
-  backups: 5
+    fast: info       # FAST's lines, but not its debug ones
+    fast.rgb: off    # and nothing from the RGB port
+  max_file_mb: 50    # (default: 50)
+  backups: 20        # rotated files kept, gzipped (default: 20)
 ```
 
 Levels are `off`, `error`, `warning`, `info` and `debug`.
@@ -64,7 +83,7 @@ to everything under it, so `fast: debug` covers `fast.net`, `fast.rgb`,
 | `fast.driver` | Individual FAST drivers (coils) |
 | `fast.led` | FAST LEDs |
 | `cobrapin` | The CobraPin platform, and a name for each chain (`cobrapin.0`): its boards, and at `debug` every message but the polls and the regular repeats (no news) |
-| `cobrapin.0.lights` | A chain's lamp and LED changes, at `debug`: many a second in a light show, so they're named apart, to switch on alone when hunting a light |
+| `cobrapin.0.lights` | A chain's lamp and LED changes, at `debug`: many a second in a light show, so they're named apart, and off (`info`) unless the `logging:` config names them, to switch on when hunting a light |
 | `devices.coil` | One name each (`devices.coil.c_kicker`): at `debug`, every pulse, on and off, with its strength |
 | `devices.light` | One name each (`devices.light.l_ball1`): at `debug`, every color a mode puts on it or takes off, and which mode (a show's frames aren't: the show is); and, during a game, every change in what it shows, whatever changed it (`now ffffff (was 000000)`). Right after a switch's line, these say what the hit lit |
 | `shows` | At `debug`, every show played (its mode, priority, how many times) and stopped |
@@ -74,18 +93,32 @@ to everything under it, so `fast: debug` covers `fast.net`, `fast.rgb`,
 
 More names are added as more of vukery is built.
 
-**To log everything on a machine** while hunting a problem, `level: debug`
-keeps it light: about 1 KB a second in a game, almost nothing in attract.
-Give it room, so a game you want to read isn't rotated away:
+!!! warning "Light changes are left out of the log, even at `debug`"
+    A light show changes lights many times a second, so the lamp and LED
+    messages sent to the boards are logged only when the config names them,
+    one chain at a time. `level: debug`, `VUK_LOG=debug` and `debug: true`
+    don't turn them on. A run logging at `debug` says so in its log, once
+    for each chain:
 
-```yaml
-logging:
-  level: debug
-  max_file_mb: 50
-  backups: 20               # 1 GB in all: days of play
-  components:
-    cobrapin.0.lights: info # a light show changes many lights a second
-```
+    ```text
+    INFO : cobrapin.0 : Light changes aren't logged, even at debug: to log them, set logging: components: cobrapin.0.lights: debug
+    ```
+
+    To log them:
+
+    ```yaml
+    logging:
+      components:
+        cobrapin.0.lights: debug   # every lamp and LED change sent to chain 0's boards
+        cobrapin.1.lights: debug   # and chain 1's
+    ```
+
+    What each light shows, and which mode or show put it there, is logged at
+    `debug` either way (`devices.light`). See
+    [CobraPin](../hardware/cobrapin.md#light-changes-in-the-log).
+
+On FAST, the boards' traffic is logged with MPF's `debug: true` on the port
+(`fast: net: debug: true`).
 
 ## Changing the level on the fly
 

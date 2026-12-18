@@ -23,6 +23,7 @@ One verb per concept (no combined helpers): ``switch()`` changes switches,
 """
 
 import asyncio
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -411,6 +412,10 @@ class Expectation:
         assert str(self.value).startswith(prefix), (
             f"expected {self.value!r} to start with {prefix!r}"
         )
+
+    def to_match(self, pattern: str) -> None:
+        """The value, as text, matches a regular expression (``re.search``)."""
+        assert re.search(pattern, str(self.value)), f"expected {self.value!r} to match {pattern!r}"
 
     def to_end_with(self, suffix: str) -> None:
         assert str(self.value).endswith(suffix), f"expected {self.value!r} to end with {suffix!r}"

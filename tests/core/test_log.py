@@ -1,13 +1,17 @@
 """Logging: MPF's format, one file per environment, and on/off switches for every component."""
 
+import gzip
 import logging
 import re
+import subprocess
+from pathlib import Path
 
 import pytest
 import yaml
 
+from vukery import __version__
 from vukery.core.errors import ConfigError
-from vukery.core.log import LoggingConfig, Logs, get_logger, setup_logging
+from vukery.core.log import LoggingConfig, Logs, describe_game, get_logger, setup_logging
 from vukery.testing import expect
 
 MPF_LINE = re.compile(
@@ -19,6 +23,42 @@ def config(text: str = "") -> LoggingConfig:
     return LoggingConfig.from_yaml(yaml.safe_load(text) or {})
 
 
+# how the other specs find the logging: info, as it was before these
+QUIET = LoggingConfig(level=logging.INFO)
+IDENTITY = ("-c", "user.name=vukery", "-c", "user.email=vukery@example.com")
+
+
+def _console() -> logging.Handler:
+    (console,) = [
+        handler
+        for handler in logging.getLogger("vukery").handlers
+        if type(handler) is logging.StreamHandler
+    ]
+    return console
+
+
+def _git(folder: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(folder), *IDENTITY, *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def game_dir(tmp_path):
+    folder = tmp_path / "grand-prix"
+    folder.mkdir()
+    (folder / "game.py").write_text("")
+    _git(folder, "init", "--quiet")
+    _git(folder, "add", "game.py")
+    _git(folder, "commit", "--quiet", "-m", "start")
+    yield folder
+    setup_logging(QUIET, "test", log_dir=None, console=False)
+
+
 @pytest.fixture
 def log_file(tmp_path):
     def read() -> str:
@@ -28,7 +68,7 @@ def log_file(tmp_path):
 
     read.dir = tmp_path
     yield read
-    setup_logging(LoggingConfig(), "test", log_dir=None, console=False)
+    setup_logging(QUIET, "test", log_dir=None, console=False)
 
 
 def describe_logging():
@@ -46,10 +86,76 @@ def describe_logging():
             setup_logging(config(), "development", log_file.dir, console=False)
             get_logger("game").info("second run")
             text = log_file()
-            expect(text.count("===== vukery started")).to_equal(2)
+            expect(text.count(f"===== vukery {__version__} started")).to_equal(2)
             expect(text).to_contain("first run")
             expect(text).to_contain("second run")
             expect([p.name for p in log_file.dir.iterdir()]).to_equal(["development.log"])
+
+        def it_names_vukery_and_the_game_on_each_runs_first_line(log_file):
+            game = "grand-prix v0.3.35 (ce1861a)"
+            setup_logging(config(), "production", log_file.dir, console=False, game=game)
+
+            started = (log_file.dir / "production.log").read_text().strip()
+            expect(started).to_start_with(f"===== vukery {__version__} started ")
+            expect(started).to_end_with(" (production): grand-prix v0.3.35 (ce1861a) =====")
+
+        def it_gzips_the_files_it_rotates(log_file):
+            setup_logging(
+                LoggingConfig(max_file_mb=1, backups=2),
+                "development",
+                log_file.dir,
+                console=False,
+            )
+            line = "x" * 1000
+
+            for number in range(1200):
+                get_logger("game").info("%d %s", number, line)
+            logging.getLogger("vukery").handlers[0].flush()
+
+            rotated = log_file.dir / "development.log.1.gz"
+            expect(rotated.exists()).to_be_true()
+            expect(gzip.decompress(rotated.read_bytes()).decode()).to_contain(f"0 {line}")
+            expect((log_file.dir / "development.log.1").exists()).to_be_false()
+
+    def describe_its_defaults():
+        def it_logs_everything_to_the_file(log_file):
+            setup_logging(config(), "development", log_file.dir, console=False)
+            get_logger("devices.light.l_ball1").debug("now ffffff (was 000000)")
+            expect(log_file()).to_contain(" : DEBUG : devices.light.l_ball1 : now ffffff")
+
+        def it_keeps_a_gigabyte():
+            cfg = config()
+            expect((cfg.max_file_mb, cfg.backups)).to_equal((50, 20))
+
+        # log_file sets the logging back afterwards
+        def it_shows_info_on_the_console(log_file):
+            setup_logging(config(), "development")
+            expect(_console().level).to_equal(logging.INFO)
+
+        def it_shows_only_warnings_and_errors_on_the_console_in_production(log_file):
+            setup_logging(config(), "production")
+            expect(_console().level).to_equal(logging.WARNING)
+
+        def it_shows_what_the_config_says_in_production_too(log_file):
+            setup_logging(config("console: info"), "production")
+            expect(_console().level).to_equal(logging.INFO)
+
+    def describe_the_game_on_the_first_line():
+        def it_names_a_release(game_dir):
+            _git(game_dir, "tag", "v0.3.35")
+            commit = _git(game_dir, "rev-parse", "--short", "HEAD")
+            expect(describe_game(game_dir)).to_equal(f"grand-prix v0.3.35 ({commit})")
+
+        def it_names_commits_after_a_release_and_changes_not_committed(game_dir):
+            _git(game_dir, "tag", "v0.3.35")
+            _git(game_dir, "commit", "--allow-empty", "--quiet", "-m", "fix")
+            (game_dir / "game.py").write_text("changed")
+            expect(describe_game(game_dir)).to_match(r"^grand-prix v0\.3\.35-1-g[0-9a-f]+-dirty$")
+
+        def it_names_only_the_folder_outside_git(tmp_path):
+            folder = tmp_path / "combat"
+            folder.mkdir()
+            expect(describe_game(folder)).to_equal("combat")
 
     def describe_turning_components_on_and_off():
         def it_turns_on_a_whole_area(log_file):

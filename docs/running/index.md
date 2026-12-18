@@ -95,3 +95,26 @@ restarts the service. **RESTART**, in the machine's own
 terminal, and **UPDATE** brings a game from git up to its newest release and restarts into it. `vuk us` stops cleanly on SIGTERM, which is how systemd
 stops it. Only one `vuk us` can run the hardware at a time: a second one says
 which process has it.
+
+## Putting a machine on route
+
+A machine on location, played by people who aren't you, runs the same game.
+A few things are worth changing before it goes out:
+
+- **Log less.** The log keeps everything by default (`debug`), so a problem
+  seen at home can be read about afterwards. On route, what happened is enough,
+  not how: set `info`, or `warning` for only what went wrong, in the
+  production config (`config/environments/production.yaml`):
+
+  ```yaml
+  logging:
+    level: info
+  ```
+
+  The log still has every game, ball and final score, and every switch hit.
+  See [Logging](../tools/logging.md).
+- **Free play off:** **Adjustments** in the
+  [maintenance menu](../modes/built-in/maintenance.md#adjustments).
+- **Nothing to do for the coils:** their pulse and hold limits are enforced
+  in the engine everywhere, and FAST's watchdog turns them off if the computer
+  stops ([CobraPin](../hardware/cobrapin.md) boards have none).

@@ -16,9 +16,14 @@ Adding a player: ``player_add_request`` (boolean, can be refused) →
 ``player_will_add`` → ``player_adding`` (queue) → ``player_added``.
 
 Both flippers at once: ``flipper_cancel``.
+
+The log says when a game starts and ends, with the game's id (when it started:
+``2026-12-18-213004``), and whose ball each one is (``Player 2, ball 2``), so a game is easy to
+find in it.
 """
 
 import asyncio
+from datetime import datetime
 from typing import Any
 
 from vukery.core.modes import on
@@ -46,6 +51,7 @@ class Game(BuiltInMode, built_in=True):
         self.slam_tilted = False   # slam tilted: no extra balls, and the game ends after this ball
         self._ball_over: asyncio.Event | None = None
         self._task: asyncio.Task[None] | None = None
+        self.id: str | None = None   # when it started, for the log: 2026-12-18-213004
 
     @property
     def player(self) -> Player | None:
@@ -69,6 +75,8 @@ class Game(BuiltInMode, built_in=True):
         self.players, self.player, self.balls_in_play, self.ending = [], None, 0, False
         self.tilted = self.slam_tilted = False
         self.machine.game = self
+        self.id = f"{datetime.now():%Y-%m-%d-%H%M%S}"
+        self.info_log("Game %s started", self.id)
         self._ball_over = asyncio.Event()
         self._task = self.machine.create_task(self._run())
 
@@ -121,7 +129,7 @@ class Game(BuiltInMode, built_in=True):
     def _log_scores(self) -> None:
         """Each player's final score, in the log: kept even if the display isn't."""
         scores = ", ".join(f"player {p.number}: {p.score:,}" for p in self.players)
-        self.info_log("Game over. %s", scores)
+        self.info_log("Game %s over. %s", self.id, scores)
 
     async def _start_turn(self) -> None:
         events, player = self.machine.events, self._current()
@@ -144,6 +152,8 @@ class Game(BuiltInMode, built_in=True):
             "player": player.number,
             "is_extra_ball": extra_ball,
         }
+        extra = " (extra ball)" if extra_ball else ""
+        self.info_log("Player %d, ball %d%s", player.number, player.ball, extra)
         await events.post_async("ball_will_start", **info)
         await events.post_queue_async("ball_starting", **info)
         ball_over = self._ball_over_event()
@@ -234,6 +244,7 @@ class Game(BuiltInMode, built_in=True):
         await events.post_async("player_will_add", number=number)
         player = Player(events, number, self._initial_player_vars())
         self.players.append(player)
+        self.info_log("Player %d added", number)
         if self.player is None:
             self.player = player
         await events.post_queue_async("player_adding", player=player, number=number)
