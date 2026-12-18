@@ -8,6 +8,7 @@ here and in the dashboard, so the engine never needs it.
 """
 
 import asyncio
+import math
 import sys
 import time
 from collections.abc import Callable
@@ -25,6 +26,8 @@ from vukery.media.fonts import DEFAULT
 
 log = get_logger("mc")
 FRAME_SECONDS = 1 / 60
+# a text's outline: copies of it in the outline's color, this many around it
+OUTLINE_STEPS = 16
 # on every display as the machine starts, until it's ready (and in vuk me, until the engine answers)
 WAITING = "brace for vukery…"
 WAITING_AT_LEAST = 3.0          # seconds, so it can be read
@@ -405,6 +408,19 @@ def _draw_page(
                     rotation,
                 )
             case DrawText():
+                # the outline: the text in its color, all the way around, under it
+                reach = item.outline * height
+                for step in range(OUTLINE_STEPS if reach else 0):
+                    turn = 2 * math.pi * step / OUTLINE_STEPS
+                    paint.text(
+                        item.text,
+                        int(x + item.x * width + reach * math.cos(turn)),
+                        int(y + item.y * height + reach * math.sin(turn)),
+                        max(int(item.size * height * 0.75), 1),
+                        fonts.family(state, item.font),
+                        item.anchor,
+                        (*_rgb(item.outline_color), _alpha(item.opacity)),
+                    )
                 paint.text(
                     item.text,
                     int(x + item.x * width),

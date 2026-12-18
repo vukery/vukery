@@ -55,6 +55,8 @@ class DrawText:
     anchor: str
     opacity: float = 1.0
     font: str | None = None   # the name it was given (or its scene's, its mode's, media: font:)
+    outline: float = 0.0              # its outline's width, in fractions of the display's height
+    outline_color: str = "000000"
 
 
 @dataclass(frozen=True)
@@ -258,6 +260,7 @@ class MediaState:
         self.images: dict[str, dict[str, Any]] = {}
         self.videos: dict[str, dict[str, Any]] = {}    # assets/videos/: the same
         self._aspect = 800 / 480                       # the display being drawn: its width / height
+        self._pixels_high = 480.0                      # and its height, in pixels
         self.showing: dict[str, str | None] = {}
         self.shown_at: dict[str, float] = {}
         # displays whose scene was already up when we connected: no entrances
@@ -460,7 +463,8 @@ class MediaState:
         """The scene, then any actors still exiting the one before it."""
         result: list[Draw] = []
         size = mapping(self.displays.get(display))
-        self._aspect = float(size.get("width", 800)) / float(size.get("height", 480) or 480)
+        self._pixels_high = float(size.get("height", 480) or 480)
+        self._aspect = float(size.get("width", 800)) / self._pixels_high
         scene = self.scenes.get(self.showing.get(display) or "")
         if scene:
             self._flatten(
@@ -605,6 +609,8 @@ class MediaState:
                 case "text":
                     text = self._fill(str(actor["text"]))
                     color, solid = self._color(actor.get("color"), "ffffff")
+                    outline = float(actor.get("outline_width") or 0) / self._pixels_high
+                    outline_color, _ = self._color(actor.get("outline_color"), "000000")
                     out.append(
                         DrawText(
                             text,
@@ -615,6 +621,8 @@ class MediaState:
                             str(actor.get("anchor", "center")),
                             seen * solid,
                             actor.get("font") or font,
+                            outline,
+                            outline_color,
                         )
                     )
                 case "image":

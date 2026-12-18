@@ -160,6 +160,12 @@ return Scene(Image("explosion"), dimmed.placed())
 | `color` | `"ffffff"` | Six hex digits, or eight to [see through it](#see-through-colors) |
 | `anchor` | `"center"` | `left`, `center` or `right` |
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
+| `outline_width` | `0` | A border around each letter, this many of the display's pixels wide, so it reads over a busy picture |
+| `outline_color` | `"000000"` | The border's color |
+
+```python
+Text("{green_flag.countdown}", size=0.6, color="ff003b", outline_width=5)   # black around it
+```
 
 ### `Image`
 
@@ -445,6 +451,7 @@ display. Pass a display name for another one. `game.overlays()` names the
 | a slide's `transition:` (`push`, `direction`, `duration`) | `show_scene(..., enters=side, enter_seconds=...)`. MPF's `direction: left` moves left, so it's `enters="right"` |
 | `widget_player` | a scene placed inside the scene that's showing |
 | a widget that stays over every slide | `show_scene(..., overlay=True)`: an [overlay](#overlays) |
+| a `text` widget's `outline_width`, `outline_color` | the same on `Text(...)` |
 | a `rectangle` widget's `corner_radius` | a scene's `background=` with `corner_radius=` (and `corners=`) |
 | widget `animations:` (`move_in`, `move_out`) | `.enters(side)`, `.exits(side)` |
 | `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., repeat=True)` |
