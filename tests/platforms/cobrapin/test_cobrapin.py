@@ -452,8 +452,17 @@ def describe_leds():
             rigs(GRAND_PRIX, lights={"l": {"number": "0-0-0"}})
 
     def describe_its_log():
-        def it_logs_a_change_under_the_chains_lights(rig, caplog):
+        def it_keeps_quiet_about_light_changes_unless_theyre_named(rig, caplog):
             caplog.set_level("DEBUG", logger="vukery.cobrapin")
+            rig.lights["l_two"].on()
+            rig.settle()
+
+            lights = [r for r in caplog.records if r.name.endswith(".lights")]
+            expect(lights).to_equal([])
+
+        def it_logs_a_change_under_the_chains_lights(rig, caplog):
+            (chain,) = rig.platform.chains.values()
+            caplog.set_level("DEBUG", logger=chain.lights_log.name)
             rig.lights["l_two"].on()
             rig.settle()
 
@@ -469,7 +478,8 @@ def describe_leds():
             rig.platform._repeat_mappings()
             rig.settle()
 
-            expect(caplog.text).to_equal("")
+            told = [r for r in caplog.records if r.name.startswith("vukery.cobrapin")]
+            expect(told).to_equal([])
 
 
 def describe_lamps():

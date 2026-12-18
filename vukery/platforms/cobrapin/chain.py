@@ -13,6 +13,7 @@ Changes from MPF:
 """
 
 import asyncio
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -123,8 +124,11 @@ class Chain(Logs):
         self.boards: dict[int, Board] = {}   # by card number
         self.switches: dict[int, bool] = {}  # the configured ones, by number: NC?
         self.configure_logging(f"cobrapin.{self.name}", config.debug)
-        # lamp and LED changes: many a second in a light show, so they can be switched on alone
+        # lamp and LED changes: many a second in a light show, so they're off (info) unless the
+        # logging: config names them
         self.lights_log = get_logger(f"cobrapin.{self.name}.lights")
+        if self.lights_log.level == logging.NOTSET:
+            self.lights_log.setLevel(logging.INFO)
         self._port: SerialPort | None = None
         self._buffer = bytearray()
         self._tasks: list[asyncio.Task[None]] = []

@@ -87,11 +87,11 @@ auditor:
 # --- logging (VUK_LOG=debug overrides every level for one run) ----------------
 
 logging:
-  level: info                     # debug, info (the default), warning, error or off
-  console: info                   # what the terminal shows (default: info)
+  level: debug                    # debug (the default), info, warning, error or off
+  console: info                   # what the terminal shows (default: info; production: warning)
   file: debug                     # what log/<env>.log keeps (default: debug)
-  max_file_mb: 10                 # the log file's size before it rotates (default: 10)
-  backups: 5                      # rotated files kept (default: 5)
+  max_file_mb: 50                 # the log file's size before it rotates (default: 50)
+  backups: 20                     # rotated files kept, gzipped (default: 20)
   components:                     # levels for single parts, by their dotted names
     ball_search: debug
     fast.net: warning

@@ -3,8 +3,11 @@
 - **Format** matches MPF's, so logs read the same:
   ``2026-11-25 21:04:10,651 : INFO : fast.net : Connected to FP-CPU-002-2 with firmware v01.05``
 - **One file per environment** (``log/development.log``, ``log/production.log``),
-  appended to on every run after a separator line and rotated by size. Not a new
-  timestamped file per run like MPF.
+  appended to on every run after a line naming vukery's version and the game's, and
+  rotated by size into gzipped files. Not a new timestamped file per run like MPF.
+- **Debug by default:** the file keeps everything, so a problem seen on the machine is in
+  the log afterwards. The console shows info, or in production only warnings and errors
+  (the system journal keeps what the console shows).
 - **Every component logs under a dotted name** (``fast.net``, ``fast.switch``,
   ``devices.coil.c_test``, ``modes.hole_score``…). A level set on a name applies to
   everything under it, so ``fast: debug`` turns on all FAST logging and
@@ -22,8 +25,8 @@ Levels: debug, info, warning, error. Per-component levels only come from the
 
 
     logging:
-      level: info        # default for everything
-      console: info      # the most detail the console shows
+      level: debug       # default for everything
+      console: info      # the most detail the console shows (production: warning)
       file: debug        # the most detail the log file gets
       components:        # per component; children inherit
         fast: debug
@@ -31,8 +34,12 @@ Levels: debug, info, warning, error. Per-component levels only come from the
         events: warning
 """
 
+import gzip
 import logging
 import logging.handlers
+import os
+import shutil
+import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -45,6 +52,9 @@ from vukery.core.yaml_values import mapping
 ROOT = "vukery"
 FORMAT = "%(asctime)s : %(levelname)s : %(name)s : %(message)s"
 OFF = logging.CRITICAL + 10  # above everything vukery logs
+# the console in production, with no console: setting: the journal keeps it, the file the rest
+PRODUCTION_CONSOLE = logging.WARNING
+GIT_SECONDS = 2.0
 
 VUK_LOG_LEVELS = ("debug", "info", "warning", "error")
 
@@ -84,12 +94,12 @@ SETTINGS = frozenset({"level", "console", "file", "components", "max_file_mb", "
 
 @dataclass(frozen=True)
 class LoggingConfig:
-    level: int = logging.INFO
-    console: int = logging.INFO
+    level: int = logging.DEBUG
+    console: int | None = None      # None: info, or warnings and errors in production
     file: int = logging.DEBUG
     components: Mapping[str, int] = field(default_factory=dict[str, int])
-    max_file_mb: int = 10
-    backups: int = 5
+    max_file_mb: int = 50
+    backups: int = 20
 
     @classmethod
     def from_yaml(cls, data: Mapping[str, Any] | None) -> LoggingConfig:
@@ -98,15 +108,15 @@ class LoggingConfig:
         if unknown:
             raise ConfigError(f"logging: unknown setting(s): {', '.join(unknown)}")
         return cls(
-            level=parse_level(data.get("level", "info"), "level"),
-            console=parse_level(data.get("console", "info"), "console"),
+            level=parse_level(data.get("level", "debug"), "level"),
+            console=parse_level(data["console"], "console") if "console" in data else None,
             file=parse_level(data.get("file", "debug"), "file"),
             components={
                 name: parse_level(level, f"components: {name}")
                 for name, level in mapping(data.get("components"), "logging: components").items()
             },
-            max_file_mb=int(data.get("max_file_mb", 10)),
-            backups=int(data.get("backups", 5)),
+            max_file_mb=int(data.get("max_file_mb", 50)),
+            backups=int(data.get("backups", 20)),
         )
 
     def with_vuk_log(self, value: str | None) -> LoggingConfig:
@@ -132,13 +142,58 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(f"{ROOT}.{name}")
 
 
+def describe_game(game_dir: Path) -> str:
+    """The game for the log's start line: its folder's name, and its version and commit if it's a
+    git checkout (``grand-prix v0.3.35 (ce1861a)``; ``-dirty`` with changes not committed)."""
+    version = _git(game_dir, "describe", "--tags", "--always", "--dirty")
+    commit = _git(game_dir, "rev-parse", "--short", "HEAD")
+
+    match version, commit:
+        case str(), str() if commit not in version:
+            return f"{game_dir.name} {version} ({commit})"
+        case str(), _:
+            return f"{game_dir.name} {version}"
+        case _:
+            return game_dir.name
+
+
+def _git(game_dir: Path, *args: str) -> str | None:
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(game_dir), *args],
+            capture_output=True,
+            text=True,
+            timeout=GIT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip() or None
+
+
+def _gzipped(name: str) -> str:
+    return f"{name}.gz"
+
+
+def _gzip(source: str, dest: str) -> None:
+    """A rotated log, compressed: about a tenth of the room."""
+    with open(source, "rb") as plain, gzip.open(dest, "wb") as packed:
+        shutil.copyfileobj(plain, packed)
+    os.remove(source)
+
+
 def setup_logging(
     config: LoggingConfig,
     environment: str,
     log_dir: Path | None = None,
     console: bool = True,
+    game: str | None = None,
 ) -> None:
-    """Configure vukery's loggers. ``log_dir=None`` means no file (the test environment)."""
+    """Configure vukery's loggers. ``log_dir=None`` means no file (the test environment).
+    ``game`` names the game on the run's first line (``describe_game``)."""
     root = logging.getLogger(ROOT)
     for handler in list(root.handlers):
         root.removeHandler(handler)
@@ -159,7 +214,8 @@ def setup_logging(
 
     if console:
         stream = logging.StreamHandler()
-        stream.setLevel(config.console)
+        default = PRODUCTION_CONSOLE if environment == "production" else logging.INFO
+        stream.setLevel(default if config.console is None else config.console)
         stream.setFormatter(formatter)
         stream.addFilter(short_names)
         root.addHandler(stream)
@@ -173,14 +229,18 @@ def setup_logging(
             backupCount=config.backups,
             encoding="utf-8",
         )
+        file.namer = _gzipped
+        file.rotator = _gzip
         file.setLevel(config.file)
         file.setFormatter(formatter)
         file.addFilter(short_names)
         root.addHandler(file)
+        from vukery import __version__  # vukery imports this module as it starts
+
+        started = f"vukery {__version__} started {datetime.now():%Y-%m-%d %H:%M:%S} ({environment})"
+        running = f": {game}" if game else ""
         with path.open("a", encoding="utf-8") as f:
-            f.write(
-                f"\n===== vukery started {datetime.now():%Y-%m-%d %H:%M:%S} ({environment}) =====\n"
-            )
+            f.write(f"\n===== {started}{running} =====\n")
 
 
 class Logs:

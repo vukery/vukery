@@ -569,7 +569,7 @@ def _run(args: argparse.Namespace) -> int:
 
     from vukery.core.config import load_game_config
     from vukery.core.errors import VukeryError
-    from vukery.core.log import LoggingConfig, get_logger, setup_logging
+    from vukery.core.log import LoggingConfig, describe_game, get_logger, setup_logging
     from vukery.core.machine import Machine
     from vukery.service import runs_this_process
 
@@ -583,7 +583,7 @@ def _run(args: argparse.Namespace) -> int:
             os.environ.get("VUK_LOG")
         )
         log_dir = None if config.environment == "test" else game_dir / args.log_dir
-        setup_logging(logging_config, config.environment, log_dir)
+        setup_logging(logging_config, config.environment, log_dir, game=describe_game(game_dir))
         dashboard = args.command == "me"
         if dashboard and importlib.util.find_spec("pyglet") is None:
             print("vuk me: pyglet is missing: install vukery again", file=sys.stderr)

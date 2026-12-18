@@ -190,6 +190,7 @@ a whole game, so it's for before a release, not every run.
 | `expect(value).to_be_none()` / `.not_to_be_none()` | |
 | `expect(value).to_contain(x)` / `.not_to_contain(x)` | `in` a list, a string, a dict |
 | `expect(text).to_start_with(x)` / `.to_end_with(x)` | |
+| `expect(text).to_match(r"^\d{6}$")` | a regular expression (`re.search`) |
 | `expect(value).to_be_greater_than(x)` / `.to_be_less_than(x)` | |
 | `expect(value).to_be_close_to(x, within=0.01)` | for floats (`within` defaults to 0.000001) |
 | `expect(game.mode("base")).to_be_running()` / `.to_be_stopped()` | |
