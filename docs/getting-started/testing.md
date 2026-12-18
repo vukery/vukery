@@ -131,6 +131,38 @@ def it_awards_the_mystery(game):
 `game.random(seed=3)` starts the picks over from a seed instead, for specs that
 play many picks and only need the same ones on every run.
 
+### Flaky specs
+
+A pick a spec doesn't fix is made by chance, differently on every run. A spec
+that only passes with some outcomes passes most of the time and fails now and
+then: it's flaky. `vuk you` keeps track, and finds out why.
+
+- **It keeps each spec's history** in `tests/log/specs.json` (git-ignored, with
+  `log/`): its last 20 results, the code they ran against, and the picks it left
+  to chance, by where the game made them (`modes/racing_gods/mode.py:55`).
+- **A spec that has passed and failed with the same code is flaky.** A spec that
+  fails after a change and passes once it's fixed isn't.
+- **For a flaky spec, `vuk you` hunts for the outcome it fails on.** It runs the
+  spec once for each outcome of each pick it leaves to chance: every option of a
+  `choice`, both answers of a `chance`, the ends and middle of a `randint` or
+  `random`. An outcome the spec fails on is run again on its own, to make sure it
+  wasn't another pick's doing. Then it says how to fix the spec:
+
+```text
+tests/test_green_flag.py::describe_the_multiplier::it_doesnt_for_good_laps_apart is flaky: it passed 34 and failed 1 of 35 runs with this code.
+    It fails when the pick at modes/racing_gods/mode.py:55 (choice of 11) gives "racing_gods_slipstream".
+    Fix it in the spec, before that pick: game.random("green_flag_smooth_sailing")
+```
+
+What it finds is kept with the code, so the same code isn't hunted twice. A
+failed spec that left picks to chance is named at the end of the run, so you know
+it may have been chance.
+
+**`vuk you --entirely`** hunts every spec that leaves picks to chance, flaky or
+not yet, to find the ones that can fail before they do. It takes longer (all the
+specs that pick at one place run together, once per outcome): a few minutes for
+a whole game, so it's for before a release, not every run.
+
 ### What you can check
 
 | | |
@@ -193,3 +225,4 @@ bare `assert`.
 | `assertPlayerVarEqual(1000, "score")` | `expect(game.player.score).to_equal(1000)` |
 | `assertEventCalled("x")` (with `mock_event`) | `expect(game).to_have_posted("x")` |
 | `patch("...random.randint")` | `game.random(...)` |
+| a feature turned off while specs run, so its chance can't get in the way | its picks fixed in the specs that need them; `vuk you` [finds the ones that don't](#flaky-specs) |
