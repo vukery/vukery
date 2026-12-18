@@ -4,7 +4,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.113<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.114<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.114 (2026-12-18)
+
+- **Overlays:** `show_scene(scene, overlay=True)` draws a scene over whatever the display shows,
+  staying put while scenes push one another out under it: a hint in a corner, say.
+  [Overlays](media/scenes.md#overlays)
+- **Rounded corners:** a scene's background takes `corner_radius=` and `corners=`.
+- **Crossfades:** `Image(..., crossfade=seconds)` fades the new picture in over the old one when
+  its name changes. [`Image`](media/scenes.md#image)
+- `game.overlays()` names the overlays on a display, in specs.
 
 ## 0.0.113 (2026-12-18)
 
