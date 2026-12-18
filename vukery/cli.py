@@ -778,15 +778,25 @@ def handoff(folder: Path, environ: dict[str, str], prefix: str) -> list[str] | N
 
 
 def _update(game_dir: Path) -> int:
-    """vuk update: the maintenance menu's UPDATE, from a terminal."""
-    from vukery.core.update import update
+    """vuk update: the maintenance menu's UPDATE, from a terminal: the game, then vukery-os."""
+    from vukery.core.update import update, update_os
 
-    result = asyncio.run(update(game_dir.resolve(), progress=lambda step: print(step.lower())))
+    def tell(step: str) -> None:
+        print(step.lower())
+
+    result = asyncio.run(update(game_dir.resolve(), progress=tell))
     print(result.message)
+    system = asyncio.run(update_os(progress=tell))
+    if system is not None:
+        print(system.message)
 
     if result.changed:
         print("Restart the game to run it (vuk off, then vuk on, or RESTART in maintenance).")
-    return 0 if result.changed or result.message.startswith("UP TO DATE") else 1
+    if system is not None and system.changed:
+        print("The next power-on runs the new vukery-os (or now: sudo reboot).")
+    game_ok = result.changed or result.message.startswith("UP TO DATE")
+    system_ok = system is None or system.changed or system.message == "OS UP TO DATE"
+    return 0 if game_ok and system_ok else 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:

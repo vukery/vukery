@@ -238,3 +238,40 @@ def describe_installing_its_packages():
         expect(result.message).to_equal("UPDATE FAILED")
         expect(result.changed).to_be_false()
         expect(repos.head()).to_equal(repos.first)
+
+
+def describe_updating_vukery_os():
+    def _vukery_os(tmp_path, says, code=0):
+        """A stand-in for /usr/bin/vukery-os: says what it's told, and how it went."""
+        program = tmp_path / "vukery-os"
+        program.write_text(f"#!/bin/sh\necho '{says}'\nexit {code}\n")
+        program.chmod(0o755)
+        return program
+
+    def _update(program):
+        return asyncio.run(updating.update_os(program, sudo=()))
+
+    def it_downloads_a_new_one_for_the_next_power_on(tmp_path):
+        program = _vukery_os(tmp_path, "vukery-os 0.0.6 is ready. The next power-on runs it")
+        result = _update(program)
+        expect(result.message).to_equal("OS 0.0.6 AT POWER-ON")
+        expect(result.changed).to_be_true()
+
+    def it_says_when_its_up_to_date(tmp_path):
+        result = _update(_vukery_os(tmp_path, "Nothing newer: 0.0.5 is the latest."))
+        expect((result.message, result.changed)).to_equal(("OS UP TO DATE", False))
+
+    def it_says_so_when_this_vukery_os_doesnt_let_the_game_update_it(tmp_path):
+        program = _vukery_os(tmp_path, "sudo: a password is required", code=1)
+        expect(_update(program).message).to_equal("OS NEEDS SSH")
+
+    def it_says_when_it_fails(tmp_path):
+        expect(_update(_vukery_os(tmp_path, "can't reach", code=1)).message).to_equal(
+            "OS UPDATE FAILED"
+        )
+
+    def it_leaves_a_machine_without_vukery_os_alone(tmp_path):
+        expect(_update(tmp_path / "vukery-os")).to_be_none()
+
+    def it_never_waits_for_a_password():
+        expect(updating.SUDO).to_equal(("sudo", "--non-interactive"))

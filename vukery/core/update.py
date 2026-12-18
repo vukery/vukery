@@ -8,6 +8,10 @@ the checkout goes back to the commit it was on, and its packages with it.
 
 Settings, audits and high scores are in ``data/``, which games leave out of git: an update
 never touches them.
+
+On a machine that runs vukery-os, ``update_os`` then updates the system too: ``vukery-os update``
+(which vukery-os lets the game's user run with ``sudo``, and nothing else) downloads the newest
+release into its other slot, and the next power-on runs it.
 """
 
 from __future__ import annotations
@@ -27,6 +31,10 @@ BRANCH = "main"                           # what a repo with no releases follows
 GIT_SECONDS = 30.0
 FETCH_SECONDS = 90.0
 SYNC_SECONDS = 600.0                      # a new vukery and its packages, on a slow network
+VUKERY_OS = Path("/usr/bin/vukery-os")    # there on a machine that runs vukery-os
+SUDO = ("sudo", "--non-interactive")      # never waits for a password: fails instead
+OS_SECONDS = 1800.0                       # a whole system, on a slow network
+OS_READY = re.compile(r"vukery-os (\S+) is ready")
 
 log = get_logger("update")
 
@@ -107,6 +115,36 @@ async def update(
 
     log.info("Updated %s to %s (%s)", game_dir.name, name, goal[:7])
     return Update(name, changed=True)
+
+
+async def update_os(
+    program: Path = VUKERY_OS,
+    sudo: Sequence[str] = SUDO,
+    progress: Callable[[str], None] | None = None,
+) -> Update | None:
+    """Download vukery-os's newest release into its other slot, for the next power-on. None: the
+    machine doesn't run vukery-os. ``changed``: there's a new one to power on into."""
+    if not program.exists():
+        return None
+
+    (progress or _quiet)("UPDATING VUKERY-OS")
+    code, output = await _run([*sudo, str(program), "update"], OS_SECONDS)
+    ready = OS_READY.search(output)
+    match code:
+        case 0 if ready:
+            log.info("vukery-os %s is ready: the next power-on runs it", ready[1])
+            return Update(f"OS {ready[1]} AT POWER-ON", changed=True)
+        case 0:
+            return Update("OS UP TO DATE")
+        case _ if "password is required" in output:
+            log.warning(
+                "Can't update vukery-os: this one doesn't let the game run vukery-os update "
+                "(a newer one does). Update it once over SSH: sudo vukery-os update"
+            )
+            return Update("OS NEEDS SSH")
+        case _:
+            log.error("vukery-os update failed:\n%s", output)
+            return Update("OS UPDATE FAILED")
 
 
 def _quiet(_step: str) -> None:
