@@ -4,7 +4,21 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.111<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.112<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.112 (2026-12-17)
+
+- **Cues:** every mode has a `cue`, the steps that get the machine to where it starts
+  (`cue.start_game`, `cue.plunge`, `cue.switch`, `cue.player`, `cue.post`, `cue.mode`, `cue.start`,
+  `cue.wait`). By default: a game, the ball shot, and the mode started. Specs run one with
+  `game.cue("name")`. [Cues](modes/index.md#cues)
+- **Elevated modes:** a mode that starts on the game's own events, the end of a ball or a game, or
+  by code is elevated, worked out from `start_on` and `tags`. The default cue won't start one by
+  itself, and `vuk what smells` lists a game's own with no cue.
+  [Elevated modes](modes/index.md#elevated-modes)
+- **`vuk me`:** a Modes section lists every mode by priority, lit while it runs; a click cues it, on
+  the simulated platforms (dimmed: an elevated mode with no cue). The Game section keeps to the
+  players. [Cueing a mode](tools/dashboard.md#cueing-a-mode)
 
 ## 0.0.111 (2026-12-17)
 
