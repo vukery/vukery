@@ -38,7 +38,16 @@ class Paint:
         width: float,
         height: float,
         color: tuple[int, int, int, int],
+        radius: float = 0.0,
+        corners: tuple[str, ...] = (),
     ) -> None:
+        """``radius``: round ``corners`` (``bottom_left``, ``top_left``, ``top_right``,
+        ``bottom_right``) this far in."""
+        radius = min(radius, width / 2, height / 2)
+        if radius > 0 and corners:
+            self._rounded(x, y, width, height, color, radius, corners)
+            return
+
         kept, number = self._next("rectangle")
         if number == len(kept):
             import pyglet
@@ -48,6 +57,45 @@ class Paint:
         rectangle.position = (x, y)
         if (rectangle.width, rectangle.height) != (width, height):
             rectangle.width, rectangle.height = width, height
+        if tuple(rectangle.color) != color:
+            rectangle.color = color
+        rectangle.draw()
+
+    def _rounded(
+        self,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+        color: tuple[int, int, int, int],
+        radius: float,
+        corners: tuple[str, ...],
+    ) -> None:
+        """A rectangle with rounded corners. pyglet's can't change its size or corners: one that
+        does is made anew."""
+        # pyglet's order, clockwise from the bottom left
+        def rounds(corner: str) -> float:
+            return radius if corner in corners else 0.0
+
+        radii = (
+            rounds("bottom_left"),
+            rounds("top_left"),
+            rounds("top_right"),
+            rounds("bottom_right"),
+        )
+        kept, number = self._next("rounded")
+        shape = (width, height, radii)
+        if number == len(kept) or kept[number][0] != shape:
+            import pyglet
+
+            made = pyglet.shapes.RoundedRectangle(x, y, width, height, radii, color=color)
+            if number == len(kept):
+                kept.append((shape, made))
+            else:
+                kept[number][1].delete()
+                kept[number] = (shape, made)
+        rectangle = kept[number][1]
+        rectangle.position = (x, y)
         if tuple(rectangle.color) != color:
             rectangle.color = color
         rectangle.draw()

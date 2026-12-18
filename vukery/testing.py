@@ -314,6 +314,10 @@ class GameRig:
         """The name of the scene on a display right now."""
         return self.display.showing.get(display or self._first_display())
 
+    def overlays(self, display: str | None = None) -> list[str]:
+        """The names of the overlays on a display right now, lowest first."""
+        return list(self.display.overlays.get(display or self._first_display(), []))
+
     def _first_display(self) -> str:
         if self.machine.media is None:
             raise ConfigError("This game has no displays")

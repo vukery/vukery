@@ -80,6 +80,30 @@ class Base(Mode):
 | `self.show_scene(won, seconds=3, outlasts_mode=True)` | For its 3 seconds, even if [the mode stops first](#a-modes-last-scene) |
 | `self.show_scene(score, enters="right")` | [Slide it in](#sliding-from-one-scene-to-the-next) (MPF: `transition`) |
 | `self.remove_scene(score)` | Take it off (`exits="right"`: [slide it out](#sliding-from-one-scene-to-the-next)) |
+| `self.show_scene(hint, overlay=True)` | Over whatever the display shows, as it changes: an [overlay](#overlays) |
+
+### Overlays
+
+`show_scene(hint, overlay=True)` draws a scene over whatever the display shows,
+whichever scene that is, until it's taken off or its mode stops. A hint in a
+corner, say, that stays up through every mode's scenes:
+
+```python
+@scene
+def tip_hint():
+    words = Text("Hold right flipper for mode tips.", size=0.5, anchor="right", x=0.94)
+    box = Scene(words, background="000000aa", corner_radius=0.4, corners=("bottom_left",))
+
+    return Scene(box.placed(x=0.8, y=0.96, width=0.4, height=0.08))
+```
+
+- **It has no background but its own:** a placed scene's, where it's placed. What's
+  under it shows everywhere else.
+- **It stays put** while the scenes under it push one another out.
+- **Overlays go over one another by priority,** and the display's scene doesn't
+  change for them (`game.scene()` is the same).
+- **Its actors can enter, move and blink,** but it can't push the display's scene
+  out: no `enters=`.
 
 ### A mode's last scene
 
@@ -104,6 +128,11 @@ It needs `seconds`, as nothing else would take it down, and works in
 scene on a display has a black background unless you give one. `font` is
 for every text in it, and in the scenes inside it, that doesn't name its own
 (see [Fonts](#fonts)).
+
+**Rounded corners:** `corner_radius=0.3` rounds the background's corners, this
+far in as a fraction of the scene's height (up to `0.5`, a pill). `corners=`
+names which: `"bottom_left"`, `"top_left"`, `"top_right"` and `"bottom_right"`
+(all four unless you say).
 
 **Placing a scene inside another:**
 `ball_info().placed(x=0.75, y=0.15, width=0.4, height=0.25)`. Its center goes
@@ -394,7 +423,8 @@ def it_shows_the_score(game):
 ```
 
 `game.scene()`, `game.screen()` and `game.images()` look at the first
-display. Pass a display name for another one.
+display. Pass a display name for another one. `game.overlays()` names the
+[overlays](#overlays) on it, lowest first; `game.screen()` reads their texts too.
 
 ## Coming from MPF
 
@@ -409,6 +439,8 @@ display. Pass a display name for another one.
 | `slide_player` `target:` | `display=` |
 | a slide's `transition:` (`push`, `direction`, `duration`) | `show_scene(..., enters=side, enter_seconds=...)`. MPF's `direction: left` moves left, so it's `enters="right"` |
 | `widget_player` | a scene placed inside the scene that's showing |
+| a widget that stays over every slide | `show_scene(..., overlay=True)`: an [overlay](#overlays) |
+| a `rectangle` widget's `corner_radius` | a scene's `background=` with `corner_radius=` (and `corners=`) |
 | widget `animations:` (`move_in`, `move_out`) | `.enters(side)`, `.exits(side)` |
 | `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., repeat=True)` |
 | `animations:` on `x` and `y` together, for a curve | `.moves(..., arch=...)` |

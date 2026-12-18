@@ -359,10 +359,16 @@ class Video(Actor):
         return {k: v for k, v in data.items() if v is not None}
 
 
+CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
+
+
 @dataclass(frozen=True)
 class Scene(Actor):
     """A container: a background and its actors, drawn in order. Placed inside another scene,
-    ``width`` and ``height`` are fractions of that scene."""
+    ``width`` and ``height`` are fractions of that scene.
+
+    ``corner_radius``: round its background's ``corners`` (all four, or some of ``CORNERS``), this
+    far in, as a fraction of its height."""
 
     actors: tuple[Actor, ...] = ()
     background: str | None = None
@@ -370,8 +376,26 @@ class Scene(Actor):
     height: float = 1.0
     # for the texts in it (and in scenes inside it) that don't name their own
     font: str | None = None
+    corner_radius: float = 0.0
+    corners: tuple[str, ...] = CORNERS
 
-    def __init__(self, *actors: Actor, background: str | None = None, font: str | None = None):
+    def __init__(
+        self,
+        *actors: Actor,
+        background: str | None = None,
+        font: str | None = None,
+        corner_radius: float = 0.0,
+        corners: tuple[str, ...] = CORNERS,
+    ):
+        if not 0 <= corner_radius <= 0.5:
+            raise ConfigError(
+                "A scene's corner_radius is a fraction of its height, 0 to 0.5, "
+                f"not {corner_radius}"
+            )
+        if unknown := [corner for corner in corners if corner not in CORNERS]:
+            raise ConfigError(f"Not a corner: {unknown[0]!r} (corners are {', '.join(CORNERS)})")
+        object.__setattr__(self, "corner_radius", corner_radius)
+        object.__setattr__(self, "corners", tuple(corners))
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(
@@ -414,6 +438,9 @@ class Scene(Actor):
             "height": self.height,
             "actors": [actor.to_data() for actor in self.actors],
         }
+        if self.corner_radius:
+            data["corner_radius"] = self.corner_radius
+            data["corners"] = list(self.corners)
         for key, value in (
             ("background", self.background),
             ("font", self.font),

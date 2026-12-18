@@ -42,12 +42,17 @@ class Rectangle(Made):
         super().__init__(position=(x, y), width=width, height=height, color=color)
 
 
+class RoundedRectangle(Made):
+    def __init__(self, x, y, width, height, radius, color):
+        super().__init__(position=(x, y), width=width, height=height, radius=radius, color=color)
+
+
 @pytest.fixture
 def paint(monkeypatch):
     Made.made, Made.drawn = [], []
     pyglet = types.ModuleType("pyglet")
     pyglet.text = SimpleNamespace(Label=Label)
-    pyglet.shapes = SimpleNamespace(Rectangle=Rectangle)
+    pyglet.shapes = SimpleNamespace(Rectangle=Rectangle, RoundedRectangle=RoundedRectangle)
     pyglet.sprite = SimpleNamespace(Sprite=Made)
     monkeypatch.setitem(sys.modules, "pyglet", pyglet)
     return Paint()
@@ -103,6 +108,23 @@ def describe_paint():
         expect((last["position"], last["width"], last["height"], last["color"])).to_equal(
             ((1, 2), 30, 40, CLEAR)
         )
+
+    def it_rounds_the_corners_its_told_to(paint):
+        paint.start("main")
+        paint.rectangle(0, 0, 100, 40, WHITE, 10, ("bottom_left",))
+        expect(Made.drawn[0]["radius"]).to_equal((10, 0.0, 0.0, 0.0))   # pyglet's order: clockwise
+
+    def it_rounds_no_more_than_half_its_height(paint):
+        paint.start("main")
+        paint.rectangle(0, 0, 100, 40, WHITE, 50, ("top_right",))
+        expect(Made.drawn[0]["radius"]).to_equal((0.0, 0.0, 20, 0.0))
+
+    def it_makes_a_rounded_one_again_only_when_its_size_changes(paint):
+        for x, width in ((0, 100), (5, 100), (5, 120)):
+            paint.start("main")
+            paint.rectangle(x, 0, width, 40, WHITE, 10, ("bottom_left",))
+        expect(len(Made.made)).to_equal(2)
+        expect(Made.made[0].deleted).to_equal(True)
 
     def it_scales_turns_and_fades_a_picture(paint):
         picture = SimpleNamespace(width=100, height=50)

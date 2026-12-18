@@ -174,7 +174,7 @@ a whole game, so it's for before a release, not every run.
 | `game.lights("l_lane_a")` | A light |
 | `game.segment_displays("display1")` | A segment display |
 | `game.coils("c_knocker")` | A coil |
-| `game.scene()`, `game.screen()`, `game.images()` | The scene on a display, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
+| `game.scene()`, `game.overlays()`, `game.screen()`, `game.images()` | The scene on a display, the overlays over it, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
 | `game.last_posted("event")`, `game.times_posted("event")` | An event's last arguments, and how many times it was posted |
 | `game.times_played("sound")` | How many times a sound (or any sound of a pool) was played |

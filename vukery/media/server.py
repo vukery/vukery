@@ -60,6 +60,7 @@ class _Shown:
     priority: int
     mode: str
     order: int
+    overlay: bool = False     # drawn over whatever the display shows
 
 
 def _jsonable(value: Any) -> bool:
@@ -123,6 +124,8 @@ class MediaServer(Logs):
         self.videos = videos.to_data(machine.config.game_dir)
         self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
         self.showing: dict[str, str | None] = {name: None for name in displays}
+        # display -> the overlays on it, lowest first
+        self.overlaying: dict[str, list[str]] = {name: [] for name in displays}
         self._stack: list[_Shown] = []
         self._order = count()
         self._clients: list[Callable[[dict[str, Any]], None]] = []
@@ -216,6 +219,7 @@ class MediaServer(Logs):
         display: str | None = None,
         priority: int = 0,
         enter: Move | None = None,
+        overlay: bool = False,
     ) -> None:
         if not self.displays:
             return  # running for the dashboard only, with no displays to show scenes on
@@ -231,9 +235,15 @@ class MediaServer(Logs):
                 f"which isn't in displays: ({', '.join(self.displays)})"
             )
         self._stack = [s for s in self._stack if not (s.scene == scene and s.display == display)]
-        self._stack.append(
-            _Shown(scene, display, mode.priority + priority, mode.name, next(self._order))
+        shown = _Shown(
+            scene,
+            display,
+            mode.priority + priority,
+            mode.name,
+            next(self._order),
+            overlay,
         )
+        self._stack.append(shown)
         self._update(display, scene, enter)
 
     def remove(
@@ -259,12 +269,17 @@ class MediaServer(Logs):
                 self._update(display)
 
     def _top(self, display: str) -> str | None:
-        candidates = [s for s in self._stack if s.display == display]
+        candidates = [s for s in self._stack if s.display == display and not s.overlay]
         return max(candidates, key=lambda s: (s.priority, s.order)).scene if candidates else None
+
+    def _overlays(self, display: str) -> list[str]:
+        overlays = [s for s in self._stack if s.display == display and s.overlay]
+        return [s.scene for s in sorted(overlays, key=lambda s: (s.priority, s.order))]
 
     def _update(self, display: str, scene: str | None = None, enter: Move | None = None) -> None:
         """Tell media controllers if the display's scene changed. ``enter``: how ``scene`` comes in,
         if it's the one on top (then it comes in again, even if it was there already)."""
+        self._update_overlays(display)
         top = self._top(display)
         pushes = enter is not None and scene == top
         if self.showing.get(display) == top and not pushes:
@@ -276,6 +291,15 @@ class MediaServer(Logs):
         if enter is not None and pushes:
             message["enter"] = asdict(enter)
         self._send(message)
+
+    def _update_overlays(self, display: str) -> None:
+        overlays = self._overlays(display)
+        if self.overlaying.get(display, []) == overlays:
+            return
+
+        self.overlaying[display] = overlays
+        self.debug_log("%s overlays %s", display, ", ".join(overlays) or "nothing")
+        self._send({"type": "overlays", "display": display, "scenes": overlays})
 
     # --- values for scenes
 
@@ -505,6 +529,7 @@ class MediaServer(Logs):
             "images": dict(self.images),
             "videos": dict(self.videos),
             "showing": dict(self.showing),
+            "overlays": {display: list(names) for display, names in self.overlaying.items()},
             "player": game.player.number if game and game.player else None,
             "players": players,
             **self.machine.sounds.to_data(),

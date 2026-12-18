@@ -77,6 +77,7 @@ so the protocol can grow. The protocol is version 2 (version 1 had slides).
 | `loaded` | the media controller | it has the machine's sounds and pictures |
 | `started` | the engine | every media controller has: the waiting screen can go (a `welcome` says whether it has `started` already) |
 | `show` | the engine | the scene now on a display, and the side it slides in from, if it does (`enter`) |
+| `overlays` | the engine | the scenes drawn over a display's scene, lowest first (the welcome has them too) |
 | `player`, `turn` | the engine | a player's variables changed; whose turn it is (`null`: no game) |
 | `values` | the engine | a mode published values for scenes (`{<mode>.<key>}`) |
 | `sound` | the engine | `play` a sound (its file's name, track, volume, loops, priority, ducking, `simultaneous_limit`…, and an `id`), or `stop` / `stop_looping` one by `id` |
