@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.112<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.113<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.113 (2026-12-18)
+
+- **Flaky specs:** specs record the picks they leave to chance, and `vuk you` keeps each spec's
+  history in `tests/log/specs.json`. A spec that has passed and failed with the same code is flaky:
+  `vuk you` runs it once for each outcome of its picks, and says which one it fails on and the
+  `game.random(...)` that fixes it. `vuk you --entirely` looks at every spec that leaves picks to
+  chance. [Flaky specs](getting-started/testing.md#flaky-specs)
 
 ## 0.0.112 (2026-12-17)
 
