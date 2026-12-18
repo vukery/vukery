@@ -4,7 +4,14 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.114<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.115<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.115 (2026-12-18)
+
+- **UPDATE updates vukery-os too:** on a machine that runs vukery-os, the maintenance menu's
+  UPDATE (and `vuk update`) downloads its newest release after the game's own update, with no
+  password (vukery-os 0.0.6 allows it). The next power-on runs it.
+  [Update](modes/built-in/maintenance.md#update)
 
 ## 0.0.114 (2026-12-18)
 
