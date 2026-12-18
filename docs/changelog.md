@@ -4,7 +4,24 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.119<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.120<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.120 (2026-12-18)
+
+- **The log keeps everything by default** (`level: debug`), so a problem seen on a machine is in
+  the log afterwards. It rotates at 50 MB into gzipped files (`production.log.1.gz`), and keeps
+  20. A machine on route can log less: see [Putting a machine on route](running/index.md#putting-a-machine-on-route).
+- **CobraPin's light changes stay out of the log, even at `debug`,** unless the config names them
+  (`cobrapin.0.lights: debug`). A run logging at `debug` says so once for each chain, and the
+  [CobraPin](hardware/cobrapin.md#light-changes-in-the-log) and [Logging](tools/logging.md) pages
+  call it out.
+- **Each run's first line names vukery's version and the game's** (its release and commit), so
+  any log can be matched to the code that wrote it.
+- **Each game and ball is named in the log:** `Game 2026-12-18-213110 started`, `Player 2 added`,
+  `Player 2, ball 1`, and the game's id on its game-over line.
+- **In production, the console shows only warnings and errors** (the system journal); the file
+  has the rest. `console:` changes it.
+- **`expect(text).to_match(pattern)`** in specs, for a regular expression.
 
 ## 0.0.119 (2026-12-18)
 
