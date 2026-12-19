@@ -1,13 +1,15 @@
 """Maintenance: working on the machine from the machine itself, with its buttons and its display.
 
-vukery's counterpart of MPF's service mode, between games only. It's on when
+vukery's counterpart of MPF's service mode. It's on when
 ``maintenance: enabled``: by default in production and test, not in
 development. A machine left unattended without service switches is better
 off without it (``vuk it``'s production config says so).
 
-- **Getting in:** in attract, hold both flippers, then hold start too, for
+- **Getting in:** hold both flippers, then hold start too, for
   ``maintenance: hold`` seconds (2 by default). A start pressed while both
-  flippers are down doesn't start a game. A machine with service buttons
+  flippers are down doesn't start a game or add a player. During a game, getting
+  in ends it where it is (``Game.abandon``): no bonus, high scores or match. A
+  machine with service buttons
   (switches tagged ``service_enter``, ``service_up``, ``service_down``,
   ``service_esc``, MPF's tags) can use those instead: enter gets in.
 - **Around:** a flipper moves through the items (left back, right on), start
@@ -975,6 +977,7 @@ class MaintenanceDoor:
         mode.door = self
         events = machine.events
         events.add_handler("request_to_start_game", self._may_start_game, priority=1_000)
+        events.add_handler("player_add_request", self._may_start_game, priority=1_000)
         events.add_handler("sw_start", self._start_pressed)
         for event in ("sw_start_inactive", "sw_left_flipper_inactive", "sw_right_flipper_inactive"):
             events.add_handler(event, self._let_go)
@@ -982,7 +985,7 @@ class MaintenanceDoor:
         machine.switches.monitors.append(self._switch_changed)
 
     def _is_open(self) -> bool:
-        return self.machine.game is None and not (self.mode.active or self.mode.starting)
+        return not (self.mode.active or self.mode.starting)
 
     def _are_flippers_down(self) -> bool:
         """Both flipper buttons (tagged left_flipper and right_flipper) are down."""
@@ -1005,12 +1008,21 @@ class MaintenanceDoor:
 
     def _enter(self) -> None:
         self._timer = None
-        if self._is_open():
-            self.mode.start()
+        self._open()
 
     def _service_enter(self, **_: Any) -> None:
-        if self._is_open():
-            self.mode.start()
+        self._open()
+
+    def _open(self) -> None:
+        """In: a game going on ends where it is."""
+        if not self._is_open():
+            return
+
+        game = self.machine.game
+        if game is not None:
+            self.machine.info_log("Maintenance: ending the game")
+            game.abandon()
+        self.mode.start()
 
     def _switch_changed(self, name: str, state: int) -> None:
         self.mode.switch_changed(name, state)

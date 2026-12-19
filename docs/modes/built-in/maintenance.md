@@ -8,7 +8,8 @@
 
 A [built-in mode](index.md) for working on the machine from the machine
 itself, with its buttons and its display, and no laptop. It's vukery's
-counterpart of MPF's service mode, and it only opens **between games**.
+counterpart of MPF's service mode. It opens any time, and **getting in during a
+game ends that game** where it is.
 
 ```yaml
 maintenance:
@@ -31,7 +32,7 @@ still applies.
 
 | | With the game's buttons | With service buttons |
 |---|---|---|
-| **Get in** (in attract) | hold both flippers, then hold start too, for `hold` | enter |
+| **Get in** (any time) | hold both flippers, then hold start too, for `hold` | enter |
 | **Next / previous** | right flipper / left flipper | up / down |
 | **Pick** | start | enter |
 | **Back** (and out, from the menu) | both flippers together | esc |
@@ -39,8 +40,18 @@ still applies.
 - The buttons are the switches tagged `start`, `left_flipper` and
   `right_flipper`. Service buttons are switches tagged MPF's
   `service_enter`, `service_up`, `service_down` and `service_esc`.
-- Start pressed while both flippers are down doesn't start a game, so the
-  combo never starts one. Start with one flipper down still does.
+- Start pressed while both flippers are down doesn't start a game or add a
+  player, so the combo never does either. Start with one flipper down still
+  does.
+- **During a game,** getting in ends it at once, as
+  [`abandon()`](attract-and-game.md) does: the flippers and ball saves go off,
+  the game's modes stop and `game_ended` is posted, with no bonus, high scores
+  or match. The scores are in the log. Its balls stay where they are: leaving
+  maintenance, attract brings them home before the next game.
+- If the combo doesn't open it, check the log: each button that closes is
+  there (`<<<<<<< s_flipper1 active >>>>>>>`). Start with only one flipper down
+  starts a game, or says `A game can't start right now` while balls are
+  missing.
 - A flipper counts when it's let go: left alone steps back, right alone steps
   on, both together go back.
 - It posts MPF's `service_mode_entered` and `service_mode_exited`. Ball saves
@@ -316,9 +327,9 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 
 | MPF | vukery |
 |---|---|
-| the `service` mode, with the service door and buttons | `maintenance:`, between games, with the game's buttons or the service buttons |
+| the `service` mode, with the service door and buttons | `maintenance:`, with the game's buttons or the service buttons |
 | `service_mode_entered`, `service_mode_exited` | the same events |
 | switch, coil and light tests | the same three tests, as grids with where each is wired |
 | settings and audits menus | the adjustments and audits pages (and `vuk what audits`) |
 | factory reset, reset high scores | RESET SETTINGS and RESET HIGH SCORES, last in adjustments |
-| entering during a game ends it | it opens only between games |
+| entering during a game ends it | the same: no bonus, high scores or match |
