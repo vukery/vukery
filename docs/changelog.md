@@ -4,7 +4,24 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.123<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.124<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.124 (2026-12-18)
+
+Getting at a machine that's running:
+
+- **`vuk me --from [ADDRESS]`** opens the dashboard on a machine that's running, over an ssh
+  tunnel: its switches, coils, lights, modes and displays, live, drawn from your copy of the
+  game. It only watches: the machine ignores everything it sends. See
+  [watching a machine](tools/dashboard.md#watching-a-machine).
+- **Maintenance opens any time:** during a game, the combo (or service enter) ends the game where
+  it is, with no bonus, high scores or match (`Game.abandon()`). Start with both flippers down
+  doesn't add a player. See [Maintenance](modes/built-in/maintenance.md).
+- **A game's name** in logs, recordings and `vuk over` is `machine: name:`, else its git repo's,
+  else its folder's: on vukery-os, the repo's rather than `game`. See
+  [Logging](tools/logging.md#where-logs-go).
+- **Media protocol:** the welcome names the game's folder (`game_dir`); a dashboard's hello can
+  say `"watch": true`.
 
 ## 0.0.123 (2026-12-18)
 
