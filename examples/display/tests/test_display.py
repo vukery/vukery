@@ -46,6 +46,39 @@ def describe_display():
             game.drain()
             expect(game.screen()).to_equal(["0", "PLAYER 2   BALL 1"])
 
+        def it_scores_either_slingshot(game):  # the slingshots group, in base's scoring
+            game.start_game()
+            game.switch("s_right_sling")
+            expect(game.player.score).to_equal(10)
+
+    def describe_the_hurry_up():
+        def it_counts_down_on_the_display(game):
+            game.start_game()
+            game.switch("s_left_sling")
+            expect(game.screen()).to_equal(["HURRY UP", "20,000"])
+
+            game.advance(5)
+
+            expect(game.screen()).to_equal(["HURRY UP", "11,000"])   # halfway down
+
+        def it_pays_what_its_worth_when_the_target_is_hit(game):
+            game.start_game()
+            game.switch("s_left_sling")
+            game.advance(5)
+
+            game.switch("s_target")
+
+            # the sling, the hurry-up, the target
+            expect(game.player.score).to_equal(10 + 11_000 + 1000)
+            expect(game.scene()).to_equal("score")
+
+        def it_runs_out(game):
+            game.cue("hurry_up")         # the mode's cue: a game, and the left sling
+
+            game.advance(11)
+
+            expect(game.mode("hurry_up")).to_be_stopped()
+
     def describe_after_the_game():
         def it_goes_back_to_press_start(game):
             game.start_game()

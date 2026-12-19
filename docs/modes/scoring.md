@@ -86,7 +86,9 @@ class Frenzy(Mode):          # priority 200
 **Only when a condition holds:**
 
 ```python
-"s_hole": Score(5000, block=lambda mode: mode.player.hole_lit),
+scoring = {
+    "s_hole": Score(5000, block=lambda mode: mode.player.hole_lit),
+}
 ```
 
 ### `return BLOCK`: stop everything below

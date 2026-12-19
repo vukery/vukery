@@ -72,12 +72,16 @@ class SpinnerFrenzy(Mode):
   they move to `modes/shared/`, as a function or a base class.
 - **What a scene says is published,** with
   [`self.publish`](../media/scenes.md#values-from-modes), not kept in player
-  variables. Those are for what a player has: progress, counts, awards.
+  variables. Those are for what a player has: progress, counts, awards. A
+  number that counts is published with
+  [`count_from`](#a-hurry-up).
+- **Switches scored alike are a switch group,** and its name is their key in
+  the `scoring` table: [see below](#scoring-many-switches-alike).
 - **A mode shows its own ending,** with
   [`outlasts_mode=True`](../media/scenes.md#a-modes-last-scene).
 - **A mode's music is a [`Music`](../media/sound.md#a-modes-music),**
   `music = Music("groove_thing")`: the highest running mode's is heard, and no
-  mode stops another's.
+  mode stops another's. See [a multiball](#a-multiball).
 - **Leave the cleaning up to vukery.** A mode's lights (`self.light`), segment
   display texts (`self.segment_display`), shows, scenes and delays end with it,
   and a looping sound stops at the end of the pass it's on (or as its
@@ -88,6 +92,202 @@ class SpinnerFrenzy(Mode):
   [`cue`](../modes/index.md#cues),** the way a player gets there, so it can be
   clicked in `vuk me` and its specs start with `game.cue("name")`.
   [`vuk what smells`](../tools/smells.md) lists the ones without.
+
+## Common patterns
+
+Most of a game is made of a few patterns. Each has its page; this is how each
+one looks when a game uses it.
+
+### Progress toward a mode
+
+A small mode, on all game, counts the shots and lights the inserts, and its
+count is the player's: it comes back on their next ball.
+
+```python
+# modes/hunt_qualifier/mode.py
+"""Three targets light the hunt."""
+
+from vukery import Ladder, Mode, on
+
+
+class HuntQualifier(Mode):
+    start_on = "ball_started"
+
+    tracks = Ladder("l_tracks")            # player.tracks is the step, lit from the bottom
+
+    @on.switch("hunt_targets")             # a switch group: any of them
+    def tracked(self):
+        self.tracks.advance()
+
+    @on.event("tracks_complete")
+    def light_the_hunt(self):
+        self.post("hunt_lit")              # the hunt's start_on
+        self.tracks.reset()
+```
+
+See [Banks and ladders](../modes/groups.md). A row of lanes that the flippers
+rotate is a `Bank`.
+
+### A multiball
+
+What a multiball adds, its balls, ball save and music, it declares, and they
+end with it:
+
+```python
+# modes/hunt/mode.py
+"""The hunt: two balls, and the scoop's a jackpot until one drains."""
+
+from vukery import Mode, Multiball, Music, Score
+
+JACKPOT = 50_000
+
+
+class Hunt(Mode):
+    priority = 300
+    start_on = "hunt_lit"
+    stop_on = "multiball_hunt_ended"
+
+    multiball = Multiball(ball_count=2, shoot_again=15)   # 15 seconds of ball save
+    music = Music("hunt")                                  # over the base's, while it runs
+
+    scoring = {"s_scoop": Score(JACKPOT, block=True)}
+```
+
+See [Multiballs](../devices/multiballs.md) and
+[A mode's music](../media/sound.md#a-modes-music).
+
+### A hurry-up
+
+A value that counts down until it's collected or runs out. `count_from`
+publishes it for the scene, and its `value` is what to pay:
+
+```python
+# modes/gun_hurry_up/mode.py
+"""The gun: from 100,000 down to 10,000 over 20 seconds. The kicker collects it."""
+
+from vukery import Mode, on
+
+from .scenes import gun
+
+WORTH = 100_000
+LEAST = 10_000
+LASTS = 20
+
+
+class GunHurryUp(Mode):
+    priority = 400
+    start_on = "gun_lit"
+    scenes = (gun,)                        # the scenes it shows, from its scenes.py
+
+    def mode_start(self):
+        # {gun_hurry_up.worth}, for the scene
+        self.worth = self.count_from("worth", WORTH, to=LEAST, seconds=LASTS)
+        self.show_scene(gun)
+        self.stop(after=LASTS)
+
+    @on.switch("s_kicker_gun")
+    def collected(self):
+        self.score(self.worth.value)
+        self.stop()
+```
+
+See [Counting](../media/scenes.md#counting).
+
+### Scoring many switches alike
+
+A switch group's name is a key in a scoring table, for each of its switches.
+One that pays something else has its own entry:
+
+```python
+class Base(Mode):
+    scoring = {
+        "playfield_switches": 10,     # every switch in the group
+        "s_scoop": 1000,              # but this one
+        "s_outlane_left": 0,          # and nothing here
+    }
+```
+
+See [Scoring](../modes/scoring.md#scoring).
+
+### A scene for a moment
+
+A scene is a function in the mode's `scenes.py`. The mode lists it, and says
+how long it's up as it shows it:
+
+```python
+# modes/hunt/scenes.py
+from vukery.media.scenes import Scene, Text, scene
+
+
+@scene
+def jackpot():
+    return Scene(Text("JACKPOT", size=0.4), Text("{hunt.jackpot}", y=0.25))
+
+
+# modes/hunt/mode.py
+from .scenes import jackpot
+
+
+class Hunt(Mode):
+    scenes = (jackpot,)
+
+    @on.switch("s_scoop")
+    def jackpot_scored(self):
+        self.publish(jackpot=f"{JACKPOT:,}")
+        self.show_scene(jackpot, seconds=2)
+```
+
+See [Scenes](../media/scenes.md).
+
+### A light show
+
+A show is a function in the mode's `shows.py` that yields its steps:
+
+```python
+# modes/hunt/shows.py
+from vukery.shows import show, step
+
+
+@show
+def tracks_chase():
+    for light in ("l_tracks1", "l_tracks2", "l_tracks3"):
+        yield step(0.1, lights={light: "on"})
+        yield step(0.1, lights={light: "off"})
+
+
+# modes/hunt/mode.py
+from .shows import tracks_chase
+
+
+class Hunt(Mode):
+    def mode_start(self):
+        self.play_show(tracks_chase)      # stops with the mode
+```
+
+See [Shows](../media/shows.md).
+
+### A spec for it
+
+A spec gets there by the mode's [cue](../modes/index.md#cues), plays the
+shot and says what should happen:
+
+```python
+# tests/test_hunt.py
+from vukery.testing import expect
+
+
+def describe_hunt():
+    def it_pays_the_jackpot_on_the_scoop(game):
+        game.cue("hunt")
+        before = game.player.score
+
+        game.switch("s_scoop")
+
+        expect(game.player.score - before).to_equal(50_000)
+        expect(game.scene()).to_equal("jackpot")
+```
+
+See [Testing a game](testing.md).
 
 ## Before you commit
 
