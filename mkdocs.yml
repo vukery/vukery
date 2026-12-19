@@ -90,6 +90,7 @@ nav:
   - Tools:
       - The vuk command: tools/cli.md
       - The dashboard (vuk me): tools/dashboard.md
+      - Replaying a game (vuk over): tools/over.md
       - What smells: tools/smells.md
   - Reference:
       - Configuration reference: machine/config-reference.md

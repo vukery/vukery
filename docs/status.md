@@ -6,7 +6,7 @@ rest of the docs never describe something as if it already works.
 | Piece | Status | Docs |
 |---|---|---|
 | Operating systems | Linux (machines, and working on games) and macOS (working on games). **Windows isn't supported**, and isn't planned. | [What you need](getting-started/index.md#what-you-need) |
-| `vuk` command | `vuk it`, `vuk me`, `vuk us` (simulated or real hardware), `vuk you`, `vuk on`, `vuk off`, `vuk in`, `vuk what` and `vuk with` work; the others say they aren't built yet. | [The vuk command](tools/cli.md) |
+| `vuk` command | `vuk it`, `vuk me`, `vuk us` (simulated or real hardware), `vuk you`, `vuk on`, `vuk off`, `vuk in`, `vuk over`, `vuk what` and `vuk with` work; the others say they aren't built yet. | [The vuk command](tools/cli.md) |
 | Game engine | Built: MPF's event rules, modes, the game loop (players, balls, turns, extra balls), attract, switches, player variables, config with environments. Runs on the simulated platforms. | [Writing a game](getting-started/writing-a-game.md) |
 | Modes and scoring | Built: modes found from the `modes/` folder, scoring tables (`Score`, `Award`, functions), MPF's per-variable scoring blocks, `BLOCK`, score adjusters (multipliers), lights, scenes and repeats that end with their mode (or outlast it), tags, a mode that stops after some seconds (`stop_after`, `self.stop(after=…)`), `self.pulse`. | [Modes](modes/index.md) |
 | Testing games | Built: RSpec-style specs on virtual time with `GameRig` and `expect`; every spec gets its `game`. | [Testing a game](getting-started/testing.md) |

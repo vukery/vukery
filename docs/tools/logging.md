@@ -47,6 +47,10 @@ Files rotate when they reach 50 MB, gzipped (`production.log.1.gz`, about a tent
 of the size), and the last 20 are kept: months of play. Read one with `zless` or
 `zgrep`. The `test` environment writes no file.
 
+Each game is also recorded in `log/recordings/`: what went into it, so
+[`vuk over`](over.md) can play it again on your computer and pull this log's
+lines for the same minutes.
+
 The console shows `info`, so `vuk me` in a terminal says what's happening
 without the detail. **In production it shows only warnings and errors:** the
 service's console goes to the system journal (`journalctl -u vukery` on vukery-os), which

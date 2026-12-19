@@ -15,6 +15,11 @@ the spec at that call.
 
 Specs record the picks they leave to chance (``LEFT_TO_CHANCE``), and ``vuk you`` can make
 every pick at one line give one outcome (``OUTCOMES``), to find the one a flaky spec fails on.
+
+A machine records each pick of a game it plays (``recorder``), and ``vuk over`` makes the
+same picks again (``replaying``): at the same place in the code, or, once a fix has moved that
+line, at the next pick of its kind in the same file. A place is written relative to the game's
+folder (``modes/pit/mode.py:42``) or to vukery's (``vukery/modes/match.py:108``).
 """
 
 import inspect
@@ -23,7 +28,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 if TYPE_CHECKING:
     from _typeshed import SupportsLenAndGetItem
@@ -47,6 +52,76 @@ LEFT_TO_CHANCE: list[Pick] | None = None
 OUTCOMES: dict[str, Any] = {}
 # where the game's pick is made from: neither here nor in Python's random (uniform, shuffle…)
 INSIDE = {Path(__file__).resolve(), Path(random.__file__).resolve()}
+VUKERY = Path(__file__).resolve().parents[1]     # vukery's package: its places start vukery/
+
+
+class PickRecorder(Protocol):
+    def __call__(self, where: str, call: str, outcomes: tuple[Any, ...], got: Any) -> None: ...
+
+
+def place(where: str, home: Path | None) -> str:
+    """``/home/vukery/game/modes/pit/mode.py:42`` as ``modes/pit/mode.py:42``: the same on the
+    machine and on a laptop."""
+    path, _, line = where.rpartition(":")
+    file = Path(path)
+    if home is not None and file.is_relative_to(home):
+        return f"{file.relative_to(home)}:{line}"
+    if file.is_relative_to(VUKERY):
+        return f"vukery/{file.relative_to(VUKERY)}:{line}"
+    return where
+
+
+def _kind(call: str) -> str:
+    """``choice of 3`` and ``choice(['a', 'b'])`` are both a ``choice``."""
+    return call.split("(")[0].split(" ")[0]
+
+
+class ReplayedPicks:
+    """A recording's picks, to make again in a replay."""
+
+    def __init__(self, picks: list[dict[str, Any]]):
+        self._at: dict[str, deque[dict[str, Any]]] = {}
+        for pick in picks:
+            self._at.setdefault(pick["where"], deque()).append(pick)
+        self.unrecorded: list[str] = []    # picks the replay made that the recording hasn't
+
+    def take(self, where: str, call: str, outcomes: tuple[Any, ...]) -> tuple[bool, Any]:
+        """The recorded pick for this one: (True, what it got), or (False, None) if there's
+        none, or it can't be made here (a choice of fewer things)."""
+        kind = _kind(call)
+        queue = self._at.get(where)
+        if not queue or _kind(queue[0]["pick"]) != kind:
+            queue = self._moved(where, kind)
+        if queue is None:
+            self.unrecorded.append(where)
+            return False, None
+
+        recorded = queue.popleft()
+        match kind, recorded:
+            case "choice", {"index": int() as index} if index < len(outcomes):
+                return True, outcomes[index]
+            case "chance", {"got": bool() as got}:
+                return True, got
+            case "randint", {"got": int() as got} if min(outcomes) <= got <= max(outcomes):
+                return True, got
+            case "random", {"got": float() as got}:
+                return True, got
+            case _:
+                self.unrecorded.append(where)
+                return False, None
+
+    @property
+    def left(self) -> list[str]:
+        """Recorded picks the replay didn't make."""
+        return [where for where, queue in self._at.items() for _ in queue]
+
+    def _moved(self, where: str, kind: str) -> deque[dict[str, Any]] | None:
+        """The next pick of this kind in the same file: a fix moved the line."""
+        file = where.rpartition(":")[0]
+        for other, queue in self._at.items():
+            if queue and other.rpartition(":")[0] == file and _kind(queue[0]["pick"]) == kind:
+                return queue
+        return None
 
 
 def _caller() -> str:
@@ -68,6 +143,9 @@ class MachineRandom(random.Random):
         super().__init__(seed)
         self._forced: deque[Any] = deque()
         self._picking = False         # inside a pick: Python's choice calls random() itself
+        self.home: Path | None = None                 # the game's folder: places start there
+        self.recorder: PickRecorder | None = None     # told of each pick (a game being recorded)
+        self.replaying: ReplayedPicks | None = None   # a recording's picks, made again
 
     def force(self, *values: Any) -> None:
         """The next picks return these, in order (``game.random(...)`` in specs)."""
@@ -117,7 +195,8 @@ class MachineRandom(random.Random):
 
     def _left(self, call: str, outcomes: tuple[Any, ...], pick: Callable[[], Any]) -> Any:
         """A pick nothing fixed: recorded for the specs, and made as ``vuk you``'s hunt says."""
-        if self._picking or (LEFT_TO_CHANCE is None and not OUTCOMES):
+        watched = self.recorder is not None or self.replaying is not None
+        if self._picking or (LEFT_TO_CHANCE is None and not OUTCOMES and not watched):
             return pick()
 
         where = _caller()
@@ -126,11 +205,19 @@ class MachineRandom(random.Random):
         if where in OUTCOMES:
             return OUTCOMES[where]
 
-        self._picking = True
-        try:
-            return pick()
-        finally:
-            self._picking = False
+        here = place(where, self.home)
+        replayed, got = (False, None)
+        if self.replaying is not None:
+            replayed, got = self.replaying.take(here, call, outcomes)
+        if not replayed:
+            self._picking = True
+            try:
+                got = pick()
+            finally:
+                self._picking = False
+        if self.recorder is not None:
+            self.recorder(here, call, outcomes, got)
+        return got
 
     def _take(self, call: str, fits: Callable[[Any], bool]) -> Any:
         value = self._forced.popleft()
