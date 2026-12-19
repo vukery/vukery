@@ -79,8 +79,9 @@ Both logs go next to the recording, in `tests/recordings/`:
 The two logs read alike: the same format, the same component names. The replay's times are from
 the test clock, not from when the game was played: go by the order of events. The machine's log
 has what a replay can't show, the hardware's side: what the boards said, and the coil reports of
-the [flippers](../devices/flippers.md). Turn up a component's level on the machine (in
-`logging:`) before the game you want to look at, since its log is only as detailed as its level.
+the [flippers](../devices/flippers.md#in-the-log). The machine's log is only as detailed as its
+[level](logging.md#the-logging-config): it's `debug` unless the game's `logging:` config turns it
+down, and the boards' LED and lamp messages are left out unless they're named there.
 
 `tests/recordings/` is in a new game's `.gitignore`. Copy a recording you want to keep somewhere
 else, or take it out of `.gitignore`.

@@ -88,6 +88,11 @@ the last press it came), and how long it was held. On CobraPin and legacy OPP
 boards, each press also says what the board was last told to do with it. See
 [when a flip goes missing](../hardware/cobrapin.md#when-a-flip-goes-missing).
 
+To look at a game where a flipper misbehaved, play it, then run
+[`vuk over --logs`](../tools/over.md) on your computer: it pulls the
+machine's log for that game (with these lines) and replays the game next to
+it.
+
 ## In `vuk me`
 
 The dashboard shows which coils the rules are driving: while the button is

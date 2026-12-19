@@ -143,6 +143,10 @@ devices.flipper.left_flipper : Pressed, 640 ms after it was let go; c_flipper1 (
 devices.flipper.left_flipper : Let go after 182 ms
 ```
 
+To get these lines for the game you just played, run
+[`vuk over --logs`](../tools/over.md) on your computer: it pulls the
+machine's log for that game's minutes, next to a replay of the game.
+
 A press it logs that didn't flip the flipper is one the board dropped. vukery
 reads the switches 100 times a second, so the times are good to about 10 ms.
 How the boards' firmware handles a press (as the OPP firmware's source has it,

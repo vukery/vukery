@@ -4,7 +4,29 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.122<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.123<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.123 (2026-12-18)
+
+A game the machine played, played again on your computer, and the flippers' side of it:
+
+- **Every game is recorded:** a machine (in any environment but `test`) records each game's
+  inputs into `log/recordings/`: the switches, `machine.random`'s picks, sounds that finished and
+  vuk me's keyboard events, with the versions, `data/` and the switches it started from. It
+  keeps the newest 50.
+- **`vuk over`** pulls the machine's newest game (`--list`, or one by name) into
+  `tests/recordings/` and replays it with your code, on virtual time, writing its debug log next
+  to it and saying whether it ended with the machine's scores. `--logs` also pulls the machine's
+  log for the game's minutes. A new game's `.gitignore` leaves `tests/recordings/` out. See
+  [Replaying a game](tools/over.md).
+- **Flippers log each press** (debug): whether their rule was on, how long since the last press,
+  how long it was held, and, on CobraPin and legacy OPP boards, what the board was last told to
+  do with the coil. The CobraPin page says how the boards' firmware handles a press, and what a
+  missing flip looks like in the log: see
+  [when a flip goes missing](hardware/cobrapin.md#when-a-flip-goes-missing).
+- **Update over https:** when a game's `origin` is a GitHub, GitLab or Bitbucket SSH address and
+  the machine has no key, the update fetches the same repo over https, without changing the
+  remote. A game `vuk in` sent with an SSH remote updates again.
 
 ## 0.0.122 (2026-12-18)
 
