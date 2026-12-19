@@ -80,6 +80,14 @@ A hit on its switch within 200ms of a ball search pulse is the pulse, not
 the ball, so it doesn't count as playfield activity. Pop bumper sounds need
 nothing extra: a sound never waits behind itself ([Sound](../media/sound.md)).
 
+## In the log
+
+Each flipper logs, at debug under `devices.flipper.<name>`, when it goes on
+and off, each press of its button (whether its rule was on, and how soon after
+the last press it came), and how long it was held. On CobraPin and legacy OPP
+boards, each press also says what the board was last told to do with it. See
+[when a flip goes missing](../hardware/cobrapin.md#when-a-flip-goes-missing).
+
 ## In `vuk me`
 
 The dashboard shows which coils the rules are driving: while the button is

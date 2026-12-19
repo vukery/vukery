@@ -247,6 +247,24 @@ def describe_flippers():
         finally:
             game.stop()
 
+    def describe_its_log():
+        def it_logs_each_press_and_how_long_it_was_held(tmp_path, caplog):
+            caplog.set_level("DEBUG", logger="vukery.devices.flipper.f_test")
+            game = _machine(tmp_path, {})
+            try:
+                game.switch("s_flipper")                    # off: nothing fires it
+                game.machine.flippers["f_test"].enable()
+                game.switch("s_flipper", hold=0.2)
+                game.advance(0.005)
+                game.switch("s_flipper", hold=0.004)        # a tap, or a bounce
+
+                expect(caplog.text).to_contain("Pressed while it's off: nothing fires it")
+                expect(caplog.text).to_contain("Let go after 200 ms\n")
+                expect(caplog.text).to_contain("Pressed, 5 ms after it was let go\n")
+                expect(caplog.text).to_contain("Let go after 4 ms: shorter than its 10 ms pulse")
+            finally:
+                game.stop()
+
     @pytest.mark.parametrize(
         ("flipper", "message"),
         [

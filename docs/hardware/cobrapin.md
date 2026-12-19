@@ -132,6 +132,39 @@ The log says when each flipper goes on and off, and warns when a board's
 answer is garbled or missing (`cobrapin.<chain>`). Look there first if a
 flipper ever goes dead.
 
+### When a flip goes missing
+
+**The boards never say when a rule fires a coil,** so a flipper logs (debug, under
+`devices.flipper.<name>`) each press of its button, with what its board was
+last told to do with it, and how long it was held:
+
+```text
+devices.flipper.left_flipper : Pressed, 640 ms after it was let go; c_flipper1 (0-3-0, legacy OPP 0.3.0.1): input 24 fires it, 32 ms then hold 12/16, can cancel; told 0.42 s ago
+devices.flipper.left_flipper : Let go after 182 ms
+```
+
+A press it logs that didn't flip the flipper is one the board dropped. vukery
+reads the switches 100 times a second, so the times are good to about 10 ms.
+How the boards' firmware handles a press (as the OPP firmware's source has it,
+legacy boards included) says what to look for:
+
+- **It fires once, on the moment a press settles:** when the input has read
+  closed for 16 passes of the board's loop, which is far less than a
+  millisecond. It doesn't fire again while the button stays down.
+- **It lets go the moment the button reads open, even once,** with no
+  debounce. A flipper's pulse can be cut short (`can cancel`) and its hold
+  ends the same way.
+- So **a button contact that chatters as it closes** can fire the coil, read
+  open for a moment and cut the pulse, then settle closed without a new press
+  to fire on. The flipper stays down until the button is let go and pressed
+  again. A press the log shows held long enough that still didn't flip is most
+  likely this: clean or adjust that button's switch.
+- `Let go after 4 ms: shorter than its 32 ms pulse` is a press shorter than a
+  pulse: a bounce, or a tap too short to flip.
+- `Pressed while it's off: nothing fires it`: the press came while its rule
+  was off, between balls (`ball_will_end` to `ball_started`) or in
+  maintenance.
+
 ### Light changes in the log
 
 !!! warning "Light changes are left out of the log, even at `debug`"

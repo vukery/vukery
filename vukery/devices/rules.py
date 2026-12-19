@@ -6,10 +6,15 @@ and off at ``ball_will_end`` and ``service_mode_entered``, MPF's defaults.
 
 Flippers: single- and dual-wound, with or without an EOS switch, as MPF's.
 Autofire coils: plain ones (slingshots, pop bumpers).
+
+A flipper logs each press of its button (debug): whether its rule was on, how soon after the last
+press it came, what the boards were last told to do with it, and how long it was held. The boards
+never say when a rule fires a coil, so that's what there is to go on when a flip goes missing.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
@@ -215,6 +220,10 @@ class Flipper(_Rule):
                 "give it default_hold_power, max_hold_power or allow_enable: true"
             )
         self._holder = holder
+        self._pressed_at: float | None = None
+        self._let_go_at: float | None = None
+        machine.events.add_handler(f"{self.switch.name}_active", self._pressed)
+        machine.events.add_handler(f"{self.switch.name}_inactive", self._let_go)
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any], machine: Machine) -> Flipper:
@@ -324,6 +333,43 @@ class Flipper(_Rule):
             )
         self.enabled = False
         self.info_log("Off")
+
+    # --- its log
+
+    def _pressed(self, **_: Any) -> None:
+        """The button closed: whether anything fires, how soon after the last press, and what the
+        boards were told to do."""
+        pressed_at = self.switch.last_change
+        self._pressed_at = pressed_at
+        if not self.enabled:
+            self.debug_log("Pressed while it's off: nothing fires it")
+            return
+
+        soon = ""
+        if self._let_go_at is not None:
+            soon = f", {round((pressed_at - self._let_go_at) * 1000)} ms after it was let go"
+        told = [report() for report in self._reports()]
+        self.debug_log("Pressed%s%s", soon, "".join(f"; {line}" for line in told))
+
+    def _let_go(self, **_: Any) -> None:
+        let_go_at = self.switch.last_change
+        self._let_go_at = let_go_at
+        if self._pressed_at is None:
+            return
+
+        held_ms = round((let_go_at - self._pressed_at) * 1000)
+        pulse_ms = self.coil.pulse_ms()
+        short = f": shorter than its {pulse_ms} ms pulse" if held_ms < pulse_ms else ""
+        self.debug_log("Let go after %d ms%s", held_ms, short)
+
+    def _reports(self) -> list[Callable[[], str]]:
+        """Each coil's ``report()``, on platforms whose coils have one (CobraPin's)."""
+        found: list[Callable[[], str]] = []
+        for coil in self.coils():
+            report = getattr(coil.hw_driver, "report", None)
+            if callable(report):
+                found.append(cast("Callable[[], str]", report))
+        return found
 
     def driven(self) -> set[str]:
         """The coils its rules hold on right now (for vuk me): the hold coil while the button is

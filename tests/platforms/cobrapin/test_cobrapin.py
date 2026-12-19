@@ -290,6 +290,22 @@ def describe_rules():
             ["20 07 00 00 00 20", "20 14 05 20 0a 06", "20 17 10 05"]
         )
 
+    def describe_its_report():
+        def it_says_what_the_board_was_told_to_do_with_a_flipper(rig):
+            coil = rig.driver("c_flipper", hold=True)
+            rig.platform.set_pulse_on_hit_and_enable_and_release_rule(rig.switches["s_other"], coil)
+
+            report = coil.hw_driver.report()
+
+            expect(report).to_contain("c_flipper (0-0-5, CobraPin ")
+            expect(report).to_contain("): input 16 fires it, 10 ms then hold 6/16, can cancel")
+            expect(report).to_contain("; told 0.")
+
+        def it_says_when_no_switch_fires_a_coil(rig):
+            coil = rig.driver("c_sling")
+
+            expect(coil.hw_driver.report()).to_contain(": no switch fires it")
+
     def describe_a_message_that_gets_lost():
         @pytest.fixture(autouse=True)
         def often(monkeypatch):
