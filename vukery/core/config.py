@@ -110,7 +110,7 @@ CONFIG_FILE = {
 # The settings of the sections read here and there (the others check their own, by their device).
 HARDWARE_SETTINGS = frozenset({"platform"})
 GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})
-MACHINE_SETTINGS = frozenset({"balls_installed", "min_balls"})
+MACHINE_SETTINGS = frozenset({"name", "balls_installed", "min_balls"})
 MAINTENANCE_SETTINGS = frozenset({"enabled", "hold", "columns", "rows"})
 MEDIA_SETTINGS = frozenset({"port", "font"})
 # value_type: MPF's; the value keeps its own type
@@ -174,6 +174,18 @@ class GameConfig:
 
     def section(self, name: str) -> dict[str, Any]:
         return mapping(self.data.get(name), name)
+
+    @property
+    def name(self) -> str | None:
+        """``machine: name:``: what the logs and recordings call the game (``game_name`` says
+        what they call it without one)."""
+        match self.section("machine").get("name"):
+            case None:
+                return None
+            case str() as name if name.strip():
+                return name.strip()
+            case other:
+                raise ConfigError(f"machine: name: must be a name, like grand-prix; got {other!r}")
 
     @property
     def platform(self) -> str:

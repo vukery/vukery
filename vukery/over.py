@@ -231,6 +231,7 @@ class Replayed:
     """How a replay went."""
 
     reached: float                       # seconds into the game
+    game: str                            # the game it was replayed on, as the log names it
     scores: list[int] | None             # at game_ended; None: it didn't end
     log: Path
     unrecorded: list[str] = field(default_factory=list[str])   # picks made from the seed
@@ -312,6 +313,7 @@ def _replay(rig: Any, recording: Recording, log: Path) -> Replayed:
 
     return Replayed(
         reached=rig.clock.now() - started,
+        game=describe_game(machine.config.game_dir, machine.config.name),
         scores=scores,
         log=log,
         unrecorded=picks.unrecorded,
@@ -390,7 +392,7 @@ def _report(
     lines = [f"{recording.name}: {played}, {recording.seconds:.1f} s"]
     from vukery import __version__
 
-    here = f"{describe_game(game_dir)}, vukery {__version__}"
+    here = f"{replayed.game}, vukery {__version__}"
     if here != played:
         lines.append(f"  replayed on {here}")
 

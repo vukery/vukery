@@ -540,6 +540,9 @@ class MediaServer(Logs):
             "values": {name: dict(values) for name, values in self.values.items()},
             "volume": self.volume(),
             "started": self.has_started,
+            # its asset files are named under it: a dashboard watching from another computer
+            # finds them in its own copy of the game
+            "game_dir": str(self.machine.config.game_dir.resolve()),
         }
 
     # --- clients
@@ -652,22 +655,32 @@ class MediaServer(Logs):
             writer.write(protocol.encode(message))
 
         try:
-            hello = protocol.decode(await reader.readline())
+            first = await reader.readline()
+            if not first:
+                writer.close()     # closed before a hello: vuk me --from seeing its tunnel's up
+                return
+            hello = protocol.decode(first)
             if hello.get("type") != "hello" or hello.get("version") != protocol.VERSION:
                 self.warning_log("Refusing a media controller: %s", hello)
                 writer.close()
                 return
             is_dashboard = hello.get("dashboard") is True
+            # vuk me --from: it only watches, so nothing it sends counts (sounds it heard
+            # included: the machine's own media controller says when a sound ends)
+            is_watching = is_dashboard and hello.get("watch") is True
             names: list[Any] = hello.get("displays") or []
             displays = [str(name) for name in names]
-            self.info_log(
-                "%s connected: displays %s",
-                "Dashboard" if is_dashboard else "Media controller",
-                hello.get("displays"),
-            )
+            match is_watching, is_dashboard:
+                case True, _:
+                    self.info_log("A dashboard is watching")
+                case False, True:
+                    self.info_log("Dashboard connected: displays %s", hello.get("displays"))
+                case _:
+                    self.info_log("Media controller connected: displays %s", hello.get("displays"))
             self._add_client(receive, is_dashboard)
             while line := await reader.readline():
-                self.handle(protocol.decode(line), is_dashboard, displays)
+                if not is_watching:
+                    self.handle(protocol.decode(line), is_dashboard, displays)
         except (ConnectionError, ValueError) as e:
             self.warning_log("Media controller connection failed: %s", e)
         finally:

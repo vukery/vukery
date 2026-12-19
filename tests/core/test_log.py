@@ -11,7 +11,14 @@ import yaml
 
 from vukery import __version__
 from vukery.core.errors import ConfigError
-from vukery.core.log import LoggingConfig, Logs, describe_game, get_logger, setup_logging
+from vukery.core.log import (
+    LoggingConfig,
+    Logs,
+    describe_game,
+    game_name,
+    get_logger,
+    setup_logging,
+)
 from vukery.testing import expect
 
 MPF_LINE = re.compile(
@@ -156,6 +163,26 @@ def describe_logging():
             folder = tmp_path / "combat"
             folder.mkdir()
             expect(describe_game(folder)).to_equal("combat")
+
+        def it_names_the_repo_in_a_folder_named_otherwise(game_dir, tmp_path):
+            # vukery-os keeps the game in game/
+            on_the_machine = tmp_path / "game"
+            game_dir.rename(on_the_machine)
+            address = "https://github.com/deathsave/grand-prix.git"
+            _git(on_the_machine, "remote", "add", "origin", address)
+
+            expect(describe_game(on_the_machine)).to_start_with("grand-prix ")
+
+        def it_names_the_repo_of_an_ssh_address(tmp_path):
+            folder = tmp_path / "game"
+            folder.mkdir()
+            _git(folder, "init", "--quiet")
+            _git(folder, "remote", "add", "origin", "git@github.com:deathsave/combat.git")
+
+            expect(game_name(folder)).to_equal("combat")
+
+        def it_names_what_the_config_says_first(game_dir):
+            expect(describe_game(game_dir, "Grand Prix '86")).to_start_with("Grand Prix '86 ")
 
     def describe_turning_components_on_and_off():
         def it_turns_on_a_whole_area(log_file):

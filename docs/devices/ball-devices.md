@@ -161,6 +161,9 @@ machine:
   doesn't start and a ball search starts instead. That keeps a machine
   missing balls from starting games it can't play.
 
+The same section takes vukery's `name:`, the game's name in the logs and
+recordings: see [Logging](../tools/logging.md#where-logs-go).
+
 ## Simulated balls
 
 On the `development` and `test` platforms, an eject moves the ball, as MPF's

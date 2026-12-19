@@ -99,10 +99,42 @@ def describe_getting_in():
         game.switch("s_start")
         expect(game.game).not_to_be_none()
 
-    def it_stays_shut_during_a_game(game):
-        game.start_game()
-        _enter(game)
-        expect(game.mode("maintenance")).to_be_stopped()
+    def context_during_a_game():
+        def it_ends_the_game_where_it_is(game):
+            game.start_game()
+            game.switch("s_target")
+
+            _enter(game)
+
+            expect(game.mode("maintenance")).to_be_running()
+            expect(game.game).to_be_none()
+            expect(game).to_have_posted("game_ended", times=1)
+            expect(game).not_to_have_posted("ball_ending")       # no bonus, high scores or match
+
+        def it_turns_the_flippers_off(game):
+            game.start_game()
+
+            _enter(game)
+
+            expect(game.machine.flippers["left_flipper"].enabled).to_be_false()
+
+        def it_adds_no_player_on_the_way_in(game):
+            game.start_game()
+
+            _enter(game)
+
+            expect(game).to_have_posted("player_will_add", times=1)     # only the first
+
+        def it_starts_a_new_game_once_its_left(game):
+            game.start_game()
+            _enter(game)
+            _both_flippers(game)                                  # out, from the menu
+            game.drain()                                          # its ball comes home
+
+            game.start_game()
+
+            expect(game.game).not_to_be_none()
+            expect(game.game.player.ball).to_equal(1)
 
     def it_opens_with_a_service_button_too(tmp_path):
         def edit(config):

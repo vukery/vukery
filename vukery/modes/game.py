@@ -12,6 +12,9 @@ Events, in order (``(queue)`` events can be held by any handler)::
                ball_will_end → ball_ending (queue) → ball_ended
     game_will_end → game_ending (queue) → game_ended
 
+A game abandoned (maintenance, entered mid-game) skips straight to ``ball_will_end`` and
+``game_ended``: no bonus, high scores or match.
+
 Adding a player: ``player_add_request`` (boolean, can be refused) →
 ``player_will_add`` → ``player_adding`` (queue) → ``player_added``.
 
@@ -195,6 +198,23 @@ class Game(BuiltInMode, built_in=True):
         on the last ball)."""
         self.ending = True
         self.end_ball()
+
+    def abandon(self) -> None:
+        """Step: stop the game where it is (maintenance, entered mid-game): the flippers and ball
+        saves go off (``ball_will_end``), the game's modes stop and ``game_ended`` is posted,
+        with no bonus, high scores or match."""
+        if self._task is not None:
+            self._task.cancel()
+            self._task = None
+        self.ending = True
+        self.balls_in_play = 0
+        self.info_log("Game %s abandoned", self.id)
+        self._log_scores()
+
+        events = self.machine.events
+        events.post("ball_will_end")
+        self.machine.modes.stop_game_modes()
+        events.post("game_ended")
 
     def end_ball(self) -> None:
         """Step: end the current ball now (e.g. after a tilt)."""

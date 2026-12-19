@@ -85,6 +85,15 @@ def _parser() -> argparse.ArgumentParser:
             help="load every asset at startup (MPF: -f)",
         )
         run.add_argument("--log-dir", default="log", help="where log files go (default: log/)")
+    me.add_argument(
+        "--from",
+        dest="machine",
+        metavar="ADDRESS",
+        nargs="?",
+        const="",
+        help="watch a machine that's running instead, over ssh (default: the game folder's "
+        "name, .local): its switches, coils, lights, modes and displays",
+    )
 
     on = commands.add_parser(
         "on",
@@ -605,7 +614,8 @@ def _run(args: argparse.Namespace) -> int:
             os.environ.get("VUK_LOG")
         )
         log_dir = None if config.environment == "test" else game_dir / args.log_dir
-        setup_logging(logging_config, config.environment, log_dir, game=describe_game(game_dir))
+        game = describe_game(game_dir, config.name)
+        setup_logging(logging_config, config.environment, log_dir, game=game)
         dashboard = args.command == "me"
         if dashboard and importlib.util.find_spec("pyglet") is None:
             print("vuk me: pyglet is missing: install vukery again", file=sys.stderr)
@@ -859,6 +869,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _create(args)
         case "you":
             return _specs(args)
+        case "me" if args.machine is not None:
+            from vukery import watching
+
+            return watching.main(Path(args.game_dir), args.machine or None)
         case "us" | "me":
             return _run(args)
         case "on":

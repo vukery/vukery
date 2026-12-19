@@ -73,7 +73,7 @@ so the protocol can grow. The protocol is version 2 (version 1 had slides).
 | Message | From | What it says |
 |---|---|---|
 | `hello` | the media controller | its `version`, the `displays` it draws, and whether it plays sound (`audio`) |
-| `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts, images and videos by file, and the sounds still `playing` (to start them partway) |
+| `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts, images and videos by file, the sounds still `playing` (to start them partway), and the game's folder (`game_dir`), which those files are named under |
 | `loaded` | the media controller | it has the machine's sounds and pictures |
 | `started` | the engine | every media controller has: the waiting screen can go (a `welcome` says whether it has `started` already) |
 | `show` | the engine | the scene now on a display, and the side it slides in from, if it does (`enter`) |
@@ -86,7 +86,9 @@ so the protocol can grow. The protocol is version 2 (version 1 had slides).
 The [`vuk me` dashboard](../tools/dashboard.md) is a media controller too: it says
 `"dashboard": true` in its hello and also gets the machine's layout and
 `state` messages, and it may send `switch` and `event` messages back (on the
-simulated platforms only). The message formats are in
+simulated platforms only). A dashboard that also says `"watch": true`
+([`vuk me --from`](../tools/dashboard.md#watching-a-machine)) only watches: the
+engine ignores everything it sends. The message formats are in
 `vukery/media/protocol.py`.
 
 ## Coming from MPF

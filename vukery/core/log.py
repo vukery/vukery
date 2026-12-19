@@ -142,19 +142,36 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(f"{ROOT}.{name}")
 
 
-def describe_game(game_dir: Path) -> str:
-    """The game for the log's start line: its folder's name, and its version and commit if it's a
-    git checkout (``grand-prix v0.3.35 (ce1861a)``; ``-dirty`` with changes not committed)."""
+def describe_game(game_dir: Path, name: str | None = None) -> str:
+    """The game for the log's start line: its name (see ``game_name``), and its version and commit
+    if it's a git checkout (``grand-prix v0.3.35 (ce1861a)``; ``-dirty`` with changes not
+    committed)."""
+    name = game_name(game_dir, name)
     version = _git(game_dir, "describe", "--tags", "--always", "--dirty")
     commit = _git(game_dir, "rev-parse", "--short", "HEAD")
 
     match version, commit:
         case str(), str() if commit not in version:
-            return f"{game_dir.name} {version} ({commit})"
+            return f"{name} {version} ({commit})"
         case str(), _:
-            return f"{game_dir.name} {version}"
+            return f"{name} {version}"
         case _:
-            return game_dir.name
+            return name
+
+
+def game_name(game_dir: Path, name: str | None = None) -> str:
+    """The game's name: ``machine: name:``, else its git repo's (``origin``'s address ends
+    ``/grand-prix.git``), else its folder's. On vukery-os the folder is ``game``, so the repo's
+    is the one that says which game it is."""
+    if name:
+        return name
+
+    address = _git(game_dir, "remote", "get-url", "origin")
+    if address:
+        repo = address.rstrip("/").removesuffix(".git").replace(":", "/").rsplit("/", 1)[-1]
+        if repo:
+            return repo
+    return game_dir.name
 
 
 def _git(game_dir: Path, *args: str) -> str | None:

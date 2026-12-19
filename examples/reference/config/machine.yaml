@@ -39,6 +39,7 @@ maintenance:
 # --- the game ---------------------------------------------------------------
 
 machine:                          # MPF's: how many balls the machine has
+  name: reference                 # in logs and recordings (default: the git repo's name, else the folder's)
   balls_installed: 3              # default: as many as the home devices (trough) hold
   min_balls: 2                    # fewer found than this: no game, a ball search instead (default: 1)
 
