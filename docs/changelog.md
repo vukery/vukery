@@ -4,7 +4,28 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.120<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.121<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.121 (2026-12-18)
+
+What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand, in core:
+
+- **Modes:** `self.pulse("c_knocker")`; `stop_after = 15` and `self.stop(after=15)` (a hurry-up,
+  its clock started over by each call); `machine.playfield.will_ball_return()`; the high score
+  tables mid-game with `entries()`.
+- **Lights:** `self.light(..., flash=0.25)`, `first=n` (with `rest=`), and `exactly=True` (gives
+  back whatever else the mode lit). A list of names may hold light groups.
+- **A ball save's light:** `BallSave(light="l_shoot_again")` flashes it while the save runs, twice
+  as fast for the hurry-up, over the mode's own lights.
+- **Plunges:** plunger lanes post `ball_plunged` once the ball's gone (`exit_count_delay`: a
+  bouncing switch isn't a plunge) and `ball_rolled_back` for a soft plunge.
+- **Replay:** `adjust = Replay.Percentage(every=50)` (as before; replaces `adjust_games`),
+  `Replay.Growth(by=1.5, halved_after=50)` or `None`; `never_below`, `rounded_to`;
+  `Look(show=, extra_ball=, credit=)` and `{replay.award}`; `priority`. Its scene goes as the
+  game ends.
+- **Yes-or-no names read like questions** across core: `is_complete`, `is_free_play`,
+  `is_flashing` (a segment display's), `does_play_sound()`, `can_fade_lamps`… No aliases: a game
+  reading the old names needs the new ones.
 
 ## 0.0.120 (2026-12-18)
 
