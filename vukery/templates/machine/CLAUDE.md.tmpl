@@ -54,6 +54,12 @@ vuk over --logs         # the machine's last game, played again here, with both 
   shows, scenes and delays end with it. Don't clean them up by hand. `outlasts_mode=True` keeps a mode's last scene or show up
   until it's over.
 - What a scene says is published (`self.publish`), not kept in player variables.
+  A number that counts (a hurry-up's worth, a bonus) is
+  `self.worth = self.count_from("worth", 50_000, to=5_000, seconds=30)`, and
+  `self.worth.value` is what to pay.
+- Switches scored alike are a switch group, and the group's name is the key in
+  the `scoring` table (`"playfield_switches": 10`); one that pays otherwise has
+  its own entry.
 - An elevated mode (one that starts on the game's own events, not with a game and
   its ball) has a `cue(self, cue)`: the way a player gets there
   (`cue.mode("green_flag")`, `cue.switch("s_target", times=3)`). `vuk me` runs it

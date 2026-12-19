@@ -32,6 +32,11 @@ switches:
   s_target:
     number: 8
 
+switch_groups:                   # switches that act as one: a scoring table can score them all
+  slingshots:
+    - s_left_sling
+    - s_right_sling
+
 coils:
   c_trough_eject:
     number: 0

@@ -15,8 +15,7 @@ class Base(Mode):
     start_on = "ball_started"
     scoring = {                 # what this mode scores (MPF: variable_player)
         "s_target": 1000,
-        "s_left_sling": 10,
-        "s_right_sling": 10,
+        "slingshots": 10,       # a switch group: each of its switches scores 10
     }
     scenes = (score,)           # the scenes it can show (scenes.py)
 

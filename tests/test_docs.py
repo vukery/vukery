@@ -1,7 +1,9 @@
 """The docs site's config (mkdocs.yml)."""
 
+import ast
 import inspect
 import re
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -89,7 +91,30 @@ def describe_the_config_files_table():
             expect(re.findall(r"`(\w+)`", row.split("|")[3])).to_equal(sections.split())
 
 
+def python_blocks(path: Path) -> list[str]:
+    """Each ```python block on a page, dedented: a method shown alone is still Python."""
+    found = re.finditer(r"^( *)```python\n(.*?)^\1```", path.read_text(), re.DOTALL | re.MULTILINE)
+    return [textwrap.dedent(block.group(2)) for block in found]
+
+
+def parses(code: str) -> bool:
+    try:
+        ast.parse(code)
+    except SyntaxError:
+        return False
+    return True
+
+
 def describe_the_docs_pages():
+    def it_shows_python_that_parses():
+        broken = [
+            f"{path.relative_to(DOCS)}: {code.splitlines()[0]}"
+            for path in sorted(DOCS.rglob("*.md"))
+            for code in python_blocks(path)
+            if not parses(code)
+        ]
+        expect(broken).to_equal([])
+
     def it_links_every_mention_of_combat_to_its_repo():
         unlinked = [
             str(path.relative_to(DOCS))
