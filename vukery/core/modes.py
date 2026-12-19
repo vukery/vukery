@@ -705,7 +705,16 @@ class Mode(Logs):
             self.events.post(f"mode_{tag}_stopped", mode=self.name)
 
     def _add_scoring(self) -> None:
-        for key, value in type(self).scoring.items():
+        table = type(self).scoring
+        for key, value in table.items():
+            if key in self.machine.switch_groups:
+                # each of the group's switches, unless it has its own entry, by name or by tag
+                for switch in self.machine.switch_groups[key]:
+                    own = {switch.name, *(f"sw_{tag}" for tag in switch.config.tags)}
+                    if not own & table.keys():
+                        self._add_score(switch.name, f"{switch.name}_active", value)
+                continue
+
             if key in self.machine.switches.switches:
                 event = f"{key}_active"
             else:
@@ -715,16 +724,20 @@ class Mode(Logs):
                         key,
                     )
                 event = key
-            for variable, amount, block in entries(value):
-                handler = self._scoring_handler(key, variable, amount, block)
-                self._switch_handlers.append(
-                    self.events.add_handler(
-                        event,
-                        handler,
-                        priority=self.priority,
-                        facility=facility(variable),
-                    )
+            self._add_score(key, event, value)
+
+    def _add_score(self, key: str, event: str, value: Entry) -> None:
+        """A handler on ``event`` for each variable the entry changes; ``key`` is the source."""
+        for variable, amount, block in entries(value):
+            handler = self._scoring_handler(key, variable, amount, block)
+            self._switch_handlers.append(
+                self.events.add_handler(
+                    event,
+                    handler,
+                    priority=self.priority,
+                    facility=facility(variable),
                 )
+            )
 
     def _scoring_handler(
         self,
