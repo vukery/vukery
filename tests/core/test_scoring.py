@@ -71,6 +71,24 @@ MODES = {
             def adjust_score(self, points, source):
                 return points * self.player.multiplier
     ''',
+    "orbits": '''
+        from vukery import Mode
+
+
+        class Orbits(Mode):
+            priority = 150
+            start_on = "ball_started"
+
+            scoring = {
+                "orbit_switches": 50,          # a switch group: each of its switches
+                "s_orbit_right": 75,           # this one's own entry wins
+                "sw_top": 25,                  # and so does its tag's
+            }
+
+            def adjust_score(self, points, source):
+                self.player.put("last_source", source)
+                return points
+    ''',
     "red_line": '''
         from vukery import Mode
 
@@ -93,7 +111,11 @@ def game(tmp_path):
         "s_lane": {"number": "21"},
         "s_spinner": {"number": "22"},
         "s_hole": {"number": "23"},
+        "s_orbit_left": {"number": "24"},
+        "s_orbit_right": {"number": "25"},
+        "s_orbit_top": {"number": "26", "tags": "top"},
     })
+    config["switch_groups"] = {"orbit_switches": ["s_orbit_left", "s_orbit_right", "s_orbit_top"]}
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "machine.yaml").write_text(yaml.safe_dump(config))
     for name, code in MODES.items():
@@ -113,6 +135,23 @@ def describe_scoring_tables():
     def it_scores_a_switch_tag(game):
         game.switch("s_pop")
         expect(game.player.score).to_equal(100)
+
+    def describe_a_switch_group():
+        def it_scores_each_of_its_switches(game):
+            game.switch("s_orbit_left")
+            expect(game.player.score).to_equal(50)
+
+        def it_leaves_a_switch_with_its_own_entry_to_that(game):
+            game.switch("s_orbit_right")
+            expect(game.player.score).to_equal(75)
+
+        def it_leaves_a_switch_whose_tag_has_an_entry_to_that(game):
+            game.switch("s_orbit_top")
+            expect(game.player.score).to_equal(25)
+
+        def it_says_which_switch_scored(game):
+            game.switch("s_orbit_left")
+            expect(game.player.last_source).to_equal("s_orbit_left")
 
     def it_scores_an_event(game):
         game.post("ramp_made")

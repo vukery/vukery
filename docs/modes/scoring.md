@@ -18,6 +18,7 @@ class Base(Mode):
     scoring = {
         "s_target": 1000,                                    # a switch: points when it's hit
         "sw_pops": 100,                                      # a switch tag (any switch tagged pops)
+        "playfield_switches": 10,                            # a switch group: each of its switches
         "ramp_made": 2500,                                   # any event
         "s_spinner": lambda mode: 10 * mode.player.lanes,    # computed when it's hit
         "s_hole": Score(5000, block=True),                   # blocks lower modes (see below)
@@ -27,8 +28,12 @@ class Base(Mode):
 ```
 
 - **Keys** are switch names (scoring when the switch goes active), switch
-  tag events (`sw_<tag>`) or any event name. vukery warns if a key looks
-  like a switch (`s_…`) but isn't one.
+  tag events (`sw_<tag>`), [switch groups](../devices/switches.md#switch-groups) or any event
+  name. vukery warns if a key looks like a switch (`s_…`) but isn't one.
+- **A switch group** scores each of its switches, except one with its own entry in the table,
+  by its name or one of its tags (`sw_<tag>`): that entry is what it scores, and what a higher
+  mode's entry for it blocks. An entry of `0` leaves a switch out. The source an
+  [adjuster](#score-adjusters) sees is the switch's name, not the group's.
 - **Values:**
   - a number of points;
   - a function that gets the mode and returns points;
