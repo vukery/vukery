@@ -9,34 +9,45 @@ An optional built-in mode (MPF has none; a game writes its own): list
 - **The award:** on free play (the ``free_play`` setting), an extra ball. In
   credit play, a credit, which the credits mode adds on the event the replay
   mode posts.
-- **Auto-adjusting** (the ``replay_auto`` operator setting the mode adds:
-  Off, 5, 10 (the default), 15, 20 or 25%): every ``adjust_games`` player
-  games, the replay score goes up a tenth when more than that share of
-  players earned a replay, and down a tenth when fewer did. It's rounded to
-  two significant figures, and kept in the ``replay_score`` machine variable,
-  so it survives a restart. With it off, the replay score is always
-  ``replay_score``.
+- **Adjusting** (``adjust``), kept in the ``replay_score`` machine variable,
+  so it survives a restart:
+
+  - ``Replay.Percentage(every=50)``, the default: the ``replay_auto``
+    operator setting the mode adds (Off, 5, 10 (the default), 15, 20 or
+    25%). Every ``every`` player games, the replay score goes up a tenth when
+    more than that share of players earned a replay, and down a tenth when
+    fewer did. Off, it's always ``replay_score``.
+  - ``Replay.Growth(by=1.5, halved_after=50)``: a game with a replay sets it
+    to ``by`` times the best score that earned one, and ``halved_after``
+    games in a row without one halve it.
+  - ``None``: always ``replay_score``.
+
+  It's rounded to ``rounded_to`` (two significant figures when None) and
+  never goes below ``never_below``.
 - **Events:** ``replay_awarded`` (``player_num``, ``level``, ``score``: the
   score that earned it, ``award``: ``extra_ball`` or ``credit``) and
   ``replay_score_adjusted`` (``score``, ``prev_score``).
-- **The look:** a scene for ``award_seconds`` as it's earned, and a sound if
-  ``look`` names one (the knocker's knock, say).
+- **The look:** a scene for ``award_seconds`` as it's earned, and a sound and
+  a show (played once) if ``look`` names them (the knocker's knock, say).
 
 A game customizes it with a subclass (``modes/replay/mode.py``):
-``replay_score``, ``levels``, ``adjust_games``, ``award_seconds`` and
-``look``.
+``replay_score``, ``levels``, ``adjust``, ``never_below``, ``rounded_to``,
+``award_seconds``, ``look`` and ``priority``.
 
 **Scenes** read ``{replay.score}`` (the next replay score, any time: attract
-can show "REPLAY AT …") and, as one is earned, ``{replay.player}`` and
-``{replay.level}``.
+can show "REPLAY AT …") and, as one is earned, ``{replay.player}``,
+``{replay.level}`` and ``{replay.award}`` (the look's ``extra_ball`` or
+``credit`` words).
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import floor, log10
 from typing import Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.modes import on
+from vukery.core.shows import Show
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
@@ -51,6 +62,7 @@ REPLAY_AUTO = Setting(
 )
 # its machine variables
 SCORE, GAMES, EARNED = "replay_score", "replay_games", "replay_games_earned"
+WITHOUT = "replay_games_without"   # Growth's: games in a row without a replay
 
 
 @scene
@@ -73,45 +85,107 @@ def two_figures(value: float) -> int:
 
 class Replay(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset({"replay_score", "levels", "adjust_games", "award_seconds", "look"})
+    customizable = frozenset(
+        {
+            "replay_score",
+            "levels",
+            "adjust",
+            "never_below",
+            "rounded_to",
+            "award_seconds",
+            "look",
+            "priority",
+        },
+    )
     priority = 900                     # its scene goes over the game's
     start_on = "game_started"
     stop_on_ball_end = False
 
     @dataclass(frozen=True)
+    class Percentage:
+        """Every ``every`` player games, up a tenth when more than the operator's share of players
+        earned one (the ``replay_auto`` setting), down a tenth when fewer did."""
+
+        every: int = 50
+
+    @dataclass(frozen=True)
+    class Growth:
+        """A game with a replay sets it to ``by`` times the best score that earned one;
+        ``halved_after`` games in a row without one halve it."""
+
+        by: float = 1.5
+        halved_after: int = 50
+
+    @dataclass(frozen=True)
     class Look:
         scene: SceneFunction | None = replay
         sound: str | None = None       # played as one is earned
+        show: str | Show | Callable[..., Show] | None = None   # played once, as one is earned
+        extra_ball: str = "EXTRA BALL"  # {replay.award}, on free play
+        credit: str = "CREDIT"          # and in credit play
 
     replay_score: ClassVar[int] = 1_000_000
     levels: ClassVar[int] = 1
-    adjust_games: ClassVar[int] = 50
+    adjust: ClassVar[Percentage | Growth | None] = Percentage()
+    never_below: ClassVar[int] = 0
+    rounded_to: ClassVar[int | None] = None   # None: two significant figures
     award_seconds: ClassVar[float] = 2.0
     look: ClassVar[Look] = Look()
 
     def __init__(self, machine: Any):
         super().__init__(machine)
+        self._check()
+        if isinstance(self.adjust, Replay.Percentage):
+            machine.settings.add(REPLAY_AUTO)
+        self._earned: dict[int, int] = {}   # player number → levels earned this game
+        self.publish(score=self.replay_at)
+
+    def _check(self) -> None:
         name = type(self).__name__
         if self.replay_score <= 0:
             raise ConfigError(f"{name}: replay_score must be above 0, not {self.replay_score!r}")
         if self.levels < 1:
             raise ConfigError(f"{name}: levels is 1 or more, not {self.levels!r}")
-        if self.adjust_games < 1:
-            raise ConfigError(f"{name}: adjust_games is 1 or more, not {self.adjust_games!r}")
-        machine.settings.add(REPLAY_AUTO)
-        self._earned: dict[int, int] = {}   # player number → levels earned this game
-        self.publish(score=self.replay_at)
+        if self.never_below < 0:
+            raise ConfigError(f"{name}: never_below is 0 or more, not {self.never_below!r}")
+        if self.rounded_to is not None and self.rounded_to <= 0:
+            raise ConfigError(f"{name}: rounded_to is above 0, not {self.rounded_to!r}")
+
+        adjust: Any = self.adjust      # a game's subclass sets it: anything, until checked
+        match adjust:
+            case None:
+                pass
+            case Replay.Percentage(every=every) if every < 1:
+                raise ConfigError(f"{name}: Percentage(every=) is 1 or more, not {every!r}")
+            case Replay.Growth(by=by) if by <= 0:
+                raise ConfigError(f"{name}: Growth(by=) is above 0, not {by!r}")
+            case Replay.Growth(halved_after=after) if after < 1:
+                raise ConfigError(f"{name}: Growth(halved_after=) is 1 or more, not {after!r}")
+            case Replay.Percentage() | Replay.Growth():
+                pass
+            case other:
+                raise ConfigError(
+                    f"{name}: adjust is Replay.Percentage(), Replay.Growth() or None, "
+                    f"not {other!r}",
+                )
 
     @property
     def auto(self) -> int:
-        """The share of players (percent) auto-adjusting aims for; 0 is off."""
+        """The share of players (percent) Percentage aims for; 0 is off, as for other adjusts."""
+        if not isinstance(self.adjust, Replay.Percentage):
+            return 0
         return int(self.machine.settings.get(REPLAY_AUTO.name))
 
     @property
     def replay_at(self) -> int:
         """Level 1's replay score now."""
-        if not self.auto:
-            return self.replay_score
+        match self.adjust:
+            case Replay.Growth():
+                pass
+            case Replay.Percentage() if self.auto:
+                pass
+            case _:
+                return self.replay_score
         return int(self.machine.variables.get(SCORE) or self.replay_score)
 
     def mode_start(self, **_: Any) -> None:
@@ -139,9 +213,12 @@ class Replay(BuiltInMode, built_in=True):
             score=self.replay_at * level,
             award=award,
         )
-        self.publish(player=player_num, level=level)
+        words = self.look.extra_ball if free_play else self.look.credit
+        self.publish(player=player_num, level=level, award=words)
         if self.look.sound:
             self.play_sound(self.look.sound)
+        if self.look.show is not None:
+            self.play_show(self.look.show, loops=0)
         if (shown := self.look.scene) is not None:
             self.show_scene(shown)
             self.delay("award", self.award_seconds, lambda: self.remove_scene(shown))
@@ -154,22 +231,57 @@ class Replay(BuiltInMode, built_in=True):
     @on.event("game_will_end")
     def _adjust(self, **_: Any) -> None:
         game = self.machine.game
-        if not self.auto or game is None:
+        if game is None:
             return
+
+        match self.adjust:
+            case Replay.Percentage(every=every) if self.auto:
+                self._by_share(game, every)
+            case Replay.Growth() as growth:
+                self._by_growth(game, growth)
+            case _:
+                pass
+
+    def _by_share(self, game: Any, every: int) -> None:
         variables = self.machine.variables
         games = int(variables.get(GAMES) or 0) + len(game.players)
         earned = int(variables.get(EARNED) or 0) + len(self._earned)
-        if games >= self.adjust_games:
+
+        if games >= every:
             share, before = 100 * earned / games, self.replay_at
             after = before
             if share > self.auto:
-                after = two_figures(before * 1.1)
+                after = self._rounded(before * 1.1)
             elif share < self.auto:
-                after = two_figures(before * 0.9)
+                after = self._rounded(before * 0.9)
             games = earned = 0
-            if after != before:
-                variables.set(SCORE, after, persist=True)
-                self.post("replay_score_adjusted", score=after, prev_score=before)
-                self.publish(score=after)
+            self._save(before, after)
         variables.set(GAMES, games, persist=True)
         variables.set(EARNED, earned, persist=True)
+
+    def _by_growth(self, game: Any, growth: Growth) -> None:
+        variables = self.machine.variables
+        replayed = [game.players[number - 1].score for number in self._earned]
+        without = 0 if replayed else int(variables.get(WITHOUT) or 0) + 1
+        before = self.replay_at
+
+        if replayed:
+            self._save(before, self._rounded(max(replayed) * growth.by))
+        elif without >= growth.halved_after:
+            self._save(before, self._rounded(before / 2))
+            without = 0
+        variables.set(WITHOUT, without, persist=True)
+
+    def _rounded(self, score: float) -> int:
+        if self.rounded_to is None:
+            rounded = two_figures(score)
+        else:
+            rounded = round(score / self.rounded_to) * self.rounded_to
+        return max(self.never_below, int(rounded))
+
+    def _save(self, before: int, after: int) -> None:
+        if after == before:
+            return
+        self.machine.variables.set(SCORE, after, persist=True)
+        self.post("replay_score_adjusted", score=after, prev_score=before)
+        self.publish(score=after)
