@@ -75,6 +75,9 @@ class SpinnerFrenzy(Mode):
   variables. Those are for what a player has: progress, counts, awards.
 - **A mode shows its own ending,** with
   [`outlasts_mode=True`](../media/scenes.md#a-modes-last-scene).
+- **A mode's music is a [`Music`](../media/sound.md#a-modes-music),**
+  `music = Music("groove_thing")`: the highest running mode's is heard, and no
+  mode stops another's.
 - **Leave the cleaning up to vukery.** A mode's lights (`self.light`), segment
   display texts (`self.segment_display`), shows, scenes and delays end with it,
   and a looping sound stops at the end of the pass it's on (or as its

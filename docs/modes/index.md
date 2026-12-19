@@ -245,7 +245,8 @@ class Grooveline(Mode):
 
 See [Multiballs](../devices/multiballs.md),
 [Ball saves](../devices/ball-saves.md) and
-[Ball holds](../devices/ball-holds.md).
+[Ball holds](../devices/ball-holds.md). Its music is declared the same way:
+see [A mode's music](../media/sound.md#a-modes-music).
 
 ## What a mode can do
 

@@ -3,7 +3,7 @@
 Game code needs only this::
 
     from vukery import BLOCK, Award, Bank, Ladder, Mode, Score, on
-    from vukery import BallHold, BallSave, Multiball
+    from vukery import BallHold, BallSave, Multiball, Music
 
 Its scenes are written with ``vukery.media.scenes``, and its shows with ``vukery.shows``.
 """
@@ -15,6 +15,7 @@ from pathlib import Path
 from vukery.core.events import BLOCK
 from vukery.core.groups import Bank, Ladder
 from vukery.core.modes import Mode, on
+from vukery.core.music import Music
 from vukery.core.scoring import Award, Score
 from vukery.devices.parts import BallHold, BallSave, Multiball
 
@@ -44,6 +45,7 @@ __all__ = [
     "Ladder",
     "Mode",
     "Multiball",
+    "Music",
     "Score",
     "__version__",
     "on",
