@@ -799,6 +799,9 @@ class BallDevice(Logs):
         )
         left: asyncio.Future[bool] = self.machine.loop.create_future()
         self._watch = self.counter.watch(left)
+        # a device knows the ball's coming before it's fired: a ball that drained in behind it
+        # can hide that it left, but not that it got there
+        early = eject.target.expect_ball(self) if isinstance(eject.target, BallDevice) else None
         if not waits_for_player:
             self._pulse(tries)
             if isinstance(self.counter, _EntranceCounter):
@@ -806,12 +809,25 @@ class BallDevice(Logs):
                     self.machine.clock.call_later(BALL_LEFT_SECONDS, self._ball_left)
                 )
         timeout = None if waits_for_player else self.config.eject_timeout(eject.target.name)
-        finished = await self._first([left], timeout)
+        waits = [left] if early is None else [left, early.confirmed]
+        finished = await self._first(waits, timeout)
+        if early is not None and finished is early.confirmed:
+            self.info_log(
+                "The ball got to %s: it left, and another took its place",
+                eject.target.name,
+            )
+            self._ball_left()
         self._stop_watching()
         if finished is None:
             self.info_log("The ball didn't leave")
+            if early is not None:
+                early.did_not_arrive()
             return False
-        return await self._confirm(eject, eject.target.expect_ball(self), tries)
+        incoming = early or eject.target.expect_ball(self)
+        confirmed = await self._confirm(eject, incoming, tries)
+        if finished is not left:
+            self.recount()   # the ball that took its place
+        return confirmed
 
     def _ball_left(self) -> None:
         watch = self._watch
