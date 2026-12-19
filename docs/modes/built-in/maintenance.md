@@ -242,6 +242,11 @@ Over SSH (`git@github.com:you/game.git`), it never asks for anything, and it tru
 host the first time it sees it, as the installer does: a machine whose game was copied over by
 hand needs nothing more than its key added to the repo.
 
+**A GitHub, GitLab or Bitbucket SSH address it can't reach is tried again over https**
+(`https://github.com/you/game.git`). A game sent with `vuk in` keeps the address the
+computer cloned it with, and a machine with no key of its own still updates it, if the repo
+is public. A private one needs the machine's key added to the repo.
+
 ## A game's own items
 
 `items` adds menu items after vukery's. Picking one runs its action, given

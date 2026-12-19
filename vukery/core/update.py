@@ -6,6 +6,10 @@ checkout with changes of its own, or already past that commit, stays as it is. T
 ``uv sync --locked`` installs what the new version locks (a newer vukery, say); if that fails,
 the checkout goes back to the commit it was on, and its packages with it.
 
+It fetches from ``origin`` as the checkout has it. A GitHub, GitLab or Bitbucket SSH address
+(``git@github.com:you/game.git``) that fails is tried again over https: a game sent from a
+computer that clones over SSH works on a machine with no key of its own, if its repo is public.
+
 Settings, audits and high scores are in ``data/``, which games leave out of git: an update
 never touches them.
 
@@ -37,6 +41,10 @@ SUDO = ("sudo", "--non-interactive")      # never waits for a password: fails in
 OS_SECONDS = 1800.0                       # a whole system, on a slow network
 OS_READY = re.compile(r"vukery-os (\S+) is ready")
 SYSTEMCTL = "/usr/bin/systemctl"
+# git@github.com:you/game.git, or ssh://git@github.com/you/game.git: the hosts that serve https too
+SSH_ADDRESS = re.compile(
+    r"^(?:ssh://)?git@(?P<host>github\.com|gitlab\.com|bitbucket\.org)[:/](?P<path>.+?)(?:\.git)?/?$",
+)
 
 log = get_logger("update")
 
@@ -76,17 +84,7 @@ async def update(
         return Update("LOCAL CHANGES")
 
     tell("FETCHING")
-    code, output = await _git(
-        game_dir,
-        "fetch",
-        "--quiet",
-        "--tags",
-        "--force",
-        "origin",
-        seconds=FETCH_SECONDS,
-    )
-    if code:
-        log.warning("Can't fetch: %s", output)
+    if not await _did_fetch(game_dir):
         return Update("CAN'T REACH GIT")
 
     target = await _target(game_dir)
@@ -183,6 +181,37 @@ async def _commit(game_dir: Path, ref: str) -> str:
 def _failed(step: str, output: str) -> Update:
     log.error("%s failed: %s", step, output)
     return Update("GIT FAILED")
+
+
+def https_address(address: str) -> str | None:
+    """A GitHub, GitLab or Bitbucket SSH address as https (``https://github.com/you/game.git``);
+    None for any other."""
+    match SSH_ADDRESS.match(address.strip()):
+        case None:
+            return None
+        case found:
+            return f"https://{found['host']}/{found['path']}.git"
+
+
+async def _did_fetch(game_dir: Path) -> bool:
+    """Fetch origin's branches and tags; over https if its SSH address can't be reached."""
+    fetch = ("fetch", "--quiet", "--tags", "--force")
+    code, output = await _git(game_dir, *fetch, "origin", seconds=FETCH_SECONDS)
+    if not code:
+        return True
+
+    _, address = await _git(game_dir, "remote", "get-url", "origin")
+    https = https_address(address)
+    if https is None:
+        log.warning("Can't fetch: %s", output)
+        return False
+
+    log.info("Can't fetch over SSH (%s): trying %s", output.strip(), https)
+    branches = "+refs/heads/*:refs/remotes/origin/*"
+    code, output = await _git(game_dir, *fetch, https, branches, seconds=FETCH_SECONDS)
+    if code:
+        log.warning("Can't fetch over https either: %s", output)
+    return not code
 
 
 async def _git(game_dir: Path, *args: str, seconds: float = GIT_SECONDS) -> tuple[int, str]:
