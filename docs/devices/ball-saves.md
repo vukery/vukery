@@ -25,6 +25,7 @@ class Pit(Mode):
         hurry_up_time=5,
         grace_period=2,
         timer_start_events="sw_playfield_active",
+        light="l_shoot_again",          # flashes while the clock runs
     )
 ```
 
@@ -32,6 +33,19 @@ It's on while the mode runs; `with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.ball_save.enable()`.
 Times are in seconds.
+
+**Its light.** `light` (a light, a light group or several) flashes while the
+save's clock runs, `light_flash` seconds on and off (`0.25` by default), twice
+as fast for the hurry-up, and goes dark for the grace period. `light_color`
+is its color (`"on"`: the light's own). It flashes a step over the mode's own
+lights, so a shoot again light the mode keeps on for an extra ball comes back
+once the save is over:
+
+```python
+@on.event("player_extra_balls")
+def extra_balls_changed(self):
+    self.light("l_shoot_again", "orange" if self.player.extra_balls else None)
+```
 
 ## In the config
 

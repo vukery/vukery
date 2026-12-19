@@ -75,6 +75,26 @@ def describe_a_ball_save():
         expect(game.machine.ball_saves["frenzy"].enabled).to_be_false()
         game.stop()
 
+    def it_flashes_its_light_while_its_clock_runs(tmp_path):
+        parts = """save = BallSave(active_time=5, hurry_up_time=2, grace_period=1, light="l_frenzy")
+
+        def mode_start(self):
+            self.light("l_frenzy", "red")      # an extra ball's, say: steady"""
+        game = _rig(tmp_path, parts)
+        _start(game)
+
+        expect(game).to_be_flashing("l_frenzy", within=1)
+        game.advance(3.5)                                  # the hurry-up
+        expect(game).to_be_flashing("l_frenzy", within=0.5)
+        game.advance(1.5)                                  # the grace period: the mode's again
+        expect(game).not_to_be_flashing("l_frenzy", within=0.5)
+        expect(game.lights("l_frenzy")).to_have_color("red")
+        game.stop()
+
+    def it_needs_some_time_to_flash_its_light(tmp_path):
+        with pytest.raises(ConfigError, match="more than 0 seconds"):
+            _rig(tmp_path, 'save = BallSave(light="l_frenzy", light_flash=0)')
+
     def it_can_wait_for_the_mode(tmp_path):
         game = _rig(tmp_path, "save = BallSave(active_time=5, with_mode=False)")
         _start(game)
