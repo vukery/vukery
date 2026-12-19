@@ -67,7 +67,7 @@ drop_targets:
     reset_coil: c_disqualifier_up
     knockdown_coil: c_disqualifier_down
     reset_events: pure_evil_enters                    # instead of each ball's start
-    knockdown_events: pure_evil_exits, ball_will_end, machine_reset_phase_3
+    knockdown_events: pure_evil_exits, ball_will_end
     ignore_switch_ms: 1000                            # read the switch a second after a pulse
     max_reset_attempts: 3                             # a coil that didn't work fires again
     max_knockdown_attempts: 3
