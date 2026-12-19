@@ -65,6 +65,7 @@ class CobraPinCoil:
         self._sent: Setup | None = None       # what the board was last told
         self._held = False                    # by the game
         self._mapped: dict[int, bool] = {}    # the switches it's had a rule for: fire it now?
+        self._mapped_at: float | None = None  # when the board was last told them
 
         resting_power = config.default_hold_power
         self.resting = Setup(
@@ -165,6 +166,7 @@ class CobraPinCoil:
 
     def _map(self, switch: int, fires: bool) -> None:
         self._mapped[switch] = fires
+        self._mapped_at = self.board.chain.host.now()
         self._send(self._mapping(switch, fires))
 
     def _mapping(self, switch: int, fires: bool) -> bytes:
@@ -173,7 +175,39 @@ class CobraPinCoil:
 
     def mappings(self) -> bytes:
         """Which switches fire it and which don't any more, to say again."""
+        if self._mapped:
+            self._mapped_at = self.board.chain.host.now()
         return b"".join(self._mapping(switch, fires) for switch, fires in self._mapped.items())
+
+    def report(self) -> str:
+        """What its board was last told about firing it, for a flipper's log: ``c_flipper1
+        (0-3-0, legacy OPP 0.3.0.1): input 24 fires it, 32 ms then hold 12/16, can cancel; told
+        0.42 s ago``. The boards never say when a rule fires a coil."""
+        board = self.board
+        kind = "legacy OPP" if board.chain.legacy else "CobraPin"
+        firmware = protocol.firmware_name(board.firmware)
+        where = f"{self.config.name} ({self.number}, {kind} {firmware})"
+        rule = self.rule
+        if rule is None:
+            return f"{where}: no switch fires it"
+
+        inputs = ", ".join(str(switch) for switch in sorted(rule.inputs))
+        flags, hold = self._hold(rule.hold_power)
+        match rule.hold_power, flags:
+            case 0 | 0.0, _:
+                holding = ""
+            case _, protocol.FULL_HOLD:
+                holding = " then full hold"
+            case _:
+                holding = f" then hold {hold}/{HOLD_STEPS}"
+        cancel = ", can cancel" if rule.can_cancel else ""
+        waiting = "" if self._sent == rule else ", after a pulse from the game"
+        told = ""
+        if self._mapped_at is not None:
+            told = f"; told {board.chain.host.now() - self._mapped_at:.2f} s ago"
+
+        firing = f"{rule.pulse.duration} ms{holding}{cancel}{waiting}"
+        return f"{where}: input {inputs} fires it, {firing}{told}"
 
     # --- telling the board
 
