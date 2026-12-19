@@ -12,7 +12,7 @@ from vukery.modes.built_in import BuiltInMode
 
 
 class Attract(BuiltInMode, built_in=True):
-    """Core: a game can't replace it, and there's nothing to customize yet."""
+    """Core: a game can't replace it, only change it with a subclass."""
 
     priority = 10
     start_on = ("reset_complete", "game_ended")

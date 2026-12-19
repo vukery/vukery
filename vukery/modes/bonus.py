@@ -71,20 +71,6 @@ def bonus() -> Scene:
 
 class Bonus(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset(
-        {
-            "entries",
-            "display_seconds",
-            "hurry_up_seconds",
-            "hurry_up_event",
-            "end_bonus_event",
-            "keep_multiplier",
-            "skip_if_zero",
-            "rounding_value",
-            "rounding_direction",
-            "look",
-        }
-    )
     priority = 500                     # as MPF's
     start_on = "ball_ending"
     start_priority = -502              # once the ball's modes have stopped (0), so at -1
@@ -148,7 +134,7 @@ class Bonus(BuiltInMode, built_in=True):
             self._reset_variables()
             self.stop()
             return
-        if self.skip_if_zero and not any(self._worth(entry)[0] for entry in self.entries):
+        if self.skip_if_zero and not any(self.worth(entry)[0] for entry in self.entries):
             self.debug_log("Nothing earned: no bonus")
             self._reset_variables()
             self.stop()
@@ -161,7 +147,7 @@ class Bonus(BuiltInMode, built_in=True):
             events.add_handler(event, handler)
             for event, handler in (
                 (self.hurry_up_event, self.hurry_up),
-                (self.end_bonus_event, self._end),
+                (self.end_bonus_event, self.finish),
             )
             if event
         ]
@@ -199,30 +185,43 @@ class Bonus(BuiltInMode, built_in=True):
     def _next_entry(self) -> None:
         while self._left:
             entry = self._left.pop(0)
-            score, hits = self._worth(entry)
+            score, hits = self.worth(entry)
             if (score == 0 and entry.skip_if_zero) or (score < 0 and entry.skip_if_negative):
                 continue
-            self._total += score
-            self.post(entry.event, score=score, bonus_score=self._total, hits=hits)
-            self.publish(
-                label=entry.label or entry.event,
-                score=score,
-                hits=hits,
-                total=self._total,
-            )
-            if entry.reset and entry.player_variable:
-                self._player.put(entry.player_variable, 0)
+            self.count(entry, score, hits)
             self._then(self._next_entry)
             return
-        self._subtotal()
+        if self.multiplier() == 1:
+            self.total()
+        else:
+            self.subtotal()
 
-    def _worth(self, entry: Entry) -> tuple[int, int]:
-        """What an entry pays now, and how many times over."""
+    def count(self, entry: Entry, score: int, hits: int) -> None:
+        """Step: an entry counted out, worth ``score`` (``hits`` times over)."""
+        self._total += score
+        self.post(entry.event, score=score, bonus_score=self._total, hits=hits)
+        self.publish(
+            label=entry.label or entry.event,
+            score=score,
+            hits=hits,
+            total=self._total,
+        )
+        if entry.reset and entry.player_variable:
+            self._player.put(entry.player_variable, 0)
+
+    @property
+    def running_total(self) -> int:
+        """The bonus so far."""
+        return self._total
+
+    def worth(self, entry: Entry) -> tuple[int, int]:
+        """Decision: what an entry pays now, and how many times over."""
         hits = int(self._player.get(entry.player_variable, 0) or 0) if entry.player_variable else 1
         points = entry.score(self) if callable(entry.score) else entry.score
-        return self._rounded(points * hits), hits
+        return self.rounded(points * hits), hits
 
-    def _rounded(self, score: int) -> int:
+    def rounded(self, score: int) -> int:
+        """Decision: a score rounded by ``rounding_value`` and ``rounding_direction``."""
         if not self.rounding_value or not (remainder := score % self.rounding_value):
             return score
         return (
@@ -231,32 +230,36 @@ class Bonus(BuiltInMode, built_in=True):
             else score + self.rounding_value - remainder
         )
 
-    def _multiplier(self) -> int:
+    def multiplier(self) -> int:
+        """Decision: what the bonus is multiplied by (the ``bonus_multiplier`` player
+        variable)."""
         return int(self._player.get("bonus_multiplier", 1) or 1)
 
-    def _subtotal(self) -> None:
-        if self._multiplier() == 1:
-            self._grand_total()
-            return
+    def subtotal(self) -> None:
+        """Step: the entries' total, before the multiplier (only with a multiplier other than 1)."""
         self.post("bonus_subtotal", score=self._total)
         self.publish(label="SUBTOTAL", score=self._total)
-        self._then(self._multiply)
+        self._then(self.multiply)
 
-    def _multiply(self) -> None:
-        multiplier = self._multiplier()
+    def multiply(self) -> None:
+        """Step: the bonus multiplied."""
+        multiplier = self.multiplier()
         self.post("bonus_multiplier", multiplier=multiplier)
         self.publish(label=f"x {multiplier}", score=self._total * multiplier)
         self._total *= multiplier
-        self._then(self._grand_total)
+        self._then(self.total)
 
-    def _grand_total(self) -> None:
+    def total(self) -> None:
+        """Step: the total goes to the player's score."""
         self._player.score += self._total   # as MPF's: straight to the score, no scoring rules
         self.post("bonus_total", score=self._total)
         self.publish(label="TOTAL", score=self._total, total=self._total)
         if not self.end_bonus_event:
-            self._then(self._end)
+            self._then(self.finish)
 
-    def _end(self, **_: Any) -> None:
+    def finish(self, **_: Any) -> None:
+        """Step: the multiplier goes back to 1 (unless ``keep_multiplier``), and the ball goes
+        on to end."""
         # from the class: a function given here isn't a method
         keep: Any = type(self).keep_multiplier
         if not (keep(self) if callable(keep) else keep):

@@ -32,6 +32,10 @@ vuk me                  # play it here, simulated
   (`tags = "multiballs"`), which `is_running` takes too.
 - **Progress toward a mode lives with that mode,** in a small mode of its own,
   not in base.
+- **A change to one of vukery's own modes** (bonus, tilt, high score…) is a
+  subclass in `modes/<its name>/mode.py`: its settings, or its public steps
+  overridden with `super()` (its docs page lists them). Never its `_private`
+  names.
 - **YAML, in `config/`, is for the hardware,** displays, sounds' settings and
   operator settings, each section in its own file. A switch, coil or light that
   isn't in the machine yet is `wired: false`: never make up a number.

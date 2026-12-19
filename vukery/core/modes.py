@@ -734,13 +734,23 @@ class Mode(Logs):
             method: Callable[..., Any] | None = getattr(self, attribute, None)
             if method is None or not callable(method):
                 continue
-            hooks: list[_Hook] = getattr(method, "_vukery_hooks", [])
-            for hook in hooks:
+            for hook in self._hooks_of(attribute):
                 match hook.kind:
                     case "event":
                         self._hook_events(method, hook)
                     case _:
                         self._hook_switches(method, hook)
+
+    @classmethod
+    def _hooks_of(cls, attribute: str) -> list[_Hook]:
+        """The @on hooks on a method, and on each one it overrides: a step a subclass overrides
+        still runs on its events."""
+        hooks: list[_Hook] = []
+        for parent in cls.__mro__:
+            for hook in getattr(vars(parent).get(attribute), "_vukery_hooks", []):
+                if hook not in hooks:
+                    hooks.append(hook)
+        return hooks
 
     def _hook_events(self, method: Callable[..., Any], hook: _Hook) -> None:
         named = parameters(method)

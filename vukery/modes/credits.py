@@ -125,7 +125,6 @@ def earnings_lines(kept: dict[str, Any]) -> list[tuple[str, str]]:
 
 class Credits(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset({"coins", "pricing", "max_credits", "look"})
     priority = 1_000_010               # as MPF's: its scenes go over the game's
     start_on = "reset_complete"
     game_mode = False
@@ -267,7 +266,7 @@ class Credits(BuiltInMode, built_in=True):
         settings = {FREE_PLAY.name: self._free_play_changed, PRICING: self._pricing_changed}
         self._handlers = [
             *(
-                events.add_handler(f"{coin.switch}_active", partial(self._coin, coin))
+                events.add_handler(f"{coin.switch}_active", partial(self.coin, coin))
                 for coin in self.coins
             ),
             *(
@@ -275,8 +274,8 @@ class Credits(BuiltInMode, built_in=True):
                 for name, changed in settings.items()
             ),
             # last, once nothing else is in the way of a game
-            events.add_handler("request_to_start_game", self._may_play, priority=-1_000),
-            events.add_handler("player_add_request", self._may_play, priority=-1_000),
+            events.add_handler("request_to_start_game", self.can_play, priority=-1_000),
+            events.add_handler("player_add_request", self.can_play, priority=-1_000),
         ]
 
     def mode_stop(self) -> None:
@@ -290,7 +289,8 @@ class Credits(BuiltInMode, built_in=True):
 
     # --- coins and awards
 
-    def _coin(self, coin: Coin) -> None:
+    def coin(self, coin: Coin) -> None:
+        """Step: a coin in: counted, and credits bought with it."""
         self.earnings["cents"] = int(self.earnings.get("cents", 0)) + cents(coin.value)
         self._count("coins", coin.name)
         if self.is_free_play:
@@ -299,10 +299,10 @@ class Credits(BuiltInMode, built_in=True):
 
         paid, self._paid = self._paid, self._paid + cents(coin.value) // self._unit
         self._add(self._bought(self._paid) - self._bought(paid))
-        self._show(self.look.added)
+        self.show(self.look.added)
 
     def award(self, credit: int, reason: str) -> None:
-        """Give some credits (``reason``: what the earnings count them as). Nothing on free
+        """Step: give some credits (``reason``: what the earnings count them as). Nothing on free
         play."""
         if self.is_free_play or credit < 1:
             return
@@ -310,11 +310,13 @@ class Credits(BuiltInMode, built_in=True):
         self._add(credit * self.units_per_credit)
 
     @on.event("match_has_match")
-    def _matched(self, winners: int = 0) -> None:
+    def matched(self, winners: int = 0) -> None:
+        """Step: a match won: a credit for each winner."""
         self.award(winners, "match")
 
     @on.event("replay_awarded")
-    def _replayed(self, award: str = "") -> None:
+    def replayed(self, award: str = "") -> None:
+        """Step: a replay won in credit play: a credit."""
         if award == "credit":
             self.award(1, "replay")
 
@@ -337,23 +339,25 @@ class Credits(BuiltInMode, built_in=True):
 
     @on.event("slam_tilt", "credits_reset", "factory_reset")
     def clear(self) -> None:
-        """Take every credit."""
+        """Step: take every credit."""
         self._paid = 0
         self._set_units(0)
 
     # --- playing
 
-    def _may_play(self) -> bool:
+    def can_play(self) -> bool:
+        """Decision: whether a game can start or a player join (and if not, why it's shown)."""
         if self.is_free_play or self.units >= self.units_per_credit:
             return True
         self.info_log("Not enough credits: %s", self._value())
         self.post("not_enough_credits")
-        self._show(self.look.needed)
+        self.show(self.look.needed)
         return False
 
     @on.event("player_will_add")
-    def _player_joins(self) -> None:
-        self._hide()
+    def player_joins(self) -> None:
+        """Step: a player joins: a credit taken, or a free game counted."""
+        self.hide()
         if self.is_free_play:
             self._count("free_games")
             return
@@ -412,15 +416,17 @@ class Credits(BuiltInMode, built_in=True):
 
     # --- the look
 
-    def _show(self, moment: Moment) -> None:
-        self._hide()
+    def show(self, moment: Moment) -> None:
+        """Step: a moment's look: its sound, and its scene."""
+        self.hide()
         if moment.sound:
             self.play_sound(moment.sound)
         if moment.scene is not None:
             self.show_scene(moment.scene, seconds=moment.seconds)
             self._showing = moment.scene
 
-    def _hide(self) -> None:
+    def hide(self) -> None:
+        """Step: the scene it's showing goes."""
         if self._showing is not None:
             self.remove_scene(self._showing)
             self._showing = None

@@ -1,5 +1,5 @@
-"""Built-in modes: a game changes them only where they say it can, and replaces only the optional
-ones."""
+"""Built-in modes: a game changes them with a subclass (settings, the look, public steps and
+handlers), never what's private to them, and replaces only the optional ones."""
 
 from typing import ClassVar
 
@@ -15,7 +15,6 @@ from vukery.testing import GameRig, expect
 
 class Lottery(BuiltInMode, built_in=True):   # an optional built-in, for these specs
     optional = True
-    customizable = frozenset({"odds", "look", "pays"})
     odds: ClassVar[int] = 10
     look: ClassVar[str] = "plain"
 
@@ -25,9 +24,12 @@ class Lottery(BuiltInMode, built_in=True):   # an optional built-in, for these s
     def mode_start(self, **_):
         self.started = True
 
+    def _draw(self):
+        return 7
 
-def describe_customizing_a_built_in_mode():
-    def it_changes_what_the_mode_says_it_can():
+
+def describe_changing_a_built_in_mode():
+    def it_changes_its_settings_and_steps():
         class Lucky(Lottery):
             odds = 2
             look = "gold"
@@ -35,7 +37,7 @@ def describe_customizing_a_built_in_mode():
             def pays(self, player):
                 return "extra ball"
 
-        expect((Lucky.odds, Lucky.look)).to_equal((2, "gold"))
+        expect((Lucky.odds, Lucky.look, Lucky.pays(None, 1))).to_equal((2, "gold", "extra ball"))
 
     def it_keeps_the_built_in_modes_name():
         class LuckyLottery(Lottery):
@@ -43,39 +45,75 @@ def describe_customizing_a_built_in_mode():
 
         expect(LuckyLottery.name).to_equal("lottery")
 
-    def it_may_add_helpers_of_its_own():
+    def it_may_add_helpers_and_handlers_of_its_own():
         class Lucky(Lottery):
             def _odds_tonight(self):
                 return 3
 
+            @on.switch("s_target")
+            def target(self):
+                pass
+
         expect(Lucky._odds_tonight(None)).to_equal(3)
 
-    def it_refuses_to_override_anything_else():
-        with pytest.raises(
-            ConfigError,
-            match=r"which can change only: look, odds, pays\. It can't change: mode_start",
-        ):
+    def it_may_override_mode_start():
+        class Rewired(Lottery):
+            def mode_start(self, **_):
+                super().mode_start()
 
-            class Rewired(Lottery):
-                def mode_start(self, **_):
+        expect(Rewired.mode_start).not_to_be(Lottery.mode_start)
+
+    def it_refuses_to_override_whats_private_to_it():
+        with pytest.raises(ConfigError, match="_draw is private to it"):
+
+            class Rigged(Lottery):
+                def _draw(self):
+                    return 1
+
+    def it_refuses_to_override_whats_private_to_any_mode():
+        with pytest.raises(ConfigError, match="_give_back is private to it"):
+
+            class Greedy(Lottery):
+                def _give_back(self):
                     pass
 
-    def it_refuses_new_handlers_and_says_where_they_go():
-        with pytest.raises(
-            ConfigError,
-            match="react to the mode's events in a mode of your own, or replace it",
-        ):
+    def it_changes_a_core_modes_settings_too():
+        class EagerAttract(Attract):
+            priority = 50
 
-            class Noisy(Lottery):
-                @on.switch("s_target")
-                def target(self):
-                    pass
+        expect(EagerAttract.priority).to_equal(50)
 
-    def it_refuses_to_change_a_core_modes_settings():
-        with pytest.raises(ConfigError, match="It can't change: priority"):
 
-            class EagerAttract(Attract):
-                priority = 50
+def describe_a_step_overridden():
+    STEPS = """
+        from vukery import Mode, on
+
+
+        class Base(Mode):
+            start_on = "ball_started"
+
+            @on.event("hit")
+            def hit(self):
+                self.post("base_hit")
+
+
+        class Harder(Base):
+            name = "harder"
+
+            def hit(self):                    # no @on: it keeps Base's
+                super().hit()
+                self.post("harder_hit")
+    """
+
+    def it_still_runs_on_its_events_once(tmp_path):
+        rig = GameRig(basic_machine(tmp_path, files={"modes/harder/mode.py": STEPS}))
+        try:
+            rig.start_game()
+            rig.post("hit")
+            expect(rig).to_have_posted("harder_hit", times=1)
+            expect(rig).to_have_posted("base_hit", times=1)    # through super(), once
+        finally:
+            rig.stop()
 
 
 def describe_replacing_a_built_in_mode():
@@ -97,7 +135,7 @@ def describe_replacing_a_built_in_mode():
 
         with pytest.raises(
             ConfigError,
-            match="which a game can't replace. Customize it with a subclass",
+            match="which a game can't replace. Change it with a subclass",
         ):
             resolve(Attract, MyAttract)
 
@@ -109,7 +147,7 @@ def describe_replacing_a_built_in_mode():
             from vukery.modes import Attract
 
 
-            class QuietAttract(Attract):   # changes nothing yet: attract has nothing to customize
+            class QuietAttract(Attract):   # changes nothing
                 pass
         """
             },

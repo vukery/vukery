@@ -73,6 +73,19 @@ player's, two digits each, spaced) and `{match.winners}`.
 fixes the draw: `game.random(True, 37)` is a match on 37, and
 `game.random(False, 50)` is no match, with 50 drawn.
 
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `show_match(number, numbers, winners)` | the number drawn, against each player's |
+
+| Decision | Returns |
+|---|---|
+| `numbers()` | each player's number: their score's last two digits |
+| `winner_number(numbers)` | the match number |
+
 ## Coming from MPF
 
 | MPF | vukery |

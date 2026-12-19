@@ -7,7 +7,6 @@ The scenarios follow MPF's test_Tilt.py.
 import pytest
 
 from tests.helpers import basic_machine
-from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
 SWITCHES = {
@@ -205,13 +204,20 @@ def describe_customizing_it():
         finally:
             rig.stop()
 
-    def it_refuses_to_change_how_it_works(tmp_path):
-        with pytest.raises(ConfigError, match="can't change: tilt"):
-            _rig(tmp_path, files={"modes/tilt/mode.py": """
+    def it_lets_a_game_add_to_a_step(tmp_path):
+        rig = _rig(tmp_path, files={"modes/tilt/mode.py": """
                 from vukery.modes import Tilt
 
 
                 class Mine(Tilt):
-                    def tilt(self, **_):
-                        pass
+                    def tilt(self):
+                        super().tilt()                     # still on the tilt switch
+                        self.post("lights_out")
             """})
+        try:
+            rig.start_game()
+            rig.switch("s_tilt")
+            expect(rig).to_have_posted("tilt", times=1)
+            expect(rig).to_have_posted("lights_out", times=1)
+        finally:
+            rig.stop()

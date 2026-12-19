@@ -1,5 +1,5 @@
-"""vukery's built-in modes. A game customizes one with a subclass, where it says it can
-(``customizable``)."""
+"""vukery's built-in modes. A game changes one with a subclass: its settings, its look and its
+public steps."""
 
 from vukery.modes.attract import Attract
 from vukery.modes.bonus import Bonus, Entry

@@ -72,8 +72,8 @@ is its default.
 **The look** is a `Moment` for each warning in turn (the last one repeats)
 and one for the tilt: a scene, how many seconds it stays (MPF's `expire`;
 none: until the tilt clears), and a sound. For anything else at those
-moments, such as blinking the backbox tilt light, react to `tilt_warning_1`,
-`tilt` and the other events in a mode of your own.
+moments, such as blinking the backbox tilt light, override
+[its steps](#its-steps) (`warning()`, `tilt()`), calling `super()`.
 
 ## Events
 
@@ -84,6 +84,25 @@ moments, such as blinking the backbox tilt light, react to `tilt_warning_1`,
 | `tilt` | the ball is tilted (`game.tilted` is true until it clears) |
 | `slam_tilt` | (`game.slam_tilted` is true) |
 | `tilt_clear` | the balls are in and the bob has settled |
+
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `bob()` | the tilt bob hit: a warning, unless one came just now |
+| `warning()` | a warning for the player: the one that reaches `warnings_to_tilt` tilts |
+| `tilt()` | the ball tilted: it ends |
+| `slam_tilt()` | the slam tilt switch: the game is over |
+| `reset_warnings()` | the player's warnings back to 0 |
+| `clear()` | the balls are in and the bob is still: the tilt is over |
+| `show(moment)` / `hide()` | a warning's or the tilt's look, and taking it away |
+
+| Decision | Returns |
+|---|---|
+| `warnings()` | how many warnings tilt |
+| `is_playing()` | whether a warning counts now |
 
 ## Coming from MPF
 

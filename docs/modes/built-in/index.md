@@ -6,50 +6,68 @@ vukery ships the modes every pinball machine needs. Today that's **attract**,
 with `maintenance: enabled`, not `modes:`). (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;
 optional ones run when the game lists them in `modes:`. A game changes a
-built-in mode only in the ways it declares, never by copying its code and
-editing it.
+built-in mode with a subclass, never by copying its code and editing it.
 
-**Customizing:** a built-in mode lists what can change (its
-`customizable`), in three kinds:
+## Changing one
 
-- **settings:** class attributes, such as high score's categories;
-- **look:** the scene, sound or show for each moment, such as the
-  initials screen;
-- **hooks:** a few methods with a fixed signature that return a
-  decision.
+A built-in mode is a Python class like any of the game's, and a game changes
+it the way it would any class: a subclass, in the mode's folder
+(`modes/bonus/mode.py`). A folder for an optional built-in mode needs the
+mode listed in `modes:` too, since that's what turns it on. Attract and game
+always run, so their folders are picked up on their own.
 
-Change them in a subclass, in the mode's folder (`modes/high_score/`). A
-folder for an optional built-in mode needs the mode listed in `modes:` too,
-since that's what turns it on. Attract and game always run, so their folders
-are picked up on their own:
+Every built-in mode has the same three kinds of things to change:
+
+- **settings:** class attributes, such as high score's categories or the
+  bonus's `display_seconds`, and its **look** (the scene, sound or show for
+  each moment);
+- **steps:** what it does, one public method each (the bonus's
+  `count(entry, score, hits)`, tilt's `tilt()`). Override one and call
+  `super()` to keep what it did, before or after your own. A step keeps the
+  events it ran on: the override needs no `@on`;
+- **decisions:** methods that work something out and return it (the
+  bonus's `worth(entry)`, match's `winner_number(numbers)`). Override one to
+  decide differently.
 
 ```python
-# modes/high_score/mode.py
-from vukery.modes import HighScore
+# modes/bonus/mode.py
+from vukery.modes import Bonus, Entry
 
 
-class CombatHighScore(HighScore):   # still the high_score mode
-    enter_initials_seconds = 45
+class CombatBonus(Bonus):           # still the bonus mode
+    entries = (Entry("bonus_esplosione", 1000, player_variable="explosion_bonus"),)
+    display_seconds = 1.2
+
+    def count(self, entry, score, hits):
+        super().count(entry, score, hits)       # it's counted, posted and published…
+        self.play_sound("explosion_pool")       # …and sounds like COMBAT
 ```
 
-**Anything else is refused** when the class is defined: overriding another
-method (`mode_start`, say) or setting, or adding an `@on` handler. The error
-says what the mode can change. For more behavior, react to the built-in
-mode's events in a mode of your own.
+A subclass can also add `@on` handlers, override `mode_start` and
+`mode_stop` (call `super()`), and have helpers of its own. Each mode's page
+lists its steps and decisions: they're the interface, and they keep working
+from one version to the next.
+
+**What's private is refused.** Names that start with `_` are vukery's own
+and may change in any version: a subclass that defines one the mode already
+has is refused as the class is defined, so a helper of the game's can't
+quietly replace one of vukery's. Give yours another name.
 
 **Replacing:** the *optional* built-in modes (high score, replay, match and
 the like) can be replaced outright. A mode of the game's own with the same
 name, not a subclass, runs instead. The *core* ones, attract and game, can't
-be replaced, only customized.
+be replaced, only changed with a subclass.
 
-| Built-in mode | Kind | Can change |
+| Built-in mode | Kind | Steps and decisions |
 |---|---|---|
-| `attract` | core | nothing yet |
-| `game` | core | nothing yet (balls and players are in `game:`) |
-| [`bonus`](bonus.md) | optional | `entries`, `display_seconds`, `hurry_up_event`, `hurry_up_seconds`, `end_bonus_event`, `keep_multiplier`, `skip_if_zero`, `rounding_value`, `rounding_direction`, `look` |
-| [`credits`](credits.md) | optional | `coins`, `pricing`, `max_credits`, `look` |
-| [`high_score`](high-score.md) | optional | `categories`, `defaults`, `enter_initials_seconds`, `award_seconds`, `look` |
-| [`match`](match.md) | optional | `non_match_number_step`, `match_seconds`, `look` |
-| [`replay`](replay.md) | optional | `replay_score`, `levels`, `adjust`, `never_below`, `rounded_to`, `award_seconds`, `look`, `priority` |
-| [`maintenance`](maintenance.md) | core, on with `maintenance: enabled` | `message_seconds`, `items`, `switch_sound`, `look` |
-| [`tilt`](tilt.md) | optional | `warnings_to_tilt`, `multiple_hit_window`, `settle_time`, `reset_warnings_events`, the switch tags, `tilt_warnings_player_var`, `look` |
+| `attract` | core | `start_pressed()` |
+| `game` | core | `start_pressed()`, `flipper_pressed()`, `ball_drained(balls)`, `end_ball()`, `end_game()`; `balls_per_game`, `max_players` |
+| [`bonus`](bonus.md#its-steps) | optional | `count`, `subtotal`, `multiply`, `total`, `finish`, `hurry_up`; `worth`, `multiplier`, `rounded` |
+| [`credits`](credits.md#its-steps) | optional | `coin`, `award`, `matched`, `replayed`, `player_joins`, `clear`, `reset_earnings`, `show`, `hide`; `can_play` |
+| [`high_score`](high-score.md#its-steps) | optional | `ask_initials`, `letter_left`, `letter_right`, `take_letter`, `finish_initials`, `record`, `show_award`, `reset`; `awards`, `better`, `formatted`, `entries` |
+| [`match`](match.md#its-steps) | optional | `show_match`; `numbers`, `winner_number` |
+| [`replay`](replay.md#its-steps) | optional | `scored`, `award`, `adjust_replay`; `replay_at`, `rounded` |
+| [`maintenance`](maintenance.md) | core, on with `maintenance: enabled` | `exit`, `start_update`, `switch_changed`; `menu`, `cells` |
+| [`tilt`](tilt.md#its-steps) | optional | `bob`, `warning`, `tilt`, `slam_tilt`, `reset_warnings`, `clear`, `show`, `hide`; `warnings`, `is_playing` |
+
+Settings and looks are on each mode's page.

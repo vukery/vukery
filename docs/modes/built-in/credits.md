@@ -147,6 +147,25 @@ them:
 Text("{credits.text}", x=0.97, y=0.06, size=0.05, anchor="right")
 ```
 
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `coin(coin)` | a coin goes in: counted, and credits bought with it |
+| `award(credit, reason)` | a game gives credits (none on free play) |
+| `matched(winners)` | a match won: a credit for each winner |
+| `replayed(award)` | a replay won in credit play: a credit |
+| `player_joins()` | a player joins: a credit taken, or a free game counted |
+| `clear()` | every credit taken (a slam tilt, `credits_reset`) |
+| `reset_earnings()` | the earnings back to nothing |
+| `show(moment)` / `hide()` | a moment's look, and taking it away |
+
+| Decision | Returns |
+|---|---|
+| `can_play()` | whether a game can start or a player join (and if not, it says so) |
+
 ## Coming from MPF
 
 | MPF | vukery |

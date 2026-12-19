@@ -58,6 +58,27 @@ reset.
 **Scenes** read `{bonus.label}`, `{bonus.score}`, `{bonus.hits}` and
 `{bonus.total}`. vukery's scene shows "BONUS", the label and the score.
 
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `count(entry, score, hits)` | each entry counted out: adds it, posts its event, publishes it, resets its player variable |
+| `subtotal()` | the entries are counted, with a multiplier other than 1 |
+| `multiply()` | after the subtotal |
+| `total()` | the total goes to the score |
+| `finish()` | the multiplier goes back to 1, and the ball goes on to end |
+| `hurry_up()` | the flippers (`hurry_up_event`): the rest goes by faster |
+
+| Decision | Returns |
+|---|---|
+| `worth(entry)` | what an entry pays now, and how many times over: `(score, hits)` |
+| `multiplier()` | what the bonus is multiplied by (the `bonus_multiplier` player variable) |
+| `rounded(score)` | a score rounded by `rounding_value` and `rounding_direction` |
+
+`running_total` is the bonus so far.
+
 ## Coming from MPF
 
 - `mode_settings: bonus_entries:` become `entries = (Entry(...), ...)`:

@@ -104,6 +104,21 @@ class GrandPrixReplay(Replay):
     )
 ```
 
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `scored(value, player_num)` | a player's score changed: a level passed earns a replay |
+| `award(player_num, level)` | a replay earned: an extra ball or a credit, and its look |
+| `adjust_replay()` | the game's over: its scene goes, and the replay score adjusts |
+
+| Decision | Returns |
+|---|---|
+| `replay_at` | level 1's replay score now |
+| `rounded(score)` | a new replay score, rounded, and never below `never_below` |
+
 ## Coming from MPF
 
 MPF games write replay as their own code, reacting to `player_score`. Such a
