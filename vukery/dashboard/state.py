@@ -43,13 +43,13 @@ class DashboardState(MediaState):
 
     # --- reading
 
-    def switch(self, name: str) -> bool:
+    def is_switch_active(self, name: str) -> bool:
         return bool(mapping(self.devices.get("switches")).get(name))
 
     def light(self, name: str) -> str:
         return str(mapping(self.devices.get("lights")).get(name, "000000"))
 
-    def mode_running(self, name: str) -> bool:
+    def is_mode_running(self, name: str) -> bool:
         return any(running == name for running, _ in self.devices.get("modes", []))
 
     def segment_display(self, name: str) -> tuple[str, bool]:
@@ -60,7 +60,7 @@ class DashboardState(MediaState):
             case _:
                 return "", False
 
-    def coil_on(self, name: str) -> bool:
+    def is_coil_on(self, name: str) -> bool:
         """Held on, driven by a hardware rule, or pulsed in the last moment."""
         coil = mapping(mapping(self.devices.get("coils")).get(name))
         return (

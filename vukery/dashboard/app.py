@@ -651,7 +651,7 @@ class DashboardView:
 
     # --- drawing
 
-    def segment_lit(self, name: str, digit: int, letter: str) -> bool:
+    def is_segment_lit(self, name: str, digit: int, letter: str) -> bool:
         """Is this segment lit right now? A flashing display is dark every other ``FLASH``."""
         digits, flashing = self.state.segment_display(name)
         if flashing and int(self.now() / FLASH) % 2:
@@ -670,22 +670,22 @@ class DashboardView:
         for name, kind, shape in self.marks:
             match kind:
                 case "mode":
-                    shape.color = MODE_ON if state.mode_running(name) else OFF
+                    shape.color = MODE_ON if state.is_mode_running(name) else OFF
                 case "switch":
-                    shape.color = SWITCH_ON if state.switch(name) else OFF
+                    shape.color = SWITCH_ON if state.is_switch_active(name) else OFF
                 case "light":
                     shape.color = _light_color(state.light(name))
                 case "segment_display":
                     showing = state.segment_display(name)[0].strip()
                     shape.color = self.segment_color(name) if showing else OFF
                 case _:
-                    shape.color = COIL_ON if state.coil_on(name) else OFF
+                    shape.color = COIL_ON if state.is_coil_on(name) else OFF
         for name, digit, letter, shape in self.segments:
             color = self.segment_color(name)
-            lit = self.segment_lit(name, digit, letter)
+            lit = self.is_segment_lit(name, digit, letter)
             shape.color = color if lit else _shade(color, UNLIT)
         for coil, up_line in self.flippers:
-            up_line.visible = state.coil_on(coil)
+            up_line.visible = state.is_coil_on(coil)
         waiting: tuple[list[str], list[str]] = ([WAITING], [])
         game = state.game_columns() if state.connected else waiting
         devices = state.device_columns()

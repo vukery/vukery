@@ -59,7 +59,7 @@ def describe_the_engine_side():
     def it_follows_switches(rig):
         rig.machine.set_switch("s_target", 1)
         rig.advance(0.1)
-        expect(rig.dashboard.switch("s_target")).to_equal(True)
+        expect(rig.dashboard.is_switch_active("s_target")).to_equal(True)
 
     def it_follows_lights(rig):
         rig.machine.lights["l_frenzy"].color("ff8800")
@@ -117,16 +117,16 @@ def describe_the_engine_side():
     def it_flashes_a_pulsed_coil(rig):
         rig.machine.coils["c_left_sling"].pulse()
         rig.advance(0.1)
-        expect(rig.dashboard.coil_on("c_left_sling")).to_equal(True)
+        expect(rig.dashboard.is_coil_on("c_left_sling")).to_equal(True)
         rig.advance(1)
-        expect(rig.dashboard.coil_on("c_left_sling")).to_equal(False)
+        expect(rig.dashboard.is_coil_on("c_left_sling")).to_equal(False)
 
     def it_shows_a_flipper_coil_on_while_its_button_is_held(rig):
         rig.start_game()
         rig.machine.set_switch("s_left_flipper", 1)
         rig.advance(0.1)
-        expect(rig.dashboard.coil_on("c_left_flipper")).to_equal(True)
-        expect(rig.dashboard.coil_on("c_right_flipper")).to_equal(False)
+        expect(rig.dashboard.is_coil_on("c_left_flipper")).to_equal(True)
+        expect(rig.dashboard.is_coil_on("c_right_flipper")).to_equal(False)
 
 
 def describe_artwork():  # assets/images/playfield.* and backbox.* in the machine folder
@@ -202,7 +202,7 @@ def describe_what_the_dashboard_can_send():
         _from_dashboard(rig, type="cue", mode="frenzy")
         rig.advance(2)
         expect(rig.mode("frenzy")).to_be_running()
-        expect(rig.dashboard.mode_running("frenzy")).to_equal(True)
+        expect(rig.dashboard.is_mode_running("frenzy")).to_equal(True)
 
     def it_says_which_modes_need_a_cue(rig):
         needs = {m["name"] for m in rig.dashboard.layout["modes"] if m["needs_cue"]}
@@ -218,13 +218,13 @@ def describe_what_the_dashboard_can_send():
         _from_dashboard(rig, type="cue", mode="frenz")          # logged, not raised
 
     def it_ignores_cues_on_real_hardware(rig, monkeypatch):
-        monkeypatch.setattr(rig.machine, "platform_is_simulated", lambda: False)
+        monkeypatch.setattr(rig.machine, "is_platform_simulated", lambda: False)
         _from_dashboard(rig, type="cue", mode="frenzy")
         rig.advance(2)
         expect(rig.game).to_be_none()
 
     def it_ignores_switches_on_real_hardware(rig, monkeypatch):
-        monkeypatch.setattr(rig.machine, "platform_is_simulated", lambda: False)
+        monkeypatch.setattr(rig.machine, "is_platform_simulated", lambda: False)
         _from_dashboard(rig, type="switch", name="s_target", state=1)
         expect(rig.switches("s_target")).to_be_inactive()
 
@@ -384,8 +384,8 @@ def describe_the_game_pane():
     def it_knows_which_modes_are_running(rig):
         rig.start_game()
         rig.advance(0.1)
-        expect(rig.dashboard.mode_running("base")).to_equal(True)
-        expect(rig.dashboard.mode_running("frenzy")).to_equal(False)
+        expect(rig.dashboard.is_mode_running("base")).to_equal(True)
+        expect(rig.dashboard.is_mode_running("frenzy")).to_equal(False)
 
 
 def describe_the_arrangement():
@@ -653,9 +653,9 @@ def describe_the_dashboard_window():
 
         def it_lights_the_segments_of_each_digit(tmp_path):
             view, _, _ = _with_display(tmp_path)
-            lit = [letter for letter in "abcdefg" if view.segment_lit("display1", 2, letter)]
+            lit = [letter for letter in "abcdefg" if view.is_segment_lit("display1", 2, letter)]
             expect("".join(lit)).to_equal("bc")                       # the 1 of 1986
-            expect(view.segment_lit("display1", 0, "g")).to_equal(False)   # a blank
+            expect(view.is_segment_lit("display1", 0, "g")).to_equal(False)   # a blank
 
         def it_glows_in_its_color(tmp_path):
             blue = _with_display(tmp_path, color="2e8bff")[0]
@@ -665,9 +665,9 @@ def describe_the_dashboard_window():
 
         def it_blinks_while_its_flashing(tmp_path):
             view, _, clock = _with_display(tmp_path, shows=("  1986", True))
-            on = view.segment_lit("display1", 5, "a")
+            on = view.is_segment_lit("display1", 5, "a")
             clock["now"] = 0.35
-            expect((on, view.segment_lit("display1", 5, "a"))).to_equal((True, False))
+            expect((on, view.is_segment_lit("display1", 5, "a"))).to_equal((True, False))
 
     def it_scrolls_the_list_with_the_wheel_but_not_past_its_end(tmp_path):
         view, _, _ = _view(tmp_path)

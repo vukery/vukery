@@ -265,10 +265,10 @@ def describe_audio():
 
         def it_decodes_short_sounds_and_measures_long_ones(pyglet, tmp_path, monkeypatch):
             audio = Audio(_with_songs(tmp_path, monkeypatch))
-            expect(audio.loading).to_be_true()
+            expect(audio.is_loading).to_be_true()
             audio.frame()
             _wait(audio)
-            expect(audio.loading).to_be_false()
+            expect(audio.is_loading).to_be_false()
             expect(list(audio._static)).to_equal(["ping"])
             expect(audio._lengths["song"]).to_equal(81.1)
 
@@ -282,7 +282,7 @@ def describe_audio():
         def it_leaves_a_track_for_later_when_told_to(pyglet, tmp_path, monkeypatch):
             audio = Audio(_with_songs(tmp_path, monkeypatch, preload=False))
             audio.frame()
-            expect(audio.loading).to_be_false()
+            expect(audio.is_loading).to_be_false()
             expect(audio._static).to_equal({})
 
     def it_picks_up_whats_already_playing_when_it_connects(pyglet, tmp_path):

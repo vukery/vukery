@@ -235,7 +235,7 @@ class Machine(Logs):
         devices = (*self.switches.switches.values(), *self.coils.values(), *self.lights.values())
         return [device.name for device in devices if not device.config.wired]
 
-    def opens_serial_ports(self) -> bool:
+    def does_open_serial_ports(self) -> bool:
         """Whether the game's own serial ports really open: never in test, and in development
         only with --hardware."""
         match self.environment:
@@ -262,15 +262,15 @@ class Machine(Logs):
         """
         return list(self.media.displays) if self.media is not None else []
 
-    def plays_sound(self) -> bool:
+    def does_play_sound(self) -> bool:
         """Whether there's anything to play: a file in assets/sounds/, or a sounds: entry."""
         return bool(self.sounds.sounds)
 
-    def platform_is_simulated(self) -> bool:
+    def is_platform_simulated(self) -> bool:
         """The development or test platform: switches can be set from code and from vuk me."""
         return isinstance(self.platform, SimulatedPlatform)
 
-    def platform_simulates_balls(self) -> bool:
+    def does_platform_simulate_balls(self) -> bool:
         return isinstance(self.platform, SimulatedPlatform) and self.platform.simulate_balls
 
     # --- startup and shutdown
@@ -281,7 +281,7 @@ class Machine(Logs):
         music and the displays start together."""
         self.variables.load()   # data_dir is set by now (specs give a temporary one)
         await self.platform.initialize()
-        if self.opens_serial_ports():
+        if self.does_open_serial_ports():
             for port in self.serial_ports.values():
                 await port.open(self)
         self._create_devices()
@@ -368,7 +368,7 @@ class Machine(Logs):
                 self.now,
                 in_game=lambda: self.game is not None,
             )
-        if not self.platform_is_simulated() and (names := self.not_wired()):
+        if not self.is_platform_simulated() and (names := self.not_wired()):
             self.warning_log("Not wired yet, so left out: %s", ", ".join(names))
         for name, members in config.section("light_groups").items():
             self.light_groups[name] = LightGroup.from_yaml(name, members, self.lights)
@@ -476,7 +476,7 @@ class Machine(Logs):
         for mode_class in mine.values():
             self.modes.add(mode_class(self))
         self.modes.check_tags()
-        if self.maintenance_enabled:
+        if self.is_maintenance_enabled:
             mode = (resolve(Maintenance, maintenance) if maintenance is not None else Maintenance)(
                 self
             )
@@ -539,7 +539,7 @@ class Machine(Logs):
         coil (MPF)."""
 
         def hit(**_: Any) -> None:
-            if autofire.hit_by_ball():
+            if autofire.is_hit_by_ball():
                 self.playfield.switch_hit()
 
         return hit
@@ -548,7 +548,7 @@ class Machine(Logs):
         self.playfield.switch_hit()
 
     @property
-    def maintenance_enabled(self) -> bool:
+    def is_maintenance_enabled(self) -> bool:
         """``maintenance: enabled``: by default on in production and test, off in development."""
         return bool(
             self.config.section("maintenance").get("enabled", self.environment != "development")
@@ -736,7 +736,7 @@ def check_mode_folders(game_dir: Path) -> None:
         and folder.name not in NOT_MODES
         and not folder.name.startswith(".")
         and not (folder / "mode.py").is_file()
-        and not _only_caches(folder)
+        and not _has_only_caches(folder)
     )
     for name in missing:  # named the old way: say exactly what to rename
         if (modes / name / f"{name}.py").is_file():
@@ -764,7 +764,7 @@ def game_modes(game_dir: Path) -> list[str]:
         if folder.is_dir()
         and folder.name not in NOT_MODES
         and not folder.name.startswith(".")
-        and not _only_caches(folder)
+        and not _has_only_caches(folder)
     )
 
 
@@ -805,7 +805,7 @@ def check_listed_modes(listed: list[str], folders: list[str]) -> None:
             )
 
 
-def _only_caches(folder: Path) -> bool:
+def _has_only_caches(folder: Path) -> bool:
     """Nothing in it but ``__pycache__`` folders (and empty folders)."""
     return all(path.is_dir() or "__pycache__" in path.parts for path in folder.rglob("*"))
 

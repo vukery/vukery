@@ -84,7 +84,7 @@ class Initials:
         return LETTERS[self.index]
 
     @property
-    def done(self) -> bool:
+    def is_done(self) -> bool:
         return len(self.taken) >= INITIALS
 
     def left(self) -> None:
@@ -94,7 +94,7 @@ class Initials:
         self.index = (self.index + 1) % len(LETTERS)
 
     def select(self) -> None:
-        if not self.done:
+        if not self.is_done:
             self.taken += self.letter
 
     def name(self) -> str:
@@ -327,9 +327,9 @@ class HighScore(BuiltInMode, built_in=True):
         self._initials.select()
         self.publish(
             initials=self._initials.taken,
-            letter="" if self._initials.done else self._initials.letter,
+            letter="" if self._initials.is_done else self._initials.letter,
         )
-        if self._initials.done:
+        if self._initials.is_done:
             self._initials_done()
 
     def _initials_done(self) -> None:

@@ -154,7 +154,7 @@ class Credits(BuiltInMode, built_in=True):
         self._paid = 0                     # units paid toward the pricing's deals
         self._tiers: list[tuple[int, int]] = []
         self.units_per_credit = 1
-        self._was_free = self.free_play
+        self._was_free = self.is_free_play
         self._set_pricing()
 
     def _check(self) -> None:
@@ -193,7 +193,7 @@ class Credits(BuiltInMode, built_in=True):
     # --- what there is
 
     @property
-    def free_play(self) -> bool:
+    def is_free_play(self) -> bool:
         return bool(self.machine.settings.get(FREE_PLAY.name))
 
     @property
@@ -220,7 +220,7 @@ class Credits(BuiltInMode, built_in=True):
         """MPF's machine variables, and what scenes read."""
         whole, part = divmod(self.units, self.units_per_credit)
         value = self._value()
-        text = "FREE PLAY" if self.free_play else f"CREDITS {value}"
+        text = "FREE PLAY" if self.is_free_play else f"CREDITS {value}"
         values = {
             "credits_string": text,
             "credits_value": value,
@@ -293,7 +293,7 @@ class Credits(BuiltInMode, built_in=True):
     def _coin(self, coin: Coin) -> None:
         self.earnings["cents"] = int(self.earnings.get("cents", 0)) + cents(coin.value)
         self._count("coins", coin.name)
-        if self.free_play:
+        if self.is_free_play:
             self.info_log("%s on free play: counted, but there's nothing to buy", coin.name)
             return
 
@@ -304,7 +304,7 @@ class Credits(BuiltInMode, built_in=True):
     def award(self, credit: int, reason: str) -> None:
         """Give some credits (``reason``: what the earnings count them as). Nothing on free
         play."""
-        if self.free_play or credit < 1:
+        if self.is_free_play or credit < 1:
             return
         self._count("awards", reason, credit)
         self._add(credit * self.units_per_credit)
@@ -344,7 +344,7 @@ class Credits(BuiltInMode, built_in=True):
     # --- playing
 
     def _may_play(self) -> bool:
-        if self.free_play or self.units >= self.units_per_credit:
+        if self.is_free_play or self.units >= self.units_per_credit:
             return True
         self.info_log("Not enough credits: %s", self._value())
         self.post("not_enough_credits")
@@ -354,7 +354,7 @@ class Credits(BuiltInMode, built_in=True):
     @on.event("player_will_add")
     def _player_joins(self) -> None:
         self._hide()
-        if self.free_play:
+        if self.is_free_play:
             self._count("free_games")
             return
         self._count("paid_games")
@@ -377,15 +377,15 @@ class Credits(BuiltInMode, built_in=True):
             case "enable_credit_play":
                 free = False
             case _:
-                free = not self.free_play
+                free = not self.is_free_play
         self.machine.settings.set(FREE_PLAY.name, int(free))
 
     def _free_play_changed(self) -> None:
-        if self.free_play == self._was_free:
+        if self.is_free_play == self._was_free:
             return
-        self._was_free = self.free_play
+        self._was_free = self.is_free_play
         self._refresh()
-        self.post("enabling_free_play" if self.free_play else "enabling_credit_play")
+        self.post("enabling_free_play" if self.is_free_play else "enabling_credit_play")
 
     def _pricing_changed(self) -> None:
         self._set_pricing()

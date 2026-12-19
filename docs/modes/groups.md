@@ -85,7 +85,7 @@ class Base(Mode):
 
 From code: `self.lanes.light(index)` lights one as if it was hit (without
 `_hit`), `self.lanes.rotate(steps)`, `self.lanes.reset()`, and
-`self.lanes.pattern` (`"x.x"`) and `self.lanes.complete` to read it.
+`self.lanes.pattern` (`"x.x"`) and `self.lanes.is_complete` to read it.
 A scoring table can score its events: `scoring = {"lanes_complete": 5000}`.
 
 ## Ladders

@@ -139,7 +139,7 @@ class Playfield(Logs):
         multiballs = self.machine.multiballs.values()
         return any(save.enabled for save in saves) or any(each.shoot_again for each in multiballs)
 
-    def ready_to_receive(self) -> bool:
+    def is_ready_to_receive(self) -> bool:
         return True
 
     def expect_ball(self, source: BallDevice) -> Incoming:

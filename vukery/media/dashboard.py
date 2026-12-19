@@ -141,7 +141,7 @@ def layout(machine: Machine) -> dict[str, Any]:
         "arrangement_lock": settings.arrangement_lock,
         # where vuk me saves the layout
         "config_file": str(machine.config.game_dir / "config" / "dashboard.yaml"),
-        "switch_input": machine.platform_is_simulated(),
+        "switch_input": machine.is_platform_simulated(),
         # keys that press switches
         "keyboard": {name: key.to_data() for name, key in machine.keyboard.items()},
         # the machine's assets/images/playfield.png and backbox.png, or vukery's own
@@ -168,7 +168,7 @@ def snapshot(machine: Machine) -> dict[str, Any]:
         "lights": {name: _hex(light.current_color()) for name, light in machine.lights.items()},
         # what each shows, digit by digit, and whether it's flashing
         "segment_displays": {
-            name: [d.digits, d.flashing] for name, d in machine.segment_displays.items()
+            name: [d.digits, d.is_flashing] for name, d in machine.segment_displays.items()
         },
         "coils": {
             name: {"pulses": c.pulses, "on": c.enabled or name in driven}

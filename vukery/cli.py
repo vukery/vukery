@@ -472,7 +472,7 @@ def _specs(args: argparse.Namespace) -> int:
         else:
             coverage = ["--cov"]  # [tool.coverage] in pyproject.toml says what and how
     parallel: list[str] = []
-    if importlib.util.find_spec("xdist") is not None and _whole_suite(args.pytest_args, folder):
+    if importlib.util.find_spec("xdist") is not None and _is_whole_suite(args.pytest_args, folder):
         parallel = ["-n", "auto"]
     environment = {**os.environ, "VUK_ENV": "test"}  # specs always run in test: no hardware, ever
     # coverage options go last: a bare --cov would take a test path after it as its value
@@ -544,7 +544,7 @@ ONE_PROCESS = (
 )
 
 
-def _whole_suite(pytest_args: list[str], folder: Path) -> bool:
+def _is_whole_suite(pytest_args: list[str], folder: Path) -> bool:
     """Whether these arguments leave every spec to run, with nobody watching one."""
     for arg in pytest_args:
         option = arg.partition("=")[0]
@@ -640,7 +640,7 @@ def _run(args: argparse.Namespace) -> int:
             media_controllers = _start_media_controllers(
                 game_dir,
                 machine.media_controllers(),
-                machine.plays_sound(),
+                machine.does_play_sound(),
             )
 
         loop.run_until_complete(machine.start(wait_for_media=True))
@@ -747,7 +747,7 @@ def _start_media_controllers(game_dir: Any, displays: list[str], audio: bool) ->
     ]
 
 
-def machine_pins_vukery(folder: Path) -> bool:
+def does_machine_pin_vukery(folder: Path) -> bool:
     """Whether the folder is a machine with vukery among its dependencies (in pyproject.toml)."""
     import re
     import tomllib
@@ -766,7 +766,7 @@ def handoff(folder: Path, environ: dict[str, str], prefix: str) -> list[str] | N
     it's the vukery in its ``uv.lock``; uv makes ``.venv`` the first time. None when this is
     already it: run from the folder's ``.venv``, or inside an environment someone chose
     (``uv run``, an activated one, which set ``VIRTUAL_ENV``)."""
-    if "VIRTUAL_ENV" in environ or not machine_pins_vukery(folder):
+    if "VIRTUAL_ENV" in environ or not does_machine_pin_vukery(folder):
         return None
     if Path(prefix).resolve() == (folder / ".venv").resolve():
         return None

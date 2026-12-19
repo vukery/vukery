@@ -152,7 +152,7 @@ def describe_initials():
         initials = Initials()
         for _ in range(5):
             initials.select()
-        expect((initials.taken, initials.done)).to_equal(("AAA", True))
+        expect((initials.taken, initials.is_done)).to_equal(("AAA", True))
 
     def it_names_nobody_when_nothing_was_taken():
         expect(Initials().name()).to_equal(NO_NAME)

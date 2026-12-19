@@ -218,14 +218,14 @@ class Game:
                     return path, number
         return self.folder / "config", 0
 
-    def mentioned(self, name: str, *, outside: Iterable[str] = ()) -> bool:
+    def is_mentioned(self, name: str, *, outside: Iterable[str] = ()) -> bool:
         """Does the code, or a config section other than these, use this name?"""
-        if name in self.read or self.built(name):
+        if name in self.read or self.is_built(name):
             return True
         sections = set(self.words) - set(outside) - set(PLACES)
         return any(name in self.words[section] for section in sections)
 
-    def built(self, name: str) -> bool:
+    def is_built(self, name: str) -> bool:
         """Is it a name some f-string makes?"""
         return any(re.fullmatch(pattern, name) for pattern in self.patterns)
 
@@ -266,7 +266,8 @@ def misspelled(game: Game) -> Iterator[Smell]:
     for word, found in named.items():
         if len(found) > 1 or len(word) < SHORTEST_WORD:
             continue
-        meant = [other for other in named if len(named[other]) > 1 and _a_letter_off(word, other)]
+        shared = [other for other in named if len(named[other]) > 1]
+        meant = [other for other in shared if _is_a_letter_off(word, other)]
         if meant:
             what, device = found[0]
             likely = max(meant, key=lambda other: len(named[other]))
@@ -285,7 +286,7 @@ def _parts(name: str) -> list[str]:
     return [part.lower() for part in re.split(r"[_\d\W]+", name) if part]
 
 
-def _a_letter_off(word: str, other: str) -> bool:
+def _is_a_letter_off(word: str, other: str) -> bool:
     """One letter wrong, missing or extra, or two swapped. Not a plural."""
     if word == other or len(other) < SHORTEST_WORD:
         return False
@@ -342,7 +343,7 @@ def unposted(game: Game) -> Iterator[Smell]:
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
     }
 
-    def known(event: str) -> bool:
+    def is_known(event: str) -> bool:
         name = event.partition("{")[0].partition("|")[0].strip()
         owner = name.rpartition("_")[0]        # a switch's, a bank's or a ladder's
         if name.startswith("player_"):
@@ -351,7 +352,7 @@ def unposted(game: Game) -> Iterator[Smell]:
             name in exact
             or name in posted
             or name in config
-            or game.built(name)
+            or game.is_built(name)
             or name.removesuffix("_active").removesuffix("_inactive") in tags
             or owner in devices
             or owner in attributes
@@ -359,7 +360,7 @@ def unposted(game: Game) -> Iterator[Smell]:
         )
 
     for text in game.texts:
-        if text.listens and not known(text.value):
+        if text.listens and not is_known(text.value):
             yield Smell(
                 "Events nobody posts",
                 game.where(text.path, text.line),
@@ -373,7 +374,7 @@ def unused_devices(game: Game) -> Iterator[Smell]:
             if _tags(entry):
                 continue       # what it means is in its tags
             events = [f"{name}_active", f"{name}_inactive"] if section == "switches" else []
-            if any(game.mentioned(word, outside=(section,)) for word in (name, *events)):
+            if any(game.is_mentioned(word, outside=(section,)) for word in (name, *events)):
                 continue
             yield Smell(
                 "Nothing uses",
@@ -386,7 +387,7 @@ def player_variables(game: Game) -> Iterator[Smell]:
     for source in game.sources:
         for key, start in source.declared:
             name, where = str(key.value), game.where(source.path, key.lineno)
-            if not (game.mentioned(name) or game.mentioned(f"player_{name}")):
+            if not (game.is_mentioned(name) or game.is_mentioned(f"player_{name}")):
                 yield Smell("Nothing uses", where, f"player variable {name}: nothing reads it")
             if isinstance(start, ast.Constant) and isinstance(start.value, str):
                 yield Smell(
@@ -401,7 +402,7 @@ def unused_scenes_and_shows(game: Game) -> Iterator[Smell]:
         for function in source.functions():
             kinds = [d.id for d in function.decorator_list if isinstance(d, ast.Name)]
             kind = next((name for name in kinds if name in ("scene", "show")), None)
-            if kind is None or game.mentioned(function.name):
+            if kind is None or game.is_mentioned(function.name):
                 continue
             yield Smell(
                 "Nothing uses",
@@ -415,7 +416,7 @@ def unused_assets(game: Game) -> Iterator[Smell]:
     config = {word for words in game.words.values() for word in words}
     dashboard = set(_words(game.config.data.get("dashboard")))
 
-    def used(name: str) -> bool:
+    def is_used(name: str) -> bool:
         pool = name.rstrip("0123456789")       # rev1 and rev2 are the pool rev
         mine = {name, pool}
         return bool(mine & said or mine & config or mine & dashboard) or any(
@@ -428,7 +429,7 @@ def unused_assets(game: Game) -> Iterator[Smell]:
             path
             for path in sorted((game.folder / "assets" / folder).rglob("*"))
             if path.suffix.lower() in endings
-            and not used(path.stem)
+            and not is_used(path.stem)
             and not any(re.fullmatch(template, path.stem) for template in templates)
         ]
         for path in unused:
@@ -566,7 +567,7 @@ def _assigned(cls: ast.ClassDef, name: str) -> ast.expr | None:
     return None
 
 
-def _defines(cls: ast.ClassDef, method: str) -> bool:
+def _does_define(cls: ast.ClassDef, method: str) -> bool:
     return any(isinstance(node, ast.FunctionDef) and node.name == method for node in cls.body)
 
 
@@ -587,7 +588,7 @@ def cueless(game: Game) -> Iterator[Smell]:
         node.name
         for source in game.sources
         for node in ast.walk(source.tree)
-        if isinstance(node, ast.ClassDef) and _defines(node, "cue")
+        if isinstance(node, ast.ClassDef) and _does_define(node, "cue")
     }
     own: dict[str, tuple[Source, ast.ClassDef]] = {}
     for source in game.sources:
@@ -602,7 +603,7 @@ def cueless(game: Game) -> Iterator[Smell]:
     for name in sorted(elevated(starts, tags) & set(own)):
         source, cls = own[name]
         bases = {base.id for base in cls.bases if isinstance(base, ast.Name)}
-        if _defines(cls, "cue") or bases & cued_bases:
+        if _does_define(cls, "cue") or bases & cued_bases:
             continue
         events = ", ".join(starts[name]) or "what its code says"
         yield Smell(
@@ -648,10 +649,10 @@ CHECKS = (
 def smells(folder: Path) -> list[Smell]:
     """Every smell in a machine folder, but for the lines that say ``# smells fine``."""
     game = Game(folder)
-    return [smell for check in CHECKS for smell in check(game) if not _fine(game, smell)]
+    return [smell for check in CHECKS for smell in check(game) if not _is_fine(game, smell)]
 
 
-def _fine(game: Game, smell: Smell) -> bool:
+def _is_fine(game: Game, smell: Smell) -> bool:
     file, _, line = smell.where.partition(":")
     if not line.isdigit() or int(line) == 0:
         return False

@@ -441,7 +441,7 @@ def describe_sound_config():
         rig = GameRig(basic_machine(tmp_path))
         try:
             rig.start_game()
-            expect(rig.machine.plays_sound()).to_be_false()
+            expect(rig.machine.does_play_sound()).to_be_false()
             with pytest.raises(ConfigError, match="No sound or sound pool named 'boom'"):
                 rig.mode("base").play_sound("boom")
         finally:

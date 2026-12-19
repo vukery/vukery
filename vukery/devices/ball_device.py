@@ -310,14 +310,14 @@ class _SwitchCounter:
         """The balls the device should believe in: here, only a count it can trust."""
         return self.count()
 
-    def jammed(self) -> bool:
+    def is_jammed(self) -> bool:
         jam = self.device.config.jam_switch
         return bool(jam) and self.device.machine.switches.is_active(
             jam,
             self.device.config.entrance_count_delay,
         )
 
-    def ready_to_receive(self) -> bool:
+    def is_ready_to_receive(self) -> bool:
         balls = self.count()
         return balls is not None and balls < self.capacity
 
@@ -376,10 +376,10 @@ class _EntranceCounter:
         """Each time the switch closes is a ball, at once (MPF)."""
         return self._balls
 
-    def jammed(self) -> bool:
+    def is_jammed(self) -> bool:
         return False
 
-    def ready_to_receive(self) -> bool:
+    def is_ready_to_receive(self) -> bool:
         return not all(self.device.machine.switches[name].state for name in self.switches)
 
     def watch(self, left: asyncio.Future[bool]) -> _Watch:
@@ -417,7 +417,7 @@ class BallDevice(Logs):
         for event in config.eject_all_events:
             machine.events.add_handler(event, self._eject_all_event)
         machine.events.add_handler("balldevice_balls_available", self._serve_requests)
-        if self.coil and machine.platform_simulates_balls():
+        if self.coil and machine.does_platform_simulate_balls():
             machine.platform.on_driver_fired(self.coil.hw_driver, self._simulate_eject)
 
     def __repr__(self) -> str:
@@ -569,8 +569,8 @@ class BallDevice(Logs):
 
     # --- balls on their way here
 
-    def ready_to_receive(self) -> bool:
-        return self.counter.ready_to_receive()
+    def is_ready_to_receive(self) -> bool:
+        return self.counter.is_ready_to_receive()
 
     def expect_ball(self, source: BallDevice) -> Incoming:
         incoming = Incoming(source, self, self.machine.loop)
@@ -744,7 +744,7 @@ class BallDevice(Logs):
                 mechanical_eject=eject.player_controlled,
                 num_attempts=tries,
             )
-            await self._until(eject.target.ready_to_receive)
+            await self._until(eject.target.is_ready_to_receive)
             self.state = "ejecting"
             if await self._attempt(eject, tries):
                 return True
@@ -841,7 +841,7 @@ class BallDevice(Logs):
         config = self.config
         balls = max(self.counted, 1)
         match tries:
-            case _ if tries <= 2 and config.eject_coil_jam_pulse and self.counter.jammed():
+            case _ if tries <= 2 and config.eject_coil_jam_pulse and self.counter.is_jammed():
                 self.info_log("Jammed: the jam pulse")
                 self.coil.pulse(_for_balls(config.eject_coil_jam_pulse, balls))
             case _ if (

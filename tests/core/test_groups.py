@@ -201,7 +201,7 @@ def describe_ladders():
             ladder.reset()
             game.advance()
             expect(ladder.step).to_equal(0)
-            expect(ladder.complete).to_be_false()
+            expect(ladder.is_complete).to_be_false()
             expect(game.lights("l_2x")).to_be_off()
         finally:
             game.stop()

@@ -57,7 +57,7 @@ class Board:
         return self.address - protocol.FIRST_BOARD
 
     @property
-    def fades_lamps(self) -> bool:
+    def can_fade_lamps(self) -> bool:
         return self.firmware >= protocol.FADING_FIRMWARE
 
     def label(self, index: int) -> str:

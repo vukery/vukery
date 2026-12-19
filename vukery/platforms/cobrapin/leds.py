@@ -47,7 +47,7 @@ class FadingChannel(LightPlatformInterface):
     def place(self) -> tuple[int, int, int]:
         return self.board.chain.index, self.board.address, self.pixel
 
-    def follows(self, other: FadingChannel) -> bool:
+    def does_follow(self, other: FadingChannel) -> bool:
         """Whether it's right after ``other`` on the same board."""
         return self.board is other.board and self.pixel == other.pixel + 1
 

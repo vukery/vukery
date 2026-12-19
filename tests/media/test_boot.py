@@ -17,7 +17,7 @@ from vukery.mc.app import (
     WAITING_AT_MOST,
     Boot,
     ImageBook,
-    cursor_on,
+    is_cursor_on,
     waiting_layout,
 )
 from vukery.mc.state import MediaState
@@ -40,7 +40,7 @@ def _boot(pictures=2, loading=False):
     state.connected = state.started = True
     state.images = {f"picture{n}": {"file": f"{n}.png"} for n in range(pictures)}
     images = ImageBook(load=lambda _file: SimpleNamespace(width=2, height=2))
-    audio = SimpleNamespace(loading=loading)
+    audio = SimpleNamespace(is_loading=loading)
     return Boot(state, images, audio), state, clock, audio
 
 
@@ -73,7 +73,7 @@ def describe_starting():
         boot, _, clock, audio = _boot(pictures=0, loading=True)
         clock.time = WAITING_AT_LEAST
         expect(boot.waiting()).to_be_true()
-        audio.loading = False
+        audio.is_loading = False
         expect(boot.waiting()).to_be_false()
 
     def it_waits_for_the_videos():
@@ -103,7 +103,7 @@ def describe_starting():
         expect(boot.waiting()).to_be_true()
         expect(heard).to_equal([])
 
-        audio.loading = False
+        audio.is_loading = False
         expect(boot.waiting()).to_be_false()
         boot.waiting()
         expect(heard).to_equal([{"type": "loaded"}])          # once
@@ -242,6 +242,6 @@ def describe_the_waiting_screen():
         expect(layout.baseline).to_equal(230)
 
     def it_blinks_the_cursor():
-        expect(cursor_on(0.0)).to_be_true()
-        expect(cursor_on(BLINK_SECONDS * 0.75)).to_be_false()
-        expect(cursor_on(BLINK_SECONDS * 1.25)).to_be_true()
+        expect(is_cursor_on(0.0)).to_be_true()
+        expect(is_cursor_on(BLINK_SECONDS * 0.75)).to_be_false()
+        expect(is_cursor_on(BLINK_SECONDS * 1.25)).to_be_true()

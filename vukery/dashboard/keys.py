@@ -64,7 +64,7 @@ class KeyboardInput:
         self.held[symbol] = name
         match key:
             case {"switch": str() as switch, "toggle": True}:
-                self._switch(switch, 0 if self.state.switch(switch) else 1)
+                self._switch(switch, 0 if self.state.is_switch_active(switch) else 1)
             case {"switch": str() as switch}:
                 self._switch(switch, 0 if key.get("invert") else 1)
             case {"event": str() as event}:

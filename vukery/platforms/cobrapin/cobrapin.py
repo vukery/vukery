@@ -89,7 +89,7 @@ class CobraPinPlatform(Logs):
                     configured = board.label(coil) in self.coils
                     chain.send(forget_rules(board, coil, configured))
                     await asyncio.sleep(BREATHER)
-                if board.lamps and board.fades_lamps:
+                if board.lamps and board.can_fade_lamps:
                     chain.send(all_lamps(board, 0))
             await chain.read_inputs()
 
@@ -332,7 +332,7 @@ class CobraPinPlatform(Logs):
                 if not board.has_leds or index >= MAX_LEDS * 3:
                     raise ConfigError(f"{where}: board {board.card} has no LED for {number}")
                 return self._fading(board, index)
-            case "matrix" if board.fades_lamps:
+            case "matrix" if board.can_fade_lamps:
                 raise ConfigError(
                     f"{where}: the lamp matrix isn't supported (a lamp on a wing of its own is "
                     "subtype: incand)"
@@ -344,7 +344,7 @@ class CobraPinPlatform(Logs):
             raise ConfigError(
                 f"{where}: board {board.card} has no lamp {index} (it has {_listed(board.lamps)})"
             )
-        if board.fades_lamps:
+        if board.can_fade_lamps:
             return self._fading(board, protocol.LAMP_OFFSET + index)
         key = (board.chain.name, board.card)
         return self.legacy_lamps.setdefault(key, LegacyLamps(board)).lamp(index)

@@ -980,20 +980,20 @@ class MaintenanceDoor:
         events.add_handler("sw_service_enter", self._service_enter)
         machine.switches.monitors.append(self._switch_changed)
 
-    def _open(self) -> bool:
+    def _is_open(self) -> bool:
         return self.machine.game is None and not (self.mode.active or self.mode.starting)
 
-    def _flippers_down(self) -> bool:
+    def _are_flippers_down(self) -> bool:
         """Both flipper buttons (tagged left_flipper and right_flipper) are down."""
         sides = [self.machine.switches.tagged(f"{side}_flipper") for side in ("left", "right")]
         return all(sides) and all(switch.state for switches in sides for switch in switches)
 
     def _may_start_game(self, **_: Any) -> bool:
         """No game while it's in use, or while both flippers are down (someone's getting in)."""
-        return not (self.mode.active or self.mode.starting or self._flippers_down())
+        return not (self.mode.active or self.mode.starting or self._are_flippers_down())
 
     def _start_pressed(self, **_: Any) -> None:
-        if self._open() and self._flippers_down():
+        if self._is_open() and self._are_flippers_down():
             self._let_go()
             self._timer = self.machine.clock.call_later(self.hold, self._enter)
 
@@ -1004,11 +1004,11 @@ class MaintenanceDoor:
 
     def _enter(self) -> None:
         self._timer = None
-        if self._open():
+        if self._is_open():
             self.mode.start()
 
     def _service_enter(self, **_: Any) -> None:
-        if self._open():
+        if self._is_open():
             self.mode.start()
 
     def _switch_changed(self, name: str, state: int) -> None:

@@ -61,8 +61,8 @@ def _peak(data):
 
 def describe_decoding():
     def it_leaves_wav_files_to_pyglet():
-        expect(decode.uses_ffmpeg("a.wav")).to_be_false()
-        expect(decode.uses_ffmpeg("a.OGG")).to_be_true()
+        expect(decode.does_use_ffmpeg("a.wav")).to_be_false()
+        expect(decode.does_use_ffmpeg("a.OGG")).to_be_true()
 
     @needs_ffmpeg
     def it_decodes_a_whole_file_to_16_bit_stereo(tone):

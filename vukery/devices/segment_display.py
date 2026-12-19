@@ -84,7 +84,8 @@ class SegmentDisplay(Logs):
         self._order = count()
 
     def __repr__(self) -> str:
-        return f"<SegmentDisplay {self.name} {self.text!r}{' flashing' if self.flashing else ''}>"
+        flashing = " flashing" if self.is_flashing else ""
+        return f"<SegmentDisplay {self.name} {self.text!r}{flashing}>"
 
     @property
     def text(self) -> str:
@@ -92,7 +93,7 @@ class SegmentDisplay(Logs):
         return self.stack[0].text if self.stack else ""
 
     @property
-    def flashing(self) -> bool:
+    def is_flashing(self) -> bool:
         return bool(self.stack) and self.stack[0].flashing
 
     @property
@@ -108,7 +109,7 @@ class SegmentDisplay(Logs):
         flashing: bool = False,
     ) -> None:
         """Put text on the stack. It shows if nothing higher is there."""
-        was = self.text, self.flashing
+        was = self.text, self.is_flashing
         entry = TextEntry(priority, key, str(text), flashing, next(self._order))
         self.stack = [e for e in self.stack if e.key != key]
         self.stack.append(entry)
@@ -117,21 +118,21 @@ class SegmentDisplay(Logs):
 
     def remove_text_by_key(self, key: str | None) -> None:
         """Take ``key``'s text off the stack, showing what's under it."""
-        was = self.text, self.flashing
+        was = self.text, self.is_flashing
         self.stack = [e for e in self.stack if e.key != key]
         self._changed(was)
 
     def _changed(self, was: tuple[str, bool]) -> None:
-        if (self.text, self.flashing) == was:
+        if (self.text, self.is_flashing) == was:
             return
 
-        self.debug_log("now %r%s", self.text, " flashing" if self.flashing else "")
+        self.debug_log("now %r%s", self.text, " flashing" if self.is_flashing else "")
         self.post(
             CHANGED,
             display=self.name,
             number=self.config.number,
             text=self.text,
-            flashing=self.flashing,
+            flashing=self.is_flashing,
         )
 
 

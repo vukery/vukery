@@ -178,7 +178,7 @@ class Mode(Logs):
         return f"<Mode {self.name} ({state}, priority {self.priority})>"
 
     @property
-    def ends_with_ball(self) -> bool:
+    def does_end_with_ball(self) -> bool:
         own = self.stop_on_ball_end
         return self.game_mode if own is None else own
 
@@ -886,13 +886,13 @@ class ModeController:
 
     def stop_for_ball_end(self) -> None:
         for mode in self.modes.values():
-            if mode.active and mode.ends_with_ball:
+            if mode.active and mode.does_end_with_ball:
                 mode.stop()
 
     def _ball_ending(self, queue: Any, **_: Any) -> None:
         """Stop the modes that end with the ball, and hold ``ball_ending`` until they have (MPF's
         order)."""
-        stopping = [m for m in self.modes.values() if m.active and m.ends_with_ball]
+        stopping = [m for m in self.modes.values() if m.active and m.does_end_with_ball]
         if not stopping:
             return
         queue.wait()

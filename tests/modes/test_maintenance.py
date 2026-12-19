@@ -361,7 +361,7 @@ def describe_its_default():
         try:
             # only the default's choice is under test: no hardware is opened
             machine.environment = env
-            expect(machine.maintenance_enabled).to_equal(on)
+            expect(machine.is_maintenance_enabled).to_equal(on)
         finally:
             machine.loop.close()
 
