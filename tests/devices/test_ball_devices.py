@@ -712,6 +712,37 @@ def describe_a_plunger_lane_with_an_auto_kicker():
             expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
 
 
+    # Grand Prix: the flippers dead, a drained ball took the place of the one just ejected
+    def context_when_a_drained_ball_takes_the_place_of_the_one_it_ejects():
+        @pytest.fixture
+        def lane(tmp_path):
+            rig = _rig(
+                tmp_path,
+                _devices,
+                _plunger_lane,
+                _auto_kicker,
+                simulate_balls=False,
+            )
+            rig.settle()
+            rig.machine.playfield.add_ball()                  # to launch
+            rig.advance(0.5)
+            rig.switch("s_shooter_lane", state="active")     # the trough's switches never changed
+            rig.advance(1)
+            rig.switch("s_shooter_lane", state="inactive")   # launched
+            rig.advance(5)
+            yield rig
+            rig.stop()
+
+        def it_takes_the_ball_getting_there_for_the_eject(lane):
+            expect(lane.machine.coils["c_trough_eject"]).to_have_pulsed(times=1)
+            expect(lane).to_have_posted("balldevice_bd_trough_ball_eject_success", times=1)
+            expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
+
+        def it_counts_the_ball_that_drained(lane):
+            expect(lane).to_have_posted("balldevice_bd_trough_ball_enter", times=1)
+            expect(lane.machine.trough().balls).to_equal(3)
+
+
 def describe_a_ball_caught_before_its_eject_is_confirmed():
     def it_doesnt_count_it_on_the_playfield(tmp_path):
         rig = _rig(tmp_path, _devices, _plunger_lane)

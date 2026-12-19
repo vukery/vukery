@@ -95,6 +95,12 @@ The device it never got to drops what it was going to do with it: a plunger
 lane with an auto kicker that was to launch a ball save's ball doesn't launch
 the next ball instead, which the player shoots.
 
+A device tells the one it's ejecting to that a ball is coming before it
+fires. If a ball gets there before the device has seen its own ball leave,
+that's the ball: a ball that drained into the trough's spot just as the
+trough ejected can hide that one left, but not that it reached the plunger
+lane. The ball that took its place counts as drained.
+
 A **plunger lane** (`mechanical_eject`), or any device without an eject
 coil, waits for the player to shoot the ball, as long as that takes. With an
 eject coil, it launches the balls asked for without the player
