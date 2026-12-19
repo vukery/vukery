@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
+from vukery.core.counting import Count
 from vukery.core.errors import ConfigError
 from vukery.core.events import BLOCK, Block, Handler, parameters, told
 from vukery.core.groups import Part, lights_named
@@ -449,6 +450,23 @@ class Mode(Logs):
         stay until published again."""
         if self.machine.media is not None:
             self.machine.media.publish(self, values)
+
+    def count_from(
+        self,
+        name: str,
+        start: int,
+        *,
+        to: int,
+        seconds: float,
+        every: float = 0.1,
+        step: int = 10,
+    ) -> Count:
+        """Publish ``name`` going from ``start`` to ``to`` over ``seconds``, every ``every``
+        seconds, in ``step``s, with commas (``{<mode>.<name>}``): a hurry-up's worth, a bonus
+        counting up. The ``Count`` it returns has its ``value`` now; ``finish()`` jumps to the end,
+        and ``stop()`` publishes no more. Counting again under the same name starts over; it stops
+        with the mode."""
+        return Count(self, name, start, to, seconds, every, step)
 
     def play_sound(
         self,
