@@ -3,8 +3,8 @@
 !!! note "0.0.x"
     MPF's `drop_targets:` and `drop_target_banks:` devices work: down and
     up from the switch, reset and knockdown coils, keep up, ignoring the
-    switches while a coil fires, reset retries, reset on complete, and ball
-    search. They're specced with MPF's drop target scenarios.
+    switches while a coil fires, reset and knockdown retries, reset on
+    complete, self-dropping targets, and ball search. They're specced with MPF's drop target scenarios.
     `reset_coil_max_wait_ms` and `knockdown_coil_max_wait_ms` (MPF's coil
     queueing) aren't supported yet. Banks are machine-wide (see
     [Coming from MPF](#coming-from-mpf)).
@@ -52,6 +52,44 @@ self.machine.drop_target_banks["dt_bank"].reset()
 self.machine.drop_target_banks["dt_bank"].down     # how many are down
 ```
 
+## Self-dropping targets
+
+A target with a `knockdown_coil` drops when the game says: memory targets
+that come back for each player, a single target that blocks a hole in one
+mode and not another, or one that rests down and comes up for a mode
+(Grand Prix's Pure Evil). Its events say when it comes up and when it goes
+down. One that rests down isn't raised as each ball starts:
+
+```yaml
+drop_targets:
+  disqualifier:
+    switch: s_disqualifier
+    reset_coil: c_disqualifier_up
+    knockdown_coil: c_disqualifier_down
+    reset_events: pure_evil_enters                    # instead of each ball's start
+    knockdown_events: pure_evil_exits, ball_will_end, machine_reset_phase_3
+    ignore_switch_ms: 1000                            # read the switch a second after a pulse
+    max_reset_attempts: 3                             # a coil that didn't work fires again
+    max_knockdown_attempts: 3
+```
+
+A mode reads where it is from the target, not the switch: while a coil's
+pulse settles, the switch can bounce, and the target ignores it.
+
+```python
+class PureEvil(Mode):
+    @on.event("drop_target_disqualifier_up")
+    def target_up(self):
+        self.stop(after=LASTS)
+
+    @on.switch("s_disqualifier")
+    def target_hit(self):
+        if self.machine.drop_targets["disqualifier"].complete:
+            return BLOCK                   # still down, as far as it's read: a bounce
+        self.post("pure_evil_exits")
+        return None
+```
+
 ## How it works
 
 - **Down and up** come from the switch. Each change counts as playfield
@@ -66,7 +104,10 @@ self.machine.drop_target_banks["dt_bank"].down     # how many are down
   read again. A change inside that window posts nothing. With
   `max_reset_attempts`, a target or bank still down after that is reset
   again, up to that many times.
-- **Knocking down** pulses a target's `knockdown_coil` if it's up.
+- **Knocking down** pulses a target's `knockdown_coil` if it's up. With
+  `max_knockdown_attempts` (vukery's), a target still up once the switch is read
+  again is knocked down again, up to that many times. A target that won't move,
+  either way, is logged as a warning once the tries are over.
 - **Keeping it up:** `enable_keep_up_events` holds the reset coil on, so
   the target can't drop, until `disable_keep_up_events`. The coil needs
   `allow_enable` and hold power ([Coils](coils.md)).
@@ -96,6 +137,7 @@ A drop target (`drop_targets:`):
 | `disable_keep_up_events` | | |
 | `ignore_switch_ms` | `500` | |
 | `max_reset_attempts` | | |
+| `max_knockdown_attempts` | | vukery's: tries a knockdown again, as `max_reset_attempts` does a reset |
 | `ball_search_order` | `100` | `0`: left out |
 | `playfield` | `playfield` | |
 
@@ -128,6 +170,6 @@ events wait until the switches are read again.
 
 ## Coming from MPF
 
-The names, settings and events are MPF's. MPF also lets a mode's config
-hold a bank. In vukery the bank is in the machine config, and the mode
+The names, settings and events are MPF's, and `max_knockdown_attempts` is
+vukery's own. MPF also lets a mode's config hold a bank. In vukery the bank is in the machine config, and the mode
 scores its events, or calls `reset()` from code.

@@ -55,6 +55,7 @@ drop_targets:                     # a target that stays down once hit, until a c
     disable_keep_up_events: let_right_drop  # default: none
     ignore_switch_ms: 500         # ignore the switch while a coil fires, then read it (default: 500)
     max_reset_attempts: 3         # still down after a reset: try again, this often (default: none)
+    max_knockdown_attempts: 3     # still up after a knockdown: the same (default: none)
     ball_search_order: 100        # ball search pulses its coils (default: 100; 0: leave it out)
     playfield: playfield          # MPF's; there's one playfield (default: playfield)
     debug: false                  # MPF's; vukery logs it under devices.drop_target.<name>
