@@ -42,6 +42,9 @@ vuk over --logs         # the machine's last game, played again here, with both 
   isn't in the machine yet is `wired: false`: never make up a number.
 - **Assets** are used by file name: `assets/sounds/voice/jackpot.ogg` is
   `self.play_sound("jackpot")`.
+- **A sound on a switch or an event is an entry in the mode's `sounds`
+  table** (`"sw_tag_slings": "boing"`), not a handler. The highest running
+  mode's is heard, and `None` quiets the ones under it.
 - **A mode's music is a `Music`** (`music = Music("groove_thing")`): the
   highest running mode's is heard. No mode stops another's.
 

@@ -38,6 +38,7 @@ from vukery.core.groups import Part, lights_named
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
+from vukery.core.soundboard import Sound, soundboard
 from vukery.media.scenes import Move, SceneFunction, scene_name
 from vukery.shows import flash as flashing
 
@@ -147,6 +148,8 @@ class Mode(Logs):
     # the player variables it keeps, and what each starts a game as
     player_vars: ClassVar[dict[str, Any]] = {}
     scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
+    # what switches and events sound like while it runs (see vukery.core.soundboard)
+    sounds: ClassVar[dict[str, Sound]] = {}
     # seconds it runs for, from its start, unless something stops it sooner (a hurry-up)
     stop_after: ClassVar[float | None] = None
 
@@ -642,6 +645,8 @@ class Mode(Logs):
         self.starting = False
         self.active = True
         self._add_hooks()
+        if self.sounds:
+            soundboard(self.machine).join(self)
         for part in self._parts():
             inspect.getattr_static(type(self), part).mode_started(self)
         self.info_log("Started (priority %s)", self.priority)
@@ -671,6 +676,8 @@ class Mode(Logs):
         self.events.post(f"mode_{self.name}_will_stop")
         self.events.remove_handlers(self._switch_handlers)
         self._switch_handlers = []
+        if self.sounds:
+            soundboard(self.machine).leave(self)
         for timed in self._timed:
             self.machine.switches.remove_timed_handler(timed)
         self._timed = []

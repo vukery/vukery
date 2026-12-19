@@ -195,7 +195,9 @@ def low(self, event):
 
 A method that runs on both events and switches takes a decorator of each. A switch can have a handler and a
 scoring entry in the same mode. [Banks and ladders](groups.md),
-declared on a mode like its `scoring`, light inserts for each player.
+declared on a mode like its `scoring`, light inserts for each player, and its
+[`sounds`](../media/sound.md#what-things-sound-like) table says what switches and
+events sound like.
 
 ### A mode built on another
 
