@@ -66,11 +66,10 @@ player gets closer. The next time it's played, it has its own again.
 
 ### A mode's music
 
-Music, or anything that plays all through a mode (a crowd, the sea), is
-declared on the mode, like its `scoring`. **Only the highest running mode's is
-heard on each track:** a multiball's music takes over from the race's as it
-starts, and the race's comes back as it ends. Nothing else needs writing: no
-mode stops another's music, or knows it's there.
+A mode's music is declared on it, like its `scoring`. **Only the highest running
+mode's music is heard:** a multiball's takes over from the race's as it starts,
+and the race's comes back as it ends. No mode stops another's music, or knows
+it's there.
 
 ```python
 from vukery import Mode, Music
@@ -78,26 +77,30 @@ from vukery import Mode, Music
 
 class GreenFlag(Mode):
     priority = 2000
-    music = Music("blinding_lights", after=6)   # the race's, once the countdown's over
-    crowd = Music("at_the_track")                # on the ambience track: it plays on
+    music = Music("blinding_lights", after=6)   # once the countdown's over
 
 
 class Grooveline(Mode):
     priority = 3000
     music = Music("groove_thing")                # instead of blinding_lights, while it runs
+
+
+class RedLine(Mode):
+    priority = 4000
+    music = Music()                              # none: quiet, and the race's with it
 ```
 
-| Option | | |
+| Option | | Default |
 |---|---|---|
 | `after` | seconds to wait each time it's to be heard: the mode starting, or one above it stopping | `0` |
 | `start_at` | seconds into the file, or a function of the mode (`lambda mode: ...`) | `0` |
 | `resume_at` | seconds into the file when it comes back, if not `start_at` | `start_at` |
 | `priority` | added to the sound's own, as `play_sound`'s | `0` |
 
-It loops until its mode stops, or a mode above it plays music on the same track
-(the sound's folder in `assets/sounds/`, or its `track:`). Of two modes at the
-same priority, the one that started last is heard. On the mode,
-`self.music.is_heard` says whether it is.
+It loops until its mode stops, or a mode above it has music (or `Music()`, for
+quiet). Of two modes at the same priority, the one that started last is heard.
+On the mode, `self.music.is_heard` says whether it is. Anything else that loops
+through a mode (a crowd, the sea) is a `play_sound` with `loops=-1`.
 
 ### Crossfades
 

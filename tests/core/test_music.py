@@ -1,4 +1,4 @@
-"""A mode's music: only the highest running mode's is heard, on each track."""
+"""A mode's music: only the highest running mode's is heard."""
 
 import shutil
 
@@ -34,7 +34,9 @@ class Race(Mode):
         start_at=lambda mode: MUSIC_START[mode.player.ball],
         resume_at=16,
     )
-    crowd = Music("crowd")
+
+    def mode_start(self):
+        self.play_sound("crowd", loops=-1)           # not music: nothing takes it over
 """
 
 PARTY = """
@@ -47,6 +49,18 @@ class Party(Mode):
     stop_on = "party_over"
 
     music = Music("party")
+"""
+
+HUSH = """
+from vukery import Mode, Music
+
+
+class Hush(Mode):
+    priority = 400
+    start_on = "hush_on"
+    stop_on = "hush_over"
+
+    music = Music()
 """
 
 QUIET = """
@@ -68,6 +82,7 @@ def game(tmp_path):
         "modes/race/mode.py": RACE,
         "modes/party/mode.py": PARTY,
         "modes/quiet/mode.py": QUIET,
+        "modes/hush/mode.py": HUSH,
     }
     folder = basic_machine(tmp_path, files=files)
     sound = EXAMPLES / "display" / "assets" / "sounds" / "target_hit.wav"
@@ -96,7 +111,9 @@ def describe_music():
         expect(_playing(game, "race")["loops"]).to_equal(-1)
 
     def it_plays_at_once_without_one(game):
-        expect(game).to_be_playing("crowd")
+        game.post("party_on")
+        game.advance(0.1)
+        expect(game).to_be_playing("party")
 
     def it_starts_where_the_mode_says(game):
         game.advance(2.1)
@@ -111,7 +128,7 @@ def describe_music():
         expect(game).to_be_playing("party")
         expect(game).not_to_be_playing("race")
 
-    def it_leaves_other_tracks_playing(game):
+    def it_leaves_a_modes_other_sounds_alone(game):
         game.post("party_on")
         game.advance(0.1)
         expect(game).to_be_playing("crowd")
@@ -149,7 +166,6 @@ def describe_music():
         game.mode("race").stop()
         game.advance(0.1)
         expect(game).not_to_be_playing("race")
-        expect(game).not_to_be_playing("crowd")
 
     def it_tells_the_mode_whether_its_heard(game):
         race = game.machine.modes["race"]
@@ -157,3 +173,15 @@ def describe_music():
         game.post("party_on")
         game.advance(0.1)
         expect(race.music.is_heard).to_be_false()
+
+    def it_is_quiet_with_no_sound(game):
+        game.advance(2.1)
+
+        game.post("hush_on")
+        game.advance(0.1)
+        expect(game).not_to_be_playing("race")
+        expect(game).to_be_playing("crowd")
+
+        game.post("hush_over")
+        game.advance(2.2)
+        expect(game).to_be_playing("race")
