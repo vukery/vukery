@@ -123,7 +123,7 @@ class Recorder(Logs):
         self._put(
             {
                 "recording": FORMAT,
-                "game": describe_game(game_dir),
+                "game": describe_game(game_dir, self.machine.config.name),
                 "vukery": __version__,
                 "played": started.isoformat(timespec="seconds"),
                 "seed": seed,

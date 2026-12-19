@@ -93,3 +93,20 @@ def describe_config():
             )
             with pytest.raises(ConfigError, match="expected a name"):
                 _ = load_game_config(folder, "test").platform
+
+
+def describe_the_games_name():
+    def it_is_machine_name(tmp_path):
+        named = {"name": "grand-prix"}
+        folder = basic_machine(tmp_path, lambda config: config.update(machine=named))
+
+        expect(load_game_config(folder, "test").name).to_equal("grand-prix")
+
+    def it_is_none_without_one(tmp_path):
+        expect(load_game_config(basic_machine(tmp_path), "test").name).to_be_none()
+
+    def it_refuses_anything_but_a_name(tmp_path):
+        folder = basic_machine(tmp_path, lambda config: config.update(machine={"name": 86}))
+
+        with pytest.raises(ConfigError, match="machine: name: must be a name"):
+            _ = load_game_config(folder, "test").name

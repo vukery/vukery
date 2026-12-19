@@ -605,7 +605,8 @@ def _run(args: argparse.Namespace) -> int:
             os.environ.get("VUK_LOG")
         )
         log_dir = None if config.environment == "test" else game_dir / args.log_dir
-        setup_logging(logging_config, config.environment, log_dir, game=describe_game(game_dir))
+        game = describe_game(game_dir, config.name)
+        setup_logging(logging_config, config.environment, log_dir, game=game)
         dashboard = args.command == "me"
         if dashboard and importlib.util.find_spec("pyglet") is None:
             print("vuk me: pyglet is missing: install vukery again", file=sys.stderr)

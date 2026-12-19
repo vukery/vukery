@@ -208,7 +208,7 @@ def describe_vuk_me():
 
         monkeypatch.setattr(cli.subprocess, "Popen", ClosedDashboard)
         # git would start a process too: the game's name alone
-        monkeypatch.setattr("vukery.core.log.describe_game", lambda game_dir: game_dir.name)
+        monkeypatch.setattr("vukery.core.log.describe_game", lambda game_dir, name: game_dir.name)
         monkeypatch.setattr(
             cli,
             "_start_media_controllers",

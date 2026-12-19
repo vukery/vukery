@@ -22,12 +22,24 @@ log/production.log
 ```
 
 Each run is appended after a line naming vukery's version and the game's: its
-folder, and its release and commit if it's a git checkout (`-dirty` with changes
+name, and its release and commit if it's a git checkout (`-dirty` with changes
 not committed). Any log can be matched to the code that wrote it:
 
 ```text
 ===== vukery 0.0.120 started 2026-12-18 21:30:04 (production): grand-prix v0.3.35 (ce1861a) =====
 2026-12-18 21:30:04,651 : INFO : fast.net : Connected to FP-CPU-002-2 with firmware v01.05
+```
+
+The game's name is `machine: name:` if the config gives one, else the git
+repo's (the end of `origin`'s address), else the folder's. On
+[vukery-os](../running/vukery-os.md) the folder is `game/`, so a game in git is
+named by its repo there too. Recordings and [`vuk over`](over.md) use the same
+name.
+
+```yaml
+# config/machine.yaml
+machine:
+  name: grand-prix
 ```
 
 Each game is easy to find: it has an id (when it started), and every ball says
