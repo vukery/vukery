@@ -84,7 +84,7 @@ def elevated(
 
     comes_along: set[str] = set()
 
-    def along(event: str) -> bool:
+    def is_along(event: str) -> bool:
         if event in LIFECYCLE:
             return True
         match MODE_STARTS.fullmatch(event):
@@ -98,7 +98,7 @@ def elevated(
     while grew:
         grew = False
         for mode, events in starts.items():
-            if mode not in comes_along and any(along(event) for event in events):
+            if mode not in comes_along and any(is_along(event) for event in events):
                 comes_along.add(mode)
                 grew = True
     return set(starts) - comes_along
@@ -283,14 +283,14 @@ class Cue(Logs):
 
         taps = Cue(self.machine)
         taps.switch(start[0].name, times=players)
-        taps._add("the first ball", lambda _: None, ready=self._ball_started, after=BALL_STARTS)
+        taps._add("the first ball", lambda _: None, ready=self._has_ball_started, after=BALL_STARTS)
         self.steps[0:0] = taps.steps
 
     def _has_player(self) -> bool:
         game = self.machine.game
         return game is not None and game.player is not None
 
-    def _ball_started(self) -> bool:
+    def _has_ball_started(self) -> bool:
         game = self.machine.game
         return game is not None and game.balls_in_play > 0
 

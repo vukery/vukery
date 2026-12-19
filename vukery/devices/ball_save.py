@@ -128,7 +128,7 @@ class BallSave(Logs):
         self.timer_start()
 
     @property
-    def unlimited(self) -> bool:
+    def is_unlimited(self) -> bool:
         return self.config.balls_to_save == -1
 
     def enable(self) -> None:
@@ -197,7 +197,7 @@ class BallSave(Logs):
         if self.config.only_last_ball and game.balls_in_play > 1:
             return 0
         count = min(drained, game.balls_in_play, 1 if self.config.only_last_ball else drained)
-        return count if self.unlimited else min(count, self.saves_remaining)
+        return count if self.is_unlimited else min(count, self.saves_remaining)
 
     def _ball_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:
         if balls <= 0:
@@ -215,7 +215,7 @@ class BallSave(Logs):
             self.machine.clock.call_later(self.config.eject_delay, self._serve, saving)
         else:
             self._serve(saving)
-        if not self.unlimited:
+        if not self.is_unlimited:
             self.saves_remaining -= saving
             if self.saves_remaining <= 0:
                 self.disable()

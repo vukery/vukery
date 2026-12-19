@@ -63,7 +63,7 @@ class _Shown:
     overlay: bool = False     # drawn over whatever the display shows
 
 
-def _jsonable(value: Any) -> bool:
+def _is_jsonable(value: Any) -> bool:
     try:
         json.dumps(value)
     except TypeError:
@@ -165,7 +165,7 @@ class MediaServer(Logs):
         """Call ``then`` once every display has the machine's sounds and pictures, or after
         ``LOADED_WITHIN`` seconds. False: there's none to wait for."""
         self._loading = set(self.displays)
-        if not self._loading and self.machine.plays_sound():
+        if not self._loading and self.machine.does_play_sound():
             self._loading = {SOUND_ONLY}
         if not self._loading:
             return False
@@ -175,7 +175,7 @@ class MediaServer(Logs):
         return True
 
     @property
-    def started(self) -> bool:
+    def has_started(self) -> bool:
         return self._when_loaded is None
 
     def _loaded(self, displays: set[str]) -> None:
@@ -255,12 +255,12 @@ class MediaServer(Logs):
     ) -> None:
         """Remove one of a mode's scenes, or all of them but the ones to ``keep``. ``leave``: how it
         goes, if it's the one on top: what's under it comes in from the other side."""
-        def going(shown: _Shown) -> bool:
+        def is_going(shown: _Shown) -> bool:
             wanted = scene is None or shown.scene == scene
             return shown.mode == mode.name and wanted and shown.scene not in keep
 
-        touched = {shown.display for shown in self._stack if going(shown)}
-        self._stack = [shown for shown in self._stack if not going(shown)]
+        touched = {shown.display for shown in self._stack if is_going(shown)}
+        self._stack = [shown for shown in self._stack if not is_going(shown)]
         for display in touched:
             if leave is not None and self.showing.get(display) == scene:
                 below = self._top(display)
@@ -307,7 +307,7 @@ class MediaServer(Logs):
         """Values a mode publishes for scenes, as ``{<mode name>.<key>}``. They stay until
         changed."""
         mine = self.values.setdefault(mode.name, {})
-        changed = {k: v for k, v in values.items() if _jsonable(v) and mine.get(k, _UNSET) != v}
+        changed = {k: v for k, v in values.items() if _is_jsonable(v) and mine.get(k, _UNSET) != v}
         if changed:
             mine.update(changed)
             self._send({"type": "values", "mode": mode.name, "values": changed})
@@ -494,13 +494,13 @@ class MediaServer(Logs):
                     {
                         "type": "player",
                         "number": number,
-                        "vars": {k: v for k, v in player.vars.items() if _jsonable(v)},
+                        "vars": {k: v for k, v in player.vars.items() if _is_jsonable(v)},
                     }
                 )
             case str() as name, {"player_num": int() as number, "value": value} if name.startswith(
                 "player_"
             ):
-                if _jsonable(value):
+                if _is_jsonable(value):
                     self._send(
                         {
                             "type": "player",
@@ -514,7 +514,7 @@ class MediaServer(Logs):
     def welcome(self) -> dict[str, Any]:
         game = self.machine.game
         players = {
-            str(p.number): {k: v for k, v in p.vars.items() if _jsonable(v)}
+            str(p.number): {k: v for k, v in p.vars.items() if _is_jsonable(v)}
             for p in (game.players if game else [])
         }
         return {
@@ -536,7 +536,7 @@ class MediaServer(Logs):
             "playing": self.playing(),
             "values": {name: dict(values) for name, values in self.values.items()},
             "volume": self.volume(),
-            "started": self.started,
+            "started": self.has_started,
         }
 
     # --- clients
@@ -594,7 +594,7 @@ class MediaServer(Logs):
             case {"type": "sound", "action": str() as action, "id": int() as sound_id}:
                 self._heard(sound_id, action)
             case {"type": "event", "name": str() as name} if from_dashboard:
-                if not self.machine.platform_is_simulated():
+                if not self.machine.is_platform_simulated():
                     self.warning_log("Ignoring event %s from the dashboard on real hardware", name)
                 else:
                     self.info_log("Posting %s from the dashboard's keyboard", name)
@@ -602,7 +602,7 @@ class MediaServer(Logs):
             case {"type": "switch", "name": str() as name, "state": 0 | 1 as state} if (
                 from_dashboard
             ):
-                if not self.machine.platform_is_simulated():
+                if not self.machine.is_platform_simulated():
                     self.warning_log(
                         "Ignoring switch %s from the dashboard: switches come from the hardware",
                         name,
@@ -618,7 +618,7 @@ class MediaServer(Logs):
 
     def _cue(self, name: str) -> None:
         """Run a mode's cue (a click in vuk me's mode list), one at a time."""
-        if not self.machine.platform_is_simulated():
+        if not self.machine.is_platform_simulated():
             self.warning_log("Ignoring a cue for %s: switches come from the hardware", name)
         elif name not in self.machine.modes.modes:
             self.warning_log("Ignoring a cue for %s: no such mode", name)

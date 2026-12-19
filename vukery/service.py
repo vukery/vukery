@@ -116,13 +116,15 @@ class Service:
     legacy_boards: bool = False         # cobrapin: chains: with opp: true
 
     @property
-    def gdm(self) -> bool:
+    def uses_gdm(self) -> bool:
         return self.gdm_conf is not None and not self.lightdm
 
     @property
     def xauthority(self) -> str:
         """Where the display's login key is: GDM keeps it in the user's runtime folder."""
-        return f"/run/user/{self.uid}/gdm/Xauthority" if self.gdm else f"{self.home}/.Xauthority"
+        if self.uses_gdm:
+            return f"/run/user/{self.uid}/gdm/Xauthority"
+        return f"{self.home}/.Xauthority"
 
     @property
     def name(self) -> str:
@@ -382,7 +384,7 @@ def on(
             print(f"# {AUTOLOGIN}\n{service.autologin()}")
             for path in service.password_prompts:
                 print(f"# {path}\n{not_started()}")
-        elif service.gdm:
+        elif service.uses_gdm:
             print(f"# {GDM_CONF}\n{service.gdm_autologin()}")
         print(f"# {LOGIN}\n{login()}")
         if service.legacy_boards:
@@ -413,7 +415,7 @@ def on(
             lambda path=path: run(["tee", str(path)], not_started())     # yours, not root's
             for path in service.password_prompts
         ]
-    elif service.gdm:                                       # Ubuntu's: auto-login, on Xorg
+    elif service.uses_gdm:                                       # Ubuntu's: auto-login, on Xorg
         steps += [
             # yours, kept once
             lambda: run(["sudo", "cp", "-n", str(GDM_CONF), str(GDM_BACKUP)], None),
@@ -438,7 +440,7 @@ def on(
         f"{service.name} is running, and starts with the machine. `vuk on --status` shows it; "
         f"`journalctl -u {service.name} -f` follows it; `vuk off` stops it."
     )
-    if not service.lightdm and not service.gdm:
+    if not service.lightdm and not service.uses_gdm:
         print(
             "This machine doesn't log in with lightdm or GDM: turn on auto-login (on Xorg) in "
             "its login settings, so the desktop (and the game's display) comes up at boot."

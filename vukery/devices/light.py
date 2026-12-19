@@ -254,7 +254,7 @@ class Light(Logs):
         self.stack.append(entry)
         self.stack.sort(key=lambda e: (e.priority, e.order), reverse=True)
 
-        if not _from_show(key):
+        if not _is_from_show(key):
             self.debug_log(
                 "%s from %s, priority %s%s",
                 _hex(target),
@@ -273,7 +273,7 @@ class Light(Logs):
         was_top = self.stack[0].key == key
         self.stack = [e for e in self.stack if e.key != key]
 
-        if not _from_show(key):
+        if not _is_from_show(key):
             showing = _hex(self.stack[0].color) if self.stack else "off"
             self.debug_log("%s's color taken off: showing %s", key, showing)
         if was_top:
@@ -326,7 +326,7 @@ class Light(Logs):
                 raise ConfigError(f"Invalid light channel {channel!r}")
 
 
-def _from_show(key: str | None) -> bool:
+def _is_from_show(key: str | None) -> bool:
     return key is not None and key.startswith(SHOW_KEY)
 
 

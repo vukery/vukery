@@ -78,6 +78,12 @@ def describe_starting():
 
 
 def describe_shoot_again():
+    def it_says_a_ball_will_come_back_until_it_ends(game):
+        _start(game)
+        expect(game.machine.playfield.will_ball_return()).to_be_true()
+        game.advance(10)
+        expect(game.machine.playfield.will_ball_return()).to_be_false()
+
     def it_gives_a_drained_ball_back(game):
         _start(game)
         game.drain()

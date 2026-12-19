@@ -114,6 +114,43 @@ def describe_a_plunger_lane():
         game.switch("s_shooter_lane", state="inactive")   # plunged
         expect(game.machine.ball_devices["bd_shooter_lane"].balls).to_equal(0)
 
+    def it_says_the_ball_was_plunged_once_its_gone(game):
+        game.start_game()
+        game.advance(0.3)
+        expect(game).not_to_have_posted("ball_plunged")
+        game.switch("s_shooter_lane", state="inactive")
+        game.advance(0.4)
+        expect(game).not_to_have_posted("ball_plunged")    # gone: open for exit_count_delay
+        game.advance(0.2)
+        expect(game).to_have_posted("ball_plunged", times=1)
+
+    def it_doesnt_take_a_bouncing_switch_for_a_plunge(game):
+        game.start_game()
+        game.advance(1)
+        game.switch("s_shooter_lane", state="inactive")
+        game.advance(0.034)
+        game.switch("s_shooter_lane", state="active")
+        game.advance(2)
+        expect(game).not_to_have_posted("ball_plunged")
+        expect(game).not_to_have_posted("ball_rolled_back")
+
+    def it_says_a_ball_rolled_back_before_it_hit_anything(game):
+        game.start_game()
+        game.advance(0.3)
+        game.switch("s_shooter_lane", state="inactive")
+        game.advance(1)                                       # a soft plunge…
+        game.switch("s_shooter_lane", state="active")         # …back down the lane
+        game.advance(1)
+        expect(game).to_have_posted("ball_rolled_back", times=1)
+
+    def it_doesnt_once_the_ball_has_hit_something(game):
+        game.start_game()
+        game.advance(0.3)
+        game.switch("s_shooter_lane", state="inactive")
+        game.switch("s_target")                               # on the playfield: a confirmed eject
+        game.drain()
+        expect(game).not_to_have_posted("ball_rolled_back")
+
     def it_waits_for_the_player_however_long_it_takes(game):   # no eject timeout for the player
         game.start_game()
         game.advance(120)
@@ -596,6 +633,16 @@ def describe_a_plunger_lane_with_an_auto_kicker():
         rig.switch("s_target")
         yield rig
         rig.stop()
+
+    def it_says_a_ball_it_launches_was_plunged_too(kicker):
+        kicker.advance(1)
+        plunges = kicker.times_posted("ball_plunged")      # the player's, at the start
+
+        kicker.machine.playfield.add_ball()
+        kicker.advance(3)
+
+        expect(kicker.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
+        expect(kicker).to_have_posted("ball_plunged", times=plunges + 1)
 
     def it_waits_for_the_player_with_the_balls_it_doesnt_launch(kicker):
         kicker.machine.playfield.add_ball(player_controlled=True)

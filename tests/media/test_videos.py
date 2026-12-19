@@ -172,9 +172,9 @@ def describe_playing_one():
     def it_is_opened_before_its_shown():
         book, state, _, played = _book()
         book.prepare(state)
-        expect((len(played), book.loading)).to_equal((1, True))
+        expect((len(played), book.is_loading)).to_equal((1, True))
         played[0].begun.set()                                  # its first picture's here
-        expect(book.loading).to_be_false()
+        expect(book.is_loading).to_be_false()
         _draw(book, state, 0.0)
         expect(len(played)).to_equal(1)                        # that's the one it shows
 

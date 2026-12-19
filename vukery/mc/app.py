@@ -174,8 +174,8 @@ class Boot:
 
         pictures = self.images.load_next(self.state)
         self.images.videos.prepare(self.state)
-        videos = self.images.videos.loading
-        sounds = self.audio is not None and self.audio.loading
+        videos = self.images.videos.is_loading
+        sounds = self.audio is not None and self.audio.is_loading
 
         waited = self.state.now() - self._started
         self._loaded = waited >= self._at_least and not (pictures or videos or sounds)
@@ -307,7 +307,7 @@ def waiting_layout(
     )
 
 
-def cursor_on(now: float) -> bool:
+def is_cursor_on(now: float) -> bool:
     """The cursor blinks: on for the first half of every ``BLINK_SECONDS``."""
     return now % BLINK_SECONDS < BLINK_SECONDS / 2
 
@@ -358,7 +358,7 @@ def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
 
     background.draw()
     logo.draw()
-    if cursor_on(time.monotonic()):
+    if is_cursor_on(time.monotonic()):
         cursor.draw()
     words.draw()
 

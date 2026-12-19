@@ -29,6 +29,10 @@ Or replaces it (a game's own ``high_score`` mode that isn't a subclass).
 **Events** (MPF's): ``high_score_enter_initials`` (player_num, award),
 ``high_score_award_display`` (player_name, award, value),
 ``high_score_complete``. The tables are saved in ``data/high_scores.yaml``.
+
+**Mid-game,** ``machine.modes["high_score"].entries("score")`` is a table's places, best
+first: each an ``Entry`` with its ``label``, ``name`` and ``value`` (passing a high score, a lap
+record to beat).
 """
 
 from collections.abc import Callable, Collection
@@ -80,7 +84,7 @@ class Initials:
         return LETTERS[self.index]
 
     @property
-    def done(self) -> bool:
+    def is_done(self) -> bool:
         return len(self.taken) >= INITIALS
 
     def left(self) -> None:
@@ -90,7 +94,7 @@ class Initials:
         self.index = (self.index + 1) % len(LETTERS)
 
     def select(self) -> None:
-        if not self.done:
+        if not self.is_done:
             self.taken += self.letter
 
     def name(self) -> str:
@@ -128,6 +132,14 @@ class HighScore(BuiltInMode, built_in=True):
         enter_initials: SceneFunction = high_score_enter_initials
         award: SceneFunction = high_score_award
         music: str | None = None       # a sound to play while it runs
+
+    @dataclass(frozen=True)
+    class Entry:
+        """A place on a table: its label (GRAND CHAMPION), who holds it, and their value."""
+
+        label: str
+        name: str
+        value: int
 
     categories: ClassVar[dict[str, list[str]]] = {
         "score": ["GRAND CHAMPION", "HIGH SCORE 1", "HIGH SCORE 2", "HIGH SCORE 3", "HIGH SCORE 4"],
@@ -243,6 +255,12 @@ class HighScore(BuiltInMode, built_in=True):
             case format_value:
                 return format_value(value)
 
+    def entries(self, category: str = "score") -> list[Entry]:
+        """A table's places, best first: what a game shows mid-game (the score to beat, a
+        record), as the table stood when the game started or as it's saved since."""
+        rows = zip(self.categories[category], self.tables[category], strict=False)
+        return [self.Entry(label, name, value) for label, (name, value) in rows]
+
     def better(self, category: str, value: int) -> int:
         """A sort key that puts the best first: the highest, or the lowest in ``reverse_sort``."""
         return value if category in self.reverse_sort else -value
@@ -309,9 +327,9 @@ class HighScore(BuiltInMode, built_in=True):
         self._initials.select()
         self.publish(
             initials=self._initials.taken,
-            letter="" if self._initials.done else self._initials.letter,
+            letter="" if self._initials.is_done else self._initials.letter,
         )
-        if self._initials.done:
+        if self._initials.is_done:
             self._initials_done()
 
     def _initials_done(self) -> None:

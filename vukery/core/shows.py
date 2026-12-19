@@ -476,7 +476,7 @@ class RunningShow:
             self.machine.events.post(event)
 
 
-def _required(function: Callable[..., Any]) -> bool:
+def _has_required(function: Callable[..., Any]) -> bool:
     parameters = inspect.signature(function).parameters.values()
     return any(parameter.default is parameter.empty for parameter in parameters)
 
@@ -506,7 +506,7 @@ class Shows(Logs):
         is checked when it's played."""
         used = cast(dict[str, Any], vars(module))
         for value in list(used.values()):
-            if getattr(value, "_vukery_show", False) and not _required(value):
+            if getattr(value, "_vukery_show", False) and not _has_required(value):
                 self.check(value())
 
     def check(self, show: Show) -> None:

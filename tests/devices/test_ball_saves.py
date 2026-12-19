@@ -51,6 +51,11 @@ def _save(game, name="default"):
 
 
 def describe_a_ball_save():
+    def it_says_a_ball_will_come_back_while_its_on(game):
+        expect(game.machine.playfield.will_ball_return()).to_be_true()
+        _save(game).disable()
+        expect(game.machine.playfield.will_ball_return()).to_be_false()
+
     def it_is_enabled_by_its_events(game):
         expect(_save(game).enabled).to_be_true()
         expect(game).to_have_posted("ball_save_default_enabled", times=1)

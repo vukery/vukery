@@ -143,7 +143,7 @@ class Tilt(BuiltInMode, built_in=True):
         ``warnings_to_tilt`` by default)."""
         return int(self.machine.settings.get("warnings_to_tilt"))
 
-    def _playing(self) -> bool:
+    def _is_playing(self) -> bool:
         game = self.machine.game
         return bool(game and game.player and not game.ending and not game.tilted)
 
@@ -156,7 +156,7 @@ class Tilt(BuiltInMode, built_in=True):
     def warning(self, **_: Any) -> None:
         """A tilt warning for the player: the one that reaches ``warnings_to_tilt`` tilts."""
         self._last_bob = self.machine.clock.now()
-        if not self._playing():
+        if not self._is_playing():
             return
         assert self.machine.game is not None and self.machine.game.player is not None
         self._last_warning = self.machine.clock.now()

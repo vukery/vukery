@@ -270,6 +270,14 @@ def describe_light():
         expect(game.lights("l_lane_b")).to_have_color("red")
         expect(game.lights("l_lane_c")).to_be_on()
 
+    def it_lights_groups_among_several(play):
+        game = play("", example="lanes")
+
+        game.mode("base").light(["l_lanes", "l_2x"], "blue")
+
+        for name in ("l_lane_a", "l_lane_b", "l_lane_c", "l_2x"):
+            expect(game.lights(name)).to_have_color("blue")
+
     def it_keeps_one_dark_or_gives_it_back(play):
         game = play("", example="lanes")
         base, light = game.mode("base"), game.lights("l_lane_a")
@@ -279,6 +287,82 @@ def describe_light():
         expect(light).to_be_off()
         base.light("l_lane_a", None)
         expect(light).to_have_color("blue")
+
+    def it_flashes_one_until_its_lit_again(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lane_a", "red", flash=0.25)
+        expect(game).to_be_flashing("l_lane_a")
+        base.light("l_lane_a", "red")
+        expect(game).not_to_be_flashing("l_lane_a")
+        expect(game.lights("l_lane_a")).to_have_color("red")
+
+    def it_flashes_at_another_rate_in_place_of_the_first(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lane_a", "red", flash=0.25)
+        base.light("l_lane_a", "red", flash=0.1)
+        base.light("l_lane_a", None)
+        expect(game).not_to_be_flashing("l_lane_a")
+        expect(game.lights("l_lane_a")).to_be_off()
+
+    def it_stops_flashing_with_the_mode(play):
+        game = play("", example="lanes")
+
+        game.mode("base").light("l_lane_a", flash=0.25)
+        game.mode("base").stop()
+        game.advance()
+        expect(game).not_to_be_flashing("l_lane_a")
+
+    def it_lights_the_first_of_a_group(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lanes", "red", first=2)
+        lit = [game.lights(name) for name in ("l_lane_a", "l_lane_b", "l_lane_c")]
+        expect(lit[0]).to_have_color("red")
+        expect(lit[1]).to_have_color("red")
+        expect(lit[2]).to_be_off()
+
+        base.light("l_lanes", "red", first=1, rest="off")
+        expect(lit[1]).to_be_off()
+
+    def it_gives_back_what_isnt_among_exactly_these(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light(["l_lane_a", "l_lane_b"], "red")
+        base.light("l_lane_c", flash=0.25)
+        base.light("l_lane_b", "red", exactly=True)
+
+        expect(game.lights("l_lane_a")).to_be_off()
+        expect(game).not_to_be_flashing("l_lane_c")
+        expect(game.lights("l_lane_b")).to_have_color("red")
+
+    # COMBAT's cluster bombs: a game's own names don't get in the way of vukery's
+    def it_works_beside_a_modes_own_light_helpers(play):
+        game = play(
+            """
+            def _light(self):
+                self.light("l_lane_a", "red", flash=0.25)
+
+            @on.event("go")
+            def go(self):
+                self._light()
+            """,
+            example="lanes",
+        )
+
+        game.post("go")
+        expect(game).to_be_flashing("l_lane_a")
+
+    def it_needs_some_time_to_flash(play):
+        game = play("", example="lanes")
+
+        with pytest.raises(ValueError, match="more than 0 seconds"):
+            game.mode("base").light("l_lane_a", flash=0)
 
     def it_gives_back_what_was_lit_as_the_mode_stopped(play):
         game = play(
@@ -471,3 +555,55 @@ def describe_lighting_several():
         """)
 
         expect(game.lights("l_frenzy")).to_have_color("red")
+
+
+def describe_pulse():
+    def it_pulses_a_coil_by_name(play):
+        game = play("""
+            @on.event("knock")
+            def knock(self):
+                self.pulse("c_left_sling")
+        """)
+
+        game.post("knock")
+        game.advance()
+        expect(game.coils("c_left_sling")).to_have_pulsed(times=1)
+
+
+def describe_stopping_later():
+    def it_stops_after_its_stop_after(play):
+        game = play("""
+            stop_after = 15
+        """)
+
+        game.advance(13)                       # 14 s in: start_game takes a second
+        expect(game.mode("base")).to_be_running()
+        game.advance(1.5)
+        expect(game.mode("base")).to_be_stopped()
+
+    def it_starts_the_clock_over_on_another_stop_after(play):
+        game = play("""
+            @on.event("hit")
+            def hit(self):
+                self.stop(after=5)
+        """)
+
+        game.post("hit")
+        game.advance(4)
+        game.post("hit")
+        game.advance(4)
+        expect(game.mode("base")).to_be_running()
+        game.advance(1.5)
+        expect(game.mode("base")).to_be_stopped()
+
+    def it_forgets_it_when_the_mode_stops_sooner(play):
+        game = play("""
+            stop_after = 5
+        """)
+        base = game.mode("base")
+
+        base.stop()
+        game.advance()
+        base.start()
+        game.advance(4)
+        expect(base).to_be_running()

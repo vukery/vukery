@@ -64,13 +64,20 @@ def _events(mode: Mode, names: Names) -> list[str]:
 
 
 def lights_named(mode: Mode, names: str | Iterable[str], where: str) -> list[Light]:
+    """The lights these names say, in order: each a light or a light group."""
     machine = mode.machine
-    if isinstance(names, str) and names in machine.light_groups:
-        return list(machine.light_groups[names])
     listed = [names] if isinstance(names, str) else list(names)
-    if unknown := [name for name in listed if name not in machine.lights]:
+    known = {*machine.lights, *machine.light_groups}
+    if unknown := [name for name in listed if name not in known]:
         raise ConfigError(f"{where}: no light or light group named {', '.join(unknown)}")
-    return [machine.lights[name] for name in listed]
+
+    found: list[Light] = []
+    for name in listed:
+        if name in machine.light_groups:
+            found.extend(machine.light_groups[name])
+        else:
+            found.append(machine.lights[name])
+    return found
 
 
 def _switches(mode: Mode, names: Names, where: str) -> list[str]:
@@ -204,7 +211,7 @@ class RunningBank(Running):
         return "".join(LIT if lit else UNLIT for lit in self.lit)
 
     @property
-    def complete(self) -> bool:
+    def is_complete(self) -> bool:
         return all(self.lit)
 
     def start(self) -> None:
@@ -233,7 +240,7 @@ class RunningBank(Running):
             return
         self.lit[index] = True
         self.mode.post(f"{self.name}_lit", index=index)
-        if self.complete:
+        if self.is_complete:
             self.mode.post(f"{self.name}_complete")
             if self.bank.reset_on_complete:
                 self.lit = [False] * len(self.lit)
@@ -242,7 +249,7 @@ class RunningBank(Running):
     def rotate(self, steps: int = 1) -> None:
         """Shift what's lit ``steps`` places right (negative: left), wrapping around."""
         steps %= len(self.lit)
-        if not steps or self.complete or not any(self.lit):
+        if not steps or self.is_complete or not any(self.lit):
             return
         self.lit = self.lit[-steps:] + self.lit[:-steps]
         self._save()
@@ -308,18 +315,18 @@ class RunningLadder(Running):
         return f"<Ladder {self.name}: {self.step} of {len(self.lights)}>"
 
     @property
-    def complete(self) -> bool:
+    def is_complete(self) -> bool:
         return self.step >= len(self.lights)
 
     def advance(self, steps: int = 1) -> None:
         """Light the next ``steps`` steps, posting ``<name>_advanced`` for each, and
         ``<name>_complete`` at the top."""
         for _ in range(steps):
-            if self.complete:
+            if self.is_complete:
                 break
             self.step += 1
             self.mode.post(f"{self.name}_advanced", step=self.step)
-            if self.complete:
+            if self.is_complete:
                 self.mode.post(f"{self.name}_complete")
         self._save()
 

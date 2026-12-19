@@ -112,7 +112,7 @@ class Saver:
         write_yaml(self._path(), self._header, self._data())
 
     @property
-    def pending(self) -> bool:
+    def is_pending(self) -> bool:
         return self._timer is not None
 
 
@@ -213,7 +213,7 @@ class MachineVariables:
 
     def save(self) -> None:
         """Write what's waiting to be written (when the machine stops)."""
-        if self._saver.pending:
+        if self._saver.is_pending:
             self._saver.now()
 
     def _persisted(self) -> dict[str, Any]:

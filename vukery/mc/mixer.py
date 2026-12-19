@@ -118,7 +118,7 @@ class _Duck:
         back = 1.0 if self.release <= 0 else min((now - self.release_at) / self.release, 1.0)
         return self.attenuation + down * back
 
-    def done(self, now: float) -> bool:
+    def is_done(self, now: float) -> bool:
         return now >= self.release_at + self.release
 
 
@@ -281,7 +281,7 @@ class Mixer:
                 best = max(waiting, key=lambda q: (q.priority, -q.order))
                 self.queued.remove(best)
                 self._start(best, now)
-        for sound_id in [i for i, duck in self._ducks.items() if duck.done(now)]:
+        for sound_id in [i for i, duck in self._ducks.items() if duck.is_done(now)]:
             del self._ducks[sound_id]
 
     def volume(self, sound: Playing) -> float:

@@ -2,8 +2,9 @@
 
 !!! note "0.0.x"
     Built: replay scores with levels, the award (an extra ball on free play),
-    auto-adjusting, the screen. In credit play a replay is a credit, with the
-    [credits](credits.md) mode.
+    adjusting by the share of players who earn one or by the scores that
+    earn one, a floor and rounding, the screen. In credit play a replay is
+    a credit, with the [credits](credits.md) mode.
 
 An optional [built-in mode](index.md). MPF has no replay mode, so games
 write their own. List it in `modes:` to use it:
@@ -25,26 +26,37 @@ It runs during games:
 - **The screen** shows `REPLAY` and the player for `award_seconds`, over the
   game's scene.
 
-## Auto-adjusting
+## Adjusting
 
-The `replay_auto` operator setting, which the mode adds, is the share of
-players who should earn a replay: Off, 5, 10 (the default), 15, 20 or 25
-percent.
+`adjust` says how the replay score moves. It's kept in the `replay_score`
+machine variable, so it survives a restart, and starts at `replay_score`.
 
-- Every `adjust_games` player games (50; a 4 player game counts 4), the
-  replay score goes up a tenth when more players than that earned one, and
-  down a tenth when fewer did. It's rounded to two figures (990,000 up a
-  tenth is 1,100,000).
-- It's kept in the `replay_score` machine variable, so it survives a
-  restart, with its counts in `replay_games` and `replay_games_earned`.
+**`Replay.Percentage(every=50)`**, the default, is the operator's: the
+`replay_auto` setting, which the mode adds, is the share of players who
+should earn a replay (Off, 5, 10 (the default), 15, 20 or 25 percent).
+
+- Every `every` player games (a 4 player game counts 4), the replay score
+  goes up a tenth when more players than that earned one, and down a tenth
+  when fewer did. Its counts are in `replay_games` and `replay_games_earned`.
 - With `replay_auto` off, the replay score is always `replay_score`.
+
+**`Replay.Growth(by=1.5, halved_after=50)`** follows the scores: a game with
+a replay sets it to `by` times the best score that earned one, and
+`halved_after` games in a row without one halve it (counted in
+`replay_games_without`). It has no operator setting.
+
+**`None`** keeps it at `replay_score`.
+
+Either way the new score is rounded to `rounded_to` (to two figures when
+it's `None`: 990,000 up a tenth is 1,100,000), and never goes below
+`never_below`.
 
 ## Events
 
 | Event | When | Arguments |
 |---|---|---|
 | `replay_awarded` | a player earns a replay | `player_num`, `level`, `score` (the score that earned it), `award` (`extra_ball` or `credit`) |
-| `replay_score_adjusted` | auto-adjusting changed the replay score | `score`, `prev_score` |
+| `replay_score_adjusted` | adjusting changed the replay score | `score`, `prev_score` |
 
 ## Customizing it
 
@@ -61,15 +73,36 @@ class CombatReplay(Replay):
 
 | Setting | Default |
 |---|---|
-| `replay_score` | `1_000_000` (where auto-adjusting starts) |
+| `replay_score` | `1_000_000` (where adjusting starts) |
 | `levels` | `1` |
-| `adjust_games` | `50` |
+| `adjust` | `Replay.Percentage(every=50)`; `Replay.Growth(by=1.5, halved_after=50)`, or `None` |
+| `never_below` | `0` |
+| `rounded_to` | `None` (two figures) |
 | `award_seconds` | `2` |
-| `look` | `Replay.Look(scene=replay, sound=None)` |
+| `look` | `Replay.Look(scene=replay, sound=None, show=None, extra_ball="EXTRA BALL", credit="CREDIT")`: `show` is played once as a replay is earned |
+| `priority` | `900`: its scene goes over the game's |
 
 Scenes read `{replay.score}` (the next replay score, any time, so attract can
-show "REPLAY AT …"), and, while one is shown, `{replay.player}` and
-`{replay.level}`.
+show "REPLAY AT …"), and, while one is shown, `{replay.player}`,
+`{replay.level}` and `{replay.award}` (the look's `extra_ball` or `credit`).
+
+A replay that follows the scores, as
+[Grand Prix](https://github.com/deathsave/grand-prix)'s does:
+
+```python
+class GrandPrixReplay(Replay):
+    replay_score = 500_000
+    adjust = Replay.Growth(by=1.5, halved_after=50)
+    never_below = 150_000
+    rounded_to = 10_000
+    look = Replay.Look(
+        scene=replay,
+        sound="replay",
+        show=replay_chimes,
+        extra_ball="Extra ball",
+        credit="Free game",
+    )
+```
 
 ## Coming from MPF
 

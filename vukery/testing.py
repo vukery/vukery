@@ -540,7 +540,7 @@ class Expectation:
             f"expected {display.name} to show {text!r}, but it shows {display.text!r}"
         )
         if flashing is not None:
-            assert display.flashing == flashing, (
+            assert display.is_flashing == flashing, (
                 f"expected {display.name} {'' if flashing else 'not '}to be flashing"
             )
 

@@ -105,6 +105,14 @@ def describe_replay():
         game.advance(2)
         expect(game.screen()).not_to_contain("REPLAY")
 
+    def it_gives_the_screen_back_as_the_game_ends(game):
+        game.start_game()
+        _score(game, 1_000_000)
+        expect(game.scene()).to_equal("replay")
+        game.game.end_game()
+        game.advance(0.1)
+        expect(game.screen()).not_to_contain("REPLAY")
+
     def it_publishes_the_replay_score_for_attract(game):
         expect(game.display.values["replay"]["score"]).to_equal(1_000_000)
 
@@ -139,7 +147,7 @@ def describe_replay():
             from vukery.modes import Replay
 
             class QuickReplay(Replay):
-                adjust_games = 2
+                adjust = Replay.Percentage(every=2)
         """
 
         def it_raises_the_score_when_too_many_players_earn_one(tmp_path):
@@ -193,7 +201,108 @@ def describe_replay():
             expect(two_figures(990_000 * 1.1)).to_equal(1_100_000)
             expect(two_figures(45)).to_equal(45)
 
+    def describe_growing():
+        GROWING = """
+            from vukery.modes import Replay
+
+            class GrowingReplay(Replay):
+                replay_score = 500_000
+                adjust = Replay.Growth(by=1.5, halved_after=3)
+                never_below = 150_000
+                rounded_to = 10_000
+        """
+
+        @pytest.fixture
+        def growing(tmp_path):
+            rig = _rig(tmp_path, files={"modes/replay/mode.py": GROWING})
+            yield rig
+            rig.stop()
+
+        def it_grows_to_a_share_over_the_best_score_that_earned_one(growing):
+            _play(growing, 613_000, 700_000, 10)             # 700,000 x 1.5, to 10,000s
+            expect(growing.mode("replay").replay_at).to_equal(1_050_000)
+            expect(growing.last_posted("replay_score_adjusted")).to_equal(
+                {"score": 1_050_000, "prev_score": 500_000}
+            )
+
+        def it_halves_after_games_in_a_row_without_one(growing):
+            _play(growing, 10)
+            _play(growing, 10)
+            expect(growing.mode("replay").replay_at).to_equal(500_000)
+            _play(growing, 10)
+            expect(growing.mode("replay").replay_at).to_equal(250_000)
+
+        def it_counts_again_after_a_game_with_one(growing):
+            _play(growing, 10)
+            _play(growing, 10)
+            _play(growing, 500_000)                           # 750,000 now, and the count's 0
+            _play(growing, 10)
+            _play(growing, 10)
+            expect(growing.mode("replay").replay_at).to_equal(750_000)
+
+        def it_never_goes_below_its_floor(growing):
+            for _ in range(6):
+                _play(growing, 10)
+            expect(growing.mode("replay").replay_at).to_equal(150_000)
+
+        def it_has_no_operator_setting(growing):
+            expect("replay_auto" in growing.machine.settings).to_be_false()
+
+    def describe_fixed():
+        def it_never_changes(tmp_path):
+            fixed = """
+                from vukery.modes import Replay
+
+                class FixedReplay(Replay):
+                    adjust = None
+            """
+            rig = _rig(tmp_path, files={"modes/replay/mode.py": fixed})
+            try:
+                for _ in range(3):
+                    _play(rig, 2_000_000)
+                expect(rig).not_to_have_posted("replay_score_adjusted")
+                expect(rig.mode("replay").replay_at).to_equal(1_000_000)
+            finally:
+                rig.stop()
+
+    def describe_its_look():
+        def it_publishes_the_words_for_the_award(tmp_path):
+            worded = """
+                from vukery.modes import Replay
+
+                class WordedReplay(Replay):
+                    look = Replay.Look(extra_ball="Extra ball", credit="Free game")
+            """
+            rig = _rig(tmp_path, files={"modes/replay/mode.py": worded})
+            try:
+                rig.start_game()
+                _score(rig, 1_000_000)
+                expect(rig.display.values["replay"]["award"]).to_equal("Extra ball")
+            finally:
+                rig.stop()
+
     def describe_customizing():
+        @pytest.mark.parametrize(
+            "setting",
+            [
+                "adjust = Replay.Percentage(every=0)",
+                "adjust = Replay.Growth(by=0)",
+                "adjust = Replay.Growth(halved_after=0)",
+                "adjust = 50",
+                "never_below = -1",
+                "rounded_to = 0",
+            ],
+        )
+        def it_refuses_an_adjust_that_cant_work(tmp_path, setting):
+            mode = f"""
+from vukery.modes import Replay
+
+class Broken(Replay):
+    {setting}
+"""
+            with pytest.raises(ConfigError, match="Broken"):
+                _rig(tmp_path, files={"modes/replay/mode.py": mode})
+
         def it_refuses_a_replay_score_of_0(tmp_path):
             with pytest.raises(ConfigError, match="replay_score"):
                 _rig(

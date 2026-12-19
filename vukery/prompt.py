@@ -87,7 +87,7 @@ class PromptServer(Logs):
         self._made_folder = not path.parent.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
-            if await _answers(path):
+            if await _does_answer(path):
                 self.warning_log("vuk with can't connect: another game is listening at %s", path)
                 return
             path.unlink()   # left by a game that didn't stop cleanly
@@ -138,7 +138,7 @@ class PromptServer(Logs):
             self.info_log("vuk with disconnected")
 
 
-async def _answers(path: Path) -> bool:
+async def _does_answer(path: Path) -> bool:
     """Whether something's listening on the socket at ``path``."""
     try:
         _, writer = await asyncio.open_unix_connection(path)

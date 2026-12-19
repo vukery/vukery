@@ -138,7 +138,7 @@ class AutofireCoil(_Rule):
         self.coil.pulse()
         return True
 
-    def hit_by_ball(self) -> bool:
+    def is_hit_by_ball(self) -> bool:
         """Whether a hit on its switch now is the ball (not ball search's own pulse)."""
         return self.machine.clock.now() >= self._searched_until
 
@@ -248,7 +248,7 @@ class Flipper(_Rule):
         )
 
     @property
-    def dual_wound(self) -> bool:
+    def is_dual_wound(self) -> bool:
         return self.hold_coil is not None
 
     def coils(self) -> list[Coil]:
@@ -264,7 +264,7 @@ class Flipper(_Rule):
         )
 
     def _driver_settings(self) -> DriverSettings:
-        return self._driver(self.coil, hold=not self.dual_wound)
+        return self._driver(self.coil, hold=not self.is_dual_wound)
 
     def _switch(self, switch: Any) -> SwitchSettings:
         return SwitchSettings(hw_switch=switch.hw, invert=switch.invert, debounce=False)
@@ -274,7 +274,7 @@ class Flipper(_Rule):
             return
         platform = self.platform
         button = self._switch(self.switch)
-        match self.dual_wound, self.use_eos:
+        match self.is_dual_wound, self.use_eos:
             case True, True:
                 platform.set_pulse_on_hit_and_release_and_disable_rule(
                     button,
@@ -313,7 +313,7 @@ class Flipper(_Rule):
         if not self.enabled:
             return
         platform = self.platform
-        main = self._driver(self.coil, hold=not self.dual_wound)
+        main = self._driver(self.coil, hold=not self.is_dual_wound)
         platform.clear_hw_rule(self._switch(self.switch), main)
         if self.use_eos and self.eos_switch is not None:
             platform.clear_hw_rule(self._switch(self.eos_switch), main)
@@ -335,7 +335,7 @@ class Flipper(_Rule):
             self.use_eos
             and self.eos_switch is not None
             and self.eos_switch.state
-            and self.dual_wound
+            and self.is_dual_wound
         ):
             on.add(self.coil.name)
         return on

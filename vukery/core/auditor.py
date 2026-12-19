@@ -251,7 +251,7 @@ class Auditor:
 
     def save(self) -> None:
         """Write what's waiting to be written (when the machine stops)."""
-        if self._saver.pending:
+        if self._saver.is_pending:
             self._saver.now()
 
     # --- the totals

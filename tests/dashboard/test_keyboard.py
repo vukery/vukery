@@ -96,7 +96,7 @@ def describe_keys():
         expect(game.sent).to_equal([])
 
     def it_refuses_an_event_from_the_dashboard_on_real_hardware(game, monkeypatch):
-        monkeypatch.setattr(game.machine, "platform_is_simulated", lambda: False)
+        monkeypatch.setattr(game.machine, "is_platform_simulated", lambda: False)
         game.machine.media.handle({"type": "event", "name": "light_all"}, from_dashboard=True)
         game.advance()
         expect(game).not_to_have_posted("light_all")

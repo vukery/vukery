@@ -82,7 +82,7 @@ class CobraPinCoil:
 
     def pulse(self, pulse_settings: PulseSettings) -> None:
         """Pulse it. If its switches fire it too, their rule comes back once the pulse is over."""
-        if self._rule_does(pulse_settings):
+        if self._is_rule_this(pulse_settings):
             self._switch(on=True)
             return
 
@@ -113,7 +113,7 @@ class CobraPinCoil:
         if self.rule is not None and not self._held:
             self._set_up(self.rule)
 
-    def _rule_does(self, pulse: PulseSettings) -> bool:
+    def _is_rule_this(self, pulse: PulseSettings) -> bool:
         """Whether its rule is this very pulse, so there's nothing to set up. A pulse that letting
         go can end isn't: with no switch held, it would end at once."""
         rule = self.rule

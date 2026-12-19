@@ -50,7 +50,7 @@ class Audio:
         self.broken = False
 
     @property
-    def loading(self) -> bool:
+    def is_loading(self) -> bool:
         """The machine's sounds aren't all loaded yet (or the engine hasn't said which)."""
         return not self.broken and (self.mixer is None or bool(self._loading))
 
@@ -122,7 +122,7 @@ class Audio:
             track = self.state.tracks.get(str(entry.get("track")), {})
             known = sound in self._static or sound in self._lengths or sound in self._loading
             file = self._file(sound)
-            if known or not track.get("preload", True) or not decode.uses_ffmpeg(file):
+            if known or not track.get("preload", True) or not decode.does_use_ffmpeg(file):
                 continue
 
             long = Path(file).stat().st_size > STREAM_BYTES
@@ -172,13 +172,13 @@ class Audio:
             # a long one streams, and a streaming source plays once: open one each time. A loop
             # goes around in the source, without a gap: a pyglet player stops before it goes back
             if Path(file).stat().st_size > STREAM_BYTES:
-                if loop or decode.uses_ffmpeg(file):
+                if loop or decode.does_use_ffmpeg(file):
                     return decode.pipe_source(file, self._length(sound), loop, loop_start_at)
                 return pyglet.media.load(file)
             if sound not in self._static:
                 self._static[sound] = (
                     decode.memory_source(decode.decoded(file))
-                    if decode.uses_ffmpeg(file)
+                    if decode.does_use_ffmpeg(file)
                     else pyglet.media.load(file, streaming=False)
                 )
             if loop:
@@ -195,7 +195,7 @@ class Audio:
             file = self._file(sound)
             if sound in self._static:
                 self._lengths[sound] = self._static[sound].duration
-            elif decode.uses_ffmpeg(file):
+            elif decode.does_use_ffmpeg(file):
                 self._lengths[sound] = decode.duration(file)
             else:
                 import pyglet

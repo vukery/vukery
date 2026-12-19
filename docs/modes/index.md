@@ -118,6 +118,7 @@ Settings are class attributes:
 | `start_priority` | `0` | Added to its priority for when it starts among an event's handlers. `ball_ending` stops the ball's modes at 0, so a mode that starts below that comes after them | `start_priority` |
 | `game_mode` | `True` | Only runs during a game, and stops when it ends | `game_mode` |
 | `stop_on_ball_end` | as `game_mode` | Stops at the end of each ball | `stop_on_ball_end` |
+| `stop_after` | none | Seconds it runs for, from its start, unless something stops it sooner: a hurry-up. `self.stop(after=…)` starts the clock over | a `timers:` device that stops the mode |
 | `use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |
 | `scoring` | `{}` | What the mode scores (see [Scoring](#scoring)) | `variable_player` |
 | `player_vars` | `{}` | The player variables it keeps, and what each starts a game as: `{"ramps": 0}` | `player_vars` |
@@ -226,13 +227,14 @@ See [Multiballs](../devices/multiballs.md),
 | `self.delay("name", seconds, callback)` | call later; cancelled if the mode stops first |
 | `self.every("name", seconds, callback)` | call again and again, the first time after `seconds`, until the mode stops |
 | `self.cancel_delay("name")` | cancel either |
-| `self.light(lights, color="on", priority=0, fade_ms=None)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
+| `self.light(lights, color="on", priority=0, fade_ms=None, flash=None, first=None, rest=None, exactly=False)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back. `flash=0.25` flashes it, `first=3` lights the first of a group, `exactly=True` gives back everything else it lit: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
 | `self.segment_display(displays, text, priority=0, flashing=False)` | show text on a segment display or several until the mode stops; `None` gives it back: see [Segment displays](../devices/segment-displays.md#showing-text-from-a-mode) |
 | `self.show_scene(scene, display=None, priority=0, seconds=None, outlasts_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |
-| `self.stop()` | stop the mode |
+| `self.pulse("c_knocker", pulse_ms=None, pulse_power=None)` | pulse a coil: its own pulse unless this one says, within its [limits](../devices/coils.md#limits-are-enforced) |
+| `self.stop()` / `self.stop(after=15)` | stop the mode; with `after`, in that many seconds from now instead, replacing a stop already on its way (each hit of a hurry-up starts its clock over) |
 | `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `segment_displays`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
 | `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops. A mode's lights, segment display texts, shows, scenes and delays end with it, so `mode_stop` is for the rest |
 
@@ -334,7 +336,17 @@ stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelle
 
 A mode stops on its `stop_on` events, at the end of each ball
 (`stop_on_ball_end`), when the game ends (`game_mode`), or when it calls
-`self.stop()`.
+`self.stop()`, or after its `stop_after` or a `self.stop(after=…)`:
+
+```python
+class FlashScore(Mode):
+    start_on = "s_kicker_gun_active"
+    stop_after = 15                       # a hurry-up: 15 seconds…
+
+    @on.switch("s_kicker_gun")
+    def again(self):
+        self.stop(after=15)               # …from the last kicker
+```
 
 ## Coming from MPF
 

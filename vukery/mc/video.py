@@ -134,7 +134,7 @@ class VideoBook:
                 self._next[video] = self._open(state, video)
 
     @property
-    def loading(self) -> bool:
+    def is_loading(self) -> bool:
         return any(not pictures.begun.is_set() for pictures in self._next.values())
 
     def _open(self, state: MediaState, video: str) -> Any:

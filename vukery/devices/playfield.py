@@ -132,7 +132,14 @@ class Playfield(Logs):
 
     # --- balls on their way
 
-    def ready_to_receive(self) -> bool:
+    def will_ball_return(self) -> bool:
+        """Will a ball that drains now come back? A ball save is on, or a multiball's shoot
+        again."""
+        saves = self.machine.ball_saves.values()
+        multiballs = self.machine.multiballs.values()
+        return any(save.enabled for save in saves) or any(each.shoot_again for each in multiballs)
+
+    def is_ready_to_receive(self) -> bool:
         return True
 
     def expect_ball(self, source: BallDevice) -> Incoming:

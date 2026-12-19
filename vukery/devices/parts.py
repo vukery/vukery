@@ -23,16 +23,17 @@ Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``bal
 ``ball_hold`` in this package.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from vukery.core.errors import ConfigError
-from vukery.core.groups import Part
+from vukery.core.groups import Part, lights_named
 from vukery.devices.ball_hold import BallHold as BallHoldDevice
 from vukery.devices.ball_hold import BallHoldConfig
 from vukery.devices.ball_save import BallSave as BallSaveDevice
 from vukery.devices.ball_save import BallSaveConfig
 from vukery.devices.multiball import Multiball as MultiballDevice
 from vukery.devices.multiball import MultiballConfig
+from vukery.shows import flash as flashing
 
 if TYPE_CHECKING:
     from vukery.core.modes import Mode
@@ -98,7 +99,12 @@ class Multiball(Part[MultiballDevice]):
 
 class BallSave(Part[BallSaveDevice]):
     """A drained ball comes back for ``active_time`` seconds, counted from when the save comes on,
-    or from a ``timer_start_events`` event. ``balls_to_save=-1`` is any number of balls."""
+    or from a ``timer_start_events`` event. ``balls_to_save=-1`` is any number of balls.
+
+    ``light`` (a light, a group or several) flashes while its clock runs, ``light_flash`` seconds
+    on and off, twice as fast for the hurry-up, and goes dark for the grace period. It's a show a
+    step over the mode's own lights: a shoot again light the mode keeps on for an extra ball comes
+    back once the save is over."""
 
     def __init__(
         self,
@@ -110,9 +116,19 @@ class BallSave(Part[BallSaveDevice]):
         auto_launch: bool = True,
         eject_delay: float = 0.0,
         timer_start_events: str | tuple[str, ...] = (),
+        light: str | tuple[str, ...] = (),
+        light_color: str = "on",
+        light_flash: float = 0.25,
         with_mode: bool = True,
         name: str = "",
     ) -> None:
+        if light_flash <= 0:
+            raise ConfigError(
+                f"BallSave: light_flash must be more than 0 seconds, not {light_flash}",
+            )
+        self.light = _names(light)
+        self.light_color = light_color
+        self.light_flash = light_flash
         self.settings = {
             "active_time": active_time,
             "hurry_up_time": f"{hurry_up_time}s",
@@ -130,7 +146,34 @@ class BallSave(Part[BallSaveDevice]):
         machine = mode.machine
         name = self.device_name or mode.name
         device = BallSaveDevice(BallSaveConfig.from_yaml(name, self.settings), machine)
+        if self.light:
+            self._light_up(mode, name)
         return _add(machine.ball_saves, name, device, "ball save")
+
+    def _light_up(self, mode: Mode, name: str) -> None:
+        key = f"ball_save_{name}"
+        events = mode.machine.events
+        lights = [light.name for light in lights_named(mode, self.light, f"BallSave {name}")]
+
+        def flash(every: float) -> None:
+            for light in lights:
+                show = flashing(light, self.light_color, every=every)
+                mode.play_show(show, priority=1, key=f"{key} {light}")
+
+        def started(**_: Any) -> None:
+            flash(self.light_flash)
+
+        def hurrying(**_: Any) -> None:
+            flash(self.light_flash / 2)
+
+        def dark(**_: Any) -> None:
+            for light in lights:
+                mode.stop_show(f"{key} {light}")
+
+        events.add_handler(f"{key}_timer_start", started)
+        events.add_handler(f"{key}_hurry_up", hurrying)
+        events.add_handler(f"{key}_grace_period", dark)
+        events.add_handler(f"{key}_disabled", dark)
 
     def mode_started(self, mode: Mode) -> None:
         if self.with_mode:

@@ -106,6 +106,15 @@ Scenes read what it publishes (see [publishing values](../../media/scenes.md#val
 | `{high_score.formatted}` | its value as its category's `formats` reads it (`7.9 s`), or with thousands commas |
 | `{high_score.score1_name}`, `…_value`, `…_label`, `…_formatted` | the tables, as MPF's machine variables (`score1` to `score5`, `multiball_score1`…) |
 
+**Mid-game,** another mode reads a table's places, best first, with
+`entries()`: each has a `label`, a `name` and a `value`. Passing a high
+score, or a lap record to beat:
+
+```python
+for entry in self.machine.modes["high_score"].entries("score"):
+    ...                     # entry.label: GRAND CHAMPION, entry.name: VUK, entry.value: 50000
+```
+
 Events, with MPF's names: `high_score_enter_initials` (`player_num`,
 `award`), `high_score_award_display` (`player_name`, `award`, `value`),
 `high_score_complete`.

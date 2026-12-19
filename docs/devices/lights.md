@@ -69,15 +69,33 @@ another fade.
 ```python
 self.light("l_spinner")                          # on, in its own color
 self.light("l_spinner", "orange", fade_ms=200)
-self.light(["l_lane_a", "l_lane_b"], "red")      # several, or a light group by name
+self.light(["l_lane_a", "l_lanes"], "red")       # several: lights, or light groups by name
 self.light("l_spinner", "off")                   # dark, over anything below
 self.light("l_spinner", None)                    # given back: what's below shows again
 ```
 
 It's lit at the mode's priority (plus `priority=`), and **given back when the
 mode stops**. So two modes can light the same light: the higher one shows, and
-when it's over the other's is still there. For a light that blinks or moves,
-play a [show](../media/shows.md).
+when it's over the other's is still there.
+
+**Flashing, the first of a group, and lights worked out from the game:**
+
+```python
+self.light("l_pit_fuel", "red", flash=0.25)      # on and off, a quarter second each
+self.light("l_pit_fuel", "aqua")                 # steady again: lighting it replaces the flash
+self.light("l_explosions", "white", first=4)     # the first 4 of the group, in its order; the rest
+                                                 #   given back (rest="off": dark)
+self.light(on_now, "white", exactly=True)        # these, and nothing else this mode lit
+```
+
+- `flash` is the seconds on, and off. A light lit again (steady, at another
+  rate, or `None`) stops flashing.
+- `first` lights a ladder, a count or a chain: `first=self.player.luxury_chain`.
+- `exactly` is for lights worked out from the game: a mode that sets the
+  progress inserts from player variables says which are on, and the rest it
+  lit go back by themselves.
+
+For anything else that blinks or moves, play a [show](../media/shows.md).
 
 ## RGBW lights
 

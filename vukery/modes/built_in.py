@@ -66,13 +66,13 @@ class BuiltInMode(Mode):
             for attribute, value in cls.__dict__.items()
             if attribute not in ALWAYS_ALLOWED
             and attribute not in base.customizable
-            and (_overrides(cls, attribute) or getattr(value, "_vukery_hooks", None))
+            and (_does_override(cls, attribute) or getattr(value, "_vukery_hooks", None))
         )
         if refused:
             raise ConfigError(_refusal(cls, base, refused))
 
 
-def _overrides(cls: type, attribute: str) -> bool:
+def _does_override(cls: type, attribute: str) -> bool:
     return any(attribute in vars(parent) for parent in cls.__mro__[1:])
 
 

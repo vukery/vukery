@@ -118,7 +118,7 @@ class Page:
         return replace(self, dx=self.dx + dx, dy=self.dy + dy)
 
     @property
-    def in_view(self) -> bool:
+    def is_in_view(self) -> bool:
         return abs(self.dx) < 1 and abs(self.dy) < 1
 
 
@@ -330,7 +330,7 @@ class MediaState:
                     pages = tuple(
                         page
                         for page in self.pages(display)
-                        if page.in_view and page.background is not None
+                        if page.is_in_view and page.background is not None
                     )
                     self.pushes[display] = _Push(enter, self.now(), pages)
                     self.leaving.pop(display, None)

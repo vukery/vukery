@@ -38,6 +38,7 @@ from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
 from vukery.media.scenes import Move, SceneFunction, scene_name
+from vukery.shows import flash as flashing
 
 if TYPE_CHECKING:
     from vukery.core.cue import Cue
@@ -120,6 +121,9 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 
 
+FLASHING = "flashing"   # the key of a light flashed with light(flash=…), before its name
+STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
+
 class Mode(Logs):
     """Base class for modes. Subclass it and set the class attributes."""
 
@@ -142,6 +146,8 @@ class Mode(Logs):
     # the player variables it keeps, and what each starts a game as
     player_vars: ClassVar[dict[str, Any]] = {}
     scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
+    # seconds it runs for, from its start, unless something stops it sooner (a hurry-up)
+    stop_after: ClassVar[float | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -159,6 +165,7 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self._lit: dict[str, Light] = {}   # what light() has lit
+        self.__flashing: set[str] = set()   # and what it flashes, each with a show of its own
         self._written: dict[str, SegmentDisplay] = {}   # what segment_display() has shown on
         self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
         self.configure_logging(f"modes.{self.name}")
@@ -171,7 +178,7 @@ class Mode(Logs):
         return f"<Mode {self.name} ({state}, priority {self.priority})>"
 
     @property
-    def ends_with_ball(self) -> bool:
+    def does_end_with_ball(self) -> bool:
         own = self.stop_on_ball_end
         return self.game_mode if own is None else own
 
@@ -239,6 +246,16 @@ class Mode(Logs):
         if timer := self._delays.pop(name, None):
             timer.cancel()
 
+    def pulse(
+        self,
+        coil: str,
+        pulse_ms: int | None = None,
+        pulse_power: float | None = None,
+    ) -> None:
+        """Pulse a coil: its own pulse (its ``default_pulse_ms`` and power, and the operator's
+        strength) unless this one says. The coil's limits hold either way."""
+        self.machine.coils[coil].pulse(pulse_ms, pulse_power)
+
     def is_running(self, *names: str) -> bool:
         """Is this mode running, or any of these (modes, or a tag they share)? A mode that's
         stopping already isn't."""
@@ -252,20 +269,69 @@ class Mode(Logs):
         *,
         priority: int = 0,
         fade_ms: int | None = None,
+        flash: float | None = None,
+        first: int | None = None,
+        rest: Any = None,
+        exactly: bool = False,
     ) -> None:
         """Light a light, a light group or several, until the mode stops.
 
         ``color``: a color, or ``"on"`` (the light's own). ``"off"`` keeps it dark, over what's
         under it; None gives it back, showing what's under it. ``priority`` is added to the mode's.
-        For anything that moves, play a show.
+
+        - ``flash``: on and off, this many seconds each, instead of steady. Lighting it again
+          (steady, flashing at another rate, or None) replaces it.
+        - ``first``: only the first this many, in the group's order (a ladder, a count); the rest
+          are ``rest`` (None: given back).
+        - ``exactly``: these are all the lights this mode has on: any other it lit is given back
+          (lights worked out from the game: the progress inserts).
+
+        For anything else that moves, play a show.
         """
-        for light in lights_named(self, lights, f"{type(self).__name__}.light"):
-            match color:
-                case None:
+        named = lights_named(self, lights, f"{type(self).__name__}.light")
+        if first is not None:
+            if first < 0:
+                raise ValueError(f"light: first must be 0 or more, not {first}")
+            self.__light(named[first:], rest, priority, fade_ms, None)
+            named = named[:first]
+        self.__light(named, color, priority, fade_ms, flash)
+
+        if exactly:
+            asked = {light.name for light in lights_named(self, lights, "light")}
+            others = sorted({*self._lit, *self.__flashing} - asked)
+            self.__light([self.machine.lights[name] for name in others], None, 0, fade_ms, None)
+
+    def __light(
+        self,
+        lights: Iterable[Light],
+        color: Any,
+        priority: int,
+        fade_ms: int | None,
+        flash: float | None,
+    ) -> None:
+        for light in lights:
+            if light.name in self.__flashing:
+                self.__flashing.discard(light.name)
+                self.stop_show(f"{FLASHING} {light.name}")
+
+            match color, flash:
+                case None, _:
                     light.remove(self._key, fade_ms)
                     self._lit.pop(light.name, None)
                     continue
-                case "on":
+                case _, float() | int() as every if every > 0:
+                    light.remove(self._key)
+                    self._lit.pop(light.name, None)
+                    self.__flashing.add(light.name)
+                    self.play_show(
+                        flashing(light.name, color, every=every),
+                        priority=priority,
+                        key=f"{FLASHING} {light.name}",
+                    )
+                    continue
+                case _, float() | int() as every:
+                    raise ValueError(f"light: flash must be more than 0 seconds, not {every}")
+                case "on", _:
                     light.on(fade_ms, self.priority + priority, self._key)
                 case _:
                     light.color(color, fade_ms, self.priority + priority, self._key)
@@ -279,6 +345,7 @@ class Mode(Logs):
         for light in self._lit.values():
             light.remove(self._key)
         self._lit = {}
+        self.__flashing = set()   # its shows stop with the mode
         for display in self._written.values():
             display.remove_text_by_key(self._key)
         self._written = {}
@@ -560,6 +627,8 @@ class Mode(Logs):
         for part in self._parts():
             inspect.getattr_static(type(self), part).mode_started(self)
         self.info_log("Started (priority %s)", self.priority)
+        if self.stop_after is not None:
+            self.stop(after=self.stop_after)
         self.events.post(
             f"mode_{self.name}_started",
             callback=lambda: self._call(self.mode_start, kwargs),
@@ -571,7 +640,12 @@ class Mode(Logs):
     def _call(hook: Callable[..., Any], kwargs: dict[str, Any]) -> None:
         hook(**told(hook, kwargs))
 
-    def stop(self, **kwargs: Any) -> None:
+    def stop(self, after: float | None = None, **kwargs: Any) -> None:
+        """Stop the mode. ``after``: in this many seconds instead, from now, replacing any stop
+        already on its way (a hurry-up that starts its clock over on each hit)."""
+        if after is not None:
+            self.delay(STOP_AFTER, after, self.stop)
+            return
         if not (self.active or self.starting) or self.stopping:
             return
         self.starting = False
@@ -812,13 +886,13 @@ class ModeController:
 
     def stop_for_ball_end(self) -> None:
         for mode in self.modes.values():
-            if mode.active and mode.ends_with_ball:
+            if mode.active and mode.does_end_with_ball:
                 mode.stop()
 
     def _ball_ending(self, queue: Any, **_: Any) -> None:
         """Stop the modes that end with the ball, and hold ``ball_ending`` until they have (MPF's
         order)."""
-        stopping = [m for m in self.modes.values() if m.active and m.ends_with_ball]
+        stopping = [m for m in self.modes.values() if m.active and m.does_end_with_ball]
         if not stopping:
             return
         queue.wait()

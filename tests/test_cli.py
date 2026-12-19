@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from tests.helpers import basic_machine
-from vukery.cli import handoff, machine_pins_vukery, main
+from vukery.cli import does_machine_pin_vukery, handoff, main
 from vukery.testing import expect
 
 
@@ -558,7 +558,7 @@ def describe_the_handoff():  # plain vuk, in a machine folder, runs the machine'
 
     def it_knows_vukery_however_it_is_pinned(tmp_path):
         for dependency in ('"vukery"', '"vukery>=0.0.57"', '"vukery[mc]"', '"vukery @ ../vukery"'):
-            expect(machine_pins_vukery(_machine(tmp_path, dependency))).to_be_true()
+            expect(does_machine_pin_vukery(_machine(tmp_path, dependency))).to_be_true()
 
     def it_runs_here_without_uv(tmp_path, monkeypatch):
         folder = _machine(tmp_path)
