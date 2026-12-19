@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.127<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.128<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.128 (2026-12-19)
+
+- **Startup clears the field:** once the switches settle after the machine starts (after an
+  update, say), a plunger lane with an eject coil launches a ball left in it, as holes already
+  sent theirs home; a lane without one still waits for a player. With `machine: balls_installed`
+  set, a ball the devices don't hold starts a ball search, as it does in attract. See
+  [Ball devices](devices/ball-devices.md).
 
 ## 0.0.127 (2026-12-19)
 
