@@ -107,7 +107,8 @@ class PureEvil(Mode):
 - **Knocking down** pulses a target's `knockdown_coil` if it's up. With
   `max_knockdown_attempts` (vukery's), a target still up once the switch is read
   again is knocked down again, up to that many times. A target that won't move,
-  either way, is logged as a warning once the tries are over.
+  either way, is logged as an error once the tries are over: someone needs to
+  look at it.
 - **Keeping it up:** `enable_keep_up_events` holds the reset coil on, so
   the target can't drop, until `disable_keep_up_events`. The coil needs
   `allow_enable` and hold power ([Coils](coils.md)).

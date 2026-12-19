@@ -295,7 +295,8 @@ class DropTarget(Logs):
             self.debug_log("Still %s after %s attempt %s: trying again", state, action, attempt)
             again(attempt + 1)
         else:
-            self.warning_log("Still %s after %s %s attempt(s): giving up", state, attempt, action)
+            # a coil that doesn't work, or a target that's stuck: someone needs to look at it
+            self.error_log("Still %s after %s %s attempt(s): giving up", state, attempt, action)
 
     # --- actions
 
