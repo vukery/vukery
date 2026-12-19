@@ -666,6 +666,52 @@ def describe_a_plunger_lane_with_an_auto_kicker():
         expect(kicker.machine.switches["s_shooter_lane"]).to_be_active()   # the player's ball
 
 
+    def context_when_a_ball_never_gets_to_the_lane():   # Grand Prix: it bounced past its switch
+        @pytest.fixture
+        def lane(tmp_path):
+            def gives_up(config):
+                config["ball_devices"]["bd_trough"] |= {
+                    "eject_timeouts": "2s",
+                    "ball_missing_timeouts": "5s",
+                }
+
+            rig = _rig(
+                tmp_path,
+                _devices,
+                _plunger_lane,
+                _auto_kicker,
+                gives_up,
+                simulate_balls=False,
+            )
+            rig.settle()
+            rig.machine.playfield.add_ball()                  # a ball save's, to launch
+            rig.advance()
+            rig.switch("s_trough1", state="inactive")         # it left, and the lane never saw it
+            rig.advance(8)
+            yield rig
+            rig.stop()
+
+        def it_drops_the_launch_it_was_waiting_for(lane):
+            lane.machine.playfield.add_ball(player_controlled=True)   # the next ball's
+            lane.advance()
+            lane.switch("s_trough2", state="inactive")
+            lane.switch("s_shooter_lane", state="active")
+            lane.advance(5)
+
+            expect(lane).to_have_posted("balldevice_bd_trough_ball_missing")
+            expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=0)
+            expect(lane.machine.switches["s_shooter_lane"]).to_be_active()   # the player's to shoot
+
+        def it_launches_the_next_ball_it_should(lane):
+            lane.machine.playfield.add_ball()
+            lane.advance()
+            lane.switch("s_trough2", state="inactive")
+            lane.switch("s_shooter_lane", state="active")
+            lane.advance(3)
+
+            expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
+
+
 def describe_a_ball_caught_before_its_eject_is_confirmed():
     def it_doesnt_count_it_on_the_playfield(tmp_path):
         rig = _rig(tmp_path, _devices, _plunger_lane)

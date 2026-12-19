@@ -245,6 +245,7 @@ class Eject:
     target: BallDevice | Playfield
     player_controlled: bool = False
     already_left: bool = False   # a plunger shot while nothing asked for it
+    lost: bool = False           # its ball never got here: there's nothing to send on
 
 
 @dataclass
@@ -669,6 +670,23 @@ class BallDevice(Logs):
             assert isinstance(next_hop, BallDevice)
             next_hop._queue_hops(rest[1:], player_controlled)
 
+    def lost_on_the_way(self) -> None:
+        """A ball a device was sending here never came: the eject waiting for it here (and on from
+        here) won't happen, so the next ball here gets its own (a ball save's launch isn't left
+        for the player's next ball)."""
+        # ejects whose balls are here, or on their way out, come first
+        in_hand = self.counted + (1 if self.state in ("ball_left", "failed_confirm") else 0)
+        waiting = [eject for eject in self._queue if not eject.already_left and not eject.lost]
+        if len(waiting) <= in_hand:
+            return
+
+        eject = waiting[in_hand]
+        eject.lost = True
+        self.info_log("Not sending a ball on to %s: it never got here", eject.target.name)
+        if isinstance(eject.target, BallDevice):
+            eject.target.lost_on_the_way()
+        self._wake_up()
+
     def forget_requests(self) -> None:
         """Drop the ejects still waiting for a ball to become available."""
         if self._requests:
@@ -734,6 +752,8 @@ class BallDevice(Logs):
 
     async def _eject(self, eject: Eject) -> bool:
         tries = 0
+        if eject.lost:
+            return True
         if eject.already_left:
             await self._post("ejecting_ball", eject, 1)
             self.state = "ball_left"
@@ -744,7 +764,11 @@ class BallDevice(Logs):
             await self._until(lambda: self.counter.count() is not None)
             if self.counted <= 0:
                 self.state = "waiting_for_ball"
-                await self._until(lambda: self.counted > 0 and self.counter.count() is not None)
+                await self._until(
+                    lambda: eject.lost or (self.counted > 0 and self.counter.count() is not None),
+                )
+                if eject.lost:
+                    return True
             self.state = "waiting_for_target_ready"
             await self.machine.events.post_queue_async(
                 f"balldevice_{self.name}_ball_eject_attempt",
@@ -838,6 +862,7 @@ class BallDevice(Logs):
                     if finished is None:
                         self.warning_log("The ball never got to %s: it's missing", target.name)
                         incoming.did_not_arrive()
+                        target.lost_on_the_way()
                         await self._post_failed(eject, tries, retry=True)
                         target.available -= 1
                         await self._missing()

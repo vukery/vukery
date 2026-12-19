@@ -91,6 +91,9 @@ counts as on the playfield. A player can shoot a ball out of a plunger lane
 before it counts (500ms), so the trough's eject to it is never confirmed. If
 a device captures that ball first (a kicker, say), the playfield remembers
 it, and when the trough calls it missing it's counted once, not twice.
+The device it never got to drops what it was going to do with it: a plunger
+lane with an auto kicker that was to launch a ball save's ball doesn't launch
+the next ball instead, which the player shoots.
 
 A **plunger lane** (`mechanical_eject`), or any device without an eject
 coil, waits for the player to shoot the ball, as long as that takes. With an
