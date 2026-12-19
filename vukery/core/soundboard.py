@@ -88,7 +88,8 @@ class Soundboard:
         keys = list(keys)
 
         # the highest priority first; of equals, the latest started
-        for mode in sorted(self.running[::-1], key=lambda mode: -mode.priority):
+        ranked = sorted(self.running, key=lambda mode: (mode.priority, self.running.index(mode)))
+        for mode in reversed(ranked):
             key = next((key for key in keys if key in mode.sounds), None)
             if key is None:
                 continue
