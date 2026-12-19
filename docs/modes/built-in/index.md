@@ -62,7 +62,7 @@ be replaced, only changed with a subclass.
 |---|---|---|
 | `attract` | core | `start_pressed()` |
 | `game` | core | `start_pressed()`, `flipper_pressed()`, `ball_drained(balls)`, `end_ball()`, `end_game()`; `balls_per_game`, `max_players` |
-| [`bonus`](bonus.md#its-steps) | optional | `count`, `subtotal`, `multiply`, `total`, `finish`, `hurry_up`; `worth`, `multiplier`, `rounded` |
+| [`bonus`](bonus.md#its-steps) | optional | `begin`, `count`, `subtotal`, `multiply`, `total`, `finish`, `hurry_up`; `worth`, `multiplier`, `rounded` |
 | [`credits`](credits.md#its-steps) | optional | `coin`, `award`, `matched`, `replayed`, `player_joins`, `clear`, `reset_earnings`, `show`, `hide`; `can_play` |
 | [`high_score`](high-score.md#its-steps) | optional | `ask_initials`, `letter_left`, `letter_right`, `take_letter`, `finish_initials`, `record`, `show_award`, `reset`; `awards`, `better`, `formatted`, `entries` |
 | [`match`](match.md#its-steps) | optional | `show_match`; `numbers`, `winner_number` |

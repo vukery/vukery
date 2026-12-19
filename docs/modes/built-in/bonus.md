@@ -64,6 +64,7 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 
 | Step | When |
 |---|---|
+| `begin()` | the bonus begins: not tilted, and something's earned. Posts `bonus_start`, shows the look |
 | `count(entry, score, hits)` | each entry counted out: adds it, posts its event, publishes it, resets its player variable |
 | `subtotal()` | the entries are counted, with a multiplier other than 1 |
 | `multiply()` | after the subtotal |

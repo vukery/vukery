@@ -56,6 +56,33 @@ def _bonus(game, seconds=30):
     game.advance(seconds)
 
 
+def describe_its_steps():
+    STEPS = """
+
+        def begin(self):
+            super().begin()
+            self.post("lights_up")
+
+        def count(self, entry, score, hits):
+            super().count(entry, score, hits)
+            self.post("ping", running=self.running_total)
+
+        def worth(self, entry):
+            score, hits = super().worth(entry)
+            return score * 2, hits"""
+
+    def it_lets_a_game_add_to_them_and_decide_differently(tmp_path):
+        game = _rig(tmp_path, settings=STEPS)
+        try:
+            _scored(game, ramps=3, modes=2, multiplier=1)
+            _bonus(game)
+            expect(game).to_have_posted("lights_up", times=1)
+            expect(game).to_have_posted("ping", times=4)         # one for each entry counted
+            expect(game.last_posted("ping")).to_equal({"running": 2 * (3000 + 10000 + 0 + 2000)})
+        finally:
+            game.stop()
+
+
 def describe_the_bonus():
     def it_counts_each_entry_times_its_player_variable(game):
         _scored(game)

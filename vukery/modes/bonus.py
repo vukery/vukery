@@ -151,13 +151,17 @@ class Bonus(BuiltInMode, built_in=True):
             )
             if event
         ]
+        self.begin()
+        self._then(self._next_entry)
+
+    def begin(self) -> None:
+        """Step: the bonus begins (it's running: not tilted, and something's earned)."""
         self.post("bonus_start")
         self.publish(label="", score=0, hits=0, total=0)
         if self.look.scene is not None:
             self.show_scene(self.look.scene)
         if self.look.music:
             self.play_sound(self.look.music)
-        self._then(self._next_entry)
 
     def mode_stop(self, **_: Any) -> None:
         self.machine.events.remove_handlers(self._handlers)
