@@ -647,25 +647,29 @@ class Machine(Logs):
             self.ball_search.start()
 
     def _collect_balls_soon(self, **_: Any) -> None:
-        """The machine has started: a ball left in a hole since last time goes home, once the
-        switches have been still long enough to count."""
+        """The machine has started (after an update, say): once the switches have been still long
+        enough to count, a ball left in a hole or a plunger lane since last time goes home, and
+        with ``machine: balls_installed``, a ball no device holds is searched for."""
         configs = [device.config for device in self.ball_devices.values()]
         slowest = max(
             (max(c.entrance_count_delay, c.exit_count_delay) for c in configs),
             default=0.0,
         )
 
-        self.clock.call_later(
-            slowest + BALLS_SETTLE_SECONDS,
-            lambda: self._collect_balls(self._home()),
-        )
+        self.clock.call_later(slowest + BALLS_SETTLE_SECONDS, self._clear_the_field)
+
+    def _clear_the_field(self) -> None:
+        self._search_for_missing_balls()
+        self._collect_balls(self._home())
 
     def _collect_balls(self, home: list[BallDevice]) -> None:
         """MPF's collect_balls: devices holding balls away from home send them on (a drain to the
-        trough)."""
+        trough). A plunger lane launches its ball if it has a coil; without one, it waits for a
+        player to shoot it."""
         trough = self.trough()
         for device in self.ball_devices.values():
-            if device in home or device.available <= 0 or device.config.mechanical_eject:
+            waits_for_player = device.config.mechanical_eject and device.coil is None
+            if device in home or device.available <= 0 or waits_for_player:
                 continue
             self.info_log("Collecting %s ball(s) from %s", device.available, device.name)
             device.eject_all(trough if "drain" in device.config.tags else None)

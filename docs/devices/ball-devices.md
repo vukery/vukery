@@ -146,9 +146,14 @@ has balls. `playfields: playfield: default_source_device` is the device it
 serves balls from; by default, the one that ejects to the playfield on the
 trough's way there.
 
-**Balls left in holes:** a second after the machine starts, devices holding
-balls away from home (not tagged `home` or `trough`) send them on. A ball in
-a plunger lane waits for the player.
+**Clearing the field at startup** (after an update or a power cut): a second
+after the machine starts, once the switches have been still long enough to
+count, devices holding balls away from home (not tagged `home` or `trough`)
+send them on. A plunger lane with an eject coil launches its ball; one without
+waits for a player to shoot it. With `machine: balls_installed` set, if the
+devices hold fewer balls than that (one is stuck on the playfield, say), a
+[ball search](ball-search.md) starts to shake it loose, as it does whenever
+attract starts.
 
 A game can't start until every ball is home. If one isn't, devices holding
 balls elsewhere send them on, as MPF's `collect_balls`. When a game starts or ends with every ball home, the
@@ -164,8 +169,8 @@ machine:
 
 - **`balls_installed`:** "every ball" means this many, less any a
   [ball search](ball-search.md) gave up on, so a trough with room for three
-  can run two. With it set, attract looks for missing balls: if the devices
-  hold fewer, a ball search starts.
+  can run two. With it set, the machine looks for missing balls at startup
+  and whenever attract starts: if the devices hold fewer, a ball search starts.
 - **`min_balls`:** with fewer balls found than this (in any device), a game
   doesn't start and a ball search starts instead. That keeps a machine
   missing balls from starting games it can't play.

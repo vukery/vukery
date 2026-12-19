@@ -490,7 +490,7 @@ def describe_balls_somewhere_at_power_on():
         finally:
             rig.stop()
 
-    def it_leaves_a_ball_in_the_plunger_lane_to_the_player(tmp_path):
+    def it_launches_a_ball_left_in_a_plunger_lane_with_a_coil(tmp_path):   # the field's cleared
         def kicker(config):
             config["coils"]["c_auto_kicker"] = {"number": "50"}
             config["ball_devices"]["bd_shooter_lane"]["eject_coil"] = "c_auto_kicker"
@@ -499,7 +499,16 @@ def describe_balls_somewhere_at_power_on():
         try:
             _at_power_on(rig, "s_shooter_lane", empty=["s_trough3"])
             rig.advance(3)
-            expect(rig.machine.coils["c_auto_kicker"].pulses).to_equal(0)
+            expect(rig.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
+        finally:
+            rig.stop()
+
+    def it_leaves_a_ball_in_a_plunger_lane_without_one_to_the_player(tmp_path):
+        rig = _rig(tmp_path, _devices, _plunger_lane)
+        try:
+            _at_power_on(rig, "s_shooter_lane", empty=["s_trough3"])
+            rig.advance(3)
+            expect(rig).not_to_have_posted("balldevice_bd_shooter_lane_ejecting_ball")
         finally:
             rig.stop()
 
@@ -603,6 +612,27 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
             rig.mode("attract").start()   # as after a game
             rig.advance()
             expect(rig).to_have_posted("ball_search_started")
+        finally:
+            rig.stop()
+
+    def it_looks_for_them_once_the_machine_has_started(tmp_path):   # after an update, say
+        rig = _rig(tmp_path, _counts(balls_installed=3))
+        try:
+            _at_power_on(rig, empty=["s_trough3"])
+            rig.machine.events.post("reset_complete")
+            rig.advance(2)
+            expect(rig).to_have_posted("ball_search_started")
+        finally:
+            rig.stop()
+
+    def it_doesnt_look_at_startup_with_every_ball_found(tmp_path):   # one in a hole, say
+        rig = _rig(tmp_path, _devices, _counts(balls_installed=3))
+        try:
+            _at_power_on(rig, "s_lock1", empty=["s_trough3"])
+            rig.machine.events.post("reset_complete")
+            rig.advance(2)
+            expect(rig).not_to_have_posted("ball_search_started")
+            expect(rig.machine.coils["c_lock"]).to_have_pulsed(times=1)       # it's sent home
         finally:
             rig.stop()
 
