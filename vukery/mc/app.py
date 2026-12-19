@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from vukery.core.log import get_logger
 from vukery.mc.paint import Paint
@@ -469,12 +469,15 @@ async def connect(
     dashboard: bool = False,
     link: dict[str, Any] | None = None,
     on_sound: Callable[[], None] | None = None,
+    watch: Path | None = None,
 ) -> None:
     """Stay connected to the engine, reconnecting if it restarts.
 
     ``link["writer"]`` is the open connection while there is one (the dashboard
     sends switch changes through it). ``on_sound`` runs as each sound message
-    arrives, so a sound starts then, not at the next frame.
+    arrives, so a sound starts then, not at the next frame. ``watch``: a dashboard
+    watching a machine (``vuk me --from``), through a tunnel to its port, finding
+    the machine's asset files in this copy of the game; it sends nothing.
     """
     while not state.engine_stopped:
         try:
@@ -494,13 +497,19 @@ async def connect(
         }
         if dashboard:
             hello["dashboard"] = True
+        if watch is not None:
+            hello["watch"] = True
         writer.write(protocol.encode(hello))
-        if link is not None:
+        if link is not None and watch is None:
             link["writer"] = writer
+        machine_dir: str | None = None
         log.info("Connected to the engine on port %s", port)
         try:
             while line := await reader.readline():
                 message = protocol.decode(line)
+                if watch is not None:
+                    machine_dir = message.get("game_dir", machine_dir)
+                    message = relocated(message, machine_dir, watch)
                 state.apply(message)
                 if on_sound is not None and message.get("type") == "sound":
                     on_sound()
@@ -608,3 +617,23 @@ def run(
 
 if __name__ == "__main__":
     sys.exit(run(protocol.DEFAULT_PORT, {"main": {"width": 800, "height": 480}}))
+
+
+def relocated(message: Any, machine_dir: str | None, game_dir: Path) -> Any:
+    """``message`` with the machine's game folder in its file names swapped for ``game_dir``:
+    ``/home/vukery/game/assets/images/car.png`` is ``assets/images/car.png`` here."""
+    if machine_dir is None:
+        return message
+
+    prefix = machine_dir.rstrip("/") + "/"
+    match message:
+        case str() if message.startswith(prefix):
+            return str(game_dir / message.removeprefix(prefix))
+        case dict():
+            items = cast(dict[str, Any], message)
+            return {key: relocated(value, machine_dir, game_dir) for key, value in items.items()}
+        case list():
+            values = cast(list[Any], message)
+            return [relocated(value, machine_dir, game_dir) for value in values]
+        case _:
+            return message

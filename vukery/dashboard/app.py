@@ -929,16 +929,18 @@ def set_icon(window: Any) -> None:
         window.set_icon(pyglet.image.load(ICON.name, file=file))
 
 
-def run(port: int, size: tuple[int, int] = WINDOW) -> int:
+def run(port: int, size: tuple[int, int] = WINDOW, watch: Path | None = None) -> int:
     """Open the dashboard window until it's closed or the engine stops. It plays the machine's
-    sounds."""
+    sounds. ``watch``: it watches a machine (``vuk me --from``), with this copy of its game's
+    assets, silently: it shows, and sends nothing."""
     import pyglet
 
     from vukery.mc.audio import Audio
 
-    state = DashboardState(audio=True)
+    state = DashboardState(audio=watch is None)
     link: dict[str, Any] = {}
-    window = pyglet.window.Window(*size, caption="vukery: vuk me", resizable=True)
+    caption = "vukery: vuk me" if watch is None else "vukery: vuk me, watching"
+    window = pyglet.window.Window(*size, caption=caption, resizable=True)
     set_icon(window)
 
     def send(message: dict[str, Any]) -> None:
@@ -1002,7 +1004,16 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
 
     async def main() -> None:
         connection = asyncio.create_task(
-            connect(state, port, [], audio=True, dashboard=True, link=link, on_sound=sound.frame)
+            connect(
+                state,
+                port,
+                [],
+                audio=watch is None,
+                dashboard=True,
+                link=link,
+                on_sound=sound.frame,
+                watch=watch,
+            ),
         )
         try:
             await frames()
@@ -1019,10 +1030,16 @@ def run(port: int, size: tuple[int, int] = WINDOW) -> int:
 
 
 def main(argv: list[str]) -> int:
-    """``python -m vukery.dashboard PORT [WIDTHxHEIGHT]``: vuk me starts it this way."""
+    """``python -m vukery.dashboard PORT [WIDTHxHEIGHT] [--watch GAME_DIR]``: vuk me starts it
+    this way."""
+    watch: Path | None = None
+    if "--watch" in argv:
+        at = argv.index("--watch")
+        watch = Path(argv[at + 1])
+        argv = argv[:at] + argv[at + 2 :]
     port = int(argv[0]) if argv else protocol.DEFAULT_PORT
     size = tuple(int(n) for n in argv[1].split("x")) if len(argv) > 1 else WINDOW
-    return run(port, (size[0], size[1]))
+    return run(port, (size[0], size[1]), watch)
 
 
 if __name__ == "__main__":

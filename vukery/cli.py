@@ -85,6 +85,15 @@ def _parser() -> argparse.ArgumentParser:
             help="load every asset at startup (MPF: -f)",
         )
         run.add_argument("--log-dir", default="log", help="where log files go (default: log/)")
+    me.add_argument(
+        "--from",
+        dest="machine",
+        metavar="ADDRESS",
+        nargs="?",
+        const="",
+        help="watch a machine that's running instead, over ssh (default: the game folder's "
+        "name, .local): its switches, coils, lights, modes and displays",
+    )
 
     on = commands.add_parser(
         "on",
@@ -860,6 +869,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _create(args)
         case "you":
             return _specs(args)
+        case "me" if args.machine is not None:
+            from vukery import watching
+
+            return watching.main(Path(args.game_dir), args.machine or None)
         case "us" | "me":
             return _run(args)
         case "on":

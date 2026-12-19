@@ -222,17 +222,52 @@ dashboard:
   the file; it's the `dashboard:` section of the config, merged like any
   other config file.
 
+## Watching a machine
+
+`vuk me --from` opens the dashboard on a machine that's running, from your
+computer, instead of running the game itself. It shows the machine's switches,
+coils, lights, modes and displays as they are, live: to see which switches
+close while you play, or a ball's way through the playfield, without getting
+into [maintenance](../modes/built-in/maintenance.md).
+
+```console
+cd grand-prix                       # your copy of the game the machine runs
+vuk me --from                       # grand-prix.local: the game folder's name
+vuk me --from 192.168.1.87          # or its address
+```
+
+- **It only watches.** Clicking a switch, a key or a mode does nothing: the
+  machine ignores everything a watching dashboard sends, switches come from
+  its hardware, and no dashboard ever fires a coil. It plays no sound (the
+  machine does).
+- **Nothing is opened on the network.** The machine's media server only
+  listens on its own `127.0.0.1`. `vuk me --from` reaches it through `ssh`, as
+  the `vukery` user [vukery-os](../running/vukery-os.md) has, forwarding a
+  free port on your computer to the machine's `media: port` (from your copy's
+  production config). With your SSH key on the machine (`vuk in` sends it),
+  nothing asks for a password; otherwise `ssh` asks in the terminal.
+- **The displays are drawn from your copy of the game,** so check out the
+  machine's release for them to match. A file missing from it is a missing
+  picture, nothing worse.
+- Closing the window stops it; the machine plays on. If the machine restarts,
+  the dashboard connects again once it's back. A machine on vukery before
+  0.0.124 shows its devices and modes, but not its pictures, and listens to
+  the dashboard as to `vuk me`'s own: on real hardware, that's still only
+  ignoring its switches, events and cues.
+
 ## Status (0.0.x)
 
 Works: everything above, on the simulated platforms, including your own
-playfield and backbox pictures. Planned: trying it against real hardware
-(FAST Nano) with `--hardware`.
+playfield and backbox pictures, and watching a machine on real hardware with
+`vuk me --from`. Planned: trying it against real hardware (FAST Nano) with
+`--hardware`.
 
 ## Coming from MPF
 
 | MPF | vukery |
 |---|---|
 | `mpf both` plus `mpf monitor` | `vuk me` |
+| MPF Monitor connected to a running machine over BCP | `vuk me --from ADDRESS`, over ssh, watching only |
 | MPF-MC's segment display emulator | segment displays placed in the backbox |
 | MPF Monitor's `monitor.yaml` positions | `dashboard: playfield:` and `backbox:` in `config/dashboard.yaml` |
 | dragging a device onto the playfield image in MPF Monitor | dragging it from the list onto the playfield or backbox |
