@@ -92,7 +92,7 @@ and `s_rollover_top_6` hasn't closed in 223 games (red).*
   [`missing_switch_min_games`](../../machine/settings-and-audits.md#the-auditor)
   games: check it. Close any switch on the
   playfield and its cell turns green. With more than 36 switches, a flipper
-  turns the page. With a [`switch_sound`](#customizing), each switch that
+  turns the page. With a [`switch_sound`](#its-settings), each switch that
   closes plays it, so you hear it from the playfield without watching the
   display.
 - **Coils:** a flipper moves to the next or previous coil (yellow), and
@@ -261,7 +261,7 @@ class CombatMaintenance(Maintenance):
     items = (MenuItem("FIRE KNOCKER", knock),)
 ```
 
-## Customizing
+## Its settings
 
 `modes/maintenance/mode.py` changes the look, `message_seconds` (2),
 `items`, `switch_sound` (none) and `font`. Its pages are for reading, so
@@ -290,6 +290,22 @@ Its `look` has the seven screens (`menu`, `switches`, `coils`, `lights`,
   `{maintenance.hint}`;
 - adjustments and audits: `{maintenance.name}`, `{maintenance.value}` (and
   `{maintenance.value_color}`) and `{maintenance.position}`.
+
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `exit()` | the menu's EXIT, or the door closing: maintenance stops |
+| `start_update()` | the Update page's start: the game, then vukery-os, unless one is running |
+| `switch_changed(name, state)` | a switch changes inside: the switch test shows it (and plays `switch_sound` as it closes) |
+| `cue(cue)` | a [cue](../index.md#cues) asks for it: it starts, with no game on |
+
+| Decision | Returns |
+|---|---|
+| `menu(page)` | a menu's items: each one's label, and its page or the game's [item](#a-games-own-items) |
+| `cells(page)` | how many cells a test's page has, from its grid |
 
 ## Coming from MPF
 

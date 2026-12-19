@@ -46,7 +46,7 @@ in MPF: `match_percentage`, with the values 0 (Never), 2, 5, 10 (the default),
 15, 30 and 50 percent. A game's own `settings: match_percentage:` takes its
 place.
 
-## Customizing it
+## Its settings
 
 ```python
 # modes/match/mode.py

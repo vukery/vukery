@@ -36,7 +36,7 @@ played.
 the game ends after that ball: no extra balls. Between games, it only posts
 the event.
 
-## Customizing it
+## Its settings
 
 ```python
 # modes/tilt/mode.py

@@ -58,7 +58,7 @@ it's `None`: 990,000 up a tenth is 1,100,000), and never goes below
 | `replay_awarded` | a player earns a replay | `player_num`, `level`, `score` (the score that earned it), `award` (`extra_ball` or `credit`) |
 | `replay_score_adjusted` | adjusting changed the replay score | `score`, `prev_score` |
 
-## Customizing it
+## Its settings
 
 ```python
 # modes/replay/mode.py
@@ -118,6 +118,9 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 |---|---|
 | `replay_at` | level 1's replay score now |
 | `rounded(score)` | a new replay score, rounded, and never below `never_below` |
+
+It also tells `auto`: the share of players (percent) `Replay.Percentage`
+aims for, the operator's setting (0 with any other `adjust`).
 
 ## Coming from MPF
 

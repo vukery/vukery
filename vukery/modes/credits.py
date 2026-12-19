@@ -193,6 +193,7 @@ class Credits(BuiltInMode, built_in=True):
 
     @property
     def is_free_play(self) -> bool:
+        """Whether the operator set free play: no credits needed, none taken."""
         return bool(self.machine.settings.get(FREE_PLAY.name))
 
     @property
@@ -411,6 +412,7 @@ class Credits(BuiltInMode, built_in=True):
 
     @on.event("earnings_reset", "factory_reset")
     def reset_earnings(self) -> None:
+        """Step: the earnings audit back to nothing (from the maintenance menu)."""
         self.earnings = {}
         self._save()
 

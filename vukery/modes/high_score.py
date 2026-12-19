@@ -190,6 +190,7 @@ class HighScore(BuiltInMode, built_in=True):
 
     @property
     def file(self) -> Path:
+        """Where the tables are saved: ``high_scores.yaml`` in the machine's data folder."""
         return self.machine.data_dir / "high_scores.yaml"
 
     def _load(self) -> dict[str, list[tuple[str, int]]]:

@@ -40,7 +40,7 @@ modes have stopped, unless the ball was tilted:
 After a tilt, there's no bonus, but entries with `reset=True` are still
 reset.
 
-## Customizing it
+## Its settings
 
 | Setting | Default | |
 |---|---|---|

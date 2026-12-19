@@ -21,6 +21,8 @@ class Attract(BuiltInMode, built_in=True):
 
     @on.event("sw_start")
     def start_pressed(self, **_: Any) -> None:
+        """Step: the start button asks to start a game (``request_to_start_game``, which anything
+        can refuse), then posts ``game_start``."""
         self.events.post_boolean("request_to_start_game", callback=self._may_start)
 
     def _may_start(self, ev_result: bool = True, **_: Any) -> None:

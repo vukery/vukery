@@ -423,6 +423,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self.post("service_mode_exited")
 
     def exit(self) -> None:
+        """Step: leave maintenance (the menu's EXIT, or the door closing)."""
         self.stop()
 
     def _start_pressed(self, **_: Any) -> None:
@@ -574,6 +575,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self.delay("message", self.message_seconds, lambda: self.publish(message=""))
 
     def start_update(self) -> None:
+        """Step: update the game, then vukery-os, unless an update is already running."""
         if self._updating is None or self._updating.done():
             self._updating = self.machine.create_task(self._update())
 

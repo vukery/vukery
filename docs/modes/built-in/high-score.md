@@ -26,7 +26,7 @@ Then the tables are saved in `data/high_scores.yaml` in the machine folder
 keeps them in a temporary folder instead, so a spec run never changes them. A score that ties
 an entry doesn't beat it.
 
-## Customizing it
+## Its settings
 
 In `modes/high_score/mode.py`, a subclass changes what it declares, and
 nothing else:
@@ -131,6 +131,11 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 | `record()` | the awards go in the tables, which are saved |
 | `show_award(award, name)` | each award shown, for `award_seconds` |
 | `reset()` | the tables back to their defaults |
+
+An `Award` (from `vukery.modes.high_score`) is one place won: its `player`
+(the number), `category` (`score`), `label` (`GRAND CHAMPION`) and `value`.
+`file` is where the tables are saved (`high_scores.yaml`, in the machine's
+data folder).
 
 | Decision | Returns |
 |---|---|

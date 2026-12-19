@@ -103,6 +103,10 @@ def describe_a_step_overridden():
             def hit(self):                    # no @on: it keeps Base's
                 super().hit()
                 self.post("harder_hit")
+
+            @on.event("slam")                 # adds to Base's
+            def hit_too(self):
+                self.hit()
     """
 
     def it_still_runs_on_its_events_once(tmp_path):
@@ -112,6 +116,30 @@ def describe_a_step_overridden():
             rig.post("hit")
             expect(rig).to_have_posted("harder_hit", times=1)
             expect(rig).to_have_posted("base_hit", times=1)    # through super(), once
+        finally:
+            rig.stop()
+
+    def it_runs_on_events_of_its_own_too(tmp_path):
+        steps = STEPS.replace("""
+            @on.event("slam")                 # adds to Base's
+            def hit_too(self):
+                self.hit()
+""", """
+            @on.event("slam")                 # adds to Base's
+            def hit(self):
+                super().hit()
+                self.post("harder_hit")
+""").replace("""
+            def hit(self):                    # no @on: it keeps Base's
+                super().hit()
+                self.post("harder_hit")
+""", "")
+        rig = GameRig(basic_machine(tmp_path, files={"modes/harder/mode.py": steps}))
+        try:
+            rig.start_game()
+            rig.post("hit")
+            rig.post("slam")
+            expect(rig).to_have_posted("harder_hit", times=2)    # on Base's event, and its own
         finally:
             rig.stop()
 

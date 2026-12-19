@@ -128,7 +128,7 @@ It listens for these: `enable_free_play`, `enable_credit_play`,
 `toggle_credit_play`, `credits_reset`, `earnings_reset`, `factory_reset` (both of those) and
 `slam_tilt`.
 
-## Customizing it
+## Its settings
 
 | Setting | Default |
 |---|---|
@@ -165,6 +165,10 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 | Decision | Returns |
 |---|---|
 | `can_play()` | whether a game can start or a player join (and if not, it says so) |
+
+It also tells `is_free_play` (the operator's setting), `units` (the credits
+there are, in the smallest part of one a coin or price makes) and
+`pricing_name` (the pricing in use).
 
 ## Coming from MPF
 
