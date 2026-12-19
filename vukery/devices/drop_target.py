@@ -69,6 +69,7 @@ TARGET_SETTINGS = frozenset(
         "disable_keep_up_events",
         "ball_search_order",
         "max_reset_attempts",
+        "max_knockdown_attempts",
         "ignore_switch_ms",
         "playfield",
         "debug",
@@ -114,8 +115,8 @@ def _coil(machine: Machine, name: Any, where: str) -> Coil | None:
     return machine.coils[str(name)]
 
 
-def _attempts(data: dict[str, Any]) -> int | None:
-    value = data.get("max_reset_attempts")
+def _attempts(data: dict[str, Any], key: str = "max_reset_attempts") -> int | None:
+    value = data.get(key)
     return None if value is None else int(value)
 
 
@@ -131,6 +132,7 @@ class DropTargetConfig:
     disable_keep_up_events: TimedEvents = ()
     ball_search_order: int = 100   # 0 leaves it out of ball search
     max_reset_attempts: int | None = None
+    max_knockdown_attempts: int | None = None
     ignore_switch_ms: float = 0.5  # in seconds (YAML: MPF's ms)
     debug: bool = False
 
@@ -151,6 +153,7 @@ class DropTargetConfig:
             disable_keep_up_events=_timed(data, "disable_keep_up_events", where),
             ball_search_order=int(data.get("ball_search_order", 100)),
             max_reset_attempts=_attempts(data),
+            max_knockdown_attempts=_attempts(data, "max_knockdown_attempts"),
             ignore_switch_ms=ms_time(
                 data.get("ignore_switch_ms", 500),
                 f"{where}: ignore_switch_ms",
@@ -260,7 +263,7 @@ class DropTarget(Logs):
         for bank in self.banks:
             bank.member_target_change(reconcile)
 
-    def _ignore_switch(self, attempt: int | None = None) -> None:
+    def _ignore_switch(self, attempt: int | None = None, action: str = "reset") -> None:
         """Ignore the switch for ``ignore_switch_ms`` (it bounces as the coil fires), then read
         it."""
         self.mute(self)
@@ -270,19 +273,29 @@ class DropTarget(Logs):
             self.config.ignore_switch_ms,
             self._restore,
             attempt,
+            action,
         )
 
-    def _restore(self, attempt: int | None) -> None:
+    def _restore(self, attempt: int | None, action: str = "reset") -> None:
         self._ignoring = None
         self.unmute(self)
         self.update(reconcile=True)
-        if not (self.complete and attempt):
+
+        match action:
+            case "reset":
+                is_stuck, most, again = self.complete, self.config.max_reset_attempts, self.reset
+            case _:
+                is_stuck, most = not self.complete, self.config.max_knockdown_attempts
+                again = self.knockdown
+        if not (is_stuck and attempt):
             return
-        if attempt < (self.config.max_reset_attempts or 0):
-            self.debug_log("Still down after reset attempt %s: trying again", attempt)
-            self.reset(attempt + 1)
+
+        state = "down" if self.complete else "up"
+        if attempt < (most or 0):
+            self.debug_log("Still %s after %s attempt %s: trying again", state, action, attempt)
+            again(attempt + 1)
         else:
-            self.info_log("Still down after %s reset attempt(s): giving up", attempt)
+            self.warning_log("Still %s after %s %s attempt(s): giving up", state, attempt, action)
 
     # --- actions
 
@@ -295,11 +308,13 @@ class DropTarget(Logs):
         self._ignore_switch(attempt)
         self.reset_coil.pulse()
 
-    def knockdown(self) -> None:
+    def knockdown(self, attempt: int | None = None) -> None:
         """Drop it, if it's up and has a knockdown coil."""
         if self.knockdown_coil is None or self.switch.state:
             return
-        self._ignore_switch()
+        if self.config.max_knockdown_attempts and attempt is None:
+            attempt = 1
+        self._ignore_switch(attempt, "knockdown")
         self.knockdown_coil.pulse()
 
     def enable_keep_up(self) -> None:

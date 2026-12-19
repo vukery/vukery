@@ -9,12 +9,14 @@ from vukery.testing import GameRig, expect
 
 def _targets(config):
     """Three targets in a bank with its own reset coil; one with both coils; one kept up."""
-    config["switches"] |= {f"s_dt{n}": {"number": str(40 + n)} for n in range(1, 6)}
+    config["switches"] |= {f"s_dt{n}": {"number": str(40 + n)} for n in range(1, 7)}
     config["coils"] |= {
         "c_bank_reset": {"number": "40"},
         "c_dt4_reset": {"number": "41"},
         "c_dt4_knockdown": {"number": "42"},
         "c_dt5_reset": {"number": "43", "default_hold_power": 0.25},
+        "c_dt6_reset": {"number": "44"},
+        "c_dt6_knockdown": {"number": "45"},
     }
     config["drop_targets"] = {
         "dt1": {"switch": "s_dt1"},
@@ -36,6 +38,15 @@ def _targets(config):
             "enable_keep_up_events": "keep_up",
             "disable_keep_up_events": "no_more_keep_up",
         },
+    }
+    config["drop_targets"]["dt6"] = {             # self-dropping: down until the game raises it
+        "switch": "s_dt6",
+        "reset_coil": "c_dt6_reset",
+        "knockdown_coil": "c_dt6_knockdown",
+        "reset_events": "raise_dt6",
+        "knockdown_events": "ball_will_end, machine_reset_phase_3",
+        "max_knockdown_attempts": 3,
+        "ignore_switch_ms": 100,
     }
     config["drop_target_banks"] = {
         "bank": {
@@ -69,6 +80,15 @@ def _pulses(game, coil):
 def _drop(game, *switches):
     for switch in switches:
         game.switch(switch, state="active")
+
+
+def _resting(game):
+    """dt6 down, where it rests, once the tries to knock it down at power on are over; then how
+    many times each of its coils fires from here."""
+    game.advance(1)
+    _drop(game, "s_dt6")
+    before = {coil: _pulses(game, coil) for coil in ("c_dt6_reset", "c_dt6_knockdown")}
+    return lambda coil: _pulses(game, coil) - before[coil]
 
 
 def describe_a_drop_target():
@@ -139,6 +159,29 @@ def describe_a_drop_target():
             game.post("knock_knock")
             expect(_pulses(game, "c_dt4_knockdown")).to_equal(1)   # down already
 
+        def it_tries_again_while_its_still_up(game):          # max_knockdown_attempts
+            fired = _resting(game)
+            game.switch("s_dt6", state="inactive")
+            game.machine.drop_targets["dt6"].knockdown()
+            expect(fired("c_dt6_knockdown")).to_equal(1)
+
+            game.advance(0.11)
+            expect(fired("c_dt6_knockdown")).to_equal(2)
+            game.advance(0.5)
+
+            expect(fired("c_dt6_knockdown")).to_equal(3)
+
+        def it_stops_trying_once_its_down(game):
+            fired = _resting(game)
+            game.switch("s_dt6", state="inactive")
+            game.machine.drop_targets["dt6"].knockdown()
+            _drop(game, "s_dt6")
+
+            game.advance(0.5)
+
+            expect(fired("c_dt6_knockdown")).to_equal(1)
+            expect(_target(game, "dt6").complete).to_be_true()
+
         def it_ignores_the_switch_while_the_coil_fires(game):  # MPF: test_drop_target_ignore_ms
             game.post("knock_knock")
             _drop(game, "s_dt4")
@@ -160,6 +203,38 @@ def describe_a_drop_target():
         expect(game.machine.coils["c_dt5_reset"].enabled).to_be_true()
         game.post("no_more_keep_up")
         expect(game.machine.coils["c_dt5_reset"].enabled).to_be_false()
+
+
+def describe_a_self_dropping_target():   # dt6: down until the game raises it
+    def it_goes_down_at_power_on(game):
+        expect(_pulses(game, "c_dt6_knockdown")).to_equal(1)
+
+    def it_stays_down_as_a_ball_starts(game):
+        fired = _resting(game)
+
+        game.start_game()
+
+        expect(fired("c_dt6_reset")).to_equal(0)
+
+    def it_comes_up_when_the_game_says(game):
+        fired = _resting(game)
+
+        game.post("raise_dt6")
+
+        expect(fired("c_dt6_reset")).to_equal(1)
+
+    def it_goes_down_as_the_ball_ends(game):
+        fired = _resting(game)
+        game.start_game()
+        game.post("raise_dt6")
+        game.advance(0.05)
+        game.switch("s_dt6", state="inactive")       # up
+        game.advance(0.1)
+
+        game.drain()
+
+        # draining takes a few seconds, and nothing moves a simulated target: all three tries
+        expect(fired("c_dt6_knockdown")).to_equal(3)
 
 
 def describe_a_drop_target_bank():
