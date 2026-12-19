@@ -230,6 +230,8 @@ coils, lights, modes and displays as they are, live: to see which switches
 close while you play, or a ball's way through the playfield, without getting
 into [maintenance](../modes/built-in/maintenance.md).
 
+![A laptop watching Grand Prix '86 while it's played: the same modes, switches, backbox, apron and playfield, live](../images/dashboard/watching.webp)
+
 ```console
 cd grand-prix                       # your copy of the game the machine runs
 vuk me --from                       # grand-prix.local: the game folder's name
