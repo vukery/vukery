@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.125<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.126<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.126 (2026-12-18)
+
+- **A ball getting to its target proves it left:** a device tells its target a ball is coming
+  before it fires. When a drained ball rolled into the trough's spot just as it ejected, the
+  trough's count didn't change: it kept ejecting, a plunger lane launched each ball as unexpected,
+  and the ball never ended. Now the ball reaching the lane confirms the eject, and the one that
+  took its place counts as drained. See [Ball devices](devices/ball-devices.md).
 
 ## 0.0.125 (2026-12-18)
 
