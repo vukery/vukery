@@ -227,7 +227,7 @@ See [Multiballs](../devices/multiballs.md),
 | `self.delay("name", seconds, callback)` | call later; cancelled if the mode stops first |
 | `self.every("name", seconds, callback)` | call again and again, the first time after `seconds`, until the mode stops |
 | `self.cancel_delay("name")` | cancel either |
-| `self.light(lights, color="on", priority=0, fade_ms=None)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
+| `self.light(lights, color="on", priority=0, fade_ms=None, flash=None, first=None, rest=None, exactly=False)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back. `flash=0.25` flashes it, `first=3` lights the first of a group, `exactly=True` gives back everything else it lit: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
 | `self.segment_display(displays, text, priority=0, flashing=False)` | show text on a segment display or several until the mode stops; `None` gives it back: see [Segment displays](../devices/segment-displays.md#showing-text-from-a-mode) |
 | `self.show_scene(scene, display=None, priority=0, seconds=None, outlasts_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |

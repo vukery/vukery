@@ -38,6 +38,7 @@ from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
 from vukery.media.scenes import Move, SceneFunction, scene_name
+from vukery.shows import flash as flashing
 
 if TYPE_CHECKING:
     from vukery.core.cue import Cue
@@ -120,6 +121,7 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 
 
+FLASHING = "flashing"   # the key of a light flashed with light(flash=…), before its name
 STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
 
 class Mode(Logs):
@@ -163,6 +165,7 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self._lit: dict[str, Light] = {}   # what light() has lit
+        self._flashing: set[str] = set()   # and what it flashes, each with a show of its own
         self._written: dict[str, SegmentDisplay] = {}   # what segment_display() has shown on
         self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
         self.configure_logging(f"modes.{self.name}")
@@ -266,20 +269,69 @@ class Mode(Logs):
         *,
         priority: int = 0,
         fade_ms: int | None = None,
+        flash: float | None = None,
+        first: int | None = None,
+        rest: Any = None,
+        exactly: bool = False,
     ) -> None:
         """Light a light, a light group or several, until the mode stops.
 
         ``color``: a color, or ``"on"`` (the light's own). ``"off"`` keeps it dark, over what's
         under it; None gives it back, showing what's under it. ``priority`` is added to the mode's.
-        For anything that moves, play a show.
+
+        - ``flash``: on and off, this many seconds each, instead of steady. Lighting it again
+          (steady, flashing at another rate, or None) replaces it.
+        - ``first``: only the first this many, in the group's order (a ladder, a count); the rest
+          are ``rest`` (None: given back).
+        - ``exactly``: these are all the lights this mode has on: any other it lit is given back
+          (lights worked out from the game: the progress inserts).
+
+        For anything else that moves, play a show.
         """
-        for light in lights_named(self, lights, f"{type(self).__name__}.light"):
-            match color:
-                case None:
+        named = lights_named(self, lights, f"{type(self).__name__}.light")
+        if first is not None:
+            if first < 0:
+                raise ValueError(f"light: first must be 0 or more, not {first}")
+            self._light(named[first:], rest, priority, fade_ms, None)
+            named = named[:first]
+        self._light(named, color, priority, fade_ms, flash)
+
+        if exactly:
+            asked = {light.name for light in lights_named(self, lights, "light")}
+            others = sorted({*self._lit, *self._flashing} - asked)
+            self._light([self.machine.lights[name] for name in others], None, 0, fade_ms, None)
+
+    def _light(
+        self,
+        lights: Iterable[Light],
+        color: Any,
+        priority: int,
+        fade_ms: int | None,
+        flash: float | None,
+    ) -> None:
+        for light in lights:
+            if light.name in self._flashing:
+                self._flashing.discard(light.name)
+                self.stop_show(f"{FLASHING} {light.name}")
+
+            match color, flash:
+                case None, _:
                     light.remove(self._key, fade_ms)
                     self._lit.pop(light.name, None)
                     continue
-                case "on":
+                case _, float() | int() as every if every > 0:
+                    light.remove(self._key)
+                    self._lit.pop(light.name, None)
+                    self._flashing.add(light.name)
+                    self.play_show(
+                        flashing(light.name, color, every=every),
+                        priority=priority,
+                        key=f"{FLASHING} {light.name}",
+                    )
+                    continue
+                case _, float() | int() as every:
+                    raise ValueError(f"light: flash must be more than 0 seconds, not {every}")
+                case "on", _:
                     light.on(fade_ms, self.priority + priority, self._key)
                 case _:
                     light.color(color, fade_ms, self.priority + priority, self._key)
@@ -293,6 +345,7 @@ class Mode(Logs):
         for light in self._lit.values():
             light.remove(self._key)
         self._lit = {}
+        self._flashing = set()   # its shows stop with the mode
         for display in self._written.values():
             display.remove_text_by_key(self._key)
         self._written = {}

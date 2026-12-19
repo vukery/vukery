@@ -280,6 +280,65 @@ def describe_light():
         base.light("l_lane_a", None)
         expect(light).to_have_color("blue")
 
+    def it_flashes_one_until_its_lit_again(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lane_a", "red", flash=0.25)
+        expect(game).to_be_flashing("l_lane_a")
+        base.light("l_lane_a", "red")
+        expect(game).not_to_be_flashing("l_lane_a")
+        expect(game.lights("l_lane_a")).to_have_color("red")
+
+    def it_flashes_at_another_rate_in_place_of_the_first(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lane_a", "red", flash=0.25)
+        base.light("l_lane_a", "red", flash=0.1)
+        base.light("l_lane_a", None)
+        expect(game).not_to_be_flashing("l_lane_a")
+        expect(game.lights("l_lane_a")).to_be_off()
+
+    def it_stops_flashing_with_the_mode(play):
+        game = play("", example="lanes")
+
+        game.mode("base").light("l_lane_a", flash=0.25)
+        game.mode("base").stop()
+        game.advance()
+        expect(game).not_to_be_flashing("l_lane_a")
+
+    def it_lights_the_first_of_a_group(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lanes", "red", first=2)
+        lit = [game.lights(name) for name in ("l_lane_a", "l_lane_b", "l_lane_c")]
+        expect(lit[0]).to_have_color("red")
+        expect(lit[1]).to_have_color("red")
+        expect(lit[2]).to_be_off()
+
+        base.light("l_lanes", "red", first=1, rest="off")
+        expect(lit[1]).to_be_off()
+
+    def it_gives_back_what_isnt_among_exactly_these(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light(["l_lane_a", "l_lane_b"], "red")
+        base.light("l_lane_c", flash=0.25)
+        base.light("l_lane_b", "red", exactly=True)
+
+        expect(game.lights("l_lane_a")).to_be_off()
+        expect(game).not_to_be_flashing("l_lane_c")
+        expect(game.lights("l_lane_b")).to_have_color("red")
+
+    def it_needs_some_time_to_flash(play):
+        game = play("", example="lanes")
+
+        with pytest.raises(ValueError, match="more than 0 seconds"):
+            game.mode("base").light("l_lane_a", flash=0)
+
     def it_gives_back_what_was_lit_as_the_mode_stopped(play):
         game = play(
             """
