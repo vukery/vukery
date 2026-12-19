@@ -478,7 +478,8 @@ def describe_media_server():
             message = loop.run_until_complete(scenario())
             expect(message["type"]).to_equal("welcome")
             expect(message["showing"]).to_equal({"main": "start_screen"})
-            expect(set(message["scenes"]) - MAINTENANCE_SCENES).to_equal({"start_screen", "score"})
+            scenes = set(message["scenes"]) - MAINTENANCE_SCENES
+            expect(scenes).to_equal({"start_screen", "score", "hurry_up"})
             expect(message["displays"]).to_equal({"main": {"width": 800, "height": 480}})
         finally:
             machine.stop("test")
