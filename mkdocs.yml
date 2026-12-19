@@ -52,6 +52,7 @@ nav:
       - Groups, banks and ladders: modes/groups.md
   - Built-in modes:
       - modes/built-in/index.md
+      - Attract and game: modes/built-in/attract-and-game.md
       - Bonus: modes/built-in/bonus.md
       - Credits: modes/built-in/credits.md
       - High score: modes/built-in/high-score.md

@@ -11,7 +11,7 @@ with the short version in its `CLAUDE.md`.
 | A rule of the game | Python, in a mode named for what it does: `modes/skill_shots/mode.py` |
 | A mode's scenes, shows and tables | `scenes.py`, `shows.py` and the like, next to its `mode.py` |
 | What several modes use: colors, shared scenes, helpers | `modes/shared/`, in files named for what's in them: `theme.py`, `scenes.py` |
-| A change to one of vukery's own modes | `modes/<its name>/mode.py`: a subclass, named for the game (`CombatTilt`) |
+| A change to one of vukery's own modes | `modes/<its name>/mode.py`: a subclass, named for the game (`CombatTilt`), changing its settings or overriding [its steps](../modes/built-in/index.md#changing-one) with `super()` |
 | The hardware, displays, sounds' settings, operator settings | [YAML, in `config/`](writing-a-game.md#which-file-each-section-goes-in) |
 | Specs | `tests/`, a file for each feature (`test_multiballs.py`), with what they share in `conftest.py` and `playing.py` |
 

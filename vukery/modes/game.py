@@ -32,8 +32,8 @@ from vukery.modes.built_in import BuiltInMode
 
 
 class Game(BuiltInMode, built_in=True):
-    """Core: a game can't replace it, and there's nothing to customize yet (balls and players are
-    in the game: section)."""
+    """Core: a game can't replace it, only change it with a subclass (balls and players are in the
+    game: section)."""
 
     priority = 20
     start_on = "game_start"
@@ -69,6 +69,7 @@ class Game(BuiltInMode, built_in=True):
 
     @property
     def max_players(self) -> int:
+        """The game's ``max_players`` (4 by default)."""
         return int(self.machine.config.section("game").get("max_players", 4))
 
     def mode_start(self, **_: Any) -> None:
@@ -181,6 +182,8 @@ class Game(BuiltInMode, built_in=True):
     # after anything (like a ball save) that changes `balls`
     @on.event("ball_drain", priority=-1000)
     def ball_drained(self, balls: int = 0, **_: Any) -> None:
+        """Step: balls drained (after anything, like a ball save, that keeps them): the last one
+        in play ends the ball."""
         if balls <= 0 or self.balls_in_play <= 0:
             return
         self.balls_in_play = max(self.balls_in_play - balls, 0)
@@ -188,13 +191,13 @@ class Game(BuiltInMode, built_in=True):
             self.end_ball()
 
     def end_game(self) -> None:
-        """End the game after this ball, ending the ball now (e.g. when ball search gives up on
-        the last ball)."""
+        """Step: end the game after this ball, ending the ball now (e.g. when ball search gives up
+        on the last ball)."""
         self.ending = True
         self.end_ball()
 
     def end_ball(self) -> None:
-        """End the current ball now (e.g. after a tilt)."""
+        """Step: end the current ball now (e.g. after a tilt)."""
         self.balls_in_play = 0
         if self._ball_over:
             self._ball_over.set()
@@ -204,8 +207,8 @@ class Game(BuiltInMode, built_in=True):
     @on.event("sw_left_flipper")
     @on.event("sw_right_flipper")
     def flipper_pressed(self, **_: Any) -> None:
-        """Both flipper buttons down post ``flipper_cancel``, as MPF's ``both_flippers`` combo:
-        what hurries up the bonus."""
+        """Step: both flipper buttons down post ``flipper_cancel``, as MPF's ``both_flippers``
+        combo: what hurries up the bonus."""
         sides = [self.machine.switches.tagged(f"{side}_flipper") for side in ("left", "right")]
         if all(any(switch.state for switch in switches) for switches in sides):
             self.post("flipper_cancel")
@@ -214,7 +217,8 @@ class Game(BuiltInMode, built_in=True):
 
     @on.event("sw_start")
     def start_pressed(self, **_: Any) -> None:
-        """During the first ball, the start button adds a player (MPF's add_player_switch_tag)."""
+        """Step: during the first ball, the start button adds a player (MPF's
+        add_player_switch_tag)."""
         if self.player and self.player.ball <= 1 and len(self.players) < self.max_players:
             self.events.post_boolean("player_add_request", callback=self._player_add_allowed)
 

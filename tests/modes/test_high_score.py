@@ -188,8 +188,8 @@ def describe_customizing_it():
         finally:
             rig.stop()
 
-    def it_refuses_to_override_how_it_works(tmp_path):
-        with pytest.raises(ConfigError, match="can't change: mode_start"):
+    def it_refuses_to_override_whats_private_to_it(tmp_path):
+        with pytest.raises(ConfigError, match="_save is private to it"):
             _rig(
                 tmp_path,
                 files={
@@ -198,7 +198,7 @@ def describe_customizing_it():
 
 
                 class Mine(HighScore):
-                    def mode_start(self, **_):
+                    def _save(self):
                         pass
             """
                 },

@@ -23,8 +23,9 @@ it. With the high score mode too, the high scores come first, then the match
 The credits mode gives each player who matched a credit. On free play, a match
 is for show.
 
-A game customizes it with a subclass (``modes/match/mode.py``):
-``non_match_number_step``, ``match_seconds`` and ``look``.
+A game changes it with a subclass (``modes/match/mode.py``):
+``non_match_number_step``, ``match_seconds``, ``look``, and its steps
+(``show_match``, ``numbers``, ``winner_number``).
 
 **Scenes** read ``{match.number}`` (two digits), ``{match.numbers}`` (every
 player's, two digits each) and ``{match.winners}``.
@@ -62,7 +63,6 @@ def match() -> Scene:
 
 class Match(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset({"non_match_number_step", "match_seconds", "look"})
     # below high score: it starts on game_ending once the high scores are done
     priority = 400
     start_on = "game_ending"
@@ -94,13 +94,14 @@ class Match(BuiltInMode, built_in=True):
     # --- drawing the number
 
     def numbers(self) -> list[int]:
-        """Each player's number: their score's last two digits."""
+        """Decision: each player's number, their score's last two digits."""
         game = self.machine.game
         return [int(player.score) % 100 for player in game.players] if game is not None else []
 
     def winner_number(self, numbers: list[int]) -> int:
-        """The match number: one of ``numbers`` (each different one has ``match_percentage``
-        chance), or a multiple of ``non_match_number_step`` that none of them is."""
+        """Decision: the match number, one of ``numbers`` (each different one has
+        ``match_percentage`` chance), or a multiple of ``non_match_number_step`` that none of them
+        is."""
         theirs = sorted(set(numbers))
         percent = self.machine.settings.get(MATCH_PERCENTAGE.name)
         if self.machine.random.chance(100 * (1 - (1 - percent / 100) ** len(theirs))):
@@ -124,6 +125,18 @@ class Match(BuiltInMode, built_in=True):
         args: dict[str, Any] = {"winner_number": number, "winners": winners}
         for i in range(max(game.max_players, len(numbers))):
             args[f"match_number{i}"] = numbers[i] if i < len(numbers) else ""
+        self.show_match(number, numbers, winners)
+        self._waiting = {"event", "time"}
+        self.events.post_queue(
+            "match_has_match" if winners else "match_no_match",
+            callback=self._event_released,
+            **args,
+        )
+        self.delay("match", self.match_seconds, lambda: self._done("time"))
+
+    def show_match(self, number: int, numbers: list[int], winners: int) -> None:
+        """Step: the match number drawn, against each player's ``numbers``, with how many
+        ``winners``."""
         self.publish(
             number=f"{number:02}",
             numbers="  ".join(f"{n:02}" for n in numbers),
@@ -133,13 +146,6 @@ class Match(BuiltInMode, built_in=True):
             self.show_scene(self.look.scene)
         if self.look.sound:
             self.play_sound(self.look.sound)
-        self._waiting = {"event", "time"}
-        self.events.post_queue(
-            "match_has_match" if winners else "match_no_match",
-            callback=self._event_released,
-            **args,
-        )
-        self.delay("match", self.match_seconds, lambda: self._done("time"))
 
     def _event_released(self, **_: Any) -> None:
         self._done("event")

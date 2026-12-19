@@ -1,20 +1,23 @@
-"""Built-in modes: what vukery ships, and the only ways a game may change it.
+"""Built-in modes: what vukery ships, and how a game changes them.
 
-A built-in mode declares what a game can change (``customizable``): settings
-(class attributes), its look (scenes, sounds, shows for each moment) and a
-few hooks (methods with a fixed signature that return a decision). A game
-changes those in a subclass, in ``modes/<name>/mode.py`` (an optional one is also
-listed in ``modes:``, which turns it on)::
+A game changes a built-in mode the way it would any Python class: a subclass in
+``modes/<name>/mode.py`` (an optional one is also listed in ``modes:``, which turns it on).
+It can change any public setting (class attributes, the ``look``), override any public method
+(its steps, and the decisions it asks itself), and add ``@on`` handlers. A step overridden
+keeps the events it ran on; call ``super()`` to keep what it did::
 
-    from vukery.modes import HighScore
+    from vukery.modes import Bonus
 
-    class CombatHighScore(HighScore):      # still the "high_score" mode
-        enter_initials_seconds = 45
+    class CombatBonus(Bonus):
+        display_seconds = 1.2
 
-Anything else is refused as the class is defined, with a list of what can
-change: overriding ``mode_start``, a private method, or adding an ``@on``
-handler. Extra behavior goes in a mode of the game's own, reacting to the
-built-in mode's events.
+        def count(self, entry, score, hits):
+            super().count(entry, score, hits)
+            self.play_sound("explosion")
+
+Each mode's docs list its steps: they're the interface, and they keep working from one version
+to the next. Private names (``_x``) are vukery's own and may change at any time: overriding one
+is refused as the class is defined.
 
 **Optional** built-in modes (high score, replay, match…) can also be
 replaced outright: a mode of the game's own with the same name, not a
@@ -26,32 +29,12 @@ from typing import Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.modes import Mode
 
-ALWAYS_ALLOWED = {
-    "__module__",
-    "__qualname__",
-    "__doc__",
-    "__annotations__",
-    "__firstlineno__",
-    "__static_attributes__",
-    "__dict__",
-    "__weakref__",
-    "__annotate_func__",
-    "__annotate__",
-    "__classdictcell__",
-    "__orig_bases__",
-    "__parameters__",
-    "name",
-    "font",   # any mode's scenes can change font
-    "cue",    # how vuk me and specs get to it: it changes nothing in how it works
-}
-
 
 class BuiltInMode(Mode):
     """Base class for vukery's own modes. ``built_in=True`` marks vukery's classes."""
 
-    customizable: ClassVar[frozenset[str]] = frozenset()
     optional: ClassVar[bool] = False
-    built_in_class: ClassVar[type[BuiltInMode]]   # the vukery class a game's subclass customizes
+    built_in_class: ClassVar[type[BuiltInMode]]   # the vukery class a game's subclass changes
 
     def __init_subclass__(cls, built_in: bool = False, **kwargs: Any) -> None:
         if built_in:
@@ -59,38 +42,22 @@ class BuiltInMode(Mode):
             cls.built_in_class = cls
             return
         base = cls.built_in_class
-        cls.name = base.name   # a customization is still the built-in mode, by its name
+        cls.name = base.name   # a game's subclass is still the built-in mode, by its name
         super().__init_subclass__(**kwargs)
-        refused = sorted(
-            attribute
-            for attribute, value in cls.__dict__.items()
-            if attribute not in ALWAYS_ALLOWED
-            and attribute not in base.customizable
-            and (_does_override(cls, attribute) or getattr(value, "_vukery_hooks", None))
-        )
-        if refused:
-            raise ConfigError(_refusal(cls, base, refused))
+        if refused := sorted(name for name in vars(cls) if _is_vukerys_private(base, name)):
+            raise ConfigError(
+                f"{cls.__name__} changes vukery's {base.name} mode, but "
+                f"{', '.join(refused)} {'is' if len(refused) == 1 else 'are'} private to it, and "
+                "may change in any version: override its public steps instead (its docs list "
+                "them), or give a helper of your own another name."
+            )
 
 
-def _does_override(cls: type, attribute: str) -> bool:
-    return any(attribute in vars(parent) for parent in cls.__mro__[1:])
-
-
-def _refusal(cls: type, base: type[BuiltInMode], refused: list[str]) -> str:
-    can = ", ".join(sorted(base.customizable)) or "nothing yet"
-    message = (
-        f"{cls.__name__} customizes vukery's {base.name} mode, which can change only: {can}. "
-        f"It can't change: {', '.join(refused)}. "
-        "For more, react to the mode's events in a mode of your own"
-    )
-
-    if base.optional:
-        message += (
-            f", or replace it: a mode named {base.name} that isn't a subclass of "
-            f"{base.__name__} runs instead"
-        )
-
-    return message + "."
+def _is_vukerys_private(base: type, name: str) -> bool:
+    """A private name (not a dunder) that vukery's own classes define."""
+    if not name.startswith("_") or name.startswith("__"):
+        return False
+    return any(name in vars(parent) for parent in base.__mro__)
 
 
 def resolve(built_in: type[BuiltInMode], game_class: type[Mode]) -> type[Mode]:
@@ -101,6 +68,5 @@ def resolve(built_in: type[BuiltInMode], game_class: type[Mode]) -> type[Mode]:
         return game_class   # replaced
     raise ConfigError(
         f"modes: {built_in.name} is vukery's {built_in.__name__}, which a game can't replace. "
-        f"Customize it with a subclass of vukery.modes.{built_in.__name__} "
-        f"(it can change: {', '.join(sorted(built_in.customizable)) or 'nothing yet'})."
+        f"Change it with a subclass of vukery.modes.{built_in.__name__}."
     )

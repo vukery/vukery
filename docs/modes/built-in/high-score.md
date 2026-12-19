@@ -26,7 +26,7 @@ Then the tables are saved in `data/high_scores.yaml` in the machine folder
 keeps them in a temporary folder instead, so a spec run never changes them. A score that ties
 an entry doesn't beat it.
 
-## Customizing it
+## Its settings
 
 In `modes/high_score/mode.py`, a subclass changes what it declares, and
 nothing else:
@@ -89,9 +89,8 @@ class GrandPrixHighScore(HighScore):
     formats = {"best_lap": lambda ms: f"{ms / 1000:.1f} s"}
 ```
 
-Overriding anything else (`mode_start`, say) is refused with a list of what
-can change. To do more, react to its events in a mode of your own; or
-replace it with a `high_score` mode of your own that isn't a subclass.
+To do more, override [its steps](#its-steps); or replace it with a
+`high_score` mode of your own that isn't a subclass.
 
 ## Its scenes and events
 
@@ -118,6 +117,32 @@ for entry in self.machine.modes["high_score"].entries("score"):
 Events, with MPF's names: `high_score_enter_initials` (`player_num`,
 `award`), `high_score_award_display` (`player_name`, `award`, `value`),
 `high_score_complete`.
+
+## Its steps
+
+Override any of these in the mode's subclass (see [changing a built-in mode](index.md#changing-one)). A step keeps the events it runs on; call `super()` to keep what it does.
+
+| Step | When |
+|---|---|
+| `ask_initials(player, award)` | a player is asked for their initials, for their best award |
+| `letter_left()` / `letter_right()` | the flippers change the letter |
+| `take_letter()` | start takes it; the third one finishes |
+| `finish_initials()` | a player's initials are in, or their time ran out |
+| `record()` | the awards go in the tables, which are saved |
+| `show_award(award, name)` | each award shown, for `award_seconds` |
+| `reset()` | the tables back to their defaults |
+
+An `Award` (from `vukery.modes.high_score`) is one place won: its `player`
+(the number), `category` (`score`), `label` (`GRAND CHAMPION`) and `value`.
+`file` is where the tables are saved (`high_scores.yaml`, in the machine's
+data folder).
+
+| Decision | Returns |
+|---|---|
+| `awards()` | who beat which entry, best first in each category |
+| `better(category, value)` | a sort key that puts the best first |
+| `formatted(category, value)` | a value as its category's `formats` reads it |
+| `entries(category)` | a table's places, best first |
 
 ## Coming from MPF
 

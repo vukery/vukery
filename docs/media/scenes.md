@@ -249,7 +249,7 @@ machine's own come first.
 5. the media controller's default.
 
 `"default"` names the last one, skipping the machine's: plain text, however
-fancy the game's own font is. [Maintenance](../modes/built-in/maintenance.md#customizing)
+fancy the game's own font is. [Maintenance](../modes/built-in/maintenance.md#its-settings)
 uses it.
 
 ```yaml

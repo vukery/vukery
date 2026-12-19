@@ -197,6 +197,37 @@ A method that runs on both events and switches takes a decorator of each. A swit
 scoring entry in the same mode. [Banks and ladders](groups.md),
 declared on a mode like its `scoring`, light inserts for each player.
 
+### A mode built on another
+
+A mode can be a subclass of another: a base class in `modes/shared/` that
+several modes share, or one of vukery's [built-in modes](built-in/index.md#changing-one).
+Its methods override the base's like any Python class's, and **an overridden
+handler keeps the base's decorators:** it runs on the same switches and
+events with no `@on` of its own. Call `super()` to keep what the base did.
+A decorator on the override adds to the base's.
+
+```python
+# modes/shared/hurry_up.py
+from vukery import Mode, on
+
+
+class HurryUp(Mode):
+    @on.switch("s_kicker_gun")
+    def collected(self):
+        self.score(50_000)
+        self.stop()
+
+
+# modes/gun_hurry_up/mode.py
+from ..shared.hurry_up import HurryUp
+
+
+class GunHurryUp(HurryUp):
+    def collected(self):                  # still on s_kicker_gun
+        super().collected()
+        self.play_sound("gun_explosion_sfx")
+```
+
 ## Multiballs, ball saves and ball holds
 
 A mode declares its own, like its `scoring`, and each runs with it:
@@ -236,7 +267,7 @@ See [Multiballs](../devices/multiballs.md),
 | `self.pulse("c_knocker", pulse_ms=None, pulse_power=None)` | pulse a coil: its own pulse unless this one says, within its [limits](../devices/coils.md#limits-are-enforced) |
 | `self.stop()` / `self.stop(after=15)` | stop the mode; with `after`, in that many seconds from now instead, replacing a stop already on its way (each hit of a hurry-up starts its clock over) |
 | `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `segment_displays`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
-| `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops. A mode's lights, segment display texts, shows, scenes and delays end with it, so `mode_stop` is for the rest |
+| `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops (in a subclass, call `super()`). A mode's lights, segment display texts, shows, scenes and delays end with it, so `mode_stop` is for the rest |
 
 Another mode's methods are on `self.machine.modes["score_displays"]`, for a
 mode that's there to do something for the others. That isn't an import, so the
@@ -320,9 +351,10 @@ default cue won't start one by itself: it logs that the mode needs a cue, and
 ## Built-in modes
 
 vukery ships the modes every pinball machine needs: attract and game, and
-optional ones a game turns on by listing them in `modes:` (bonus, high score
-and tilt). Listing anything else in `modes:` is refused. A game
-changes one only in the ways it declares. See [Built-in modes](built-in/index.md).
+optional ones a game turns on by listing them in `modes:` (bonus, credits,
+high score, match, replay and tilt). Listing anything else in `modes:` is
+refused. A game changes one with a subclass, overriding its public steps:
+see [Built-in modes](built-in/index.md#changing-one).
 
 ## Lifecycle
 

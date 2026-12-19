@@ -219,7 +219,6 @@ UP: dict[str, str] = {
 
 
 class Maintenance(BuiltInMode, built_in=True):
-    customizable = frozenset({"message_seconds", "items", "switch_sound", "look"})
     # plain text, not the game's font (media: font:): these are pages to read
     font = DEFAULT
     priority = 2_000_000           # above everything, tilt included, while it's in use
@@ -424,6 +423,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self.post("service_mode_exited")
 
     def exit(self) -> None:
+        """Step: leave maintenance (the menu's EXIT, or the door closing)."""
         self.stop()
 
     def _start_pressed(self, **_: Any) -> None:
@@ -575,6 +575,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self.delay("message", self.message_seconds, lambda: self.publish(message=""))
 
     def start_update(self) -> None:
+        """Step: update the game, then vukery-os, unless an update is already running."""
         if self._updating is None or self._updating.done():
             self._updating = self.machine.create_task(self._update())
 

@@ -7,7 +7,8 @@ ends after it. For each player who beat an entry in any category, in turn,
 they enter initials (flippers choose a letter, start takes it), then each
 award is shown.
 
-A game customizes it with a subclass (``modes/high_score/mode.py``):
+A game changes it with a subclass (``modes/high_score/mode.py``): its steps (``ask_initials``,
+``record``, ``show_award``…) and these settings:
 
 - ``categories``: player variable → its labels, best first (one entry per label);
 - ``defaults``: player variable → the starting table, ``[(name, value), …]``;
@@ -111,17 +112,6 @@ class Award:
 
 class HighScore(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset(
-        {
-            "categories",
-            "defaults",
-            "reverse_sort",
-            "formats",
-            "enter_initials_seconds",
-            "award_seconds",
-            "look",
-        }
-    )
     priority = 500                     # over everything, as in MPF
     start_on = "game_ending"
     use_wait_queue = True              # the game ends after it, as in MPF
@@ -200,6 +190,7 @@ class HighScore(BuiltInMode, built_in=True):
 
     @property
     def file(self) -> Path:
+        """Where the tables are saved: ``high_scores.yaml`` in the machine's data folder."""
         return self.machine.data_dir / "high_scores.yaml"
 
     def _load(self) -> dict[str, list[tuple[str, int]]]:
@@ -298,30 +289,38 @@ class HighScore(BuiltInMode, built_in=True):
 
     def _next_player(self) -> None:
         if not self._entering:
-            self._record()
+            self.record()
             return
         player = self._entering[0]
         self._initials = Initials()
         first = next(a for a in self._awards if a.player == player)
-        self.post("high_score_enter_initials", player_num=player, award=first.label)
-        self.publish(player=player, award=first.label, initials="", letter=self._initials.letter)
+        self.ask_initials(player, first)
+        self.delay("initials", self.enter_initials_seconds, self.finish_initials)
+
+    def ask_initials(self, player: int, award: Award) -> None:
+        """Step: a player is asked for their initials, for ``award`` (their best)."""
+        letter = self._initials.letter if self._initials is not None else ""
+        self.post("high_score_enter_initials", player_num=player, award=award.label)
+        self.publish(player=player, award=award.label, initials="", letter=letter)
         self.show_scene(self.look.enter_initials)
-        self.delay("initials", self.enter_initials_seconds, self._initials_done)
 
     @on.event("sw_left_flipper")
-    def _letter_left(self, **_: Any) -> None:
+    def letter_left(self, **_: Any) -> None:
+        """Step: the letter before (the left flipper)."""
         if self._initials is not None:
             self._initials.left()
             self.publish(letter=self._initials.letter)
 
     @on.event("sw_right_flipper")
-    def _letter_right(self, **_: Any) -> None:
+    def letter_right(self, **_: Any) -> None:
+        """Step: the next letter (the right flipper)."""
         if self._initials is not None:
             self._initials.right()
             self.publish(letter=self._initials.letter)
 
     @on.event("sw_start")
-    def _letter_taken(self, **_: Any) -> None:
+    def take_letter(self, **_: Any) -> None:
+        """Step: the letter taken (start); the third one finishes."""
         if self._initials is None:
             return
         self._initials.select()
@@ -330,9 +329,10 @@ class HighScore(BuiltInMode, built_in=True):
             letter="" if self._initials.is_done else self._initials.letter,
         )
         if self._initials.is_done:
-            self._initials_done()
+            self.finish_initials()
 
-    def _initials_done(self) -> None:
+    def finish_initials(self) -> None:
+        """Step: a player's initials are in (or their time ran out)."""
         if self._initials is None:
             return
         self.cancel_delay("initials")
@@ -341,8 +341,8 @@ class HighScore(BuiltInMode, built_in=True):
         self.remove_scene(self.look.enter_initials)
         self._next_player()
 
-    def _record(self) -> None:
-        """Put the awards in the tables, save them, then show each one."""
+    def record(self) -> None:
+        """Step: the awards go in the tables, which are saved, then each one is shown."""
         for category in self.categories:
             rows: list[tuple[str, int]] = list(self.tables[category])
             for award in (a for a in self._awards if a.category == category):
@@ -361,7 +361,11 @@ class HighScore(BuiltInMode, built_in=True):
             self.stop()
             return
         award, rest = left[0], left[1:]
-        name = self._names[award.player]
+        self.show_award(award, self._names[award.player])
+        self.delay("award", self.award_seconds, lambda: self._show_awards(rest))
+
+    def show_award(self, award: Award, name: str) -> None:
+        """Step: an award shown, with the name it went to, for ``award_seconds``."""
         self.post(
             "high_score_award_display",
             player_name=name,
@@ -375,4 +379,3 @@ class HighScore(BuiltInMode, built_in=True):
             formatted=self.formatted(award.category, award.value),
         )
         self.show_scene(self.look.award)
-        self.delay("award", self.award_seconds, lambda: self._show_awards(rest))

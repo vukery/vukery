@@ -30,9 +30,10 @@ An optional built-in mode (MPF has none; a game writes its own): list
 - **The look:** a scene for ``award_seconds`` as it's earned, and a sound and
   a show (played once) if ``look`` names them (the knocker's knock, say).
 
-A game customizes it with a subclass (``modes/replay/mode.py``):
-``replay_score``, ``levels``, ``adjust``, ``never_below``, ``rounded_to``,
-``award_seconds``, ``look`` and ``priority``.
+A game changes it with a subclass (``modes/replay/mode.py``): its settings
+(``replay_score``, ``levels``, ``adjust``, ``never_below``, ``rounded_to``,
+``award_seconds``, ``look``) and its steps (``scored``, ``award``,
+``adjust_replay``, ``rounded``).
 
 **Scenes** read ``{replay.score}`` (the next replay score, any time: attract
 can show "REPLAY AT …") and, as one is earned, ``{replay.player}``,
@@ -85,18 +86,6 @@ def two_figures(value: float) -> int:
 
 class Replay(BuiltInMode, built_in=True):
     optional = True
-    customizable = frozenset(
-        {
-            "replay_score",
-            "levels",
-            "adjust",
-            "never_below",
-            "rounded_to",
-            "award_seconds",
-            "look",
-            "priority",
-        },
-    )
     priority = 900                     # its scene goes over the game's
     start_on = "game_started"
     stop_on_ball_end = False
@@ -192,14 +181,16 @@ class Replay(BuiltInMode, built_in=True):
         self._earned = {}
 
     @on.event("player_score")
-    def _scored(self, value: int = 0, player_num: int = 0, **_: Any) -> None:
+    def scored(self, value: int = 0, player_num: int = 0, **_: Any) -> None:
+        """Step: a player's score changed: a level passed earns a replay."""
         earned = self._earned.get(player_num, 0)
         while earned < self.levels and value >= self.replay_at * (earned + 1):
             earned += 1
             self._earned[player_num] = earned
-            self._award(player_num, earned)
+            self.award(player_num, earned)
 
-    def _award(self, player_num: int, level: int) -> None:
+    def award(self, player_num: int, level: int) -> None:
+        """Step: a replay earned: an extra ball or a credit, and its look."""
         settings = self.machine.settings
         free_play = "free_play" not in settings or bool(settings.get("free_play"))
         award = "extra_ball" if free_play else "credit"
@@ -229,7 +220,8 @@ class Replay(BuiltInMode, built_in=True):
     # --- adjusting
 
     @on.event("game_will_end")
-    def _adjust(self, **_: Any) -> None:
+    def adjust_replay(self, **_: Any) -> None:
+        """Step: the game's over: its scene goes, and the replay score adjusts."""
         if (shown := self.look.scene) is not None:
             self.cancel_delay("award")
             self.remove_scene(shown)          # the high scores are next
@@ -255,9 +247,9 @@ class Replay(BuiltInMode, built_in=True):
             share, before = 100 * earned / games, self.replay_at
             after = before
             if share > self.auto:
-                after = self._rounded(before * 1.1)
+                after = self.rounded(before * 1.1)
             elif share < self.auto:
-                after = self._rounded(before * 0.9)
+                after = self.rounded(before * 0.9)
             games = earned = 0
             self._save(before, after)
         variables.set(GAMES, games, persist=True)
@@ -270,13 +262,14 @@ class Replay(BuiltInMode, built_in=True):
         before = self.replay_at
 
         if replayed:
-            self._save(before, self._rounded(max(replayed) * growth.by))
+            self._save(before, self.rounded(max(replayed) * growth.by))
         elif without >= growth.halved_after:
-            self._save(before, self._rounded(before / 2))
+            self._save(before, self.rounded(before / 2))
             without = 0
         variables.set(WITHOUT, without, persist=True)
 
-    def _rounded(self, score: float) -> int:
+    def rounded(self, score: float) -> int:
+        """Decision: a new replay score, rounded, and never below ``never_below``."""
         if self.rounded_to is None:
             rounded = two_figures(score)
         else:

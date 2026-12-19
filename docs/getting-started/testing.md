@@ -185,7 +185,7 @@ a whole game, so it's for before a release, not every run.
 | | |
 |---|---|
 | `expect(value).to_equal(x)` / `.not_to_equal(x)` | |
-| `expect(value).to_be(x)` | the very same object (`is`) |
+| `expect(value).to_be(x)` / `.not_to_be(x)` | the very same object (`is`), or not |
 | `expect(value).to_be_true()` / `.to_be_false()` | |
 | `expect(value).to_be_none()` / `.not_to_be_none()` | |
 | `expect(value).to_contain(x)` / `.not_to_contain(x)` | `in` a list, a string, a dict |

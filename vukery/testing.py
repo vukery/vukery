@@ -387,6 +387,10 @@ class Expectation:
         """The very same object (``is``), not just an equal one."""
         assert self.value is expected, f"expected {expected!r} itself, got {self.value!r}"
 
+    def not_to_be(self, unexpected: Any) -> None:
+        """Not that very object: an equal one will do."""
+        assert self.value is not unexpected, f"expected anything but {unexpected!r} itself"
+
     def not_to_equal(self, unexpected: Any) -> None:
         assert self.value != unexpected, f"expected anything but {unexpected!r}"
 

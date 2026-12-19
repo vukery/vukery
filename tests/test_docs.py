@@ -1,5 +1,6 @@
 """The docs site's config (mkdocs.yml)."""
 
+import inspect
 import re
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import yaml
 
 from scripts import docs_hooks
+from vukery import modes
 from vukery.core.config import CONFIG_FILES
 from vukery.testing import expect
 
@@ -95,3 +97,41 @@ def describe_the_docs_pages():
             if re.search(r"COMBAT(?!\]\(" + re.escape(COMBAT) + r"[/)])", prose(path.read_text()))
         ]
         expect(unlinked).to_equal([])
+
+
+def describe_the_built_in_modes_pages():
+    # each built-in mode's page; a public name is a step, a decision or what it tells
+    PAGES = {
+        "Attract": "attract-and-game",
+        "Game": "attract-and-game",
+        "Bonus": "bonus",
+        "Credits": "credits",
+        "HighScore": "high-score",
+        "Maintenance": "maintenance",
+        "Match": "match",
+        "Replay": "replay",
+        "Tilt": "tilt",
+    }
+    # Mode's own, documented on the modes page
+    INHERITED = {"mode_start", "mode_stop", "scene_functions", "player"}
+
+    def _public(name):
+        mode = getattr(modes, name)
+        found = {}
+        for attribute, value in vars(mode).items():
+            is_public = not attribute.startswith("_") and attribute not in INHERITED
+            if is_public and (inspect.isfunction(value) or isinstance(value, property)):
+                found[attribute] = value
+        return found
+
+    def it_lists_every_public_step_and_decision_on_its_page():
+        for name, page in PAGES.items():
+            text = (DOCS / "modes" / "built-in" / f"{page}.md").read_text()
+            missing = [attribute for attribute in _public(name) if f"`{attribute}" not in text]
+            expect((name, missing)).to_equal((name, []))
+
+    def it_gives_every_one_a_docstring():
+        for name in PAGES:
+            found = _public(name).items()
+            missing = [attribute for attribute, value in found if not (value.__doc__ or "").strip()]
+            expect((name, missing)).to_equal((name, []))
