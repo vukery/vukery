@@ -66,7 +66,9 @@ nothing else runs:
 
       It checks it's talking to that stick (the code holds the start of its key),
       sends the game and your SSH keys, and prints the machine's deploy key to add
-      on the git host. The installer moves on by itself. If
+      on the git host. The game keeps the git address your computer cloned it
+      with; the machine [updates](../modes/built-in/maintenance.md#update) a public
+      one over https if it can't reach it over SSH. The installer moves on by itself. If
       `vukery-installer.local` isn't found, add the address the screen shows:
       `vuk in 4821-7730-a3f9 192.168.1.23`;
     - a name for the machine, suggested from the game (`grand-prix`): it's

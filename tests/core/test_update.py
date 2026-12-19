@@ -7,7 +7,7 @@ import subprocess
 import pytest
 
 from vukery.core import update as updating
-from vukery.core.update import update, uv_sync
+from vukery.core.update import https_address, update, uv_sync
 from vukery.testing import expect
 
 SYNCED = ["true"]          # stands in for uv sync --locked
@@ -195,6 +195,60 @@ def describe_what_stops_it():
         expect(result.message).to_equal("CAN'T REACH GIT")
         expect(ran).to_contain("BatchMode=yes")                       # nobody to answer
         expect(ran).to_contain("StrictHostKeyChecking=accept-new")    # GitHub's key, the first time
+
+
+def describe_a_game_sent_with_an_ssh_address():
+    # what a computer that clones over SSH sends with vuk in: the machine has no key for it
+    def _no_ssh(tmp_path, monkeypatch):
+        tools = tmp_path / "tools"
+        tools.mkdir()
+        denied = "#!/bin/sh\necho 'Permission denied (publickey).' >&2\nexit 255\n"
+        (tools / "ssh").write_text(denied)
+        (tools / "ssh").chmod(0o755)
+        monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+        monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+
+    def it_updates_over_https(repos, tmp_path, monkeypatch):
+        _no_ssh(tmp_path, monkeypatch)
+        repos.clone()
+        _git(repos.machine, "remote", "set-url", "origin", "git@github.com:deathsave/game.git")
+        # the repo's https address, here: the stand-in origin
+        https = "https://github.com/deathsave/game.git"
+        _git(repos.machine, "config", f"url.{repos.origin}.insteadOf", https)
+        release = repos.release("v0.1.0")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("v0.1.0")
+        expect(repos.head()).to_equal(release)
+        expect(_git(repos.machine, "remote", "get-url", "origin")).to_contain("git@github.com")
+
+    def it_says_when_neither_reaches_it(repos, tmp_path, monkeypatch):
+        _no_ssh(tmp_path, monkeypatch)
+        repos.clone()
+        _git(repos.machine, "remote", "set-url", "origin", "git@github.com:deathsave/game.git")
+        _git(repos.machine, "config", "url.file:///nowhere/.insteadOf", "https://github.com/")
+
+        result = repos.update()
+
+        expect(result.message).to_equal("CAN'T REACH GIT")
+
+    def it_knows_the_https_address_of_each_big_host():
+        addresses = [
+            https_address("git@github.com:deathsave/grand-prix.git"),
+            https_address("git@gitlab.com:you/game"),
+            https_address("ssh://git@bitbucket.org/you/game.git"),
+            https_address("git@git.example:game.git"),
+            https_address("https://github.com/deathsave/combat.git"),
+        ]
+
+        expect(addresses).to_equal([
+            "https://github.com/deathsave/grand-prix.git",
+            "https://gitlab.com/you/game.git",
+            "https://bitbucket.org/you/game.git",
+            None,
+            None,
+        ])
 
 
 def describe_installing_its_packages():
