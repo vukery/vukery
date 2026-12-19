@@ -4,7 +4,23 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.128<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.129<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.129 (2026-12-19)
+
+- **A mode's music:** `music = Music("groove_thing")` on a mode. Only the highest running mode's
+  is heard, and the one under it comes back when it stops; `Music()` is quiet. `start_at`,
+  `resume_at` and `after` say where and when it starts. See
+  [A mode's music](media/sound.md#a-modes-music).
+- **Numbers that count:** `self.count_from("worth", 50_000, to=5_000, seconds=30)` publishes a
+  hurry-up's worth or a bonus as it counts, with commas; its `value` is what to pay. See
+  [Counting](media/scenes.md#counting).
+- **A switch group in a scoring table:** `"playfield_switches": 10` scores each of the group's
+  switches; one with its own entry, by name or tag, scores that, and `0` leaves one out. See
+  [Scoring](modes/scoring.md#scoring).
+- **Docs:** [Conventions](getting-started/conventions.md#common-patterns) has a recipe for each
+  common pattern, `examples/display` has a hurry-up and scores its slingshots by group, and
+  every Python block in the docs is checked to parse.
 
 ## 0.0.128 (2026-12-19)
 

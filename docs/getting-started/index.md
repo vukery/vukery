@@ -19,7 +19,7 @@
 
 ## Install the `vuk` command
 
-The latest version is **<!--version-->0.0.128<!--/version-->** ([what's new](../changelog.md)).
+The latest version is **<!--version-->0.0.129<!--/version-->** ([what's new](../changelog.md)).
 
 ```console
 uv tool install "vukery @ git+https://github.com/vukery/vukery"
@@ -30,7 +30,7 @@ That installs the latest from `main`. To install one version and stay on it,
 name its tag:
 
 ```console
-uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.128"
+uv tool install "vukery @ git+https://github.com/vukery/vukery@v0.0.129"
 ```
 
 `vuk what` prints:
