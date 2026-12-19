@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.131<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.132<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.132 (2026-12-19)
+
+- **Self-dropping drop targets:** `max_knockdown_attempts` fires a target's knockdown coil again
+  while it's still up, as `max_reset_attempts` does a reset. A target that rests down comes up on
+  its `reset_events` and goes down on its `knockdown_events`. See
+  [Self-dropping targets](devices/drop-targets.md#self-dropping-targets).
+- **A drop target that won't move** after every try is an error in the log (it was info).
 
 ## 0.0.131 (2026-12-19)
 
