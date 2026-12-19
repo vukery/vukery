@@ -64,6 +64,42 @@ as each sound's `mode_end_action` says, and its delayed sounds don't play.
 plays, in place of its own volume (0.0 to 1.0): a loop that builds as the
 player gets closer. The next time it's played, it has its own again.
 
+### What things sound like
+
+A switch or an event that just plays a sound needs no handler: a mode's
+`sounds` table says what it sounds like while the mode runs (MPF's
+`sound_player`), as its `scoring` table says what it scores:
+
+```python
+class GreenFlag(Mode):
+    priority = 2000
+    sounds = {
+        "sw_tag_slings": "boing",              # a switch tag: any switch tagged slings
+        "s_inlane2": "swoop",                  # a switch
+        "race_switches": "rev",                # a switch group: each of its switches
+        "chain_complete": "fly_by",            # an event
+        "sw_tag_bell": None,                   # quiet: the pit's bell isn't heard
+        "sw_tag_pops": lambda mode: mode.machine.random.choice(NOTES),   # picked as it's hit
+    }
+
+
+class RedLine(Mode):
+    priority = 3000
+    sounds = {"race_switches": None}           # quiet: it makes its own
+```
+
+- **A hit plays one sound: the highest running mode's.** A mode with an entry
+  for it plays that, and no mode under it plays anything. `None` is quiet.
+- **For a switch, a mode looks it up by its name, then its tags
+  (`sw_<tag>`), then the switch groups it's in.** So Red Line's
+  `race_switches` quiets Green Flag's slings, whichever key each uses; and
+  within Green Flag, a sling's tag entry comes before the group's.
+- **A function of the mode** picks the sound as it's hit, or `None`.
+- **Any other key is an event.**
+- **The sound is the mode's own,** as if it had played it: it stops with
+  the mode, as its `mode_end_action` says. A sound with options (a volume, a
+  delay, loops) is played from a handler.
+
 ### A mode's music
 
 A mode's music is declared on it, like its `scoring`. **Only the highest running
@@ -310,7 +346,7 @@ def it_shows_a_picture_while_the_callout_plays(game):
 | MPF | vukery |
 |---|---|
 | `sounds:`, `sound_pools:`, `sound_system: tracks:` | the same sections and settings (the ones above) |
-| `sound_player: event: sound_name` | `self.play_sound("sound_name")` in a handler |
+| `sound_player: event: sound_name` | the mode's [`sounds`](#what-things-sound-like) table, `{"event": "sound_name"}`, or `self.play_sound("sound_name")` in a handler |
 | `sound_player` `action: stop` | `self.stop_sound("sound_name")` |
 | `sound_player` `{condition}` | an `if` in the handler |
 | `assets: sounds:` and `sounds/` folders | `assets/sounds/`, every file a sound |

@@ -79,6 +79,11 @@ class SpinnerFrenzy(Mode):
   the `scoring` table: [see below](#scoring-many-switches-alike).
 - **A mode shows its own ending,** with
   [`outlasts_mode=True`](../media/scenes.md#a-modes-last-scene).
+- **A sound on a switch or an event is an entry in the mode's
+  [`sounds`](../media/sound.md#what-things-sound-like) table,**
+  `"sw_tag_slings": "boing"`, not a handler: the highest running mode's is
+  heard, so a mode with sounds of its own quiets the ones under it with `None`,
+  not an `is_running` check. See [what things sound like](#what-things-sound-like).
 - **A mode's music is a [`Music`](../media/sound.md#a-modes-music),**
   `music = Music("groove_thing")`: the highest running mode's is heard, and no
   mode stops another's. See [a multiball](#a-multiball).
@@ -208,6 +213,22 @@ class Base(Mode):
 ```
 
 See [Scoring](../modes/scoring.md#scoring).
+
+### What things sound like
+
+```python
+class Hunt(Mode):
+    priority = 300
+    sounds = {
+        "s_scoop": "jackpot",                 # a switch
+        "sw_pops": "gunshot",                 # a switch tag
+        "hunt_targets": "ricochet",           # a switch group
+        "s_outlane_left": None,               # quiet: base's drain sound isn't heard
+    }
+```
+
+The highest running mode's entry is heard. See
+[What things sound like](../media/sound.md#what-things-sound-like).
 
 ### A scene for a moment
 
