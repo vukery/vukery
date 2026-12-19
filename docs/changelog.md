@@ -4,7 +4,12 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.126<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.127<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.127 (2026-12-19)
+
+- **Docs:** a photo of `vuk me --from` watching Grand Prix '86 while it's played, in
+  [the dashboard's](tools/dashboard.md#watching-a-machine) "Watching a machine".
 
 ## 0.0.126 (2026-12-18)
 
