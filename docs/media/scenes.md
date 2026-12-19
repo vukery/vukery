@@ -413,6 +413,33 @@ For colors, until the value holds 6 (or 8) hex digits, the text is white and the
 background. The [maintenance mode](../modes/built-in/maintenance.md)'s switch
 test colors its slots this way.
 
+#### Counting
+
+A number that counts as the scene shows it (a hurry-up's worth running down,
+a bonus counting up) is published with `self.count_from`:
+
+```python
+def mode_start(self):
+    # {pit_stop.worth}: 50,000 down to 5,000 over 30 seconds, in tens, every 0.1 s
+    self.worth = self.count_from("worth", 50_000, to=5_000, seconds=30)
+
+@on.event("mode_green_flag_started")
+def made_it(self):
+    self.score(self.worth.value)             # what it's at now
+```
+
+| Option | | Default |
+|---|---|---|
+| `to` | where it ends, and stays | |
+| `seconds` | how long it takes | |
+| `every` | seconds between the values it publishes | `0.1` |
+| `step` | it counts in these: `10` is in tens, `1` every number | `10` |
+
+It's published with commas (`50,000`). `finish()` jumps to the end (a bonus
+hurried with both flippers), `stop()` publishes no more (to blank it once it's
+run out), and counting again under the same name starts over. It stops with
+the mode.
+
 ### Clipped to the display
 
 Nothing is drawn outside a display, as on real glass: an actor moving past

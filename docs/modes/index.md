@@ -263,6 +263,7 @@ see [A mode's music](../media/sound.md#a-modes-music).
 | `self.segment_display(displays, text, priority=0, flashing=False)` | show text on a segment display or several until the mode stops; `None` gives it back: see [Segment displays](../devices/segment-displays.md#showing-text-from-a-mode) |
 | `self.show_scene(scene, display=None, priority=0, seconds=None, outlasts_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
+| `self.count_from("worth", 50_000, to=5_000, seconds=30, every=0.1, step=10)` | publish a number counting from one value to another, with commas: a hurry-up's worth, a bonus counting up. Its `.value` is what it's at now (what to pay), `.finish()` jumps to the end, `.stop()` publishes no more; see [values from modes](../media/scenes.md#counting) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |
 | `self.pulse("c_knocker", pulse_ms=None, pulse_power=None)` | pulse a coil: its own pulse unless this one says, within its [limits](../devices/coils.md#limits-are-enforced) |
