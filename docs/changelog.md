@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.130<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.131<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.131 (2026-12-19)
+
+- **What things sound like:** a mode's `sounds` table, `{"sw_tag_slings": "boing", "s_inlane2":
+  "swoop", "chain_complete": "fly_by"}` (MPF's `sound_player`). A hit plays one sound, the highest
+  running mode's: a switch is looked up by its name, then its tags, then its switch groups, and
+  `None` is quiet, so a mode with sounds of its own quiets the ones under it. See
+  [What things sound like](media/sound.md#what-things-sound-like).
 
 ## 0.0.130 (2026-12-19)
 
