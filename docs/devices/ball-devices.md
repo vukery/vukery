@@ -99,6 +99,20 @@ eject coil, it launches the balls asked for without the player
 player plunges one of those first, while the lane is still busy with the ball
 before it, that counts as its launch, so the next ball keeps its turn.
 
+**Plunges.** A plunger lane posts `ball_plunged` (`device`) as a ball leaves
+it, plunged or launched by its coil: a skill shot's start, an engine's rev.
+A ball back in the lane before its eject is confirmed (before it hits a
+playfield switch, or within the lane's `eject_timeouts`) was a soft plunge:
+`ball_rolled_back` (`device`), as well as MPF's
+`balldevice_<name>_ball_eject_failed`. A skill shot gets its full time again
+on it.
+
+```python
+@on.event("ball_plunged")
+def rev(self):
+    self.play_sound("rev")
+```
+
 **Ejects chain:** asking the plunger lane for a ball when it's empty asks
 the trough for one first. From code:
 

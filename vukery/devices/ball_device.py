@@ -488,6 +488,8 @@ class BallDevice(Logs):
         elif self._returned is not None and not self._returned.done():
             self.info_log("The ball came back")
             self._returned.set_result(True)
+            if self.config.mechanical_eject:
+                self.machine.events.post("ball_rolled_back", device=self.name)
         else:
             self.machine.create_task(self._entered(expected=False))
 
@@ -496,6 +498,7 @@ class BallDevice(Logs):
         target = self.targets[0]
 
         if self.config.mechanical_eject:
+            self._plunged()
             self._player_shot(target)
             return
         self.available -= 1
@@ -788,6 +791,12 @@ class BallDevice(Logs):
         self.counter.ball_left()
         self.state = "ball_left"
         watch.left.set_result(True)
+        if self.config.mechanical_eject:
+            self._plunged()
+
+    def _plunged(self) -> None:
+        """A ball left a plunger lane: shot by the player, or launched by its coil."""
+        self.machine.events.post("ball_plunged", device=self.name)
 
     def _stop_watching(self) -> None:
         if self._watch is not None:
