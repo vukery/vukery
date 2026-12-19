@@ -4,7 +4,15 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.124<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.125<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.125 (2026-12-18)
+
+- **A ball that never reaches a device takes its eject with it:** when a ball is given up as
+  missing on its way to a device (a ball save's that bounced past a plunger lane's switch onto
+  the playfield), the device drops what it had queued for it. Before, a plunger lane with an
+  auto kicker kept it, so each later ball got the one before's: the player's ball was launched,
+  and a ball save's waited for a plunge. See [Ball devices](devices/ball-devices.md).
 
 ## 0.0.124 (2026-12-18)
 
