@@ -408,6 +408,9 @@ class MediaServer(Logs):
             case "stopped", _Played(heard=heard):
                 del self._reporting[sound_id]
                 events = played.sound.events_when_stopped if heard else ()
+                recorder = self.machine.recorder
+                if recorder is not None and events:
+                    recorder.sound_finished(played.name)
             case _:
                 return
         for event in events:
@@ -598,7 +601,10 @@ class MediaServer(Logs):
                     self.warning_log("Ignoring event %s from the dashboard on real hardware", name)
                 else:
                     self.info_log("Posting %s from the dashboard's keyboard", name)
-                    self.machine.events.post(name, **mapping(message.get("params")))
+                    params = mapping(message.get("params"))
+                    if self.machine.recorder is not None:
+                        self.machine.recorder.event(name, params)
+                    self.machine.events.post(name, **params)
             case {"type": "switch", "name": str() as name, "state": 0 | 1 as state} if (
                 from_dashboard
             ):

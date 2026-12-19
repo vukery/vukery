@@ -114,6 +114,28 @@ def _parser() -> argparse.ArgumentParser:
         help="the installer's address, if vukery-installer.local isn't found",
     )
 
+    over = commands.add_parser(
+        "over",
+        help="a game the machine recorded, played again here (its newest, by default)",
+    )
+    over.add_argument(
+        "recording",
+        nargs="?",
+        help="one of the machine's recordings (2026-12-18-183345), or a .jsonl file here",
+    )
+    over.add_argument(
+        "--from",
+        dest="machine",
+        metavar="ADDRESS",
+        help="the machine (default: the game folder's name, .local)",
+    )
+    over.add_argument("--list", action="store_true", help="list the machine's recordings")
+    over.add_argument(
+        "--logs",
+        action="store_true",
+        help="also pull the machine's log for the game's time span",
+    )
+
     commands.add_parser("up", help="what's up: a terminal view of a running game (MPF: mpf -t)")
     commands.add_parser(
         "update",
@@ -589,6 +611,8 @@ def _run(args: argparse.Namespace) -> int:
             print("vuk me: pyglet is missing: install vukery again", file=sys.stderr)
             return 1
         machine = Machine(config, hardware=args.hardware, dashboard=dashboard)
+        if log_dir is not None:
+            machine.recordings_dir = log_dir / "recordings"
         machine.is_service = runs_this_process(game_dir)
     except VukeryError as e:
         print(f"vuk {args.command}: {e}", file=sys.stderr)
@@ -851,6 +875,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             from vukery import prompt
 
             return prompt.main(Path(args.game_dir), args.file)
+        case "over":
+            from vukery import over
+
+            return over.main(
+                Path(args.game_dir),
+                args.recording,
+                args.machine,
+                args.list,
+                args.logs,
+            )
         case "in":
             from vukery import pairing
 

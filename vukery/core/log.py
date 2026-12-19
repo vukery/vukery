@@ -79,7 +79,7 @@ def parse_level(value: Any, where: str) -> int:
             )
 
 
-class _ShortNames(logging.Filter):
+class ShortNames(logging.Filter):
     """Show ``fast.net`` instead of ``vukery.fast.net`` in output."""
 
     def filter(self, record: logging.LogRecord) -> bool:
@@ -210,7 +210,7 @@ def setup_logging(
         get_logger(name).setLevel(level)
 
     formatter = logging.Formatter(FORMAT)
-    short_names = _ShortNames()
+    short_names = ShortNames()
 
     if console:
         stream = logging.StreamHandler()

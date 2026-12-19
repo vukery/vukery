@@ -32,6 +32,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.events import EventManager
 from vukery.core.log import Logs
 from vukery.core.modes import Mode, ModeController
+from vukery.core.recording import Recorder
 from vukery.core.serial_ports import GameSerialPort, serial_ports
 from vukery.core.shows import Shows, seconds
 from vukery.core.switches import SwitchConfig, SwitchController
@@ -129,6 +130,10 @@ class Machine(Logs):
         self._calls: dict[str, Any] = {}
         # the one source of chance for game code (specs fix it: game.random)
         self.random = MachineRandom()
+        self.random.home = config.game_dir.resolve()
+        # each game's inputs, for vuk over (vuk sets it under its own log folder)
+        self.recordings_dir = config.game_dir / "log" / "recordings"
+        self.recorder: Recorder | None = None
         try:
             self.variables = MachineVariables(
                 self.events,
@@ -305,6 +310,8 @@ class Machine(Logs):
                 await self.media.serve()
         if self.environment != "test":
             await self.prompt.serve()
+            self.recorder = Recorder(self, self.recordings_dir)
+            self.recorder.start()
         self.events.post("init_done")
         self.events.post("machine_reset_phase_3")   # MPF's: devices reset (drop targets go up)
         if wait_for_media and self.media is not None and self.media.wait_until_loaded(self.begin):
@@ -499,6 +506,8 @@ class Machine(Logs):
         if self.media is not None:
             self.media.stop()
         self.prompt.stop()
+        if self.recorder is not None:
+            self.recorder.stop()
         self.platform.stop()
         for port in self.serial_ports.values():
             port.close()

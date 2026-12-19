@@ -90,6 +90,7 @@ VUK_LOG=debug vuk us
 | `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk on`). `--remove` takes it away. | |
 | `vuk update` | **works** | Brings a game from git up to its newest release (or `main`'s tip, with no releases yet), as the maintenance menu's [UPDATE](../modes/built-in/maintenance.md#update) does, then vukery-os on a machine that runs it (for the next power-on). Restart the game to run it. | |
 | `vuk in CODE` | **works** | Sends the game (and your SSH keys) to a machine that [vukery-os](../running/vukery-os.md) is installing: type the code its screen shows. It checks the machine's key against the code, then copies over SSH and brings back the machine's deploy key. `vuk in CODE ADDRESS` if `vukery-installer.local` isn't found. | |
+| `vuk over` | **works** | Pulls a game the machine recorded and plays it again here, on virtual time, with its log: see [Replaying a game](over.md). `--list` lists them; `--logs` also pulls the machine's log for the game. | |
 | `vuk up` | planned | What's up: a terminal view of a running game; works over SSH | `mpf -t` |
 | `vuk with` | **works** | A Python prompt in the running game, or `vuk with FILE` to run a script in it: see [below](#vuk-with) | `mpf service` |
 | `vuk around scan` | planned | Lists boards and firmware | `mpf hardware scan` |
