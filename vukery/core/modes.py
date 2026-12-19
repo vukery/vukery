@@ -120,6 +120,8 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 
 
+STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
+
 class Mode(Logs):
     """Base class for modes. Subclass it and set the class attributes."""
 
@@ -142,6 +144,8 @@ class Mode(Logs):
     # the player variables it keeps, and what each starts a game as
     player_vars: ClassVar[dict[str, Any]] = {}
     scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
+    # seconds it runs for, from its start, unless something stops it sooner (a hurry-up)
+    stop_after: ClassVar[float | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -238,6 +242,16 @@ class Mode(Logs):
     def cancel_delay(self, name: str) -> None:
         if timer := self._delays.pop(name, None):
             timer.cancel()
+
+    def pulse(
+        self,
+        coil: str,
+        pulse_ms: int | None = None,
+        pulse_power: float | None = None,
+    ) -> None:
+        """Pulse a coil: its own pulse (its ``default_pulse_ms`` and power, and the operator's
+        strength) unless this one says. The coil's limits hold either way."""
+        self.machine.coils[coil].pulse(pulse_ms, pulse_power)
 
     def is_running(self, *names: str) -> bool:
         """Is this mode running, or any of these (modes, or a tag they share)? A mode that's
@@ -560,6 +574,8 @@ class Mode(Logs):
         for part in self._parts():
             inspect.getattr_static(type(self), part).mode_started(self)
         self.info_log("Started (priority %s)", self.priority)
+        if self.stop_after is not None:
+            self.stop(after=self.stop_after)
         self.events.post(
             f"mode_{self.name}_started",
             callback=lambda: self._call(self.mode_start, kwargs),
@@ -571,7 +587,12 @@ class Mode(Logs):
     def _call(hook: Callable[..., Any], kwargs: dict[str, Any]) -> None:
         hook(**told(hook, kwargs))
 
-    def stop(self, **kwargs: Any) -> None:
+    def stop(self, after: float | None = None, **kwargs: Any) -> None:
+        """Stop the mode. ``after``: in this many seconds instead, from now, replacing any stop
+        already on its way (a hurry-up that starts its clock over on each hit)."""
+        if after is not None:
+            self.delay(STOP_AFTER, after, self.stop)
+            return
         if not (self.active or self.starting) or self.stopping:
             return
         self.starting = False

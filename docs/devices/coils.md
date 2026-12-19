@@ -105,6 +105,10 @@ coil.disable()
 coil.timed_enable(timed_enable_ms=500)   # pulse, hold for 500ms, then off: done on the board
 ```
 
+In a mode, `self.pulse("c_knocker")` is the same as
+`self.machine.coils["c_knocker"].pulse()`, and takes the same `pulse_ms` and
+`pulse_power`.
+
 Every call goes through the limits below. Game code rarely pulses a coil
 itself: ball devices, flippers, autofire coils, drop targets and shows do it.
 

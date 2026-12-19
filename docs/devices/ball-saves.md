@@ -92,6 +92,10 @@ Its look (a shoot again light show, a "shoot again" scene, a callout) is the
 game's: react to these events in a mode. A tilted ball isn't saved: the
 tilt ends the ball, which disables it first.
 
+**Will a ball that drains now come back?** `self.machine.playfield.will_ball_return()`
+says, for any ball save that's on and any multiball's shoot again: a "whoosh"
+instead of a "welp" for an outlane, say.
+
 ## Coming from MPF
 
 The section, settings and events are MPF's. A ball save defined in a mode's

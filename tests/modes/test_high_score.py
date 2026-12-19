@@ -6,7 +6,7 @@ import yaml
 
 from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
-from vukery.modes.high_score import NO_NAME, Initials
+from vukery.modes.high_score import NO_NAME, HighScore, Initials
 from vukery.testing import GameRig, expect
 
 
@@ -47,6 +47,13 @@ def _enter(game, initials):
 
 
 def describe_high_score():
+    def it_has_each_tables_places_best_first_for_mid_game(game):
+        entries = game.mode("high_score").entries("score")
+
+        expect(len(entries)).to_equal(5)
+        expect(entries[0]).to_equal(HighScore.Entry("GRAND CHAMPION", "VUK", 50_000))
+        expect(entries[-1].name).to_equal("LZZ")
+
     def it_only_runs_when_the_game_lists_it(tmp_path):
         rig = GameRig(basic_machine(tmp_path, example="display"))
         try:

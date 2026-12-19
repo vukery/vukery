@@ -471,3 +471,55 @@ def describe_lighting_several():
         """)
 
         expect(game.lights("l_frenzy")).to_have_color("red")
+
+
+def describe_pulse():
+    def it_pulses_a_coil_by_name(play):
+        game = play("""
+            @on.event("knock")
+            def knock(self):
+                self.pulse("c_left_sling")
+        """)
+
+        game.post("knock")
+        game.advance()
+        expect(game.coils("c_left_sling")).to_have_pulsed(times=1)
+
+
+def describe_stopping_later():
+    def it_stops_after_its_stop_after(play):
+        game = play("""
+            stop_after = 15
+        """)
+
+        game.advance(13)                       # 14 s in: start_game takes a second
+        expect(game.mode("base")).to_be_running()
+        game.advance(1.5)
+        expect(game.mode("base")).to_be_stopped()
+
+    def it_starts_the_clock_over_on_another_stop_after(play):
+        game = play("""
+            @on.event("hit")
+            def hit(self):
+                self.stop(after=5)
+        """)
+
+        game.post("hit")
+        game.advance(4)
+        game.post("hit")
+        game.advance(4)
+        expect(game.mode("base")).to_be_running()
+        game.advance(1.5)
+        expect(game.mode("base")).to_be_stopped()
+
+    def it_forgets_it_when_the_mode_stops_sooner(play):
+        game = play("""
+            stop_after = 5
+        """)
+        base = game.mode("base")
+
+        base.stop()
+        game.advance()
+        base.start()
+        game.advance(4)
+        expect(base).to_be_running()
