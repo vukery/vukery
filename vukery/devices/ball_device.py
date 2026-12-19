@@ -411,6 +411,8 @@ class BallDevice(Logs):
         self._incoming: list[Incoming] = []
         self._watch: _Watch | None = None
         self._returned: asyncio.Future[bool] | None = None
+        self._plunging: Any = None          # a plunge not yet posted: its exit_count_delay timer
+        self._did_post_plunge = False       # so a ball back in the lane rolled back
         self._wake: asyncio.Future[bool] | None = None
         self._task: asyncio.Task[None] | None = None
         self._started = False
@@ -462,6 +464,10 @@ class BallDevice(Logs):
     def switch_changed(self, switch: str, state: int, **_: Any) -> None:
         if state == 0 and self._watch is not None and switch in self._watch.switches:
             self._ball_left()
+        if state == 1 and self._plunging is not None and switch in self.config.ball_switches:
+            self.info_log("The lane's switch bounced: not a plunge")
+            self._plunging.cancel()
+            self._plunging = None
         self.wake_all()
 
     def recount(self) -> None:
@@ -488,7 +494,8 @@ class BallDevice(Logs):
         elif self._returned is not None and not self._returned.done():
             self.info_log("The ball came back")
             self._returned.set_result(True)
-            if self.config.mechanical_eject:
+            if self._did_post_plunge:
+                self._did_post_plunge = False
                 self.machine.events.post("ball_rolled_back", device=self.name)
         else:
             self.machine.create_task(self._entered(expected=False))
@@ -792,10 +799,15 @@ class BallDevice(Logs):
         self.state = "ball_left"
         watch.left.set_result(True)
         if self.config.mechanical_eject:
-            self._plunged()
+            # it's a plunge once the lane's switch has stayed open (it can bounce)
+            self._did_post_plunge = False
+            delay = self.config.exit_count_delay
+            self._plunging = self.machine.clock.call_later(delay, self._plunged)
 
     def _plunged(self) -> None:
         """A ball left a plunger lane: shot by the player, or launched by its coil."""
+        self._plunging = None
+        self._did_post_plunge = True
         self.machine.events.post("ball_plunged", device=self.name)
 
     def _stop_watching(self) -> None:

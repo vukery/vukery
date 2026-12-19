@@ -270,6 +270,14 @@ def describe_light():
         expect(game.lights("l_lane_b")).to_have_color("red")
         expect(game.lights("l_lane_c")).to_be_on()
 
+    def it_lights_groups_among_several(play):
+        game = play("", example="lanes")
+
+        game.mode("base").light(["l_lanes", "l_2x"], "blue")
+
+        for name in ("l_lane_a", "l_lane_b", "l_lane_c", "l_2x"):
+            expect(game.lights(name)).to_have_color("blue")
+
     def it_keeps_one_dark_or_gives_it_back(play):
         game = play("", example="lanes")
         base, light = game.mode("base"), game.lights("l_lane_a")
@@ -332,6 +340,23 @@ def describe_light():
         expect(game.lights("l_lane_a")).to_be_off()
         expect(game).not_to_be_flashing("l_lane_c")
         expect(game.lights("l_lane_b")).to_have_color("red")
+
+    # COMBAT's cluster bombs: a game's own names don't get in the way of vukery's
+    def it_works_beside_a_modes_own_light_helpers(play):
+        game = play(
+            """
+            def _light(self):
+                self.light("l_lane_a", "red", flash=0.25)
+
+            @on.event("go")
+            def go(self):
+                self._light()
+            """,
+            example="lanes",
+        )
+
+        game.post("go")
+        expect(game).to_be_flashing("l_lane_a")
 
     def it_needs_some_time_to_flash(play):
         game = play("", example="lanes")

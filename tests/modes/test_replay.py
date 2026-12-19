@@ -105,6 +105,14 @@ def describe_replay():
         game.advance(2)
         expect(game.screen()).not_to_contain("REPLAY")
 
+    def it_gives_the_screen_back_as_the_game_ends(game):
+        game.start_game()
+        _score(game, 1_000_000)
+        expect(game.scene()).to_equal("replay")
+        game.game.end_game()
+        game.advance(0.1)
+        expect(game.screen()).not_to_contain("REPLAY")
+
     def it_publishes_the_replay_score_for_attract(game):
         expect(game.display.values["replay"]["score"]).to_equal(1_000_000)
 

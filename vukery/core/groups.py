@@ -64,13 +64,20 @@ def _events(mode: Mode, names: Names) -> list[str]:
 
 
 def lights_named(mode: Mode, names: str | Iterable[str], where: str) -> list[Light]:
+    """The lights these names say, in order: each a light or a light group."""
     machine = mode.machine
-    if isinstance(names, str) and names in machine.light_groups:
-        return list(machine.light_groups[names])
     listed = [names] if isinstance(names, str) else list(names)
-    if unknown := [name for name in listed if name not in machine.lights]:
+    known = {*machine.lights, *machine.light_groups}
+    if unknown := [name for name in listed if name not in known]:
         raise ConfigError(f"{where}: no light or light group named {', '.join(unknown)}")
-    return [machine.lights[name] for name in listed]
+
+    found: list[Light] = []
+    for name in listed:
+        if name in machine.light_groups:
+            found.extend(machine.light_groups[name])
+        else:
+            found.append(machine.lights[name])
+    return found
 
 
 def _switches(mode: Mode, names: Names, where: str) -> list[str]:

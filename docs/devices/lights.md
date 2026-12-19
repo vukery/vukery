@@ -69,7 +69,7 @@ another fade.
 ```python
 self.light("l_spinner")                          # on, in its own color
 self.light("l_spinner", "orange", fade_ms=200)
-self.light(["l_lane_a", "l_lane_b"], "red")      # several, or a light group by name
+self.light(["l_lane_a", "l_lanes"], "red")       # several: lights, or light groups by name
 self.light("l_spinner", "off")                   # dark, over anything below
 self.light("l_spinner", None)                    # given back: what's below shows again
 ```

@@ -165,7 +165,7 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self._lit: dict[str, Light] = {}   # what light() has lit
-        self._flashing: set[str] = set()   # and what it flashes, each with a show of its own
+        self.__flashing: set[str] = set()   # and what it flashes, each with a show of its own
         self._written: dict[str, SegmentDisplay] = {}   # what segment_display() has shown on
         self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
         self.configure_logging(f"modes.{self.name}")
@@ -292,16 +292,16 @@ class Mode(Logs):
         if first is not None:
             if first < 0:
                 raise ValueError(f"light: first must be 0 or more, not {first}")
-            self._light(named[first:], rest, priority, fade_ms, None)
+            self.__light(named[first:], rest, priority, fade_ms, None)
             named = named[:first]
-        self._light(named, color, priority, fade_ms, flash)
+        self.__light(named, color, priority, fade_ms, flash)
 
         if exactly:
             asked = {light.name for light in lights_named(self, lights, "light")}
-            others = sorted({*self._lit, *self._flashing} - asked)
-            self._light([self.machine.lights[name] for name in others], None, 0, fade_ms, None)
+            others = sorted({*self._lit, *self.__flashing} - asked)
+            self.__light([self.machine.lights[name] for name in others], None, 0, fade_ms, None)
 
-    def _light(
+    def __light(
         self,
         lights: Iterable[Light],
         color: Any,
@@ -310,8 +310,8 @@ class Mode(Logs):
         flash: float | None,
     ) -> None:
         for light in lights:
-            if light.name in self._flashing:
-                self._flashing.discard(light.name)
+            if light.name in self.__flashing:
+                self.__flashing.discard(light.name)
                 self.stop_show(f"{FLASHING} {light.name}")
 
             match color, flash:
@@ -322,7 +322,7 @@ class Mode(Logs):
                 case _, float() | int() as every if every > 0:
                     light.remove(self._key)
                     self._lit.pop(light.name, None)
-                    self._flashing.add(light.name)
+                    self.__flashing.add(light.name)
                     self.play_show(
                         flashing(light.name, color, every=every),
                         priority=priority,
@@ -345,7 +345,7 @@ class Mode(Logs):
         for light in self._lit.values():
             light.remove(self._key)
         self._lit = {}
-        self._flashing = set()   # its shows stop with the mode
+        self.__flashing = set()   # its shows stop with the mode
         for display in self._written.values():
             display.remove_text_by_key(self._key)
         self._written = {}

@@ -230,6 +230,10 @@ class Replay(BuiltInMode, built_in=True):
 
     @on.event("game_will_end")
     def _adjust(self, **_: Any) -> None:
+        if (shown := self.look.scene) is not None:
+            self.cancel_delay("award")
+            self.remove_scene(shown)          # the high scores are next
+
         game = self.machine.game
         if game is None:
             return
