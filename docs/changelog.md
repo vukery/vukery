@@ -4,7 +4,22 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.121<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.122<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.122 (2026-12-18)
+
+Built-in modes change with a subclass, like any class:
+
+- **Steps and decisions:** a game's subclass overrides a built-in mode's public steps (the bonus's
+  `begin` and `count`, tilt's `tilt`, high score's `ask_initials`…) and decisions (`worth`,
+  `winner_number`…), calling `super()` to keep what vukery does. It can add `@on` handlers and
+  override `mode_start` and `mode_stop`. Only vukery's `_private` names are refused.
+  `customizable` is gone. Each built-in mode's page lists its steps, and attract and game have
+  a page.
+- **Renamed steps:** what were private are public now, as verbs; replay's adjusting is
+  `adjust_replay`.
+- **Any mode:** a handler a subclass overrides keeps its base's `@on` events.
+- **Specs:** `expect(x).not_to_be(y)`.
 
 ## 0.0.121 (2026-12-18)
 
