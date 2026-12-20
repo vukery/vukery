@@ -45,7 +45,7 @@ them all go then).
 ## In the config
 
 MPF's `ball_holds:` still loads, for a game moving over a piece at a time. This
-is COMBAT's missile saucer as MPF had it:
+is [COMBAT](https://github.com/deathsave/combat)'s missile saucer as MPF had it:
 
 ```yaml
 ball_holds:

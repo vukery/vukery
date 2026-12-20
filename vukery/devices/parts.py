@@ -214,7 +214,7 @@ class BallHold(Part[BallHoldDevice]):
     def bind(self, mode: Mode) -> BallHoldDevice:
         machine = mode.machine
         name = self.device_name or mode.name
-        settings = dict(self.settings)
+        settings: dict[str, Any] = dict(self.settings)
         if self.release_after is not None:
             settings["release_one_events"] = {
                 f"ball_hold_{name}_held_ball": f"{self.release_after}s",
