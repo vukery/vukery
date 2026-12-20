@@ -89,7 +89,15 @@ self.light(on_now, "white", exactly=True)        # these, and nothing else this 
 ```
 
 - `flash` is the seconds on, and off. A light lit again (steady, at another
-  rate, or `None`) stops flashing.
+  rate, or `None`) stops flashing. Lit again the same way, it's left alone and
+  keeps its beat, so a mode can relight everything on each change:
+
+  ```python
+  @on.event("player_level_fuel")
+  def show_level(self):
+      low = self.player.level_fuel < FULL
+      self.light("l_pit_fuel", "red", flash=0.25 if low else None)   # still low: same beat
+  ```
 - `first` lights a ladder, a count or a chain: `first=self.player.luxury_chain`.
 - `exactly` is for lights worked out from the game: a mode that sets the
   progress inserts from player variables says which are on, and the rest it
