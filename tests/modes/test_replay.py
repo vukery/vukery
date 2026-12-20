@@ -109,7 +109,7 @@ def describe_replay():
         game.start_game()
         _score(game, 1_000_000)
         expect(game.scene()).to_equal("replay")
-        game.game.end_game()
+        game.game.end()
         game.advance(0.1)
         expect(game.screen()).not_to_contain("REPLAY")
 

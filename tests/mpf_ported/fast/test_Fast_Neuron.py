@@ -943,7 +943,7 @@ class TestFastNeuron(TestFastBase):
             "TL:15,02": "TL:P",
         }
 
-        self.machine.game.end_game()
+        self.machine.game.end()
         self.advance_time_and_run()
 
         # Start a game again, all commands should be TLs now

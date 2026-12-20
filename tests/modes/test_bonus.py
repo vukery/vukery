@@ -242,7 +242,7 @@ def describe_customizing_it():
 
     # MPF: testBonusStopEvent (Grand Prix uses it)
     def it_waits_for_end_bonus_event_to_end(tmp_path):
-        rig = _rig(tmp_path, settings='\n        end_bonus_event = "bonus_show_ended"')
+        rig = _rig(tmp_path, settings='\n        end_event = "bonus_show_ended"')
         try:
             _scored(rig)
             _bonus(rig, seconds=60)

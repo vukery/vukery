@@ -116,8 +116,8 @@ Settings are class attributes:
 | `start_on` | none | Event name, or a tuple of names, that start the mode | `start_events` |
 | `stop_on` | none | Event name(s) that stop it | `stop_events` |
 | `start_priority` | `0` | Added to its priority for when it starts among an event's handlers. `ball_ending` stops the ball's modes at 0, so a mode that starts below that comes after them | `start_priority` |
-| `game_mode` | `True` | Only runs during a game, and stops when it ends | `game_mode` |
-| `stop_on_ball_end` | as `game_mode` | Stops at the end of each ball | `stop_on_ball_end` |
+| `is_game` | `True` | Only runs during a game, and stops when it ends | `game_mode` |
+| `stop_on_ball_end` | as `is_game` | Stops at the end of each ball | `stop_on_ball_end` |
 | `stop_after` | none | Seconds it runs for, from its start, unless something stops it sooner: a hurry-up. `self.stop(after=…)` starts the clock over | a `timers:` device that stops the mode |
 | `use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |
 | `scoring` | `{}` | What the mode scores (see [Scoring](#scoring)) | `variable_player` |
@@ -125,7 +125,7 @@ Settings are class attributes:
 | `scenes` | `()` | The `@scene` functions the mode can show (see [Displays and scenes](../media/scenes.md)) | `slides` / `slide_player` |
 | `name` | from the class | `HoleScore` → `hole_score` | the mode's folder name |
 
-For code that runs the whole time the machine is on, set `game_mode = False`
+For code that runs the whole time the machine is on, set `is_game = False`
 and `start_on = "reset_complete"`. It stays on from ball to ball, too.
 
 ## Priority
@@ -242,7 +242,7 @@ class Grooveline(Mode):
     start_on = "grooveline_lit"
     stop_on = "multiball_grooveline_ended"
 
-    multiball = Multiball(ball_count=2, shoot_again=10)
+    multiball = Multiball(balls=2, shoot_again=10)
 ```
 
 See [Multiballs](../devices/multiballs.md),
@@ -371,7 +371,7 @@ stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelle
 ```
 
 A mode stops on its `stop_on` events, at the end of each ball
-(`stop_on_ball_end`), when the game ends (`game_mode`), or when it calls
+(`stop_on_ball_end`), when the game ends (`is_game`), or when it calls
 `self.stop()`, or after its `stop_after` or a `self.stop(after=…)`:
 
 ```python
@@ -393,4 +393,4 @@ class FlashScore(Mode):
 | `mode: priority: 200` | `priority = 200` |
 | `start_events` / `stop_events` | `start_on` / `stop_on` |
 | `event_player` | `self.post(...)` |
-| `CustomCode` | a `Mode`, often with `game_mode = False` |
+| `CustomCode` | a `Mode`, often with `is_game = False` |

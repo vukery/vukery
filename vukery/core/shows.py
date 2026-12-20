@@ -34,7 +34,7 @@ timed by hand::
   ``lights``, ``coils`` and ``events``. Lights take a color (``ff8800``),
   ``on``, ``off``, or ``{color: ..., fade: 200ms}``.
 
-Tokens: ``(name)`` anywhere in the file is replaced by ``show_tokens`` when
+Tokens: ``(name)`` anywhere in the file is replaced by ``tokens`` when
 the show plays, in names (``(lights): on``) and in values (``(color)``).
 
 Playing follows MPF's ``show_player``: priority (added to the mode's),
@@ -554,7 +554,7 @@ class Shows(Logs):
         speed: float = 1.0,
         loops: int = -1,
         start_step: int = 1,
-        show_tokens: Mapping[str, Any] | None = None,
+        tokens: Mapping[str, Any] | None = None,
         key: str | None = None,
         outlasts_mode: bool = False,
         events_when_played: tuple[str, ...] = (),
@@ -571,7 +571,7 @@ class Shows(Logs):
             case _:
                 show = name()
                 self.check(show)
-        steps = self._expanded(show, show.steps(show_tokens))
+        steps = self._expanded(show, show.steps(tokens))
         if outlasts_mode and (loops < 0 or any(step.duration < 0 for step in steps)):
             raise ValueError(
                 f"show {show.name} outlasts its mode, so it needs an end: loops=0 (once), say, and "

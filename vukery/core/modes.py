@@ -124,6 +124,19 @@ def _snake(name: str) -> str:
 
 
 FLASHING = "flashing"   # the key of a light flashed with light(flash=…), before its name
+# class settings named again in 0.1, without the words their class already says: a mode still
+# setting the old name is refused, as it would do nothing (docs/getting-started/coming-from-mpf.md)
+RENAMED = {
+    "game_mode": "is_game",
+    "end_bonus_event": "end_event",
+    "match_seconds": "seconds",
+    "non_match_number_step": "non_match_step",
+    "max_credits": "maximum",
+    "tilt_warning_switch_tag": "warning_switch_tag",
+    "tilt_switch_tag": "switch_tag",
+    "slam_tilt_switch_tag": "slam_switch_tag",
+    "tilt_warnings_player_var": "warnings_player_var",
+}
 STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
 
 class Mode(Logs):
@@ -135,7 +148,7 @@ class Mode(Logs):
     stop_on: ClassVar[str | tuple[str, ...]] = ()
     # added to its priority where it waits in line to start on an event (a queue event's, say)
     start_priority: ClassVar[int] = 0
-    game_mode: ClassVar[bool] = True  # stops when the game ends; can only run during a game
+    is_game: ClassVar[bool] = True  # stops when the game ends; can only run during a game
     # default: game modes do, and modes that run outside games don't
     stop_on_ball_end: ClassVar[bool | None] = None
     # started by a queue event (game_ending…): hold it until the mode stops
@@ -157,6 +170,9 @@ class Mode(Logs):
         super().__init_subclass__(**kwargs)
         if not cls.__dict__.get("name"):
             cls.name = _snake(cls.__name__)
+        if old := sorted(set(cls.__dict__) & set(RENAMED)):
+            renames = ", ".join(f"{name} is {RENAMED[name]}" for name in old)
+            raise ConfigError(f"{cls.__name__}: renamed in vukery 0.1: {renames}")
 
     def __init__(self, machine: Machine):
         self.machine = machine
@@ -185,7 +201,7 @@ class Mode(Logs):
     @property
     def does_end_with_ball(self) -> bool:
         own = self.stop_on_ball_end
-        return self.game_mode if own is None else own
+        return self.is_game if own is None else own
 
     # --- conveniences for game code
 
@@ -354,7 +370,7 @@ class Mode(Logs):
         self._lit = {}
         self.__flashing = {}   # its shows stop with the mode
         for display in self._written.values():
-            display.remove_text_by_key(self._key)
+            display.remove_text(self._key)
         self._written = {}
 
     def segment_display(
@@ -379,7 +395,7 @@ class Mode(Logs):
 
         for display in (known[name] for name in listed):
             if text is None:
-                display.remove_text_by_key(self._key)
+                display.remove_text(self._key)
                 self._written.pop(display.name, None)
                 continue
 
@@ -537,7 +553,7 @@ class Mode(Logs):
         speed: float = 1.0,
         loops: int = -1,
         start_step: int = 1,
-        show_tokens: dict[str, Any] | None = None,
+        tokens: dict[str, Any] | None = None,
         key: str | None = None,
         outlasts_mode: bool = False,
         events_when_played: tuple[str, ...] = (),
@@ -558,7 +574,7 @@ class Mode(Logs):
             speed=speed,
             loops=loops,
             start_step=start_step,
-            show_tokens=show_tokens,
+            tokens=tokens,
             key=key,
             outlasts_mode=outlasts_mode,
             events_when_played=events_when_played,
@@ -617,7 +633,7 @@ class Mode(Logs):
         """How to get the machine to where this mode starts, for ``vuk me``'s mode list and
         ``game.cue(name)`` in specs (see vukery.core.cue). By default: a game with its ball shot,
         for a game mode, then the mode started. Override it when more has to be true first."""
-        if self.game_mode:
+        if self.is_game:
             cue.start_game()
             cue.plunge()
         cue.start(self.name)
@@ -632,7 +648,7 @@ class Mode(Logs):
     def start(self, **kwargs: Any) -> None:
         if self.active or self.starting:
             return
-        if self.game_mode and not self.machine.game:
+        if self.is_game and not self.machine.game:
             self.warning_log("Not starting: it's a game mode and no game is running")
             return
         self.starting = True
@@ -974,5 +990,5 @@ class ModeController:
 
     def stop_game_modes(self) -> None:
         for mode in self.modes.values():
-            if mode.active and mode.game_mode:
+            if mode.active and mode.is_game:
                 mode.stop()

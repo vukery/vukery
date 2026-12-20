@@ -195,7 +195,7 @@ def describe_where_a_text_gets_its_font():
 
             class StartScreen(Mode):
                 start_on = "reset_complete"
-                game_mode = False
+                is_game = False
                 font = "stencil"
                 scenes = (start_screen, credits)
 

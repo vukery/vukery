@@ -186,7 +186,7 @@ def describe_customizing_it():
 
                 class GrandPrixTilt(Tilt):
                     warnings_to_tilt = 2
-                    tilt_warning_switch_tag = "tilt_bob"
+                    warning_switch_tag = "tilt_bob"
                     look = Tilt.Look(warnings=(Moment(danger, 0.75, sound="no"),))
             """})
         rig = GameRig(folder)

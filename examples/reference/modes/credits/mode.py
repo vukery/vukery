@@ -9,4 +9,4 @@ class ReferenceCredits(Credits):
         "50c a game, 3 for $1": ((0.50, 1), (1, 3)),       # (price, credits): 1 credit first
         "25c a game": ((0.25, 1),),
     }
-    max_credits = 30                                       # default: 0, no limit
+    maximum = 30                                       # default: 0, no limit

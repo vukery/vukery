@@ -23,7 +23,7 @@ SCORE_DISPLAYS = '''
 
     class ScoreDisplays(Mode):
         start_on = "reset_complete"
-        game_mode = False
+        is_game = False
 
         @on.event("player_score")
         def show_score(self, value=0, **_):

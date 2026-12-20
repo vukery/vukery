@@ -47,7 +47,7 @@ MODE = """
 
     class Lights(Mode):
         start_on = "reset_complete"
-        game_mode = False
+        is_game = False
 
         def play(self, show, **options):
             return self.play_show(show, **options)

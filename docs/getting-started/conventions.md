@@ -160,7 +160,7 @@ class Hunt(Mode):
     start_on = "hunt_lit"
     stop_on = "multiball_hunt_ended"
 
-    multiball = Multiball(ball_count=2, shoot_again=15)   # 15 seconds of ball save
+    multiball = Multiball(balls=2, shoot_again=15)   # 15 seconds of ball save
     music = Music("hunt")                                  # over the base's, while it runs
 
     scoring = {"s_scoop": Score(JACKPOT, block=True)}

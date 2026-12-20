@@ -22,7 +22,7 @@ def describe_the_game():
         game.start_game(players=2)
         game.player.score = 12_340
         started = game.game.id
-        game.game.end_game()
+        game.game.end()
         game.advance(1)
         expect(caplog.text).to_contain(f"Game {started} over. player 1: 12,340, player 2: 0")
 

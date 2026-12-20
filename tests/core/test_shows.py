@@ -83,7 +83,7 @@ def describe_shows():
 
     def describe_mpfs_built_in_shows():
         def it_flashes_a_group(game):
-            _base(game).play_show("flash", show_tokens={"lights": "lanes"}, speed=2)
+            _base(game).play_show("flash", tokens={"lights": "lanes"}, speed=2)
             expect(_lanes(game)).to_equal([WHITE, WHITE, WHITE])
             game.advance(0.6)
             expect(_lanes(game)).to_equal([BLACK, BLACK, BLACK])
@@ -91,7 +91,7 @@ def describe_shows():
         def it_holds_a_color(game):
             _base(game).play_show(
                 "led_color",
-                show_tokens={"lights": "l_lane_2", "color": "00ff00"},
+                tokens={"lights": "l_lane_2", "color": "00ff00"},
             )
             game.advance(5)
             expect(_lanes(game)).to_equal([BLACK, GREEN, BLACK])
@@ -107,7 +107,7 @@ def describe_shows():
 
         def it_leaves_dash_lights_alone_and_takes_a_token_for_a_color(game):
             game.machine.lights["l_lane_2"].color("00ff00")
-            _base(game).play_show("half", show_tokens={"color": "ffffff"})
+            _base(game).play_show("half", tokens={"color": "ffffff"})
             # l_lane_1 twice: columns can repeat
             expect(_lanes(game)).to_equal([WHITE, GREEN, WHITE])
 
@@ -134,7 +134,7 @@ def describe_shows():
             expect(game.machine.lights["l_lane_2"].current_color()).to_equal(WHITE)
 
         def it_takes_tokens_in_names_too(game):
-            _base(game).play_show("lit", show_tokens={"lights": "l_lane_3", "color": "00ff00"})
+            _base(game).play_show("lit", tokens={"lights": "l_lane_3", "color": "00ff00"})
             expect(_lanes(game)).to_equal([BLACK, BLACK, GREEN])
 
     def describe_the_light_stack():
@@ -158,13 +158,13 @@ def describe_shows():
             _base(game).play_show(
                 "lit",
                 key="under",
-                show_tokens={"lights": "lanes", "color": "00ff00"},
+                tokens={"lights": "lanes", "color": "00ff00"},
             )
             on_top = _base(game).play_show(
                 "lit",
                 key="over",
                 priority=10,
-                show_tokens={"lights": "l_lane_1", "color": "ff0000"},
+                tokens={"lights": "l_lane_1", "color": "ff0000"},
             )
             expect(_lanes(game)).to_equal([RED, GREEN, GREEN])
             on_top.stop()
@@ -240,7 +240,7 @@ def describe_shows():
 
         def it_refuses_a_token_the_show_doesnt_have(game):
             with pytest.raises(ConfigError, match="no token named colour"):
-                _base(game).play_show("half", show_tokens={"colour": "ffffff"})
+                _base(game).play_show("half", tokens={"colour": "ffffff"})
 
 
 def describe_show_steps():

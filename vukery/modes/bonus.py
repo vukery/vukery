@@ -27,7 +27,7 @@ ball's modes have stopped, unless the ball was tilted:
    ``keep_multiplier``.
 
 ``hurry_up_event`` (``flipper_cancel``) speeds it up to ``hurry_up_seconds``
-an entry. With an ``end_bonus_event``, it waits for that event to end instead
+an entry. With an ``end_event``, it waits for that event to end instead
 of ``display_seconds``.
 
 **Scenes** read ``{bonus.label}``, ``{bonus.score}``, ``{bonus.hits}`` and
@@ -88,7 +88,7 @@ class Bonus(BuiltInMode, built_in=True):
     display_seconds: ClassVar[float] = 2.0
     hurry_up_seconds: ClassVar[float] = 0.5
     hurry_up_event: ClassVar[str | None] = "flipper_cancel"
-    end_bonus_event: ClassVar[str | None] = None
+    end_event: ClassVar[str | None] = None
     keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
     skip_if_zero: ClassVar[bool] = False      # no bonus at all when every entry is worth nothing
     rounding_value: ClassVar[int | None] = None
@@ -147,7 +147,7 @@ class Bonus(BuiltInMode, built_in=True):
             events.add_handler(event, handler)
             for event, handler in (
                 (self.hurry_up_event, self.hurry_up),
-                (self.end_bonus_event, self.finish),
+                (self.end_event, self.finish),
             )
             if event
         ]
@@ -258,7 +258,7 @@ class Bonus(BuiltInMode, built_in=True):
         self._player.score += self._total   # as MPF's: straight to the score, no scoring rules
         self.post("bonus_total", score=self._total)
         self.publish(label="TOTAL", score=self._total, total=self._total)
-        if not self.end_bonus_event:
+        if not self.end_event:
             self._then(self.finish)
 
     def finish(self, **_: Any) -> None:

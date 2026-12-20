@@ -116,7 +116,7 @@ class SegmentDisplay(Logs):
         self.stack.sort(key=lambda e: (e.priority, e.order), reverse=True)
         self._changed(was)
 
-    def remove_text_by_key(self, key: str | None) -> None:
+    def remove_text(self, key: str | None) -> None:
         """Take ``key``'s text off the stack, showing what's under it."""
         was = self.text, self.is_flashing
         self.stack = [e for e in self.stack if e.key != key]

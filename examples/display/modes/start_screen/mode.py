@@ -9,7 +9,7 @@ class StartScreen(Mode):
     priority = 10
     start_on = ("reset_complete", "game_ended")  # at power-on, and after every game
     stop_on = "game_start"                        # gone as soon as a game starts
-    game_mode = False         # runs outside games (a game mode only runs during one)
+    is_game = False         # runs outside games (a game mode only runs during one)
     scenes = (start_screen,)  # the scenes this mode can show (scenes.py)
 
     def mode_start(self):

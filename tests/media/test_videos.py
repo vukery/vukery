@@ -53,7 +53,7 @@ def _machine(tmp_path, scene, files):
         f"    return Scene({scene})\n\n\n"
         "class Intro(Mode):\n"
         "    start_on = 'mode_attract_started'\n"
-        "    game_mode = False\n"
+        "    is_game = False\n"
         "    scenes = (intro,)\n\n"
         "    def mode_start(self, **_):\n"
         "        self.show_scene(intro)\n"

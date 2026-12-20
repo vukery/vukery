@@ -15,7 +15,7 @@ FRENZY = """
         priority = 200
         start_on = "frenzy_starts"
         stop_on = "frenzy_stops"
-        game_mode = False
+        is_game = False
 
         def mode_start(self):
             self.segment_display("display1", "666")
@@ -98,7 +98,7 @@ def describe_the_text_stack():
         display = rig.segment_displays("display1")
         display.add_text("100", key="score")
         display.add_text("666", priority=10, key="evil", flashing=True)
-        display.remove_text_by_key("evil")
+        display.remove_text("evil")
         expect(display).to_show("100", flashing=False)
 
     def it_replaces_a_text_with_the_same_key(rig):

@@ -225,7 +225,7 @@ class Maintenance(BuiltInMode, built_in=True):
     font = DEFAULT
     priority = 2_000_000           # above everything, tilt included, while it's in use
     start_on = ()                  # its door (below) starts it
-    game_mode = False
+    is_game = False
 
     @dataclass(frozen=True)
     class Look:

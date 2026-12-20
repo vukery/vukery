@@ -17,7 +17,7 @@ class Attract(BuiltInMode, built_in=True):
     priority = 10
     start_on = ("reset_complete", "game_ended")
     stop_on = "game_start"
-    game_mode = False
+    is_game = False
 
     @on.event("sw_start")
     def start_pressed(self, **_: Any) -> None:

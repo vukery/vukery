@@ -94,7 +94,7 @@ def describe_match():
             from vukery.core.modes import Mode, on
 
             class MatchShow(Mode):
-                game_mode = False
+                is_game = False
                 start_on = "init_done"
                 stop_on_ball_end = False
 
@@ -120,7 +120,7 @@ def describe_match():
         try:
             rig.start_game()
             rig.game.slam_tilted = True
-            rig.game.end_game()
+            rig.game.end()
             rig.advance(1)
             expect(rig.game).to_be_none()
             expect(rig).not_to_have_posted("match_no_match")
@@ -172,8 +172,8 @@ def describe_match():
                 from vukery.modes import Match
 
                 class QuickMatch(Match):
-                    match_seconds = 1
-                    non_match_number_step = 1
+                    seconds = 1
+                    non_match_step = 1
             """
                 },
             )
@@ -187,7 +187,7 @@ def describe_match():
                 rig.stop()
 
         def it_refuses_a_step_out_of_range(tmp_path):
-            with pytest.raises(ConfigError, match="non_match_number_step"):
+            with pytest.raises(ConfigError, match="non_match_step"):
                 _rig(
                     tmp_path,
                     "match",
@@ -196,7 +196,7 @@ def describe_match():
                     from vukery.modes import Match
 
                     class BadMatch(Match):
-                        non_match_number_step = 0
+                        non_match_step = 0
                 """
                     },
                 )

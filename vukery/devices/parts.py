@@ -6,7 +6,7 @@
         start_on = "grooveline_lit"
         stop_on = "multiball_grooveline_ended"
 
-        multiball = Multiball(ball_count=2, shoot_again=10)
+        multiball = Multiball(balls=2, shoot_again=10)
 
 Each runs with its mode: the multiball starts as the mode does, and stops giving balls back when
 it stops; a ball save is on while it runs; a ball hold keeps balls while it runs, then lets them go.
@@ -51,12 +51,12 @@ def _names(names: str | tuple[str, ...]) -> tuple[str, ...]:
 
 
 class Multiball(Part[MultiballDevice]):
-    """``ball_count`` balls in play (or that many more, with ``adds=True``). A drained one comes
+    """``balls`` in play (or that many more, with ``adds=True``). A drained one comes
     back for ``shoot_again`` seconds, and it ends with one ball left."""
 
     def __init__(
         self,
-        ball_count: int,
+        balls: int,
         shoot_again: float = 10.0,
         hurry_up_time: float = 0.0,
         grace_period: float = 0.0,
@@ -66,7 +66,7 @@ class Multiball(Part[MultiballDevice]):
         name: str = "",
     ) -> None:
         self.settings = {
-            "ball_count": ball_count,
+            "ball_count": balls,
             "ball_count_type": "add" if adds else "total",
             "shoot_again": f"{shoot_again}s",
             "hurry_up_time": f"{hurry_up_time}s",
@@ -99,7 +99,7 @@ class Multiball(Part[MultiballDevice]):
 
 class BallSave(Part[BallSaveDevice]):
     """A drained ball comes back for ``active_time`` seconds, counted from when the save comes on,
-    or from a ``timer_start_events`` event. ``balls_to_save=-1`` is any number of balls.
+    or from a ``timer_start_events`` event. ``balls=-1`` is any number of balls.
 
     ``light`` (a light, a group or several) flashes while its clock runs, ``light_flash`` seconds
     on and off, twice as fast for the hurry-up, and goes dark for the grace period. It's a show a
@@ -111,7 +111,7 @@ class BallSave(Part[BallSaveDevice]):
         active_time: float = 0.0,
         hurry_up_time: float = 0.0,
         grace_period: float = 0.0,
-        balls_to_save: int = 1,
+        balls: int = 1,
         only_last_ball: bool = False,
         auto_launch: bool = True,
         eject_delay: float = 0.0,
@@ -133,7 +133,7 @@ class BallSave(Part[BallSaveDevice]):
             "active_time": active_time,
             "hurry_up_time": f"{hurry_up_time}s",
             "grace_period": f"{grace_period}s",
-            "balls_to_save": balls_to_save,
+            "balls_to_save": balls,
             "only_last_ball": only_last_ball,
             "auto_launch": auto_launch,
             "eject_delay": f"{eject_delay}s",
@@ -184,7 +184,7 @@ class BallSave(Part[BallSaveDevice]):
 
 
 class BallHold(Part[BallHoldDevice]):
-    """Keeps the balls that land in ``hold_devices``, up to ``balls_to_hold`` (as many as fit, by
+    """Keeps the balls that land in ``hold_devices``, up to ``balls`` (as many as fit, by
     default), until they're released. ``release_after``: let each go again this many seconds
     after it was held (a saucer that keeps the ball for a moment), as MPF's
     ``release_one_events: ball_hold_<name>_held_ball: 1s``."""
@@ -192,7 +192,7 @@ class BallHold(Part[BallHoldDevice]):
     def __init__(
         self,
         hold_devices: str | tuple[str, ...],
-        balls_to_hold: int | None = None,
+        balls: int | None = None,
         priority: int = 0,
         with_mode: bool = True,
         name: str = "",
@@ -203,7 +203,7 @@ class BallHold(Part[BallHoldDevice]):
 
         self.settings = {
             "hold_devices": list(_names(hold_devices)),
-            "balls_to_hold": balls_to_hold,
+            "balls_to_hold": balls,
             "priority": priority,
             "enable_events": [],
         }

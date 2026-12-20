@@ -335,9 +335,9 @@ class BallSearch(Logs):
                     self.machine.playfield.add_ball(lost)
                 else:
                     self.info_log("No more balls left. Ending the game")
-                    game.end_game()
+                    game.end()
             case "end_game":
-                game.end_game()
+                game.end()
             case _:
                 game.end_ball()
 
