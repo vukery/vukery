@@ -323,9 +323,16 @@ def is_cursor_on(now: float) -> bool:
 
 
 @cache
-def _waiting_screen(x: float, y: float, width: float, height: float) -> tuple[Any, ...]:
+def _waiting_screen(
+    context: Any,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+) -> tuple[Any, ...]:
     """The background, logo, cursor and words for a rect, made once (a label takes ms to make).
-    In the plain font: it's every machine's, and the game's hasn't loaded yet."""
+    In the plain font: it's every machine's, and the game's hasn't loaded yet. Made again for
+    another GL ``context``: a window opened later can't draw with a closed one's shaders."""
     import pyglet
 
     _add_font_file(str(LOGO_FONT))
@@ -364,7 +371,9 @@ def _waiting_screen(x: float, y: float, width: float, height: float) -> tuple[An
 
 
 def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
-    background, logo, cursor, words = _waiting_screen(x, y, width, height)
+    from pyglet import gl
+
+    background, logo, cursor, words = _waiting_screen(gl.current_context, x, y, width, height)
 
     background.draw()
     logo.draw()
