@@ -29,7 +29,7 @@ class Pit(Mode):
     )
 ```
 
-It's on while the mode runs; `with_mode=False` leaves
+It's on while the mode runs; `does_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.ball_save.enable()`.
 Times are in seconds.

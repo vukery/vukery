@@ -190,6 +190,7 @@ think one is wrong, say so instead of working around it.
 
 - MPF 0.57.x on GitHub at the pinned commit is the reference for the
   rewrite. MPF's tests list the behaviors to cover.
-- The first target game is COMBAT (`../combat`, FAST Nano). Its vukery
-  version is that repo's `main`; the MPF version is its `mpf` branch. Grand Prix
-  (`../grand-prix`) and Fallout (`../fallout`) come later.
+- Two games run on vukery: COMBAT (`../combat`, FAST Nano) and Grand Prix
+  (`../grand-prix`, legacy OPP boards and a CobraPin). In each, the vukery
+  version is the repo's `main` and the MPF version its `mpf` branch. Fallout
+  (`../fallout`) comes later.

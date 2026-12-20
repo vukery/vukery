@@ -45,7 +45,7 @@ LEVELS = """
     from vukery.modes import Replay
 
     class TwoLevels(Replay):
-        replay_score = 500_000
+        starting_score = 500_000
         levels = 2
 """
 
@@ -157,7 +157,7 @@ def describe_replay():
                 expect(rig.last_posted("replay_score_adjusted")).to_equal(
                     {"score": 1_100_000, "prev_score": 1_000_000}
                 )
-                expect(rig.mode("replay").replay_at).to_equal(1_100_000)
+                expect(rig.mode("replay").current_score).to_equal(1_100_000)
                 expect(rig.display.values["replay"]["score"]).to_equal(1_100_000)
             finally:
                 rig.stop()
@@ -168,7 +168,7 @@ def describe_replay():
                 _play(rig, 10)
                 expect(rig).not_to_have_posted("replay_score_adjusted")   # 1 player game: not yet
                 _play(rig, 10)
-                expect(rig.mode("replay").replay_at).to_equal(900_000)
+                expect(rig.mode("replay").current_score).to_equal(900_000)
             finally:
                 rig.stop()
 
@@ -179,7 +179,7 @@ def describe_replay():
             rig.stop()
             again = GameRig(tmp_path / "machine", data_dir=data)
             try:
-                expect(again.mode("replay").replay_at).to_equal(900_000)
+                expect(again.mode("replay").current_score).to_equal(900_000)
             finally:
                 again.stop()
 
@@ -189,7 +189,7 @@ def describe_replay():
                 rig.machine.settings.set("replay_auto", 0)
                 _play(rig, 10, 10)
                 expect(rig).not_to_have_posted("replay_score_adjusted")
-                expect(rig.mode("replay").replay_at).to_equal(1_000_000)
+                expect(rig.mode("replay").current_score).to_equal(1_000_000)
             finally:
                 rig.stop()
 
@@ -206,7 +206,7 @@ def describe_replay():
             from vukery.modes import Replay
 
             class GrowingReplay(Replay):
-                replay_score = 500_000
+                starting_score = 500_000
                 adjust = Replay.Growth(by=1.5, halved_after=3)
                 never_below = 150_000
                 rounded_to = 10_000
@@ -220,7 +220,7 @@ def describe_replay():
 
         def it_grows_to_a_share_over_the_best_score_that_earned_one(growing):
             _play(growing, 613_000, 700_000, 10)             # 700,000 x 1.5, to 10,000s
-            expect(growing.mode("replay").replay_at).to_equal(1_050_000)
+            expect(growing.mode("replay").current_score).to_equal(1_050_000)
             expect(growing.last_posted("replay_score_adjusted")).to_equal(
                 {"score": 1_050_000, "prev_score": 500_000}
             )
@@ -228,9 +228,9 @@ def describe_replay():
         def it_halves_after_games_in_a_row_without_one(growing):
             _play(growing, 10)
             _play(growing, 10)
-            expect(growing.mode("replay").replay_at).to_equal(500_000)
+            expect(growing.mode("replay").current_score).to_equal(500_000)
             _play(growing, 10)
-            expect(growing.mode("replay").replay_at).to_equal(250_000)
+            expect(growing.mode("replay").current_score).to_equal(250_000)
 
         def it_counts_again_after_a_game_with_one(growing):
             _play(growing, 10)
@@ -238,12 +238,12 @@ def describe_replay():
             _play(growing, 500_000)                           # 750,000 now, and the count's 0
             _play(growing, 10)
             _play(growing, 10)
-            expect(growing.mode("replay").replay_at).to_equal(750_000)
+            expect(growing.mode("replay").current_score).to_equal(750_000)
 
         def it_never_goes_below_its_floor(growing):
             for _ in range(6):
                 _play(growing, 10)
-            expect(growing.mode("replay").replay_at).to_equal(150_000)
+            expect(growing.mode("replay").current_score).to_equal(150_000)
 
         def it_has_no_operator_setting(growing):
             expect("replay_auto" in growing.machine.settings).to_be_false()
@@ -261,7 +261,7 @@ def describe_replay():
                 for _ in range(3):
                     _play(rig, 2_000_000)
                 expect(rig).not_to_have_posted("replay_score_adjusted")
-                expect(rig.mode("replay").replay_at).to_equal(1_000_000)
+                expect(rig.mode("replay").current_score).to_equal(1_000_000)
             finally:
                 rig.stop()
 
@@ -303,8 +303,8 @@ class Broken(Replay):
             with pytest.raises(ConfigError, match="Broken"):
                 _rig(tmp_path, files={"modes/replay/mode.py": mode})
 
-        def it_refuses_a_replay_score_of_0(tmp_path):
-            with pytest.raises(ConfigError, match="replay_score"):
+        def it_refuses_a_starting_score_of_0(tmp_path):
+            with pytest.raises(ConfigError, match="starting_score"):
                 _rig(
                     tmp_path,
                     files={
@@ -312,7 +312,7 @@ class Broken(Replay):
                     from vukery.modes import Replay
 
                     class NoReplay(Replay):
-                        replay_score = 0
+                        starting_score = 0
                 """
                     },
                 )

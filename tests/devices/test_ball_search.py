@@ -15,14 +15,14 @@ PLAYFIELD = {
 }
 
 
-def _machine(tmp_path, playfield=None, edit=None, simulate_balls=True):
+def _machine(tmp_path, playfield=None, edit=None, does_simulate_balls=True):
     def change(config):
         config["switches"]["s_target"]["tags"] = "playfield_active"
         config["playfields"] = {"playfield": PLAYFIELD | (playfield or {})}
         if edit:
             edit(config)
 
-    return GameRig(basic_machine(tmp_path, edit=change), simulate_balls=simulate_balls)
+    return GameRig(basic_machine(tmp_path, edit=change), does_simulate_balls=does_simulate_balls)
 
 
 @pytest.fixture
@@ -212,7 +212,7 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
                 },
             }
 
-        rig = _machine(tmp_path, edit=lane_and_kicker, simulate_balls=False)
+        rig = _machine(tmp_path, edit=lane_and_kicker, does_simulate_balls=False)
         playfield = rig.machine.playfield
         try:
             rig.start_game()

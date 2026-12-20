@@ -29,7 +29,7 @@ It runs during games:
 ## Adjusting
 
 `adjust` says how the replay score moves. It's kept in the `replay_score`
-machine variable, so it survives a restart, and starts at `replay_score`.
+machine variable, so it survives a restart, and starts at `starting_score`.
 
 **`Replay.Percentage(every=50)`**, the default, is the operator's: the
 `replay_auto` setting, which the mode adds, is the share of players who
@@ -38,14 +38,14 @@ should earn a replay (Off, 5, 10 (the default), 15, 20 or 25 percent).
 - Every `every` player games (a 4 player game counts 4), the replay score
   goes up a tenth when more players than that earned one, and down a tenth
   when fewer did. Its counts are in `replay_games` and `replay_games_earned`.
-- With `replay_auto` off, the replay score is always `replay_score`.
+- With `replay_auto` off, the replay score is always `starting_score`.
 
 **`Replay.Growth(by=1.5, halved_after=50)`** follows the scores: a game with
 a replay sets it to `by` times the best score that earned one, and
 `halved_after` games in a row without one halve it (counted in
 `replay_games_without`). It has no operator setting.
 
-**`None`** keeps it at `replay_score`.
+**`None`** keeps it at `starting_score`.
 
 Either way the new score is rounded to `rounded_to` (to two figures when
 it's `None`: 990,000 up a tenth is 1,100,000), and never goes below
@@ -66,14 +66,14 @@ from vukery.modes import Replay
 
 
 class CombatReplay(Replay):
-    replay_score = 300_000
+    starting_score = 300_000
     levels = 2
     look = Replay.Look(sound="knocker")
 ```
 
 | Setting | Default |
 |---|---|
-| `replay_score` | `1_000_000` (where adjusting starts) |
+| `starting_score` | `1_000_000` (where adjusting starts) |
 | `levels` | `1` |
 | `adjust` | `Replay.Percentage(every=50)`; `Replay.Growth(by=1.5, halved_after=50)`, or `None` |
 | `never_below` | `0` |
@@ -91,7 +91,7 @@ A replay that follows the scores, as
 
 ```python
 class GrandPrixReplay(Replay):
-    replay_score = 500_000
+    starting_score = 500_000
     adjust = Replay.Growth(by=1.5, halved_after=50)
     never_below = 150_000
     rounded_to = 10_000
@@ -112,11 +112,11 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 |---|---|
 | `scored(value, player_num)` | a player's score changed: a level passed earns a replay |
 | `award(player_num, level)` | a replay earned: an extra ball or a credit, and its look |
-| `adjust_replay()` | the game's over: its scene goes, and the replay score adjusts |
+| `readjust()` | the game's over: its scene goes, and the replay score adjusts |
 
 | Decision | Returns |
 |---|---|
-| `replay_at` | level 1's replay score now |
+| `current_score` | level 1's replay score now |
 | `rounded(score)` | a new replay score, rounded, and never below `never_below` |
 
 It also tells `auto`: the share of players (percent) `Replay.Percentage`
@@ -127,3 +127,6 @@ aims for, the operator's setting (0 with any other `adjust`).
 MPF games write replay as their own code, reacting to `player_score`. Such a
 mode becomes a subclass of `Replay`, or replaces it: a mode named `replay`
 that isn't a subclass runs instead.
+
+vukery 0.0.x named `starting_score` `replay_score`, `current_score` `replay_at`,
+and `readjust()` `adjust_replay()`.

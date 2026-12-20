@@ -28,7 +28,7 @@ def window():
 def _drawn(window, example, **options):
     from vukery.dashboard.app import DashboardView
 
-    rig = GameRig(EXAMPLES / example, dashboard=True, **options)
+    rig = GameRig(EXAMPLES / example, has_dashboard=True, **options)
     sent = []
     view = DashboardView(window, rig.dashboard, sent.append, now=rig.clock.now)
     view.draw()

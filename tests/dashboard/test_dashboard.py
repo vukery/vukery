@@ -22,7 +22,7 @@ EXAMPLES = Path(__file__).parents[2] / "examples"
 
 @pytest.fixture
 def rig():
-    game = GameRig(EXAMPLES / "basic", dashboard=True)
+    game = GameRig(EXAMPLES / "basic", has_dashboard=True)
     yield game
     game.stop()
 
@@ -77,7 +77,7 @@ def describe_the_engine_side():
                     "display1": {"number": 1, "size": 4, "default_color": "2e8bff"},
                 }
 
-            game = GameRig(basic_machine(tmp_path, edit=edit), dashboard=True)
+            game = GameRig(basic_machine(tmp_path, edit=edit), has_dashboard=True)
             yield game
             game.stop()
 
@@ -87,7 +87,7 @@ def describe_the_engine_side():
             )
 
         def it_follows_what_they_show(rig):
-            rig.machine.segment_displays["display1"].add_text("50", flashing=True)
+            rig.machine.segment_displays["display1"].add_text("50", is_flashing=True)
             rig.advance(0.1)
             expect(rig.dashboard.segment_display("display1")).to_equal(("  50", True))
 
@@ -96,7 +96,7 @@ def describe_the_engine_side():
                 config["segment_displays"] = {"display1": {}}
                 config["dashboard"] = {"backbox": {"display1": [0.5, 0.8]}}
 
-            game = GameRig(basic_machine(tmp_path, edit=edit), dashboard=True)
+            game = GameRig(basic_machine(tmp_path, edit=edit), has_dashboard=True)
             expect(game.dashboard.layout["positions"]["backbox"]).to_equal(
                 {"display1": [0.5, 0.8]},
             )
@@ -146,7 +146,7 @@ def describe_artwork():  # assets/images/playfield.* and backbox.* in the machin
                 "assets/images/backbox.JPG": "another",
             },
         )
-        mine = GameRig(folder, dashboard=True)
+        mine = GameRig(folder, has_dashboard=True)
         try:
             artwork = mine.dashboard.layout["artwork"]
             expect(artwork["playfield"]).to_equal(
@@ -164,7 +164,7 @@ def describe_artwork():  # assets/images/playfield.* and backbox.* in the machin
         folder = basic_machine(tmp_path, files={"assets/images/playfield.png": "a picture"})
         monkeypatch.chdir(folder)
         # vuk me in the machine folder (the dashboard may run elsewhere)
-        mine = GameRig(".", dashboard=True)
+        mine = GameRig(".", has_dashboard=True)
         try:
             expect(mine.dashboard.layout["artwork"]["playfield"]["file"]).to_equal(
                 str(folder.resolve() / "assets/images/playfield.png")

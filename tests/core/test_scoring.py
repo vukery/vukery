@@ -43,7 +43,7 @@ MODES = {
             start_on = "super_pops_lit"
 
             scoring = {
-                "sw_pops": Score(1000, block=True),
+                "sw_pops": Score(1000, does_block=True),
             }
     ''',
     "hole_lit": '''
@@ -56,7 +56,7 @@ MODES = {
             player_vars = {"hole_lit": False}
 
             scoring = {
-                "s_hole": Score(5000, block=lambda mode: mode.player.hole_lit),
+                "s_hole": Score(5000, does_block=lambda mode: mode.player.hole_lit),
             }
     ''',
     "multiplier": '''
@@ -247,7 +247,7 @@ def describe_scoring_values():
     def it_describes_an_award():
         from vukery import Award
 
-        expect(repr(Award(lanes=1))).to_equal("Award(lanes=1, block=False)")
+        expect(repr(Award(lanes=1))).to_equal("Award(lanes=1, does_block=False)")
 
     @pytest.mark.parametrize("value", [True, "1000", 2.5])
     def it_refuses_things_that_arent_points(value):

@@ -33,7 +33,7 @@ from vukery.core.modes import Mode
 class BuiltInMode(Mode):
     """Base class for vukery's own modes. ``built_in=True`` marks vukery's classes."""
 
-    optional: ClassVar[bool] = False
+    is_optional: ClassVar[bool] = False
     built_in_class: ClassVar[type[BuiltInMode]]   # the vukery class a game's subclass changes
 
     def __init_subclass__(cls, built_in: bool = False, **kwargs: Any) -> None:
@@ -64,7 +64,7 @@ def resolve(built_in: type[BuiltInMode], game_class: type[Mode]) -> type[Mode]:
     """What runs as a built-in mode when the game has a mode of the same name."""
     if issubclass(game_class, built_in):
         return game_class   # customized
-    if built_in.optional:
+    if built_in.is_optional:
         return game_class   # replaced
     raise ConfigError(
         f"modes: {built_in.name} is vukery's {built_in.__name__}, which a game can't replace. "

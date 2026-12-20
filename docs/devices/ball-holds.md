@@ -20,14 +20,14 @@ from vukery import BallHold, Mode
 class Locks(Mode):
     start_on = "ball_starting"
 
-    pot_hole = BallHold("bd_pot_hole", with_mode=False)
+    pot_hole = BallHold("bd_pot_hole", does_start_with_mode=False)
 
     def light_the_lock(self):
         self.pot_hole.enable()
 ```
 
 It holds balls while the mode runs, and lets them go as it stops;
-`with_mode=False` leaves the holding to the mode. It's named after the mode
+`does_start_with_mode=False` leaves the holding to the mode. It's named after the mode
 (give a second one a `name=`), and it's the device itself:
 `self.pot_hole.release_one()`.
 

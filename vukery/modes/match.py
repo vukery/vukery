@@ -62,11 +62,11 @@ def match() -> Scene:
 
 
 class Match(BuiltInMode, built_in=True):
-    optional = True
+    is_optional = True
     # below high score: it starts on game_ending once the high scores are done
     priority = 400
     start_on = "game_ending"
-    use_wait_queue = True              # the game ends after it, as in MPF
+    does_use_wait_queue = True              # the game ends after it, as in MPF
     is_game = False                  # it runs as the game ends
 
     @dataclass(frozen=True)

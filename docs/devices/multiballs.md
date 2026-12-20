@@ -24,7 +24,7 @@ class Grooveline(Mode):
     multiball = Multiball(balls=2, shoot_again=10)
 ```
 
-It starts as the mode does, and stops giving balls back as it stops; `with_mode=False` leaves
+It starts as the mode does, and stops giving balls back as it stops; `does_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.

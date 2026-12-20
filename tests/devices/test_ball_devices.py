@@ -51,12 +51,12 @@ def _devices(config):
     }
 
 
-def _rig(tmp_path, *edits, simulate_balls=True):
+def _rig(tmp_path, *edits, does_simulate_balls=True):
     def edit(config):
         for change in edits:
             change(config)
 
-    return GameRig(basic_machine(tmp_path, edit=edit), simulate_balls=simulate_balls)
+    return GameRig(basic_machine(tmp_path, edit=edit), does_simulate_balls=does_simulate_balls)
 
 
 @pytest.fixture
@@ -182,7 +182,7 @@ def describe_ejecting_to_the_playfield():
         expect(devices.machine.trough().balls).to_equal(2)   # and out again
 
     def it_tries_again_when_the_ball_doesnt_leave(tmp_path):
-        rig = _rig(tmp_path, _devices, simulate_balls=False)   # the coil fires, nothing moves
+        rig = _rig(tmp_path, _devices, does_simulate_balls=False)   # the coil fires, nothing moves
         try:
             rig.start_game()
             expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(1)
@@ -196,7 +196,7 @@ def describe_ejecting_to_the_playfield():
         def two_tries(config):
             config["ball_devices"]["bd_trough"] |= {"max_eject_attempts": 2, "eject_timeouts": "2s"}
 
-        rig = _rig(tmp_path, _devices, two_tries, simulate_balls=False)
+        rig = _rig(tmp_path, _devices, two_tries, does_simulate_balls=False)
         try:
             rig.start_game()
             rig.advance(5)
@@ -213,7 +213,7 @@ def describe_ejecting_to_the_playfield():
                 "eject_coil_jam_pulse": "15ms",
             }
 
-        rig = _rig(tmp_path, _devices, jam, simulate_balls=False)
+        rig = _rig(tmp_path, _devices, jam, does_simulate_balls=False)
         try:
             rig.switch("s_jam", state="active")
             rig.advance(1)
@@ -230,7 +230,7 @@ def describe_ejecting_to_the_playfield():
                 "retries_before_increasing_pulse": 2,
             }
 
-        rig = _rig(tmp_path, _devices, retry, simulate_balls=False)
+        rig = _rig(tmp_path, _devices, retry, does_simulate_balls=False)
         try:
             rig.start_game()
             rig.advance(4.5)                              # a try every 2s
@@ -311,7 +311,7 @@ def describe_a_lock():
                 "ball_missing_timeouts": "5s",
             }
 
-        rig = _rig(tmp_path, _devices, to_lock, simulate_balls=False)
+        rig = _rig(tmp_path, _devices, to_lock, does_simulate_balls=False)
         try:
             rig.machine.trough().eject(1, rig.machine.ball_devices["bd_lock"])
             rig.advance()
@@ -711,7 +711,7 @@ def describe_a_plunger_lane_with_an_auto_kicker():
                 _plunger_lane,
                 _auto_kicker,
                 gives_up,
-                simulate_balls=False,
+                does_simulate_balls=False,
             )
             rig.settle()
             rig.machine.playfield.add_ball()                  # a ball save's, to launch
@@ -751,7 +751,7 @@ def describe_a_plunger_lane_with_an_auto_kicker():
                 _devices,
                 _plunger_lane,
                 _auto_kicker,
-                simulate_balls=False,
+                does_simulate_balls=False,
             )
             rig.settle()
             rig.machine.playfield.add_ball()                  # to launch

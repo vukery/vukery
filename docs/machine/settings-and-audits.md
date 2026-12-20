@@ -54,7 +54,7 @@ class Service(Mode):
   `set` posts MPF's `machine_var_<name>` with `value`, `prev_value` and
   `change`, if the value changed.
 - A variable that isn't in `machine_vars:` is set the same way, and doesn't
-  persist unless it's set with `persist=True`.
+  persist unless it's set with `is_persistent=True`.
 - A file MPF saved (`master_volume: {value: 0.9, expire: null, ...}`) is
   read as is: each variable gets its `value`.
 

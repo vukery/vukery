@@ -23,7 +23,7 @@ IN_ORDER = """
 
     class Base(Mode):
         start_on = "ball_started"
-        lanes = Bank("lanes", "l_lanes", in_order=True)
+        lanes = Bank("lanes", "l_lanes", is_in_order=True)
 """
 
 ONE_BALL = """
@@ -31,8 +31,13 @@ ONE_BALL = """
 
     class Base(Mode):
         start_on = "ball_started"
-        lanes = Bank(["s_lane_a", "s_lane_b"], ["l_lane_a", "l_lane_b"], persist=False, color="red")
-        bonus_x = Ladder("l_bonus_x", persist=False)
+        lanes = Bank(
+            ["s_lane_a", "s_lane_b"],
+            ["l_lane_a", "l_lane_b"],
+            is_persistent=False,
+            color="red",
+        )
+        bonus_x = Ladder("l_bonus_x", is_persistent=False)
 """
 
 

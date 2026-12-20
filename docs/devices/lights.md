@@ -85,7 +85,7 @@ self.light("l_pit_fuel", "red", flash=0.25)      # on and off, a quarter second 
 self.light("l_pit_fuel", "aqua")                 # steady again: lighting it replaces the flash
 self.light("l_explosions", "white", first=4)     # the first 4 of the group, in its order; the rest
                                                  #   given back (rest="off": dark)
-self.light(on_now, "white", exactly=True)        # these, and nothing else this mode lit
+self.light(on_now, "white", is_exact=True)        # these, and nothing else this mode lit
 ```
 
 - `flash` is the seconds on, and off. A light lit again (steady, at another
@@ -99,7 +99,7 @@ self.light(on_now, "white", exactly=True)        # these, and nothing else this 
       self.light("l_pit_fuel", "red", flash=0.25 if low else None)   # still low: same beat
   ```
 - `first` lights a ladder, a count or a chain: `first=self.player.luxury_chain`.
-- `exactly` is for lights worked out from the game: a mode that sets the
+- `is_exact` is for lights worked out from the game: a mode that sets the
   progress inserts from player variables says which are on, and the rest it
   lit go back by themselves.
 

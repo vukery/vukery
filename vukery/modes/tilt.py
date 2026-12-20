@@ -46,7 +46,7 @@ def tilt_danger() -> Scene:
 def tilted() -> Scene:
     tilt = Text("TILT", size=0.35, color="ff0000")
 
-    return Scene(tilt.blinks(every=0.5, fade=True))
+    return Scene(tilt.blinks(every=0.5, does_fade=True))
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,7 @@ class Moment:
 
 
 class Tilt(BuiltInMode, built_in=True):
-    optional = True
+    is_optional = True
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"
     is_game = False

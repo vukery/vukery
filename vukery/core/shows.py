@@ -393,7 +393,7 @@ class RunningShow:
         self.context = f"{SHOW_KEY}{show.name}:{next(shows.ids)}"
         self.stopped = False
         self.paused = False
-        self.outlasts_mode = False   # it plays to its end, whenever its mode stops
+        self.does_outlast_mode = False   # it plays to its end, whenever its mode stops
         self._timer: Any = None
         self._lit: set[str] = set()
         self.next_index = (start_step - 1) if start_step > 0 else start_step % len(steps)
@@ -556,7 +556,7 @@ class Shows(Logs):
         start_step: int = 1,
         tokens: Mapping[str, Any] | None = None,
         key: str | None = None,
-        outlasts_mode: bool = False,
+        does_outlast_mode: bool = False,
         events_when_played: tuple[str, ...] = (),
         events_when_stopped: tuple[str, ...] = (),
         events_when_looped: tuple[str, ...] = (),
@@ -572,7 +572,7 @@ class Shows(Logs):
                 show = name()
                 self.check(show)
         steps = self._expanded(show, show.steps(tokens))
-        if outlasts_mode and (loops < 0 or any(step.duration < 0 for step in steps)):
+        if does_outlast_mode and (loops < 0 or any(step.duration < 0 for step in steps)):
             raise ValueError(
                 f"show {show.name} outlasts its mode, so it needs an end: loops=0 (once), say, and "
                 "no step that holds"
@@ -606,7 +606,7 @@ class Shows(Logs):
             },
             on_stop=lambda r: self._forget(mode.name, r),
         )
-        running.outlasts_mode = outlasts_mode
+        running.does_outlast_mode = does_outlast_mode
         if not running.stopped:
             self.playing[(mode.name, key)] = running
         return running
@@ -624,7 +624,7 @@ class Shows(Logs):
     def stop_with(self, mode: str) -> None:
         """A mode has stopped, so its shows do, but for the ones that outlast it."""
         for (owner, _), running in list(self.playing.items()):
-            if owner == mode and not running.outlasts_mode:
+            if owner == mode and not running.does_outlast_mode:
                 running.stop()
 
     def _expanded(self, show: Show, steps: tuple[Step, ...]) -> tuple[Step, ...]:

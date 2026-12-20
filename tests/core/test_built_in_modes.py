@@ -14,7 +14,7 @@ from vukery.testing import GameRig, expect
 
 
 class Lottery(BuiltInMode, built_in=True):   # an optional built-in, for these specs
-    optional = True
+    is_optional = True
     odds: ClassVar[int] = 10
     look: ClassVar[str] = "plain"
 

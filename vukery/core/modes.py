@@ -136,6 +136,16 @@ RENAMED = {
     "tilt_switch_tag": "switch_tag",
     "slam_tilt_switch_tag": "slam_switch_tag",
     "tilt_warnings_player_var": "warnings_player_var",
+    # a yes or no reads like a question
+    "stop_on_ball_end": "does_stop_on_ball_end",
+    "use_wait_queue": "does_use_wait_queue",
+    "optional": "is_optional",
+    "keep_multiplier": "does_keep_multiplier",
+    "skip_if_zero": "is_skipped_if_zero",
+    # replay
+    "replay_score": "starting_score",
+    "replay_at": "current_score",
+    "adjust_replay": "readjust",
 }
 STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
 
@@ -150,9 +160,9 @@ class Mode(Logs):
     start_priority: ClassVar[int] = 0
     is_game: ClassVar[bool] = True  # stops when the game ends; can only run during a game
     # default: game modes do, and modes that run outside games don't
-    stop_on_ball_end: ClassVar[bool | None] = None
+    does_stop_on_ball_end: ClassVar[bool | None] = None
     # started by a queue event (game_ending…): hold it until the mode stops
-    use_wait_queue: ClassVar[bool] = False
+    does_use_wait_queue: ClassVar[bool] = False
     scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
     # names it answers to along with other modes: is_running("multiballs"), mode_multiballs_started
     tags: ClassVar[str | tuple[str, ...]] = ()
@@ -188,7 +198,7 @@ class Mode(Logs):
         # what it flashes, each with a show of its own: its color, seconds and priority
         self.__flashing: dict[str, tuple[Any, float, int]] = {}
         self._written: dict[str, SegmentDisplay] = {}   # what segment_display() has shown on
-        self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
+        self._outlasting: dict[str, Timer] = {}   # scenes shown with does_outlast_mode, by name
         self.configure_logging(f"modes.{self.name}")
         for part in self._parts():
             # banks and ladders check their switches and lights as the mode loads
@@ -200,7 +210,7 @@ class Mode(Logs):
 
     @property
     def does_end_with_ball(self) -> bool:
-        own = self.stop_on_ball_end
+        own = self.does_stop_on_ball_end
         return self.is_game if own is None else own
 
     # --- conveniences for game code
@@ -293,7 +303,7 @@ class Mode(Logs):
         flash: float | None = None,
         first: int | None = None,
         rest: Any = None,
-        exactly: bool = False,
+        is_exact: bool = False,
     ) -> None:
         """Light a light, a light group or several, until the mode stops.
 
@@ -305,7 +315,7 @@ class Mode(Logs):
           leaves it alone, so it keeps its beat.
         - ``first``: only the first this many, in the group's order (a ladder, a count); the rest
           are ``rest`` (None: given back).
-        - ``exactly``: these are all the lights this mode has on: any other it lit is given back
+        - ``is_exact``: these are all the lights this mode has on: any other it lit is given back
           (lights worked out from the game: the progress inserts).
 
         For anything else that moves, play a show.
@@ -318,7 +328,7 @@ class Mode(Logs):
             named = named[:first]
         self.__light(named, color, priority, fade_ms, flash)
 
-        if exactly:
+        if is_exact:
             asked = {light.name for light in lights_named(self, lights, "light")}
             others = sorted({*self._lit, *self.__flashing} - asked)
             self.__light([self.machine.lights[name] for name in others], None, 0, fade_ms, None)
@@ -379,7 +389,7 @@ class Mode(Logs):
         text: Any,
         *,
         priority: int = 0,
-        flashing: bool = False,
+        is_flashing: bool = False,
     ) -> None:
         """Show ``text`` on a segment display, or several, until the mode stops (MPF:
         ``segment_display_player``).
@@ -399,7 +409,7 @@ class Mode(Logs):
                 self._written.pop(display.name, None)
                 continue
 
-            display.add_text(str(text), self.priority + priority, self._key, flashing)
+            display.add_text(str(text), self.priority + priority, self._key, is_flashing)
             self._written[display.name] = display
 
     def serial_port(self, name: str) -> GameSerialPort:
@@ -414,30 +424,30 @@ class Mode(Logs):
         priority: int = 0,
         *,
         seconds: float | None = None,
-        outlasts_mode: bool = False,
+        does_outlast_mode: bool = False,
         enters: str | None = None,
         enter_seconds: float = 0.3,
-        overlay: bool = False,
+        is_overlay: bool = False,
     ) -> None:
         """Show one of the game's scenes (MPF: ``slide_player``): its function, or its name.
 
         ``display``: which display (MPF: ``target``); the first one by default.
         ``priority``: added to the mode's priority. The scene goes away when the mode stops, or
-        after ``seconds`` (from now: showing it again starts them over). ``outlasts_mode``: it
+        after ``seconds`` (from now: showing it again starts them over). ``does_outlast_mode``: it
         stays for all of its ``seconds``, even if the mode stops first: how the mode ended, say.
         ``enters``: the side it slides in from (``left``, ``right``, ``top`` or ``bottom``), pushing
         out what was there as it looked just then (MPF: a ``push`` transition). The same scene can
         push itself out: show it, then publish its new values.
-        ``overlay``: draw it over whatever scene the display shows, as it changes (MPF: a widget
+        ``is_overlay``: draw it over whatever scene the display shows, as it changes (MPF: a widget
         on the display); overlays go over one another by priority. Its background, if it has one,
         is drawn in its place, and only there.
         """
-        if overlay and enters:
+        if is_overlay and enters:
             raise ValueError(
                 f"Scene {scene_name(scene)!r} is an overlay: it can't push the display's scene out "
                 "(its actors can enter)"
             )
-        if outlasts_mode and seconds is None:
+        if does_outlast_mode and seconds is None:
             raise ValueError(
                 f"Scene {scene_name(scene)!r} outlasts its mode, so say for how long: seconds="
             )
@@ -445,7 +455,7 @@ class Mode(Logs):
         match seconds:
             case None:
                 pass
-            case _ if outlasts_mode:
+            case _ if does_outlast_mode:
                 timer = self.machine.clock.call_later(seconds, lambda: self.remove_scene(scene))
                 self._outlasting[scene_name(scene)] = timer
             case _:
@@ -458,7 +468,7 @@ class Mode(Logs):
                 display,
                 priority,
                 enter,
-                overlay,
+                is_overlay,
             )
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
@@ -555,7 +565,7 @@ class Mode(Logs):
         start_step: int = 1,
         tokens: dict[str, Any] | None = None,
         key: str | None = None,
-        outlasts_mode: bool = False,
+        does_outlast_mode: bool = False,
         events_when_played: tuple[str, ...] = (),
         events_when_stopped: tuple[str, ...] = (),
         events_when_looped: tuple[str, ...] = (),
@@ -564,7 +574,7 @@ class Mode(Logs):
         """Play a show (MPF: show_player): a ``@show`` function (``lap_chaser``), called first if it
         takes something (``lap_chaser(LIME)``), or a YAML show by name. Its priority is added to
         the mode's; the same ``key`` (the show's name by default) replaces what's playing under
-        it. It stops when this mode stops, unless it ``outlasts_mode``: then it plays to its end,
+        it. It stops when this mode stops, unless ``does_outlast_mode``: then it plays to its end,
         so it needs one (``loops=0``, say). Returns the running show (stop, pause, resume,
         advance)."""
         return self.machine.shows.play(
@@ -576,7 +586,7 @@ class Mode(Logs):
             start_step=start_step,
             tokens=tokens,
             key=key,
-            outlasts_mode=outlasts_mode,
+            does_outlast_mode=does_outlast_mode,
             events_when_played=events_when_played,
             events_when_stopped=events_when_stopped,
             events_when_looped=events_when_looped,
@@ -652,7 +662,7 @@ class Mode(Logs):
             self.warning_log("Not starting: it's a game mode and no game is running")
             return
         self.starting = True
-        if self.use_wait_queue and (queue := kwargs.get("queue")) is not None:
+        if self.does_use_wait_queue and (queue := kwargs.get("queue")) is not None:
             queue.wait()   # MPF's use_wait_queue: what posted it waits for this mode to finish
             self._wait_queue = queue
         self.events.post(f"mode_{self.name}_will_start")

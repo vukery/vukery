@@ -34,8 +34,9 @@ you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
 > **Status: <!--version-->0.0.136<!--/version-->, early.** A game engine, scoring, displays, sound and the
-> FAST Nano are in, with four example games, and
-> [COMBAT](https://github.com/deathsave/combat) plays on it.
+> FAST Nano, CobraPin and legacy OPP boards are in, with four example games.
+> Two real machines play on it: [COMBAT](https://github.com/deathsave/combat)
+> and [Grand Prix](https://github.com/deathsave/grand-prix).
 > See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).
 
 ## The opinions

@@ -56,7 +56,7 @@ def describe_a_multiball():
         game.stop()
 
     def it_can_wait_for_the_mode_to_start_it(tmp_path):
-        game = _rig(tmp_path, "multiball = Multiball(balls=2, with_mode=False)")
+        game = _rig(tmp_path, "multiball = Multiball(balls=2, does_start_with_mode=False)")
         _start(game)
         expect(game.game.balls_in_play).to_equal(1)
         game.mode("frenzy").multiball.start()
@@ -96,7 +96,7 @@ def describe_a_ball_save():
             _rig(tmp_path, 'save = BallSave(light="l_frenzy", light_flash=0)')
 
     def it_can_wait_for_the_mode(tmp_path):
-        game = _rig(tmp_path, "save = BallSave(active_time=5, with_mode=False)")
+        game = _rig(tmp_path, "save = BallSave(active_time=5, does_start_with_mode=False)")
         _start(game)
         expect(game.mode("frenzy").save.enabled).to_be_false()
         game.stop()
@@ -135,7 +135,7 @@ def describe_a_ball_hold():
             BallHold("bd_lock", release_after=0)
 
     def it_can_wait_for_the_mode(tmp_path):
-        game = _rig(tmp_path, 'hold = BallHold("bd_lock", with_mode=False)')
+        game = _rig(tmp_path, 'hold = BallHold("bd_lock", does_start_with_mode=False)')
         _start(game)
         expect(game.mode("frenzy").hold.enabled).to_be_false()
         game.stop()

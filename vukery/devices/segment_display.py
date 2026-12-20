@@ -106,11 +106,11 @@ class SegmentDisplay(Logs):
         text: str,
         priority: int = 0,
         key: str | None = None,
-        flashing: bool = False,
+        is_flashing: bool = False,
     ) -> None:
         """Put text on the stack. It shows if nothing higher is there."""
         was = self.text, self.is_flashing
-        entry = TextEntry(priority, key, str(text), flashing, next(self._order))
+        entry = TextEntry(priority, key, str(text), is_flashing, next(self._order))
         self.stack = [e for e in self.stack if e.key != key]
         self.stack.append(entry)
         self.stack.sort(key=lambda e: (e.priority, e.order), reverse=True)

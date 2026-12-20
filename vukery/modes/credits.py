@@ -124,7 +124,7 @@ def earnings_lines(kept: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 class Credits(BuiltInMode, built_in=True):
-    optional = True
+    is_optional = True
     priority = 1_000_010               # as MPF's: its scenes go over the game's
     start_on = "reset_complete"
     is_game = False
@@ -248,8 +248,8 @@ class Credits(BuiltInMode, built_in=True):
 
         variables = self.machine.variables
         before = int(variables.get(DENOMINATOR) or self.units_per_credit)
-        variables.set(UNITS, self.units * self.units_per_credit // before, persist=True)
-        variables.set(DENOMINATOR, self.units_per_credit, persist=True)
+        variables.set(UNITS, self.units * self.units_per_credit // before, is_persistent=True)
+        variables.set(DENOMINATOR, self.units_per_credit, is_persistent=True)
         self._refresh()
 
     def _bought(self, paid: int) -> int:
@@ -335,7 +335,7 @@ class Credits(BuiltInMode, built_in=True):
         self.post("credits_added")
 
     def _set_units(self, units: int) -> None:
-        self.machine.variables.set(UNITS, units, persist=True)
+        self.machine.variables.set(UNITS, units, is_persistent=True)
         self._refresh()
 
     @on.event("slam_tilt", "credits_reset", "factory_reset")

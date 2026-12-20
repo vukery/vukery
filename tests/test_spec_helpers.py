@@ -69,7 +69,7 @@ def describe_actions():
 
         game.drain()
         expect(game.player.ball).to_equal(1)
-        game.drain(saves=False)
+        game.drain(is_saved=False)
         expect(game.player.ball).to_equal(2)
         game.stop()
 

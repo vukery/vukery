@@ -77,14 +77,14 @@ class Base(Mode):
 | `self.show_scene(score)` | Show a scene on the first display (its function, or its name) |
 | `self.show_scene(score, display="apron", priority=10)` | On another display (MPF: `target`), a bit higher |
 | `self.show_scene(jackpot, seconds=3)` | For 3 seconds, then it goes away. Showing it again starts them over |
-| `self.show_scene(won, seconds=3, outlasts_mode=True)` | For its 3 seconds, even if [the mode stops first](#a-modes-last-scene) |
+| `self.show_scene(won, seconds=3, does_outlast_mode=True)` | For its 3 seconds, even if [the mode stops first](#a-modes-last-scene) |
 | `self.show_scene(score, enters="right")` | [Slide it in](#sliding-from-one-scene-to-the-next) (MPF: `transition`) |
 | `self.remove_scene(score)` | Take it off (`exits="right"`: [slide it out](#sliding-from-one-scene-to-the-next)) |
-| `self.show_scene(hint, overlay=True)` | Over whatever the display shows, as it changes: an [overlay](#overlays) |
+| `self.show_scene(hint, is_overlay=True)` | Over whatever the display shows, as it changes: an [overlay](#overlays) |
 
 ### Overlays
 
-`show_scene(hint, overlay=True)` draws a scene over whatever the display shows,
+`show_scene(hint, is_overlay=True)` draws a scene over whatever the display shows,
 whichever scene that is, until it's taken off or its mode stops. A hint in a
 corner, say, that stays up through every mode's scenes:
 
@@ -108,13 +108,13 @@ def tip_hint():
 ### A mode's last scene
 
 A mode's scenes go when it stops, so one that shows how the mode ended would
-never be seen. `outlasts_mode=True` keeps it for its seconds, and the rule stays
+never be seen. `does_outlast_mode=True` keeps it for its seconds, and the rule stays
 in the mode it belongs to:
 
 ```python
     @on.event("creature_killed")
     def won(self):
-        self.show_scene(killed, seconds=3, outlasts_mode=True)
+        self.show_scene(killed, seconds=3, does_outlast_mode=True)
         self.stop()
 ```
 
@@ -319,20 +319,20 @@ Any actor (a text, or a placed scene with everything in it) can move and
 blink. Both start once it has made its entrance, and both keep going while it
 exits.
 
-**`.moves(x=, y=, seconds=1.0, repeat=False, back=False, arch=0.0, turns=False)`**
+**`.moves(x=, y=, seconds=1.0, does_repeat=False, does_return=False, arch=0.0, does_turn=False)`**
 moves it from where it's placed to `x`, `y` (fractions of its scene; leave one
 out to keep it). Moves are in a straight line, at the same speed all the way,
 unless you give them an `arch`.
 
 ```python
 # A scroll: from off the right edge to off the left edge, every 4 seconds
-Text("SHOOT THE GUN", x=1.5, y=0.5, size=0.2).moves(x=-0.5, seconds=4, repeat=True)
+Text("SHOOT THE GUN", x=1.5, y=0.5, size=0.2).moves(x=-0.5, seconds=4, does_repeat=True)
 
 # A bob: up a little and back down, forever
-Text("vukery", y=0.45).moves(y=0.55, seconds=2, repeat=True, back=True)
+Text("vukery", y=0.45).moves(y=0.55, seconds=2, does_repeat=True, does_return=True)
 ```
 
-| `repeat` | `back` | |
+| `does_repeat` | `does_return` | |
 |---|---|---|
 | `False` | `False` | moves once and stays there |
 | `False` | `True` | goes there and comes back once |
@@ -341,22 +341,22 @@ Text("vukery", y=0.45).moves(y=0.55, seconds=2, repeat=True, back=True)
 
 **`arch`** curves it up and over, as something thrown: it's how far above the
 straight line it gets halfway, as a fraction of its scene's height (below 0,
-it dips under). **`turns=True`** points an image the way it's going. Draw the
+it dips under). **`does_turn=True`** points an image the way it's going. Draw the
 picture pointing right.
 
 ```python
 # A missile: in from the left, over the top, and down off the right
-Image("missile", x=-0.15, y=0.1, height=0.3).moves(x=1.15, seconds=1.8, arch=0.7, turns=True)
+Image("missile", x=-0.15, y=0.1, height=0.3).moves(x=1.15, seconds=1.8, arch=0.7, does_turn=True)
 ```
 
-**`.blinks(every=0.5, times=None, fade=False)`** shows it for `every` seconds,
+**`.blinks(every=0.5, times=None, does_fade=False)`** shows it for `every` seconds,
 then hides it for `every` seconds. With `times`, it blinks that many times
-and then stays on; without it, it blinks forever. With `fade=True`, it fades
+and then stays on; without it, it blinks forever. With `does_fade=True`, it fades
 out and back in instead.
 
 ```python
 Text("PRESS START", y=0.3).blinks(every=0.5)
-Text("{player.score:,}", y=0.6, size=0.3).blinks(every=0.25, fade=True)   # MPF: pulsate_fast
+Text("{player.score:,}", y=0.6, size=0.3).blinks(every=0.25, does_fade=True)   # MPF: pulsate_fast
 Text("JACKPOT").blinks(every=0.1, times=5)
 ```
 
@@ -477,13 +477,13 @@ display. Pass a display name for another one. `game.overlays()` names the
 | `slide_player` `target:` | `display=` |
 | a slide's `transition:` (`push`, `direction`, `duration`) | `show_scene(..., enters=side, enter_seconds=...)`. MPF's `direction: left` moves left, so it's `enters="right"` |
 | `widget_player` | a scene placed inside the scene that's showing |
-| a widget that stays over every slide | `show_scene(..., overlay=True)`: an [overlay](#overlays) |
+| a widget that stays over every slide | `show_scene(..., is_overlay=True)`: an [overlay](#overlays) |
 | a `text` widget's `outline_width`, `outline_color` | the same on `Text(...)` |
 | a `rectangle` widget's `corner_radius` | a scene's `background=` with `corner_radius=` (and `corners=`) |
 | widget `animations:` (`move_in`, `move_out`) | `.enters(side)`, `.exits(side)` |
-| `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., repeat=True)` |
+| `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., does_repeat=True)` |
 | `animations:` on `x` and `y` together, for a curve | `.moves(..., arch=...)` |
-| `animations:` on `opacity` (pulsate, flash) | `.blinks(every=..., fade=True)`, or without `fade` for on and off |
+| `animations:` on `opacity` (pulsate, flash) | `.blinks(every=..., does_fade=True)`, or without `does_fade` for on and off |
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |
 | widget `font_name:`, `widget_styles:` | `font=` on a text or scene, a mode's `font`, `media: font:` |

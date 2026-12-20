@@ -104,7 +104,7 @@ def describe_machine_variables():
         game.machine.variables.set("games_since_service", 7)
         game.machine.variables.set("nickname", "BOB")              # persist: false
         # not configured, kept on purpose
-        game.machine.variables.set("last_winner", "AAA", persist=True)
+        game.machine.variables.set("last_winner", "AAA", is_persistent=True)
         game.machine.variables.set("scratch", 1)                     # not configured: not kept
         again = _again(folder, game)
         try:

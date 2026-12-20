@@ -71,10 +71,10 @@ class Base(Mode):
 |---|---|---|
 | `switches`, `lights` | required | a group's name, or a list of names |
 | `color` | `white` | the lit color |
-| `in_order` | `False` | only the next unlit one, from the left, lights (MPF's sequences) |
+| `is_in_order` | `False` | only the next unlit one, from the left, lights (MPF's sequences) |
 | `rotate_left_on`, `rotate_right_on` | none | switches or events that shift what's lit, wrapping around (lane change) |
-| `reset_on_complete` | `True` | start over unlit once complete |
-| `persist` | `True` | keep each player's (see below) |
+| `does_reset_on_complete` | `True` | start over unlit once complete |
+| `is_persistent` | `True` | keep each player's (see below) |
 | `name` | the attribute's | its events and its player variable |
 
 | Event | Arguments |
@@ -109,14 +109,14 @@ class Base(Mode):
   (`step`, from 1) for each. The top one also posts `<name>_complete`. Past
   the top, it does nothing until `reset()`.
 - `step` and `complete` read it.
-- Options: `color`, `persist`, `name`, as a bank's.
+- Options: `color`, `is_persistent`, `name`, as a bank's.
 
 ## Each player keeps their own
 
 A bank's or ladder's state is the player variable named after it:
 `player.lanes` is `"x.x"`, and `player.bonus_x` is the step. So a half-lit
 bank comes back on that player's next ball, and a scene can show it
-(`{player.bonus_x}`). With `persist=False`, it starts over every time the
+(`{player.bonus_x}`). With `is_persistent=False`, it starts over every time the
 mode starts.
 
 While the mode runs, the lit lights show at its priority. Unlit lights show
@@ -131,6 +131,6 @@ lights back.
 | `shot_groups:` and `shot_profiles:` (lit or unlit) | a `Bank` |
 | `rotate_left_events`, `rotate_right_events` | `rotate_left_on`, `rotate_right_on` |
 | `<shot_group>_complete` | `<bank>_complete` |
-| `sequences:`, `sequence_shots:` | `Bank(..., in_order=True)` |
+| `sequences:`, `sequence_shots:` | `Bank(..., is_in_order=True)` |
 | a `counter` with `light_player` and show tokens | a `Ladder` |
-| shot state saved per player (`persist_enable`) | the bank's player variable (`persist=True`) |
+| shot state saved per player (`persist_enable`) | the bank's player variable (`is_persistent=True`) |

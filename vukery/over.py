@@ -256,7 +256,12 @@ def replay(game_dir: Path, recording: Recording, log: Path) -> Replayed:
     level = root.level
     handler = _log_into(log)
     try:
-        rig = GameRig(game_dir, simulate_balls=False, fill_troughs=False, data_dir=data_dir)
+        rig = GameRig(
+            game_dir,
+            does_simulate_balls=False,
+            does_fill_troughs=False,
+            data_dir=data_dir,
+        )
         try:
             return _replay(rig, recording, log)
         finally:
