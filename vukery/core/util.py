@@ -51,31 +51,6 @@ class Util:
         raise ValueError("invalid source int: %s" % source_int)
 
 # Copied from the Mission Pinball Framework (MPF) 0.57.6:
-# https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/core/utility_functions.py#L353-L372
-# Copyright (c) The Mission Pinball Framework team and other contributors.
-# MIT License: see vukery/_mpf/NOTICE.
-    @staticmethod
-    def pwm8_to_hex_string(source_int: int) -> str:
-        """Convert an int to a PWM8 string."""
-        lookup_table = {
-            0: '00',  # 00000000
-            1: '01',  # 00000001
-            2: '88',  # 10001000
-            3: '92',  # 10010010
-            4: 'AA',  # 10101010
-            5: 'BA',  # 10111010
-            6: 'EE',  # 11101110
-            7: 'FE',  # 11111110
-            8: 'FF',  # 11111111
-        }
-
-        if 0 <= source_int <= 8:
-            return lookup_table[source_int]
-
-        raise ValueError("%s is invalid pwm hex value. (Expected value "
-                         "0-8)" % source_int)
-
-# Copied from the Mission Pinball Framework (MPF) 0.57.6:
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/core/utility_functions.py#L374-L402
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
@@ -108,29 +83,6 @@ class Util:
                 return lookup_table[mapped_int]
 
         raise ValueError("%s is an invalid pwm hex value. (Expected value between 0.0 and 1.0)" % source_float)
-
-# Copied from the Mission Pinball Framework (MPF) 0.57.6:
-# https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/core/utility_functions.py#L535-L552
-# Copyright (c) The Mission Pinball Framework team and other contributors.
-# MIT License: see vukery/_mpf/NOTICE.
-    @staticmethod
-    def normalize_hex_string(source_hex: str, num_chars: int = 2) -> str:
-        """Take an incoming hex value and convert it to uppercase and fills in leading zeros.
-
-        Args:
-        ----
-            source_hex: Incoming source number. Can be any format.
-            num_chars: Total number of characters that will be returned. Default
-                is two.
-
-        Returns string, uppercase, zero padded to the num_chars.
-
-        Example usage: Send "c" as source_hex, returns "0C".
-        """
-        if len(str(source_hex)) > num_chars:
-            raise ValueError("Hex string is too long.")
-
-        return str(source_hex).upper().zfill(num_chars)
 
 # Copied from the Mission Pinball Framework (MPF) 0.57.6:
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/core/utility_functions.py#L789-L799

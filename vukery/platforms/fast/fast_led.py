@@ -55,36 +55,6 @@ class FASTRGBLED:
         return result
 
 
-class FASTExpLED(FASTRGBLED):
-
-    """FAST RGB LED on an expansion board."""
-
-
-    def __repr__(self):
-        """Return representation of this LED."""
-        return f'<FASTExpLED: {self.number}>'
-
-    # pylint: disable-msg=super-init-not-called
-    def __init__(self, number: str, hardware_fade_ms: int, platform) -> None:
-        """Initialize FAST LED."""
-        self.number = number  # 5 char hex string, board address, breakout
-        self.number_int = int(number, 16)
-        self.platform = platform
-        self.address = f'{number[0:3]}'  # '880'
-        self.exp_board = platform.exp_boards_by_address[self.address[0:2]]
-        self.breakout_board = platform.exp_breakout_boards[self.address]
-
-        # self.port = self.port
-        self.dirty = False  # we can reset the board on connection so we don't need to send the first color
-        self.host = platform.host
-        self.platform = platform
-        self.hardware_fade_ms = hardware_fade_ms
-        self.log = get_logger('fast.led')
-        self.channels = [None, None, None]      # type: List[Optional[FASTLEDChannel]]
-        # All FAST LEDs are 3 element RGB and are set using hex strings
-        self.log.debug("Creating FAST RGB LED on expansion board at hardware address: %s", self.number)
-
-
 class FASTLEDChannel(LightPlatformInterface):
 
     """Represents a single RGB LED channel connected to the FAST hardware platform."""
@@ -140,13 +110,6 @@ class FASTLEDChannel(LightPlatformInterface):
 
         return brightness, fade_ms, done
 
-    def get_board_name(self):
-        """Return the board of this light."""
-        return "FAST LED CPU"
-
-    def is_successor_of(self, other):
-        """Return true if the other light has the previous number."""
-        return self.led.number_int * 3 + self.channel == other.led.number_int * 3 + other.channel + 1
 
     def get_successor_number(self):
         """Return next number. We want this in the config format."""

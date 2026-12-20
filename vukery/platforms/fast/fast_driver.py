@@ -185,17 +185,6 @@ class FASTDriver:
         else:
             self.communicator.send_and_forget(msg)
 
-    def get_current_config(self):
-        """Return the current configuration of this driver."""
-        config = (f'{self.communicator.DRIVER_CMD}:{self.hw_number},{self.current_driver_config.trigger},'
-                  f'{self.current_driver_config.switch_id},{self.current_driver_config.mode},'
-                  f'{self.current_driver_config.param1},{self.current_driver_config.param2},'
-                  f'{self.current_driver_config.param3},{self.current_driver_config.param4},'
-                  f'{self.current_driver_config.param5}')
-
-        self.log.debug("Current config for driver %s: %s", self.number, config)
-        return config
-
     def get_board_name(self):
         """Return the board of this driver."""
         coil_index = 0
@@ -206,36 +195,6 @@ class FASTDriver:
 
         # fall back if not found
         return "FAST Unknown Board"
-
-    def get_recycle_ms_for_cmd(self, recycle, pulse_ms):
-        """Return recycle ms."""
-        if not recycle:
-            return "00"
-        if self.platform_settings.get('recycle_ms') is not None:
-            return Util.int_to_hex_string(self.platform_settings['recycle_ms'])
-
-        # default recycle_ms to pulse_ms * 2
-        if pulse_ms * 2 > 255:
-            return "FF"
-
-        rms = Util.int_to_hex_string(pulse_ms * 2)
-        self.log.debug("Using recycle_ms of %s for driver %s", rms, self.number)
-        return rms
-
-    async def reset(self):
-        """Reset the driver to fresh (disabled/unconfigured) state."""
-        self.log.debug("Resetting driver %s", self.number)
-        self.current_driver_config.trigger = '00'
-        self.current_driver_config.switch_id = '00'
-        self.current_driver_config.mode = '00'
-        self.current_driver_config.param1 = '00'
-        self.current_driver_config.param2 = '00'
-        self.current_driver_config.param3 = '00'
-        self.current_driver_config.param4 = '00'
-        self.current_driver_config.param5 = '00'
-
-        await self.communicator.send_and_wait_for_response_processed(self.get_current_config(),
-                                                                     self.get_current_config())
 
     def disable(self):
         """Disable (turn off) this driver."""
@@ -386,22 +345,6 @@ class FASTDriver:
         self.autofire_config = None
         self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},02')
 
-    def set_relay(self, relay_switch, debounce_closed_ms, debounce_open_ms):
-        """Set an AC Relay rule with virtual switch."""
-        self.log.debug("Setting A/C Relay for driver %s (0x%s) and switch %s (0x%s)",
-                       self.number, self.hw_number, relay_switch.number, relay_switch.hw_number)
-        self.current_driver_config = FastDriverConfig(
-            number=self.hw_number, trigger='81',
-            switch_id=relay_switch.hw_number,
-            mode='25',
-            param1=Util.int_to_hex_string(debounce_closed_ms),
-            param2=Util.int_to_hex_string(debounce_open_ms),
-            param3='00',
-            param4='00',
-            param5='00'
-        )
-        self.send_config_to_driver(wait_to_confirm=True)
-
     def enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings):
         """Enable (turn on) this driver."""
         self.log.debug("Enabling (turning on) driver %s (0x%s) mode %s with pulse_settings: %s and hold_settings: %s.",
@@ -411,12 +354,6 @@ class FASTDriver:
 
         reconfigured = False
         mode = self.current_driver_config.mode
-
-        # AC Relays have special behavior
-        if mode == '25':
-            self.log.debug(" - A/C Relay activating!")
-            self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},03')
-            return
 
         pwm1_ms = Util.int_to_hex_string(pulse_settings.duration)
         pwm1_power = Util.float_to_pwm8_hex_string(pulse_settings.power)
