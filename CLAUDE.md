@@ -157,6 +157,10 @@ think one is wrong, say so instead of working around it.
 - **Run the specs with `uv run vuk you`** here, and `vuk you` (or
   `uv run vuk you`) in machine folders, never plain `pytest`. In a machine
   folder, an installed `vuk` hands off to the machine's own (`uv run vuk`). It sets the test environment and measures coverage.
+- **Coverage stays at 95% or more** (`fail_under` in `pyproject.toml`): the
+  whole suite fails under it, here and in CI. New code comes with specs that
+  run it. The window specs need a screen (CI draws on a virtual one): with the
+  Mac's display asleep they skip, and a local total reads about half a point low.
 - **Record new decisions** in `notes/DECISIONS.md`, newest first, with what
   was decided, why, and what it costs.
 - **Every config setting is in `examples/reference`.** A section keeps the

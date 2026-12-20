@@ -127,6 +127,8 @@ omit = ["vukery/platforms/fast/fast_exp_board.py", "vukery/platforms/fast/commun
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+# vuk you fails a run of the whole suite under this (a run of some specs never does)
+fail_under = 95
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "examples"]

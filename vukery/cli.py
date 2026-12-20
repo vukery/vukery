@@ -463,7 +463,8 @@ def _specs(args: argparse.Namespace) -> int:
     In a machine folder (one with ``config/``) coverage measures the machine's
     own code (``modes/``); in vukery itself, or any project with a
     ``pyproject.toml``, it follows that file's ``[tool.coverage]`` settings.
-    ``--no-cov`` turns coverage off.
+    ``--no-cov`` turns coverage off. A run that leaves specs out (a path, ``-k``…) never fails
+    for coverage under ``fail_under``: only the whole suite is held to it.
 
     The whole suite runs on every core, when pytest-xdist is there; some of the
     specs (a path, ``-k``…) run in one process, in order. ``-n 0`` does that too.
@@ -502,6 +503,8 @@ def _specs(args: argparse.Namespace) -> int:
             coverage = ["--cov=modes", "--cov-branch", "--cov-report=term-missing:skip-covered"]
         else:
             coverage = ["--cov"]  # [tool.coverage] in pyproject.toml says what and how
+        if coverage and does_leave_specs_out(args.pytest_args, folder):
+            coverage.append("--cov-fail-under=0")
     parallel: list[str] = []
     if importlib.util.find_spec("xdist") is not None and _is_whole_suite(args.pytest_args, folder):
         parallel = ["-n", "auto"]
@@ -573,6 +576,25 @@ ONE_PROCESS = (
     "--stepwise", "--pdb", "--trace", "--maxfail", "--exitfirst", "--capture", "--collect-only",
     "--co",
 )
+
+
+# the pytest options that leave some specs out, or stop before the end
+SOME_SPECS = (
+    "-k", "-m", "-x", "--lf", "--last-failed", "--sw", "--stepwise", "--maxfail", "--exitfirst",
+    "--collect-only", "--co", "--deselect", "--ignore", "--ignore-glob",
+)
+
+
+def does_leave_specs_out(pytest_args: list[str], folder: Path) -> bool:
+    """Whether these arguments run only some of the specs: their coverage says nothing."""
+    for arg in pytest_args:
+        option = arg.partition("=")[0]
+        short = option[:2] if not option.startswith("--") else option     # -kscoring
+        if option in SOME_SPECS or short in SOME_SPECS:
+            return True
+        if not arg.startswith("-") and (folder / arg.partition("::")[0]).exists():
+            return True
+    return False
 
 
 def _is_whole_suite(pytest_args: list[str], folder: Path) -> bool:

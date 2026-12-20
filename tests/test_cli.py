@@ -2,10 +2,11 @@
 
 import socket
 import subprocess
+import sys
 
 import pytest
 
-from tests.helpers import basic_machine
+from tests.helpers import basic_machine, needs_a_screen
 from vukery.cli import does_machine_pin_vukery, handoff, main
 from vukery.testing import expect
 
@@ -328,6 +329,34 @@ def describe_vuk_you():
         main(["-C", str(folder), "you", *arguments])
         expect(" ".join(ran[:5]).endswith("-n auto")).to_equal(parallel)
 
+    @pytest.mark.parametrize(("arguments", "floor"), [
+        ([], True),
+        (["-n", "0"], True),
+        (["-s"], True),
+        (["-k", "scoring"], False),
+        (["-x"], False),
+        (["--lf"], False),
+        (["tests/test_pinbot.py"], False),
+    ])
+    def it_holds_only_the_whole_suite_to_the_coverage_floor(
+        tmp_path,
+        monkeypatch,
+        arguments,
+        floor,
+    ):
+        ran = []
+
+        def run(command, **_):
+            ran.extend(command)
+            return subprocess.CompletedProcess(command, 0)
+
+        folder = _machine(tmp_path)
+        (folder / "tests").mkdir(exist_ok=True)
+        (folder / "tests" / "test_pinbot.py").touch()
+        monkeypatch.setattr(subprocess, "run", run)
+        main(["-C", str(folder), "you", *arguments])
+        expect("--cov-fail-under=0" in ran).to_equal(not floor)
+
     def it_explains_a_folder_that_isnt_a_machine(tmp_path, capsys):
         expect(main(["-C", str(tmp_path), "you"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain(
@@ -572,3 +601,169 @@ def describe_vuk_update():
     def it_says_a_game_copied_over_cant_update(tmp_path, capsys):
         expect(main(["-C", str(tmp_path), "update"])).to_equal(1)
         expect(capsys.readouterr().out).to_contain("NOT FROM GIT")
+
+    def it_says_to_restart_after_updating_the_game_and_the_os(monkeypatch, capsys, tmp_path):
+        from vukery.core import update
+
+        async def updated(game_dir, progress):
+            progress("FETCHING")
+            return update.Update("UPDATED TO 0.3.53", changed=True)
+
+        async def os_updated(progress):
+            return update.Update("OS UPDATED", changed=True)
+
+        monkeypatch.setattr(update, "update", updated)
+        monkeypatch.setattr(update, "update_os", os_updated)
+
+        expect(main(["-C", str(tmp_path), "update"])).to_equal(0)
+        said = capsys.readouterr().out
+        expect(said).to_contain("fetching\nUPDATED TO 0.3.53\nOS UPDATED")
+        expect(said).to_contain("Restart the game to run it")
+        expect(said).to_contain("The next power-on runs the new vukery-os")
+
+
+def describe_the_commands():
+    @pytest.mark.parametrize(
+        ("argv", "module", "function", "given"),
+        [
+            (["on", "--status"], "vukery.service", "on", {"status": True, "show": False}),
+            (["off", "--remove"], "vukery.service", "off", {"remove": True}),
+            (["with", "poke.py"], "vukery.prompt", "main", ("poke.py",)),
+            (["over", "--list"], "vukery.over", "main", (None, None, True, False)),
+            (["in", "4821-7730-a3f9"], "vukery.pairing", "main", ("4821-7730-a3f9", None)),
+            (["me", "--from", "gp.local"], "vukery.watching", "main", ("gp.local",)),
+        ],
+    )
+    def it_runs_each_with_what_it_was_given(monkeypatch, tmp_path, argv, module, function, given):
+        import importlib
+
+        calls = []
+
+        def called(game_dir, *args, **kwargs):
+            calls.append(args or kwargs)
+            return 0
+
+        monkeypatch.setattr(importlib.import_module(module), function, called)
+
+        expect(main(["-C", str(tmp_path), *argv])).to_equal(0)
+        expect(calls).to_equal([given])
+
+    def it_refuses_arguments_a_command_doesnt_take(capsys):
+        with pytest.raises(SystemExit):
+            main(["what", "fonts", "--nope"])
+        expect(capsys.readouterr().err).to_contain("unrecognized arguments: --nope")
+
+
+def describe_vuk_it_refusing():
+    def it_asks_for_a_name_and_stops_without_one(monkeypatch, capsys, tmp_path):
+        def no_name(prompt):
+            raise EOFError
+
+        monkeypatch.setattr("builtins.input", no_name)
+
+        expect(main(["-C", str(tmp_path), "it"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("no name given")
+
+    def it_wont_write_over_a_folder(capsys, tmp_path):
+        (tmp_path / "combat" / "notes").mkdir(parents=True)
+
+        expect(main(["-C", str(tmp_path), "it", "combat"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("already exists")
+
+    def it_takes_a_name_or_a_font_not_both(capsys, tmp_path):
+        expect(main(["-C", str(tmp_path), "it", "combat", "--font", "Ubuntu"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("not both")
+
+    def it_explains_a_font_it_cant_find(capsys, tmp_path):
+        folder = basic_machine(tmp_path)
+
+        expect(main(["-C", str(folder), "it", "--font", "No Such Font 12"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("isn't in assets/fonts/")
+
+    def it_organizes_only_a_machine_folder(capsys, tmp_path):
+        expect(main(["-C", str(tmp_path), "it", "--organize"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("isn't a machine folder")
+
+
+def describe_vuk_what_screens():
+    def it_lists_the_screens(capsys):
+        needs_a_screen()
+        expect(main(["what", "screens"])).to_equal(0)
+        expect(capsys.readouterr().out).to_contain("screen: 0")
+
+    def it_explains_no_screen(monkeypatch, capsys):
+        import pyglet
+
+        def no_display():
+            raise RuntimeError("no display")
+
+        monkeypatch.setattr(pyglet.display, "get_display", no_display)
+
+        expect(main(["what", "screens"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("no screens here")
+
+    def it_explains_pyglet_is_missing(monkeypatch, capsys):
+        monkeypatch.setitem(sys.modules, "pyglet", None)
+
+        expect(main(["what", "screens"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("pyglet is missing")
+
+
+def describe_vuk_you_without_its_tools():
+    def _without(monkeypatch, *missing):
+        import importlib.util
+
+        find_spec = importlib.util.find_spec
+
+        def find(name, *args):
+            return None if name in missing else find_spec(name, *args)
+
+        monkeypatch.setattr(importlib.util, "find_spec", find)
+
+    def it_needs_pytest(monkeypatch, capsys, tmp_path):
+        _without(monkeypatch, "pytest")
+
+        expect(main(["-C", str(basic_machine(tmp_path)), "you"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("the specs need pytest")
+
+    def it_runs_without_coverage_without_pytest_cov(monkeypatch, capfd, tmp_path):
+        _without(monkeypatch, "pytest_cov", "xdist")
+        folder = basic_machine(tmp_path)
+        (folder / "tests" / "test_nothing.py").write_text("def test_nothing():\n    pass\n")
+
+        expect(main(["-C", str(folder), "you", "-q", "-p", "no:cov"])).to_equal(0)
+        expect(capfd.readouterr().err).to_contain("running without coverage")
+
+
+def describe_vuk_me_without_pyglet():
+    def it_explains_pyglet_is_missing(monkeypatch, capsys, tmp_path):
+        import importlib.util
+
+        find_spec = importlib.util.find_spec
+        monkeypatch.setattr(
+            importlib.util,
+            "find_spec",
+            lambda name, *args: None if name == "pyglet" else find_spec(name, *args),
+        )
+
+        expect(main(["-C", str(basic_machine(tmp_path)), "me"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("pyglet is missing")
+
+
+def describe_vuk_you_entirely():
+    def it_hunts_the_outcome_a_spec_fails_on_once_for_the_code(capfd, tmp_path):
+        from tests.test_flaky import LUCKY, LUCKY_SPEC
+
+        files = {"modes/lucky/mode.py": LUCKY, "tests/test_luck.py": LUCKY_SPEC}
+        folder = basic_machine(tmp_path, files=files)
+        run = ["-C", str(folder), "you", "--entirely", "--no-cov", "-q", "tests/test_luck.py"]
+
+        main(run)
+        first = capfd.readouterr().out
+        main(run)
+        again = capfd.readouterr().out
+
+        expect(first).to_contain("once for each outcome of their picks")
+        expect(first).to_contain('the pick at modes/lucky/mode.py:11 (choice of 2) gives "bad"')
+        expect(again).not_to_contain("once for each outcome")
+        expect(again).to_contain('gives "bad"')

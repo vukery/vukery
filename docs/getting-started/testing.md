@@ -41,6 +41,21 @@ Run them with `vuk you` from the machine folder. It:
 Coverage needs pytest-cov, which machines made with `vuk it` have. In an
 older machine, add it with `uv add --dev pytest-cov`.
 
+### A coverage floor
+
+To keep coverage from slipping, give it a floor in the machine's
+`pyproject.toml`:
+
+```toml
+[tool.coverage.report]
+fail_under = 90        # vuk you fails the whole suite under 90%
+```
+
+A run of the whole suite under the floor fails, even when every spec passes:
+CI catches it. A run of some of the specs (a path, `-k`, `-x`, `--lf`…) never
+does, since it leaves the rest of the code unrun. vukery holds its own
+specs to 95%.
+
 ### Every core
 
 `vuk you` runs the whole suite on all of the computer's cores at once, with
