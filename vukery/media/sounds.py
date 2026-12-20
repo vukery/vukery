@@ -35,6 +35,8 @@ from vukery.core.shows import seconds
 from vukery.core.yaml_values import mapping, names
 
 NUMBERED = re.compile(r"(.*[^-_\d])[-_]?\d+")      # rev1, rev-1 or rev_1: one of the pool rev
+# without sound_system: tracks:, these. A sound plays on effects unless it says otherwise
+DEFAULT_TRACKS = ("music", "effects")
 AUDIO_FILES = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".aac")
 MODE_END_ACTIONS = ("stop", "stop_looping")
 POOL_TYPES = ("random", "random_force_next", "random_force_all", "sequence")
@@ -171,13 +173,16 @@ class Sounds:
             for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items()
         }
         if not tracks:
-            tracks = {"sfx": Track("sfx")}   # one track when none are configured
+            tracks = {name: Track(name) for name in DEFAULT_TRACKS}
         for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items():
             where = f"sound_system: tracks: {name}: ducking"
             if (ducking := mapping(entry, where).get("ducking")) is not None:
                 ducks = _ducking(mapping(ducking, where), where, tracks)
                 tracks[str(name)] = replace(tracks[str(name)], ducking=ducks)
-        default_track = "sfx" if "sfx" in tracks else next(iter(tracks))
+        default_track = next(
+            (name for name in ("effects", "sfx") if name in tracks),     # sfx: an MPF game's
+            next(iter(tracks)),
+        )
         folder = game_dir / "assets" / "sounds"
         files = _files(folder, tracks)
         found = {

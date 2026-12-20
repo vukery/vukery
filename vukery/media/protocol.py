@@ -51,7 +51,7 @@ The engine decides what's shown; media controllers only render.
        # for scenes: {high_score.initials}
        {"type": "values", "mode": "high_score", "values": {"initials": "AB"}}
        {"type": "sound", "action": "play", "id": 7, "sound": "ping_2", "name": "ping",
-        "track": "sfx", ...}
+        "track": "effects", ...}
        # fade_out: seconds to go quiet first. Or stop_looping: finish the loop it's on
        {"type": "sound", "action": "stop", "id": 7, "fade_out": 0.5}
        {"type": "sound", "action": "set_volume", "id": 7, "volume": 0.6}   # as it plays

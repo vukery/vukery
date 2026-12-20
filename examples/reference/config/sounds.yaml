@@ -3,7 +3,7 @@
 
 sounds:                           # every file in assets/sounds/ is already a sound, named by its file name;
   music:                          # list one here to change its settings
-    track: music                  # default: sfx, or the first track
+    track: music                  # default: effects (or sfx, or the first track)
     loops: -1                     # -1: forever (default: 0: play once)
     loop_start_at: 2.5s           # where each loop goes back to: the introduction plays once (default: 0)
     fade_in: 500ms                # how long it takes to come up to its volume (default: 0)

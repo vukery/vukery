@@ -18,8 +18,8 @@ whether `ffmpeg` is there; without it, only `.wav` sounds play (but for a long o
 loops).
 
 **A folder names the track:** `assets/sounds/music/theme.ogg` plays on the
-`music` track. Files directly in `assets/sounds/` play on `sfx`, or the first
-track if there's no `sfx`.
+`music` track. Files directly in `assets/sounds/` play on `effects`. A machine
+that configures no tracks has those two, `music` and `effects`.
 
 **Numbered files are a pool:** with `rev1.ogg`, `rev2.ogg` and `rev3.ogg`,
 `self.play_sound("rev")` plays one of them at random.
@@ -187,7 +187,7 @@ sound_system:
     music:
       volume: 0.4
       simultaneous_sounds: 1
-    sfx:
+    effects:
       volume: 0.6
       simultaneous_sounds: 6
     voice:
@@ -229,8 +229,9 @@ sound_pools:
 | `preload` | `true` | load its sounds as the machine starts, so their first play isn't late |
 | `ducking` | none | what its sounds turn down while they play: a sound's [`ducking`](#ducking) settings, for the whole track |
 
-Without tracks, there's one: `sfx`. A sound plays on `sfx` unless it says
-otherwise (or on the first track, if there's no `sfx`). `buffer`,
+Without tracks, there are two: `music` and `effects`. A sound plays on
+`effects` unless it says otherwise; with tracks of your own and no `effects`,
+on `sfx` (an MPF game's name for it), or else the first track. `buffer`,
 `frequency` and `channels` are accepted and left to pyglet.
 
 ### Sounds (`sounds:`)
@@ -238,7 +239,7 @@ otherwise (or on the first track, if there's no `sfx`). `buffer`,
 | Setting | Default | |
 |---|---|---|
 | `file` | the sound's name | the file in `assets/sounds/` |
-| `track` | `sfx` | |
+| `track` | `effects` | (or `sfx`, or the first track) |
 | `volume` | `0.5` | 0.0 to 1.0, or decibels: `-6db` |
 | `priority` | `0` | decides who plays when a track is full |
 | `loops` | `0` | `0` once, `-1` forever, `2` three times |

@@ -326,11 +326,21 @@ def describe_sounds_by_where_they_are():
     def _tracks_only(config):
         config["sound_system"] = {"tracks": {"music": {}, "sfx": {}, "voice": {}}}
 
+    # an MPF game's tracks: sfx is where a sound with no track goes
     def it_takes_the_track_from_the_folder(tmp_path):
         game = _rig(tmp_path, "music/theme.ogg", "boom.ogg")
         sounds = game.machine.sounds.sounds
         expect(sounds["theme"].track).to_equal("music")
         expect(sounds["boom"].track).to_equal("sfx")
+        game.stop()
+
+    def it_plays_the_rest_on_the_first_track_without_effects_or_sfx(tmp_path):
+        def tracks(config):
+            config["sound_system"] = {"tracks": {"voice": {}, "music": {}}}
+
+        files = {"assets/sounds/boom.ogg": "x"}
+        game = GameRig(basic_machine(tmp_path, edit=tracks, files=files))
+        expect(game.machine.sounds.sounds["boom"].track).to_equal("voice")
         game.stop()
 
     def it_ducks_for_a_whole_track(tmp_path):
@@ -429,10 +439,14 @@ def describe_sound_config():
         finally:
             rig.stop()
 
-    def it_uses_one_track_when_none_are_configured(tmp_path):
-        rig = GameRig(basic_machine(tmp_path, files={"assets/sounds/boom.ogg": "x"}))
+    def it_has_music_and_effects_when_no_tracks_are_configured(tmp_path):
+        files = {"assets/sounds/boom.ogg": "x", "assets/sounds/music/theme.ogg": "x"}
+        rig = GameRig(basic_machine(tmp_path, files=files))
         try:
-            expect(list(rig.machine.sounds.tracks)).to_equal(["sfx"])
+            sounds = rig.machine.sounds
+            expect(list(sounds.tracks)).to_equal(["music", "effects"])
+            expect(sounds.sounds["boom"].track).to_equal("effects")
+            expect(sounds.sounds["theme"].track).to_equal("music")
             expect(rig.machine.media).not_to_be_none()   # sounds alone bring the media server up
         finally:
             rig.stop()

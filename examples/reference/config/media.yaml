@@ -27,11 +27,11 @@ sound_system:
   buffer: 2048                    # MPF's; pyglet picks these itself
   frequency: 44100
   channels: 2
-  tracks:                         # default: one track, sfx
+  tracks:                         # default: music and effects
     music:
       volume: 0.4                 # 0.0 to 1.0, or decibels: -8db (default: 0.5)
       simultaneous_sounds: 1      # default: 8
-    sfx:
+    effects:
       volume: 0.8
       simultaneous_sounds: 8
       preload: true               # load its sounds as the machine starts, not on first play (default: true)
