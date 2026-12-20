@@ -51,7 +51,7 @@ That's all: a game needs no setup files of its own. `vuk on`:
   after it stops;
 - installs udev rules (`99-vukery.rules`) so ModemManager doesn't probe the
   FAST or CobraPin boards' serial ports at boot;
-- with [legacy OPP boards](../hardware/cobrapin.md#legacy-opp-boards-opp-true),
+- with [legacy OPP boards](../hardware/cobrapin.md#legacy-opp-boards-is_opp-true),
   keeps the kernel's thermometer driver off them;
 - adds you to the `dialout` group for the serial ports, if you aren't in it
   (it counts from the next login);
