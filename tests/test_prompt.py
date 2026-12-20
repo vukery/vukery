@@ -6,6 +6,7 @@ import shutil
 import stat
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -175,3 +176,75 @@ def describe_vuk_with():
             expect(any(Path(rig.machine.data_dir).glob(prompt.SOCKET))).to_be_false()
         finally:
             rig.stop()
+
+    def it_gives_a_prompt_that_runs_each_statement_in_the_game(short, monkeypatch, capsys):
+        folder = basic_machine(short)
+        typed = iter(["1 + 1", "for n in range(2):", "    print(n)", "", "1 +", "nope", "x = ("])
+
+        def type_a_line(prompt_text=""):
+            try:
+                return next(typed)
+            except StopIteration:
+                raise EOFError from None
+
+        monkeypatch.setattr("builtins.input", type_a_line)
+        with Running(folder):
+            code = prompt.main(folder)
+
+        said = capsys.readouterr()
+        expect(code).to_equal(0)
+        expect(said.out).to_contain("2\n0\n1\n")
+        expect(said.err).to_contain("SyntaxError")
+        expect(said.err).to_contain("NameError")
+
+    def it_prints_to_a_file_when_asked(short, tmp_path, capsys):
+        folder = basic_machine(short)
+        source = "import sys\nprint('to the games own stderr', file=sys.stderr)\n"
+        with Running(folder):
+            prompt.main(folder, _script(tmp_path, source))
+
+        expect(capsys.readouterr().err).to_contain("to the games own stderr")
+
+    def it_explains_a_script_that_isnt_there(short, tmp_path, capsys):
+        folder = basic_machine(short)
+        with Running(folder):
+            code = prompt.main(folder, str(tmp_path / "missing.py"))
+
+        expect(code).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("No such file")
+
+    def it_ignores_what_it_doesnt_understand(short):
+        import socket as sockets
+
+        folder = basic_machine(short)
+        with Running(folder) as machine:
+            with sockets.socket(sockets.AF_UNIX, sockets.SOCK_STREAM) as connection:
+                connection.connect(os.fspath(prompt.socket_path(folder)))
+                connection.sendall(b'{"type": "hello"}\nnot json\n')
+                time.sleep(0.2)
+
+            expect(machine.is_shutting_down).to_be_false()
+
+
+def describe_sending():
+    class _Stream:
+        def __init__(self, *answers):
+            self.answers = [line.encode() + b"\n" for line in answers]
+            self.written = b""
+
+        def write(self, data):
+            self.written += data
+
+        def flush(self):
+            pass
+
+        def readline(self):
+            return self.answers.pop(0) if self.answers else b""
+
+    def it_skips_what_it_doesnt_understand(capsys):
+        stream = _Stream('{"type": "news"}', '{"type": "done", "error": null}')
+        expect(prompt.send(stream, "1", prompt=False)).to_be_true()
+
+    def it_says_when_the_game_stopped(capsys):
+        expect(prompt.send(_Stream(), "1", prompt=False)).to_be_false()
+        expect(capsys.readouterr().err).to_contain("the game stopped")

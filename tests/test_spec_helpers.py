@@ -124,3 +124,59 @@ def describe_matchers():
         attract.stop_sound("target_hit")
         expect(game).not_to_be_playing("target_hit")
         _fails(lambda: expect(game).to_be_playing("target_hit"), "to be playing")
+
+
+def describe_helpers_explaining_a_mistake():
+    @pytest.mark.parametrize(
+        ("check", "says"),
+        [
+            (lambda: expect("base").to_be_running(), "expected a mode"),
+            (lambda: expect("l_frenzy").to_be_on(), "expected a light"),
+            (lambda: expect("c_flipper").to_have_pulsed(), "expected a coil"),
+            (lambda: expect("s_target").to_be_active(), "expected a switch"),
+            (lambda: expect("display1").to_show("1"), "expected a segment display"),
+            (lambda: expect("port").to_have_written(b"x"), "expected a serial port"),
+            (lambda: expect("game").to_have_posted("ball_started"), "expected the game rig"),
+        ],
+    )
+    def it_says_what_a_matcher_needed(check, says):
+        with pytest.raises(TypeError, match=says):
+            check()
+
+    def it_explains_a_name_that_isnt_there(game):
+        with pytest.raises(ConfigError, match="no light named 'l_nope'"):
+            game.lights("l_nope")
+        with pytest.raises(ConfigError, match="no segment display named 'nope'"):
+            game.segment_displays("nope")
+
+    def it_explains_a_player_before_a_game(game):
+        with pytest.raises(AssertionError, match="No game is running"):
+            game.player  # noqa: B018
+
+    def it_explains_an_event_never_posted(game):
+        with pytest.raises(AssertionError, match="'never' hasn't been posted"):
+            game.last_posted("never")
+
+    def it_explains_a_game_without_a_start_button_or_trough(tmp_path):
+        def bare(config):
+            config["switches"]["s_start"]["tags"] = ""
+            del config["ball_devices"]
+
+        rig = GameRig(basic_machine(tmp_path, bare))
+        try:
+            with pytest.raises(ConfigError, match="No switch is tagged start"):
+                rig.start_game()
+            with pytest.raises(ConfigError, match="no trough to drain into"):
+                rig.drain()
+        finally:
+            rig.stop()
+
+    def it_knows_no_sounds_played_without_displays(tmp_path):
+        rig = GameRig(basic_machine(tmp_path))
+        try:
+            expect(rig).not_to_have_played("anything")
+            expect(rig).not_to_be_playing("anything")
+            with pytest.raises(ConfigError, match="This game has no displays"):
+                rig.scene()
+        finally:
+            rig.stop()

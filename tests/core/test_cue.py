@@ -29,6 +29,20 @@ class Encore(Mode):
         cue.post("encore_lit")
 """
 
+HELD = """
+from vukery import Mode
+
+
+class Held(Mode):
+    start_on = "held_lit"
+
+    def cue(self, cue):
+        cue.start_game()
+        cue.switch("s_target", state="active")    # and left down
+        cue.wait(1)
+        cue.start("held")
+"""
+
 LANES = """
 from vukery import Mode
 
@@ -60,7 +74,7 @@ def _rig(tmp_path, example="basic", **files):
 
 @pytest.fixture
 def game(tmp_path):
-    rig = _rig(tmp_path, hurry=HURRY, encore=LAYERED, nowhere=NOWHERE, lanes=LANES)
+    rig = _rig(tmp_path, hurry=HURRY, encore=LAYERED, nowhere=NOWHERE, lanes=LANES, held=HELD)
     yield rig
     rig.stop()
 
@@ -87,6 +101,11 @@ def describe_a_modes_own_cue():
         game.switch("s_left_sling")
         game.cue("frenzy")
         expect(game.player.score).to_equal(10 + 3000)
+
+    def it_holds_a_switch_waits_and_starts_a_mode_itself(game):
+        game.cue("held")
+        expect(game.mode("held")).to_be_running()
+        expect(game.switches("s_target")).to_be_active()
 
     def it_finishes_even_when_the_mode_doesnt_start(game):
         game.cue("nowhere")                             # logged: its cue may need more
@@ -123,6 +142,25 @@ def describe_what_it_refuses():
     def it_names_a_mode_that_doesnt_exist(game):
         with pytest.raises(ConfigError, match="no mode named frenz"):
             Cue(game.machine).mode("frenz")
+
+    def it_names_a_mode_to_start_that_doesnt_exist(game):
+        with pytest.raises(ConfigError, match="no mode named frenz"):
+            Cue(game.machine).start("frenz")
+
+    def it_takes_only_active_or_inactive(game):
+        with pytest.raises(ValueError, match="state must be 'active' or 'inactive'"):
+            Cue(game.machine).switch("s_target", state="down")
+
+    def it_explains_a_machine_without_a_start_button(tmp_path):
+        def bare(config):
+            config["switches"]["s_start"]["tags"] = ""
+
+        rig = GameRig(basic_machine(tmp_path, bare))
+        try:
+            with pytest.raises(ConfigError, match="no switch is tagged start"):
+                Cue(rig.machine).start_game_now(1)
+        finally:
+            rig.stop()
 
     def it_names_a_switch_that_doesnt_exist(game):
         with pytest.raises(ConfigError, match="s_nope"):

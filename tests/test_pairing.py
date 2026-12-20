@@ -173,6 +173,63 @@ def describe_pairing():
         expect((stick_home / "keys").exists()).to_be_false()
 
 
+def describe_reaching_the_stick():
+    def _stick(tmp_path, monkeypatch, returncode=0, stderr=b""):
+        calls = []
+
+        def run(command, **options):
+            calls.append((command, options))
+            return subprocess.CompletedProcess(command, returncode, b"game keys\n", stderr)
+
+        def popen(command, **options):
+            calls.append((command, options))
+            return "a process"
+
+        monkeypatch.setattr(pairing.subprocess, "run", run)
+        monkeypatch.setattr(pairing.subprocess, "Popen", popen)
+        return Stick("vukery-installer.local", Code("48217730", "a3f9"), tmp_path), calls
+
+    def it_logs_in_as_install_with_the_code_and_only_the_key_it_trusts(tmp_path, monkeypatch):
+        stick, calls = _stick(tmp_path, monkeypatch)
+
+        expect(stick.run("cat wants")).to_equal(b"game keys\n")
+
+        command, options = calls[0]
+        expect(command[-2:]).to_equal(["install@vukery-installer.local", "cat wants"])
+        expect(command).to_contain("StrictHostKeyChecking=yes")
+        expect(options["env"]["VUK_IN_PASSWORD"]).to_equal("48217730")
+        expect(" ".join(command)).not_to_contain("48217730")      # never on the command line
+
+    def it_sends_through_a_process_it_writes_to(tmp_path, monkeypatch):
+        stick, calls = _stick(tmp_path, monkeypatch)
+
+        expect(stick.send("tar -xz -C game")).to_equal("a process")
+        expect(calls[0][1]["stdin"]).to_equal(subprocess.PIPE)
+
+    def it_says_what_the_installer_refused(tmp_path, monkeypatch):
+        stick, _ = _stick(tmp_path, monkeypatch, returncode=1, stderr=b"Permission denied\n")
+
+        with pytest.raises(PairingError, match="The installer refused: Permission denied"):
+            stick.run("cat wants")
+
+    def it_says_when_the_game_wont_unpack(tmp_path):
+        game = _game(tmp_path / "grand-prix")
+        stick_home = tmp_path / "stick"
+        stick_home.mkdir()
+        stick = StickHere(stick_home, "game\n")
+
+        def fails(command):
+            return subprocess.Popen(
+                ["sh", "-c", "cat > /dev/null; exit 1"],
+                stdin=subprocess.PIPE,
+            )
+
+        stick.send = fails
+
+        with pytest.raises(PairingError, match="couldn't unpack the game"):
+            pairing.pair(game, stick, _computer(tmp_path))
+
+
 def describe_vuk_in():
     def it_says_what_went_wrong_and_exits_1(capsys):
         expect(pairing.main(Path("."), "nope", None)).to_equal(1)

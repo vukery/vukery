@@ -147,6 +147,26 @@ def describe_getting_in():
         finally:
             game.stop()
 
+    def it_moves_with_the_service_buttons(tmp_path):
+        def edit(config):
+            for n, button in enumerate(("enter", "up", "down", "esc")):
+                tag = f"service_{button}"
+                config["switches"][f"s_{tag}"] = {"number": str(40 + n), "tags": tag}
+
+        game = GameRig(basic_machine(tmp_path, edit=edit))
+        mode = game.machine.modes["maintenance"]
+        try:
+            game.switch("s_service_enter")
+            game.switch("s_service_up")
+            expect(mode.index["menu"]).to_equal(1)
+            game.switch("s_service_down")
+            game.switch("s_service_enter")            # the tests
+            expect(mode.page).to_equal("tests")
+            game.switch("s_service_esc")
+            expect(mode.page).to_equal("menu")
+        finally:
+            game.stop()
+
     def it_is_off_wherever_its_turned_off(tmp_path):
         def edit(config):
             config["maintenance"] = {"enabled": False}
@@ -326,6 +346,34 @@ def describe_the_light_test():
         finally:
             game.stop()
 
+    def it_numbers_a_light_by_its_channels_or_says_its_not_wired(tmp_path):
+        def wiring(config):
+            channels = {"red": {"number": "4"}, "green": {"number": "5"}, "blue": {"number": "6"}}
+            config["lights"] = {
+                "l_rgb": {"channels": channels},
+                "l_later": {"wired": False},
+            }
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=wiring))
+        try:
+            _test(game, LIGHTS)
+            expect(_cell(game, "l_rgb")[1]).to_equal("4 5 6")
+            expect(_cell(game, "l_later")[1]).to_equal("NOT WIRED")
+        finally:
+            game.stop()
+
+    def it_says_none_without_lights(tmp_path):
+        def no_lights(config):
+            config.pop("lights", None)
+
+        game = GameRig(basic_machine(tmp_path, example="display", edit=no_lights))
+        try:
+            _test(game, LIGHTS)
+            game.switch("s_right_flipper")                  # nothing to move to
+            expect(game.screen()[-1]).to_equal("NONE")
+        finally:
+            game.stop()
+
     def it_turns_them_all_on_with_start(game):
         _test(game, LIGHTS)
         game.switch("s_start")
@@ -345,6 +393,11 @@ def describe_the_light_test():
 
 
 def describe_the_coil_test():
+    def it_pulses_it_with_start(game):
+        _test(game, COILS)
+        game.switch("s_start")
+        expect(game.coils("c_trough_eject")).to_have_pulsed(times=1)
+
     def it_pulses_the_coil_the_flippers_are_on(game):
         _test(game, COILS)
         first = _cells(game)[0]

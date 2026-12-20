@@ -226,9 +226,43 @@ def describe_shows():
             running.resume()
             expect(_lanes(game)).to_equal([BLACK, BLACK, RED])
 
+        def it_does_nothing_more_once_stopped(game):
+            running = _base(game).play_show("chase")
+            running.stop()
+            running.stop()
+            running.advance()
+            expect(running.stopped).to_be_true()
+            expect(repr(running)).to_contain("<RunningShow base.chase step")
+
+        def it_refuses_no_speed(game):
+            with pytest.raises(ValueError, match="speed must be above 0"):
+                _base(game).play_show("chase", speed=0)
+
         def it_refuses_a_token_the_show_doesnt_have(game):
             with pytest.raises(ConfigError, match="no token named colour"):
                 _base(game).play_show("half", show_tokens={"colour": "ffffff"})
+
+
+def describe_show_steps():
+    def it_takes_times_after_the_last_and_lights_and_coils_on_and_off(tmp_path):
+        text = (
+            "- time: 0\n  lights: {l_lane_1: true}\n  coils: {c_left_sling: {action: 'on'}}\n"
+            "- time: +1\n  lights: {l_lane_1: false}\n  coils: {c_left_sling: {action: 'off'}}\n"
+            "- time: +1\n"
+        )
+        def holding(config):
+            _machine(config)
+            config["coils"]["c_left_sling"]["allow_enable"] = True
+
+        folder = basic_machine(tmp_path, edit=holding, files={"modes/base/blink.yaml": text})
+        game = GameRig(folder)
+        game.start_game()
+
+        _base(game).play_show("blink", loops=0)
+        expect(game.lights("l_lane_1")).to_have_color("white")
+        game.advance(1.1)
+        expect(game.lights("l_lane_1")).to_have_color("black")
+        game.stop()
 
 
 def describe_show_files():
@@ -252,6 +286,16 @@ def describe_show_files():
                 "- duration: 1\n  coils: {c_left_sling: {action: hold}}\n",
                 "action is pulse, enable or disable",
             ),
+            ("- duration: true\n", "expected a time"),
+            ("- duration: [1]\n", "expected a time"),
+            ("[]\n", "expected frames .* or a list of steps"),
+            ("- time: 1\n- time: 2\n- time: 1\n", "times only go forward"),
+            ("every: 0.1s\nlights: ''\nframes: |\n  .\n", "give the lights or light groups"),
+            ("every: 0.1s\nlights: lanes\nframes: ''\n", "give at least one row"),
+            ("- just text\n", "step 1"),
+            ("- duration: 1\n  flashers: l_x\n", "unknown section"),
+            ("- duration: 1\n- time: 1\n", "has a duration, and the next step a time"),
+            ("- duration: [1\n", "broken.yaml"),
         ],
     )
     def it_explains_a_show_it_cant_load(tmp_path, text, message):

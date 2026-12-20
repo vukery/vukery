@@ -122,6 +122,8 @@ def describe_handlers():
             on.event()
         with pytest.raises(ValueError, match="needs a switch's name"):
             on.switch()
+        with pytest.raises(ValueError, match="state must be 'active' or 'inactive'"):
+            on.switch("s_target", state="down")
 
     def it_starts_and_stops_a_mode_with_only_what_it_names(play):
         game = play("""
@@ -233,6 +235,11 @@ def describe_is_running():
 
 
 def describe_light():
+    def it_refuses_a_first_below_zero(play):
+        game = play("", example="lanes")
+        with pytest.raises(ValueError, match="first must be 0 or more"):
+            game.mode("base").light("l_lane_a", "red", first=-1)
+
     def it_lights_at_the_modes_priority_until_it_stops(play):
         game = play("", example="lanes")
         base, light = game.mode("base"), game.lights("l_lane_a")

@@ -91,3 +91,54 @@ def describe_listing_ports():
     def it_lists_what_the_os_sees():
         ports = list_serial_ports()
         expect(isinstance(ports, list)).to_be_true()
+
+
+def describe_a_serial_port_going_wrong():
+    def it_fails_a_read_once_the_port_errors(board):
+        import serial
+
+        path, board_end = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+
+            def unplugged(n):
+                raise serial.SerialException("readiness to read but returned no data")
+
+            port.port.read = unplugged
+            os.write(board_end, b"WD:P\r")
+            with pytest.raises(OSError, match="returned no data"):
+                await asyncio.wait_for(port.read(100), timeout=2)
+            port.close()
+
+        _run(talk())
+
+    def it_fails_a_write_that_doesnt_go(board):
+        import serial
+
+        path, _ = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+
+            def unplugged(data):
+                raise serial.SerialException("write failed")
+
+            port.port.write = unplugged
+            with pytest.raises(OSError, match="write failed"):
+                port.write(b"WD:1\r")
+            port.close()
+
+        _run(talk())
+
+    def it_says_its_closed_and_closes_once(board):
+        path, _ = board
+
+        async def talk():
+            port = await open_serial(path, BAUD)
+            port.close()
+            port.close()
+            with pytest.raises(OSError, match="is closed"):
+                await port.read(1)
+
+        _run(talk())

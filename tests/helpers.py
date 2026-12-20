@@ -11,6 +11,25 @@ import yaml
 EXAMPLES = Path(__file__).parents[1] / "examples"
 
 
+def has_a_screen() -> bool:
+    """Whether pyglet has a screen: not on a Mac whose display sleeps (where even some of
+    pyglet's sound needs one), nor on Linux without one (CI runs the specs in xvfb-run)."""
+    import pyglet
+
+    try:
+        return bool(pyglet.display.get_display().get_screens())
+    except Exception:  # noqa: BLE001  pyglet's errors differ by platform
+        return False
+
+
+def needs_a_screen() -> None:
+    """Skips a spec with nothing for pyglet to draw on."""
+    import pytest
+
+    if not has_a_screen():
+        pytest.skip("no screen to draw on")
+
+
 def basic_machine(tmp_path: Path, edit: Callable[[dict[str, Any]], None] | None = None,
                   files: dict[str, str] | None = None, example: str = "basic") -> Path:
     """A copy of an example (basic by default): ``edit`` changes its machine.yaml; ``files`` adds or

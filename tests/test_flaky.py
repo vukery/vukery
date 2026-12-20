@@ -11,8 +11,18 @@ import pytest
 
 from tests.helpers import basic_machine
 from vukery.core import chance
-from vukery.core.chance import MachineRandom
-from vukery.flaky import CONFIRM, RUNS_KEPT, Finding, History, fingerprint, hunt, report
+from vukery.core.chance import MachineRandom, Pick
+from vukery.flaky import (
+    CONFIRM,
+    RUNS_KEPT,
+    Finding,
+    History,
+    fingerprint,
+    hunt,
+    picks_for_history,
+    report,
+    run_with_outcome,
+)
 from vukery.testing import expect
 
 LUCKY = """
@@ -116,6 +126,43 @@ def describe_the_history():
         (tmp_path / "modes" / "mode.py").write_text("A = 2\n")
         expect(fingerprint(tmp_path)).not_to_equal(before)
 
+    def it_starts_over_from_a_broken_file(tmp_path):
+        (tmp_path / "tests" / "log").mkdir(parents=True)
+        (tmp_path / "tests" / "log" / "specs.json").write_text("{not json")
+        expect(History(tmp_path).specs).to_equal({})
+
+    def it_remembers_what_a_hunt_found_for_the_code(tmp_path):
+        history = History(tmp_path)
+        finding = Finding("modes/lucky/mode.py:12", "choice of 2", "bad", "good")
+
+        history.found("spec", "abc", finding)
+        history.found("other", "abc", None)
+
+        expect(history.hunted("spec", "abc")["finding"]["fails_on"]).to_equal("bad")
+        expect(history.hunted("other", "abc")).to_equal({"finding": None})
+        expect(history.hunted("spec", "changed")).to_be_none()
+
+
+def describe_picks_for_the_history():
+    def it_keeps_each_place_once_from_the_machine_folder(tmp_path):
+        where = f"{tmp_path}/modes/lucky/mode.py:12"
+        picks = [
+            Pick(where, "choice of 3 tickets", ("good", "good", "bad")),
+            Pick(where, "choice of 3 tickets", ("good", "bad")),
+        ]
+
+        kept = picks_for_history(picks, tmp_path)
+
+        expect(kept).to_equal([{**PICK}])
+
+    def it_leaves_a_place_outside_the_folder_as_it_is(tmp_path):
+        picks = [Pick("/elsewhere/mode.py:3", "randint(1, 2)", (1, 2))]
+        expect(picks_for_history(picks, tmp_path)[0]["where"]).to_equal("/elsewhere/mode.py:3")
+
+    def it_leaves_out_a_pick_whose_outcomes_arent_json(tmp_path):
+        picks = [Pick(f"{tmp_path}/mode.py:3", "choice of 2", (object(), object()))]
+        expect(picks_for_history(picks, tmp_path)).to_equal([])
+
 
 PICK = {"where": "modes/lucky/mode.py:12", "call": "choice of 2", "outcomes": ['"good"', '"bad"']}
 
@@ -159,6 +206,21 @@ def describe_the_hunt():
         expect(said).to_contain('gives "bad"')
         expect(said).to_contain('game.random("good")')
 
+    def it_says_a_spec_can_fail_by_chance_before_its_failed(tmp_path):
+        said = report("spec", ["passed"], None, left=False)
+        expect(said).to_contain("spec can fail by chance.")
+        expect(said).to_contain("leaves nothing to chance")
+
+    def it_says_when_it_may_need_two_picks_at_once():
+        said = report("spec", ["passed", "failed"], None, left=True)
+        expect(said).to_contain("it may need two at once")
+
+    def it_skips_a_pick_no_outcome_passes():
+        def run(where, outcome, specs):
+            return dict.fromkeys(specs, False)
+
+        expect(hunt({"spec": [PICK]}, run)["spec"]).to_be_none()
+
 
 def describe_vuk_you():
     def it_keeps_each_specs_result_and_picks(tmp_path):
@@ -177,3 +239,15 @@ def describe_vuk_you():
         expect(left_to_chance[0]["outcomes"]).to_equal(['"good"', '"bad"'])
         fixed = specs["tests/test_luck.py::describe_luck::it_is_good_when_fixed"]["picks"]
         expect(fixed).to_equal([])
+
+    def it_runs_specs_with_a_pick_fixed(tmp_path, monkeypatch):
+        files = {"modes/lucky/mode.py": LUCKY, "tests/test_luck.py": LUCKY_SPEC}
+        folder = basic_machine(tmp_path, files=files)
+        monkeypatch.setenv("VUK_ENV", "test")
+        run = run_with_outcome(folder, parallel=False)
+        spec = "tests/test_luck.py::describe_luck::it_is_good"
+
+        passed = run("modes/lucky/mode.py:11", '"bad"', [spec])
+
+        expect(passed).to_equal({spec: False})
+        expect(run("nowhere.py:1", "{broken", [spec])).to_equal({})

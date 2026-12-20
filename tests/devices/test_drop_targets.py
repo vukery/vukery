@@ -290,6 +290,20 @@ def describe_a_drop_target_bank():
         finally:
             rig.stop()
 
+    def it_tries_again_while_one_is_still_down(tmp_path):
+        def retrying(config):
+            _targets(config)
+            config["drop_target_banks"]["bank"] |= {"max_reset_attempts": 2}
+
+        rig = _rig(tmp_path, retrying)
+        try:
+            _drop(rig, "s_dt1")
+            rig.post("reset_bank")
+            rig.advance(3)
+            expect(_pulses(rig, "c_bank_reset")).to_equal(2)   # then it gives up
+        finally:
+            rig.stop()
+
     def it_resets_on_complete(tmp_path):
         def on_complete(config):
             _targets(config)
@@ -323,6 +337,36 @@ def describe_ball_search():
         searchers = {searcher.name for searcher in game.machine.ball_search.searchers}
         expect(searchers >= {"dt4", "dt5", "bank"}).to_be_true()
         expect("dt1" in searchers).to_be_false()
+
+    def it_fires_a_down_target_the_other_way_round(game):
+        target = _target(game, "dt4")
+        _drop(game, "s_dt4")
+        expect(target.ball_search(1, 1)).to_be_true()   # down: knock it down (it stays down)
+        expect(_pulses(game, "c_dt4_knockdown")).to_equal(1)
+        expect(target.ball_search(2, 1)).to_be_true()   # up, then down again
+        expect(_pulses(game, "c_dt4_reset")).to_equal(1)
+        game.advance(0.1)
+        expect(_pulses(game, "c_dt4_knockdown")).to_equal(2)
+
+    def it_tries_the_other_way_in_phase_three(game):
+        target = _target(game, "dt4")
+        expect(target.ball_search(3, 1)).to_be_true()   # up: down, then up again
+        expect(_pulses(game, "c_dt4_knockdown")).to_equal(1)
+        game.advance(0.1)
+        expect(_pulses(game, "c_dt4_reset")).to_equal(1)
+
+        game.advance(0.2)                               # past its ignore_switch_ms
+        _drop(game, "s_dt4")
+        expect(target.ball_search(3, 2)).to_be_true()   # down: up, then down again
+        expect(_pulses(game, "c_dt4_reset")).to_equal(2)
+
+    def it_uses_the_one_coil_a_target_has(game):
+        target = _target(game, "dt5")                   # a reset coil only
+        expect(target.ball_search(3, 1)).to_be_true()   # up: reset it (it stays up)
+        game.advance(0.2)
+        _drop(game, "s_dt5")
+        expect(target.ball_search(3, 2)).to_be_true()   # down: reset it
+        expect(_pulses(game, "c_dt5_reset")).to_be_greater_than(1)
 
     def it_resets_a_bank_thats_down(game):
         _drop(game, "s_dt1")

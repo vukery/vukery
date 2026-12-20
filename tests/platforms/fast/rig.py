@@ -214,6 +214,8 @@ class FastRig:
     def _start(self) -> None:
         self.run(self.platform.initialize())
         for name, entry in (self.config.get("switches") or {}).items():
+            if entry.get("platform") not in (None, "fast"):
+                continue  # on another platform, in a machine with two
             invert = str(entry.get("type", "NO")).upper() == "NC"
             hw = self.platform.configure_switch(
                 str(entry["number"]),

@@ -262,3 +262,115 @@ def describe_vuk_over():
 
         expect(code).to_equal(1)
         expect(capsys.readouterr().out).to_contain("it ended differently")
+
+    def it_says_a_file_isnt_a_recording(tmp_path):
+        path = tmp_path / "notes.jsonl"
+        path.write_text('{"hello": 1}\n')
+
+        with pytest.raises(OverError, match="isn't a recording"):
+            Recording.read(path)
+
+    def it_replays_the_events_and_sounds_it_recorded(game_dir, tmp_path):
+        path = _record(game_dir, tmp_path / "recordings")
+        lines = path.read_text().splitlines()
+        extra = [
+            '{"t": 0.5, "event": "something_happened", "params": {"how": "well"}}',
+            '{"t": 0.6, "sound_finished": "no_such_sound"}',
+            '{"t": 0.7, "from_a_newer_vukery": true}',
+            '{"t": 0.8, "switch": "s_not_on_this_machine", "state": 1}',
+        ]
+        path.write_text("\n".join([*lines[:3], *extra, *lines[3:]]) + "\n")
+        played = Recording.read(path)
+
+        replayed = replay(game_dir, played, tmp_path / "replay.log")
+
+        expect((tmp_path / "replay.log").read_text()).to_contain("something_happened")
+        expect(replayed.does_match(played)).to_equal(True)
+
+
+def describe_vuk_over_from_the_machine():
+    @pytest.fixture
+    def home(tmp_path, monkeypatch):
+        home = tmp_path / "home"
+        (home / over.REMOTE_RECORDINGS).mkdir(parents=True)
+        monkeypatch.setattr(over, "Machine", lambda address: FolderMachine(address, home))
+        return home
+
+    def it_lists_the_machines_recordings(game_dir, home, capsys):
+        (home / over.REMOTE_RECORDINGS / "2026-12-18-183345.jsonl").write_text("{}\n")
+
+        expect(over.main(game_dir, None, None, list_only=True, logs=False)).to_equal(0)
+        expect(capsys.readouterr().out).to_contain("newest first (vuk over NAME replays one)")
+
+    def it_says_when_the_machine_has_none(game_dir, home, capsys):
+        expect(over.main(game_dir, None, "gp.local", list_only=True, logs=False)).to_equal(0)
+        expect(capsys.readouterr().out).to_contain("gp.local hasn't recorded a game yet")
+
+    def it_pulls_the_newest_and_replays_it(game_dir, home, tmp_path, capsys):
+        path = _record(game_dir, tmp_path / "recordings")
+        shutil.copy(path, home / over.REMOTE_RECORDINGS / path.name)
+
+        code = over.main(game_dir, None, None, list_only=False, logs=False)
+
+        said = capsys.readouterr().out
+        expect(code).to_equal(0)
+        expect(said).to_contain(f"Pulling the newest game from {game_dir.name}.local")
+        expect(said).to_contain("it ended as it did on the machine")
+
+    def it_pulls_the_machines_log_too(game_dir, home, tmp_path, capsys):
+        path = _record(game_dir, tmp_path / "recordings")
+        shutil.copy(path, home / over.REMOTE_RECORDINGS / path.name)
+        (home / over.REMOTE_LOG).parent.mkdir(parents=True, exist_ok=True)
+        (home / over.REMOTE_LOG).write_text("2099-01-01 00:00:00,000 : INFO : x : later\n")
+
+        over.main(game_dir, None, None, list_only=False, logs=True)
+
+        expect(capsys.readouterr().out).to_contain("the machine's log:")
+
+    def it_says_what_went_wrong(game_dir, home, capsys):
+        expect(over.main(game_dir, None, None, list_only=False, logs=False)).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("vuk over:")
+
+
+def describe_reaching_the_machine():
+    def _answers(monkeypatch, returncode=0, stdout="", stderr="", error=None):
+        import subprocess
+
+        calls = []
+
+        def run(command, **options):
+            calls.append(command)
+            if error is not None:
+                raise error
+            return subprocess.CompletedProcess(command, returncode, stdout, stderr)
+
+        monkeypatch.setattr(over.subprocess, "run", run)
+        return calls
+
+    def it_runs_commands_as_vukery_over_ssh(monkeypatch):
+        calls = _answers(monkeypatch, stdout="a.jsonl\n")
+
+        said = over.Machine("gp.local").run("ls")
+
+        expect(said).to_equal("a.jsonl\n")
+        expect(calls[0][0]).to_equal("ssh")
+        expect(calls[0][-2:]).to_equal(["vukery@gp.local", "ls"])
+
+    def it_copies_files_with_scp(monkeypatch, tmp_path):
+        calls = _answers(monkeypatch)
+
+        over.Machine("gp.local").fetch("game/log/vukery.log", tmp_path / "x.log")
+
+        expect(calls[0][:2]).to_equal(["scp", "-q"])
+
+    def it_says_what_the_machine_said_when_it_fails(monkeypatch):
+        _answers(monkeypatch, returncode=1, stderr="Permission denied")
+
+        with pytest.raises(OverError, match="gp.local: Permission denied"):
+            over.Machine("gp.local").run("ls")
+
+    def it_says_when_it_cant_reach_it(monkeypatch):
+        _answers(monkeypatch, error=OSError("no route"))
+
+        with pytest.raises(OverError, match="Can't reach gp.local: no route"):
+            over.Machine("gp.local").run("ls")

@@ -118,6 +118,24 @@ def mode_start(self):
         """
         expect(sniff(files)).to_equal(["modes/hunt/scenes.py:11: lost: this scene is never shown"])
 
+    def it_counts_every_scene_when_the_code_picks_one_by_name(sniff):
+        body = "scenes = (won, lost)\n\ndef mode_start(self):\n    self.show_scene(self.scenes[0])"
+        files = _hunt(body)
+        files["modes/hunt/scenes.py"] = """
+        from vukery.media.scenes import Scene, Text, scene
+
+
+        @scene
+        def won():
+            return Scene(Text("WON"))
+
+
+        @scene
+        def lost():
+            return Scene(Text("LOST"))
+        """
+        expect(sniff(files)).to_equal([])
+
     def it_finds_sounds(sniff):
         found = sniff({"assets/sounds/old_horn.wav": ""})
         expect(len(_about(found, "old_horn"))).to_equal(1)
@@ -181,9 +199,26 @@ def mode_start(self):
         files = {"modes/hunt/mode.py": "from ..base.mode import LIMIT\n" + code}
         expect(len(_about(sniff(files), "imports from the base mode"))).to_equal(1)
 
+    def it_finds_a_mode_that_names_many_others(sniff):
+        names = ("base", "frenzy", "lanes", "pops", "ramps")
+        asks = "\n".join(f"    self.is_running({name!r})" for name in names[:2])
+        looks = "\n".join(f"    self.machine.modes[{name!r}]" for name in names[2:])
+        files = _hunt(f"def mode_start(self):\n{asks}\n{looks}")
+        for name in names[2:]:
+            mode = MODE.replace("Hunt", name.capitalize()).replace("{body}", "")
+            files[f"modes/{name}/mode.py"] = mode
+
+        found = _about(sniff(files), "other modes (base, frenzy, lanes, pops, ramps)")
+        expect(len(found)).to_equal(1)
+
     def it_finds_chance_specs_cant_fix(sniff):
         files = _hunt("def mode_start(self):\n    self.log(random.random())")
         files["modes/hunt/mode.py"] = "import random\n" + files["modes/hunt/mode.py"]
+        expect(len(_about(sniff(files), "game.random"))).to_equal(1)
+
+    def it_finds_one_imported_from_random_too(sniff):
+        files = _hunt("def mode_start(self):\n    self.log(random())")
+        files["modes/hunt/mode.py"] = "from random import random\n" + files["modes/hunt/mode.py"]
         expect(len(_about(sniff(files), "game.random"))).to_equal(1)
 
 

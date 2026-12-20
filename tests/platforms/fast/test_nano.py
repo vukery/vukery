@@ -397,6 +397,36 @@ def describe_fast_nano():
             with pytest.raises(ConfigError, match=message):
                 _coil(rig, number)
 
+        @pytest.mark.parametrize(
+            ("number", "message"),
+            [
+                ("", "needs a number"),
+                ("FF", "Could not parse switch number"),
+            ],
+        )
+        def it_explains_a_missing_or_impossible_switch_number(rig, number, message):
+            with pytest.raises(ConfigError, match=message):
+                _switch(rig, number)
+
+        def it_explains_a_missing_driver_number(rig):
+            config = rig.coils["c_test"].driver_config()
+            with pytest.raises(ConfigError, match="Driver needs a number"):
+                rig.platform.configure_driver(config, "")
+
+        @pytest.mark.parametrize(
+            ("call", "message"),
+            [
+                (lambda p: p.configure_light("1-1", subtype="matrix"), "subtype 'matrix'"),
+                (lambda p: p.parse_light_number_to_channels("1-1", "dmx"), "subtype 'dmx'"),
+                (lambda p: p.port_idx_to_hex(1, 0, 32, "l_typo"), "first device in the chain"),
+                (lambda p: p.port_idx_to_hex(0, 1, 32, "l_typo"), "Port 0 is not valid"),
+                (lambda p: p.port_idx_to_hex(1, 40, 32, "l_typo"), "exceeds the number"),
+            ],
+        )
+        def it_explains_a_light_it_cant_drive(rig, call, message):
+            with pytest.raises(ConfigError, match=message):
+                call(rig.platform)
+
         def it_takes_a_plain_hex_driver_number(rig):  # a driver number without a board
             expect(_coil(rig, "05").hw_driver.number).to_equal(5)
 
@@ -453,14 +483,22 @@ def describe_fast_nano():
             expect(_leds(rig)["98"]).to_equal("17022A")  # GRB, so not 02172A
 
         def it_fades(rig):
-            light = rig.lights["test_led2"]
-            light.color((100, 100, 100), fade_ms=100)
-            rig.settle(0.03)
-            first = int(_leds(rig)["98"][0:2], 16)
-            rig.settle(0.03)
-            second = int(_leds(rig)["98"][0:2], 16)
-            rig.settle(0.2)
-            expect(0 < first < second < 100).to_be_true()
+            board = rig.boards["com5"]
+            sent = []
+            process = board.process_msg
+
+            def keep(command):
+                sent.append(board.leds["98"])
+                return process(command)
+
+            board.process_msg = keep        # every value it's sent: its timing on a busy computer
+            rig.lights["test_led2"].color((100, 100, 100), fade_ms=1000)
+            rig.settle(1.3)
+            sent.append(_leds(rig)["98"])
+
+            reds = list(dict.fromkeys(int(value[0:2], 16) for value in sent))
+            expect(reds).to_equal(sorted(reds))                 # up, never down
+            expect(len([red for red in reds if 0 < red < 100])).to_be_greater_than(0)
             expect(_leds(rig)["98"]).to_equal("646464")
 
         def describe_rgbw():

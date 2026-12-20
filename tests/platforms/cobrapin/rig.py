@@ -148,6 +148,7 @@ class CobraPinRig:
             hw = self.platform.configure_switch(
                 entry["number"],
                 SwitchConfig(name=name, invert=invert, debounce="auto"),
+                entry.get("platform_settings"),
             )
             self.switches[name] = SwitchSettings(hw, invert, debounce=False)
             self.host.add_switch(name, hw.number, invert)

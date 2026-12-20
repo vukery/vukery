@@ -110,3 +110,37 @@ def describe_the_games_name():
 
         with pytest.raises(ConfigError, match="machine: name: must be a name"):
             _ = load_game_config(folder, "test").name
+
+
+def describe_yaml_values():
+    from vukery.core import yaml_values as values
+
+    @pytest.mark.parametrize(
+        ("read", "says"),
+        [
+            (lambda: values.names(3, "lanes"), "lanes: expected a name or a list of names"),
+            (lambda: values.mapping([1], "fast"), "fast: expected a mapping"),
+            (lambda: values.yes_or_no("yes", "debug"), "debug: expected true or false"),
+            (lambda: values.ms_time(True, "delay"), "delay: expected a time"),
+            (lambda: values.ms_time("soon", "delay"), "'soon' isn't a time"),
+            (lambda: values.ms_time([1], "delay"), "delay: expected a time"),
+        ],
+    )
+    def it_explains_a_value_of_the_wrong_kind(read, says):
+        with pytest.raises(ConfigError, match=says):
+            read()
+
+    def it_reads_names_from_a_list_or_a_line():
+        expect(values.names(["a", 2])).to_equal(("a", "2"))
+        expect(values.names("a, b,")).to_equal(("a", "b"))
+        expect(values.names(None)).to_equal(())
+
+    def it_reads_times_in_ms_or_seconds():
+        expect(values.ms_time("1.5s")).to_equal(1.5)
+        expect(values.ms_time("250")).to_equal(0.25)
+        expect(values.ms_times(["1s", 500])).to_equal((1.0, 0.5))
+        expect(values.ms_times(None)).to_equal(())
+
+    def it_lets_an_unwired_device_go_by_its_name():
+        expect(values.number_of("s_later", {"wired": False})).to_equal("s_later")
+        expect(values.number_of("s_x", {})).to_equal("")

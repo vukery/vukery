@@ -55,6 +55,57 @@ def describe_connecting():
         with pytest.raises(HardwareError, match="no answer"):
             rig.start()
 
+    def it_takes_in_every_kind_of_wing(rigs, caplog):
+        rig = rigs(start=False)
+        rig.cobra.wings = [bytes.fromhex("0d020306")]       # coils, inputs, lamps, LEDs
+
+        with caplog.at_level(logging.WARNING):
+            rig.start()
+
+        info = rig.platform.get_info_string()
+        expect(info).to_contain("LEDs: yes")
+        expect(info).not_to_contain("lamps: none")
+
+    def it_says_which_wings_it_cant_use(rigs, caplog):
+        rig = rigs(start=False)
+        rig.cobra.wings = [bytes.fromhex("01040b00")]       # a switch matrix, a lamp matrix
+
+        with caplog.at_level(logging.WARNING):
+            rig.start()
+
+        expect(caplog.text).to_contain("has a switch matrix, which isn't supported")
+        expect(caplog.text).to_contain("has a lamp matrix, which isn't supported")
+
+    def it_refuses_firmware_too_old(rigs):
+        rig = rigs(start=False)
+        rig.cobra.firmware = [bytes.fromhex("00010000")]
+
+        with pytest.raises(HardwareError, match="is older than"):
+            rig.start()
+
+    def it_stops_the_machine_when_a_port_cant_be_written(rigs):
+        rig = rigs()
+
+        def unplugged(data):
+            raise OSError("Input/output error")
+
+        rig.cobra.write = unplugged
+        next(iter(rig.platform.chains.values())).send(bytes((0xFF,)))
+
+        expect(rig.host.stopped).to_contain("Input/output error")
+
+    def it_stops_the_machine_when_a_port_cant_be_read(rigs):
+        rig = rigs()
+
+        def unplugged(count):
+            raise OSError("device disconnected")
+
+        rig.cobra.read = unplugged
+        rig.cobra.queue.append(b"")
+        rig.settle()
+
+        expect(rig.host.stopped).to_contain("device disconnected")
+
     def it_says_when_a_port_cant_be_opened(rigs):
         with pytest.raises(HardwareError, match="can't open the port"):
             rigs({"ports": "missing"})
@@ -175,6 +226,15 @@ def describe_switches():
         with pytest.raises(ConfigError, match="with several chains"):
             rigs(GRAND_PRIX, switches={"s": {"number": "0-24"}})
 
+    def it_takes_a_number_without_its_chain_or_board_when_theres_one(rigs):
+        rig = rigs(switches={"s_short": {"number": "24"}})
+        expect(rig.host.switch_states).to_contain("s_short")
+
+    def it_has_no_platform_settings(rigs):
+        switch = {"number": "0-0-24", "platform_settings": {"debounce": "quick"}}
+        with pytest.raises(ConfigError, match="CobraPin has no platform_settings"):
+            rigs(switches={"s": switch})
+
 
 def describe_coils():
     COILS = {
@@ -194,6 +254,18 @@ def describe_coils():
         expect(told).to_contain("20 14 04 02 17 00")      # a pulse only
         expect(told).to_contain("20 14 05 00 0a 06")      # 6/16 hold
         expect(told).to_contain("20 1b 1f 04")            # full pulse power
+
+    @pytest.mark.parametrize(
+        ("coil", "message"),
+        [
+            ({"platform_settings": {"hold_ms": 5}}, "unknown platform_settings: hold_ms"),
+            ({"platform_settings": {"recycle_factor": 9}}, "recycle_factor can be 1 to"),
+            ({"default_timed_enable_ms": 500}, "CobraPin boards have no timed enable"),
+        ],
+    )
+    def it_refuses_what_the_boards_cant_do(rigs, coil, message):
+        with pytest.raises(ConfigError, match=message):
+            rigs(coils={"c_x": {"number": "0-0-4", "default_pulse_ms": 23, **coil}})
 
     def it_pulses(rig):
         rig.coils["c_pulse"].pulse()

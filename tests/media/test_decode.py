@@ -2,15 +2,14 @@
 
 import array
 import math
-import os
 import shutil
 import struct
 import subprocess
-import sys
 import wave
 
 import pytest
 
+from tests.helpers import has_a_screen
 from vukery.mc import decode
 from vukery.testing import expect
 
@@ -19,10 +18,10 @@ needs_ffmpeg = pytest.mark.skipif(
     reason="the ffmpeg command isn't installed",
 )
 
-# pyglet.media opens the display as it's imported: Linux with none (CI) can't load it
+# pyglet.media opens the display as it's imported: without a screen, it can't load
 needs_pyglet_media = pytest.mark.skipif(
-    sys.platform == "linux" and not os.environ.get("DISPLAY"),
-    reason="pyglet.media needs a display, even for sound",
+    not has_a_screen(),
+    reason="pyglet.media needs a screen, even for sound",
 )
 
 
@@ -75,6 +74,7 @@ def describe_decoding():
         expect(decode.duration(str(tone / "tone.flac"))).to_be_close_to(2.0, within=0.05)
 
     @needs_ffmpeg
+    @needs_pyglet_media
     def it_makes_a_source_any_number_of_players_can_play(tone):
         source = decode.memory_source(decode.decoded(str(tone / "tone.flac")))
         expect(source.duration).to_be_close_to(2.0, within=0.05)
@@ -83,6 +83,7 @@ def describe_decoding():
         )
 
     @needs_ffmpeg
+    @needs_pyglet_media
     def it_streams_a_long_file_from_where_its_told(tone):
         source = decode.pipe_source(str(tone / "tone.flac"), 2.0)
         try:
@@ -96,6 +97,7 @@ def describe_decoding():
             source.delete()
 
     @needs_ffmpeg
+    @needs_pyglet_media
     def it_streams_a_loop_around_without_a_gap(tone):
         file = str(tone / "loop.flac")
         subprocess.run(   # at vukery's own rate: nothing is resampled, so samples compare
@@ -117,6 +119,7 @@ def describe_decoding():
         expect(data == (rest + once * 3)[:800_000]).to_be_true()   # every sample in its place
 
     @needs_ffmpeg
+    @needs_pyglet_media
     def it_goes_back_to_where_the_loop_starts(tone):
         file = str(tone / "loop.flac")
         subprocess.run(
