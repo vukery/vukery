@@ -54,7 +54,12 @@ vuk over --logs         # the machine's last game, played again here, with both 
   names: `@on.switch("s_left_hole", "s_right_hole")`.
 - No type hints in game code.
 - A mode's lights (`self.light`), segment display texts (`self.segment_display`),
-  shows, scenes and delays end with it. Don't clean them up by hand. `outlasts_mode=True` keeps a mode's last scene or show up
+  shows, scenes and delays end with it. Don't clean them up by hand. Light
+  everything again on each change: the same light lit the same way is left alone
+  (a flash keeps its beat).
+- Ask the game where the ball is (`self.machine.game.is_ball_in_play`,
+  `is_ball_ending`) instead of keeping a flag. A saucer that keeps the ball a
+  moment is `BallHold("bd_x", release_after=1)`. `outlasts_mode=True` keeps a mode's last scene or show up
   until it's over.
 - What a scene says is published (`self.publish`), not kept in player variables.
   A number that counts (a hurry-up's worth, a bonus) is

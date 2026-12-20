@@ -91,6 +91,14 @@ class SpinnerFrenzy(Mode):
   display texts (`self.segment_display`), shows, scenes and delays end with it,
   and a looping sound stops at the end of the pass it's on (or as its
   [`mode_end_action`](../media/sound.md) says). Many modes need no `mode_stop`.
+- **Light everything again on each change,** from what the game says: a light
+  lit the same way again is left alone, and a flashing one
+  [keeps its beat](../devices/lights.md#lighting-one-from-a-mode).
+- **Ask the game where the ball is,**
+  [`game.is_ball_in_play`](../modes/built-in/attract-and-game.md) and
+  `game.is_ball_ending`, rather than keeping a flag from `ball_will_end`.
+- **A saucer that keeps the ball a moment** says so on its hold:
+  `BallHold("bd_missile", release_after=1)`, not a delay of its own.
 - **Say how long a scene stays** as you show it:
   `self.show_scene(jackpot, seconds=3)`.
 - **An [elevated](../modes/index.md#elevated-modes) mode has a
