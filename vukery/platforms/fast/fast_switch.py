@@ -8,6 +8,7 @@ from copy import copy
 from dataclasses import dataclass
 
 from vukery.core.util import Util
+from vukery.platforms.fast.config import ms
 
 
 
@@ -111,10 +112,11 @@ class FASTSwitch:
             debounce_open = self.communicator.config.default_quick_debounce_open
             debounce_close = self.communicator.config.default_quick_debounce_close
 
+        # vukery: a time, as MPF's config reads it (2, "2ms")
         if 'debounce_open' in platform_settings and platform_settings['debounce_open'] is not None:
-            debounce_open = platform_settings['debounce_open']
+            debounce_open = ms(platform_settings['debounce_open'])
 
         if 'debounce_close' in platform_settings and platform_settings['debounce_close'] is not None:
-            debounce_close = platform_settings['debounce_close']
+            debounce_close = ms(platform_settings['debounce_close'])
 
         return Util.int_to_hex_string(debounce_close), Util.int_to_hex_string(debounce_open)

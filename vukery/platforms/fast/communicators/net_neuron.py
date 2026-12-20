@@ -171,11 +171,10 @@ class FastNetNeuronCommunicator(FastSerialCommunicator):
 
         name = self.io_loop[node_id]
 
+        # vukery: it stops here, saying which: its switches and coils have nowhere to go
         if not model or model == '!Node Not Found!':
-            self.log.error("No node board found at I/O position %s, board %s will not be available. " +
-                           "Please check your cable connections.", node_id, name)
-            self.done_processing_msg_response()  # TODO good candidate for retry option
-            return
+            raise HardwareError(f"No I/O board found at position {node_id} of the loop, where {name} "
+                                "should be. Check its cable connections and power")
 
         if node_id in self.platform.io_boards:
             self.done_processing_msg_response()

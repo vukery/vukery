@@ -294,7 +294,13 @@ class Show:
                 raise ConfigError(
                     f"{where}: an absolute time can't follow a step that holds (duration -1)"
                 )
-            return seconds(next_time, where) - total
+            duration = seconds(next_time, where) - total
+            if duration < 0:
+                raise ConfigError(
+                    f"{where}: the next step's time ({next_time}) is before this one's: "
+                    "times only go forward"
+                )
+            return duration
         if following is None and set(step) == {"time"} and i > 0:
             return None
         return 1.0

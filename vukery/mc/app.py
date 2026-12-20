@@ -65,7 +65,7 @@ class FontBook:
         if add_file is None or have_font is None:
             import pyglet.font
 
-            add_file, have_font = pyglet.font.add_file, pyglet.font.have_font
+            add_file, have_font = _add_font_file, pyglet.font.have_font
         self._add_file, self._have_font = add_file, have_font
         self._families: dict[str, str | None] = {}
 
@@ -95,10 +95,20 @@ class FontBook:
         return self.family(state, state.font) if state.font and state.font != name else None
 
 
+def _add_font_file(file: str) -> None:
+    import pyglet.font
+
+    # opened here, so it's closed after: pyglet leaves a file it opens itself open
+    with open(file, "rb") as opened:
+        pyglet.font.add_file(opened)
+
+
 def _load_picture(file: str) -> Any:
     import pyglet.image  # not before there's a picture: on Linux, this needs a screen
 
-    return pyglet.image.load(file)
+    # opened here, so it's closed after: pyglet leaves a file it opens itself open
+    with open(file, "rb") as opened:
+        return pyglet.image.load(str(file), file=opened)
 
 
 class ImageBook:
@@ -318,7 +328,7 @@ def _waiting_screen(x: float, y: float, width: float, height: float) -> tuple[An
     In the plain font: it's every machine's, and the game's hasn't loaded yet."""
     import pyglet
 
-    pyglet.font.add_file(str(LOGO_FONT))
+    _add_font_file(str(LOGO_FONT))
     background = pyglet.shapes.Rectangle(x, y, width, height, color=(0, 0, 0))
     size = waiting_layout(x, y, width, height).logo_size
     logo = pyglet.text.Label(
@@ -516,10 +526,12 @@ async def connect(
         except (ConnectionError, ValueError) as e:
             log.error("Lost the engine: %s", e)
             await asyncio.sleep(0.5)   # then connect again
-        state.connected = False
-        if link is not None:
-            link.pop("writer", None)
-        writer.close()
+        finally:
+            # closed here too when the window closes first, and cancels this
+            state.connected = False
+            if link is not None:
+                link.pop("writer", None)
+            writer.close()
         log.info("Disconnected from the engine")
 
 

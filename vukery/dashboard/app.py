@@ -302,13 +302,18 @@ class DashboardView:
         file = str(
             self.state.layout.get("artwork", {}).get(name, {}).get("file") or ASSETS / f"{name}.jpg"
         )
+        def load(path: str) -> Any:
+            # opened here, so it's closed after: pyglet leaves a file it opens itself open
+            with open(path, "rb") as opened:
+                return pyglet.image.load(path, file=opened)
+
         if file not in self.images:
             try:
-                self.images[file] = pyglet.image.load(file)
+                self.images[file] = load(file)
             # a picture it can't read: draw vukery's, and say so
             except OSError, ImageDecodeException:
                 log.warning("Can't load %s; drawing vukery's %s instead", file, name)
-                self.images[file] = pyglet.image.load(str(ASSETS / f"{name}.jpg"))
+                self.images[file] = load(str(ASSETS / f"{name}.jpg"))
         return self.images[file]
 
     def build(self) -> None:
