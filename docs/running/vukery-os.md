@@ -1,12 +1,12 @@
 # vukery-os
 
-!!! warning "Early: one machine so far"
+!!! note "0.1.x"
     [vukery-os](https://github.com/vukery/vukery-os) is a USB installer
     image, built with [mkosi](https://github.com/systemd/mkosi). Its
     [releases](https://github.com/vukery/vukery-os/releases) install and run
-    Grand Prix (an Intel PC with a USB sound card); other machines haven't
-    tried it yet. A desktop Linux with [`vuk on`](index.md#from-boot-vuk-on)
-    still works too.
+    [COMBAT](https://github.com/deathsave/combat) and
+    [Grand Prix](https://github.com/deathsave/grand-prix). A desktop Linux
+    with [`vuk on`](index.md#from-boot-vuk-on) still works too.
 
 vukery-os is Debian with only what a game needs, and no desktop. You download
 the image, flash it to a USB stick and boot the cabinet PC from it. A few

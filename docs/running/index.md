@@ -2,10 +2,10 @@
 
 !!! note "0.1.x"
     `vuk us` runs a game on real hardware, and `vuk on` sets a Linux machine
-    up to run it from boot. [COMBAT](https://github.com/deathsave/combat)
-    runs this way on its FAST Nano, and
-    [Grand Prix](https://github.com/deathsave/grand-prix) on its legacy OPP
-    boards and a CobraPin.
+    up to run it from boot.
+    [COMBAT](https://github.com/deathsave/combat) (a FAST Nano) and
+    [Grand Prix](https://github.com/deathsave/grand-prix) (legacy OPP boards
+    and a CobraPin) run this way, on [vukery-os](vukery-os.md).
 
 This section is about the machine itself: its environments, running it from
 boot, its hardware ([FAST](../hardware/fast.md) or

@@ -80,7 +80,7 @@ protocol can grow without breaking older controllers.
 import json
 from typing import Any
 
-VERSION = 2  # 2: slides became scenes (vukery.media.scenes)
+VERSION = 3  # 2: slides became scenes (vukery.media.scenes); 3: does_repeat… in moves and blinks
 DEFAULT_PORT = 5051
 # the longest message either end reads: a game's welcome holds all its scenes, past asyncio's
 # 64 KiB default

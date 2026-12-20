@@ -68,7 +68,8 @@ display in a pane of its own.
 The engine and media controllers talk JSON messages over a local socket
 (port `5051`, or `media: port:` in the config). Anyone can write a media
 controller in any language. Messages it doesn't recognize must be ignored,
-so the protocol can grow. The protocol is version 2 (version 1 had slides).
+so the protocol can grow. The protocol is version 3 (version 2 named a move's and a blink's
+yes-or-no fields `repeat`, `back`, `turns` and `fade`; version 1 had slides).
 
 | Message | From | What it says |
 |---|---|---|

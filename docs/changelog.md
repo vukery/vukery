@@ -2,9 +2,40 @@
 
 Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 (`v0.1.1`). A change that breaks games bumps the middle one: **0.1.0** shortened
-names that repeated their place (see [Coming from MPF](getting-started/coming-from-mpf.md)).
+names that repeated their place, and made every yes or no a question (see
+[Coming from MPF](getting-started/coming-from-mpf.md)).
 
-The latest is **<!--version-->0.0.136<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.1.0<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.1.0 (2026-12-20)
+
+Games written for 0.0.x need the new names: the tables in
+[Coming from MPF](getting-started/coming-from-mpf.md) have each old and new one.
+
+- **Names that don't repeat their place:** `Multiball(balls=)`, `BallSave(balls=)`,
+  `BallHold(balls=)`; `play_show(tokens=)`; a segment display's `remove_text()`;
+  `game.end()`; bonus `end_event`, credits `maximum`, match `seconds` and
+  `non_match_step`, tilt `warning_switch_tag`, `switch_tag`, `slam_switch_tag` and
+  `warnings_player_var`.
+- **Every yes or no is a question:** `is_game` (was `game_mode`),
+  `does_stop_on_ball_end`, `does_use_wait_queue`, `is_optional`; `does_add`,
+  `does_start_with_mode`, `is_last_ball_only`, `does_auto_launch`; `is_in_order`,
+  `does_reset_on_complete`, `is_persistent`; `does_block`; `light(is_exact=)`;
+  `show_scene(is_overlay=, does_outlast_mode=)`; `is_flashing`;
+  `moves(does_repeat=, does_return=, does_turn=)`; `blinks(does_fade=)`; bonus
+  `does_keep_multiplier`, `is_skipped_if_zero`, `Entry(does_reset=,
+  is_skipped_if_negative=)`; in specs, `GameRig(does_simulate_balls=,
+  does_fill_troughs=, has_dashboard=)`, `drain(is_saved=)` and `to_show(is_flashing=)`.
+- **Replay:** `starting_score`, `current_score` and `readjust()` (were
+  `replay_score`, `replay_at` and `adjust_replay()`). The `replay_score` machine
+  variable keeps its name.
+- **Old names refused:** a mode that still sets a renamed setting
+  (`game_mode = False`) stops the machine with the new name, instead of the setting
+  doing nothing.
+- **YAML keeps MPF's names,** so MPF config still loads as it is.
+- **Media protocol 3:** a move's and a blink's fields are named as their options are.
+- **Docs:** both [COMBAT](https://github.com/deathsave/combat) and Grand Prix run
+  on vukery and vukery-os; "early" is gone.
 
 ## 0.0.136 (2026-12-19)
 
