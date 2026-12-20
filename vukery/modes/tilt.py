@@ -46,7 +46,7 @@ def tilt_danger() -> Scene:
 def tilted() -> Scene:
     tilt = Text("TILT", size=0.35, color="ff0000")
 
-    return Scene(tilt.blinks(every=0.5, fade=True))
+    return Scene(tilt.blinks(every=0.5, does_fade=True))
 
 
 @dataclass(frozen=True)
@@ -61,10 +61,10 @@ class Moment:
 
 
 class Tilt(BuiltInMode, built_in=True):
-    optional = True
+    is_optional = True
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"
-    game_mode = False
+    is_game = False
 
     @dataclass(frozen=True)
     class Look:
@@ -72,19 +72,19 @@ class Tilt(BuiltInMode, built_in=True):
         warnings: tuple[Moment, ...] = (Moment(tilt_warning, 1.0), Moment(tilt_danger, 2.0))
         tilt: Moment = Moment(tilted)
 
-    warnings_to_tilt: ClassVar[int] = 3
+    warnings_to_tilt: ClassVar[int] = 3   # the operator setting's default, and its name
     multiple_hit_window: ClassVar[float] = 0.3
     settle_time: ClassVar[float] = 5.0
     reset_warnings_events: ClassVar[tuple[str, ...]] = ("ball_will_end",)
-    tilt_warning_switch_tag: ClassVar[str] = "tilt_warning"
-    tilt_switch_tag: ClassVar[str] = "tilt"
-    slam_tilt_switch_tag: ClassVar[str] = "slam_tilt"
-    tilt_warnings_player_var: ClassVar[str] = "tilt_warnings"
+    warning_switch_tag: ClassVar[str] = "tilt_warning"
+    switch_tag: ClassVar[str] = "tilt"
+    slam_switch_tag: ClassVar[str] = "slam_tilt"
+    warnings_player_var: ClassVar[str] = "tilt_warnings"
     look: ClassVar[Look] = Look()
 
     def __init__(self, machine: Any):
         super().__init__(machine)
-        # the operator's, starting from the game's warnings_to_tilt
+        # the operator's, starting from the class's warnings_to_tilt
         machine.settings.add(
             Setting(
                 "warnings_to_tilt",
@@ -113,9 +113,9 @@ class Tilt(BuiltInMode, built_in=True):
     def mode_start(self, **_: Any) -> None:
         events = self.machine.events
         self._handlers = [
-            events.add_handler(f"sw_{self.tilt_warning_switch_tag}", self.bob),
-            events.add_handler(f"sw_{self.tilt_switch_tag}", self.tilt),
-            events.add_handler(f"sw_{self.slam_tilt_switch_tag}", self.slam_tilt),
+            events.add_handler(f"sw_{self.warning_switch_tag}", self.bob),
+            events.add_handler(f"sw_{self.switch_tag}", self.tilt),
+            events.add_handler(f"sw_{self.slam_switch_tag}", self.slam_tilt),
             *(
                 events.add_handler(event, self.reset_warnings)
                 for event in self.reset_warnings_events
@@ -152,8 +152,8 @@ class Tilt(BuiltInMode, built_in=True):
         assert self.machine.game is not None and self.machine.game.player is not None
         self._last_warning = self.machine.clock.now()
         player = self.machine.game.player
-        warnings = int(player.get(self.tilt_warnings_player_var, 0) or 0) + 1
-        player.put(self.tilt_warnings_player_var, warnings)
+        warnings = int(player.get(self.warnings_player_var, 0) or 0) + 1
+        player.put(self.warnings_player_var, warnings)
         if warnings >= self.warnings():
             self.tilt()
             return
@@ -171,7 +171,7 @@ class Tilt(BuiltInMode, built_in=True):
         """Step: the player's warnings go back to 0."""
         game = self.machine.game
         if game and game.player and not game.ending:
-            game.player.put(self.tilt_warnings_player_var, 0)
+            game.player.put(self.warnings_player_var, 0)
 
     # --- tilting
 

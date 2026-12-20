@@ -124,10 +124,10 @@ def earnings_lines(kept: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 class Credits(BuiltInMode, built_in=True):
-    optional = True
+    is_optional = True
     priority = 1_000_010               # as MPF's: its scenes go over the game's
     start_on = "reset_complete"
-    game_mode = False
+    is_game = False
 
     @dataclass(frozen=True)
     class Look:
@@ -136,7 +136,7 @@ class Credits(BuiltInMode, built_in=True):
 
     coins: ClassVar[tuple[Coin, ...]] = ()
     pricing: ClassVar[Mapping[str, Tiers]] = {"50c a game": ((0.50, 1),)}
-    max_credits: ClassVar[int] = 0         # no more than this; 0: no limit
+    maximum: ClassVar[int] = 0         # no more than this; 0: no limit
     look: ClassVar[Look] = Look()
 
     def __init__(self, machine: Any):
@@ -182,8 +182,8 @@ class Credits(BuiltInMode, built_in=True):
                         f"{where}: pricing: {name!r}: {credits_} for {more} has to cost more than "
                         f"{credit} for {price}, and be a better deal"
                     )
-        if self.max_credits < 0:
-            raise ConfigError(f"{where}: max_credits is 0 (no limit) or more")
+        if self.maximum < 0:
+            raise ConfigError(f"{where}: maximum is 0 (no limit) or more")
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         shown = (self.look.added.scene, self.look.needed.scene)
@@ -248,8 +248,8 @@ class Credits(BuiltInMode, built_in=True):
 
         variables = self.machine.variables
         before = int(variables.get(DENOMINATOR) or self.units_per_credit)
-        variables.set(UNITS, self.units * self.units_per_credit // before, persist=True)
-        variables.set(DENOMINATOR, self.units_per_credit, persist=True)
+        variables.set(UNITS, self.units * self.units_per_credit // before, is_persistent=True)
+        variables.set(DENOMINATOR, self.units_per_credit, is_persistent=True)
         self._refresh()
 
     def _bought(self, paid: int) -> int:
@@ -322,11 +322,11 @@ class Credits(BuiltInMode, built_in=True):
             self.award(1, "replay")
 
     def _add(self, units: int) -> None:
-        before, most = self.units, self.max_credits * self.units_per_credit
+        before, most = self.units, self.maximum * self.units_per_credit
         after = before + units
         if most and after > most:
             after = max(before, most)
-            self.info_log("That's the most credits there can be (%s)", self.max_credits)
+            self.info_log("That's the most credits there can be (%s)", self.maximum)
             self.post("max_credits_reached")
         if after == before:
             return
@@ -335,7 +335,7 @@ class Credits(BuiltInMode, built_in=True):
         self.post("credits_added")
 
     def _set_units(self, units: int) -> None:
-        self.machine.variables.set(UNITS, units, persist=True)
+        self.machine.variables.set(UNITS, units, is_persistent=True)
         self._refresh()
 
     @on.event("slam_tilt", "credits_reset", "factory_reset")

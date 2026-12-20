@@ -152,34 +152,34 @@ def describe_showing_an_overlay():
 
     def it_says_which_overlays_are_up_lowest_first(rig):
         mode = rig.mode("start_screen")
-        mode.show_scene("score", overlay=True, priority=1)
-        mode.show_scene("start_screen", overlay=True)
+        mode.show_scene("score", is_overlay=True, priority=1)
+        mode.show_scene("start_screen", is_overlay=True)
         expect(_overlays(rig)[-1]["scenes"]).to_equal(["start_screen", "score"])
         expect(rig.overlays()).to_equal(["start_screen", "score"])
 
     def it_leaves_the_scene_on_the_display_alone(rig):
         mode = rig.mode("start_screen")
-        mode.show_scene("score", overlay=True, priority=100)
+        mode.show_scene("score", is_overlay=True, priority=100)
         expect(rig.scene()).to_equal("start_screen")
         expect([m for m in rig.messages if m["type"] == "show"]).to_equal([])
 
     def it_goes_with_remove_scene(rig):
         mode = rig.mode("start_screen")
-        mode.show_scene("score", overlay=True)
+        mode.show_scene("score", is_overlay=True)
         mode.remove_scene("score")
         expect(rig.overlays()).to_equal([])
 
     def it_goes_when_its_mode_stops(rig):
         mode = rig.mode("start_screen")
-        mode.show_scene("score", overlay=True)
+        mode.show_scene("score", is_overlay=True)
         mode.stop()
         rig.advance(0.1)
         expect(rig.overlays()).to_equal([])
 
     def it_is_in_the_welcome(rig):
-        rig.mode("start_screen").show_scene("score", overlay=True)
+        rig.mode("start_screen").show_scene("score", is_overlay=True)
         expect(rig.machine.media.welcome()["overlays"]).to_equal({"main": ["score"]})
 
     def it_cant_push_the_scene_out(rig):
         with pytest.raises(ValueError, match="is an overlay"):
-            rig.mode("start_screen").show_scene("score", overlay=True, enters="right")
+            rig.mode("start_screen").show_scene("score", is_overlay=True, enters="right")

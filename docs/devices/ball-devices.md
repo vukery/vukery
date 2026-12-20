@@ -1,6 +1,6 @@
 # Ball devices
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     MPF's ball devices: troughs, plunger lanes, kickers, VUKs and locks.
     Counting by ball switches (with MPF's count delays and a jam switch) or
     by an entrance switch, eject confirmation, retries, jam and retry

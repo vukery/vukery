@@ -1,6 +1,6 @@
 # Drop targets
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     MPF's `drop_targets:` and `drop_target_banks:` devices work: down and
     up from the switch, reset and knockdown coils, keep up, ignoring the
     switches while a coil fires, reset and knockdown retries, reset on

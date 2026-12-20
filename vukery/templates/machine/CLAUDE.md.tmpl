@@ -59,8 +59,8 @@ vuk over --logs         # the machine's last game, played again here, with both 
   (a flash keeps its beat).
 - Ask the game where the ball is (`self.machine.game.is_ball_in_play`,
   `is_ball_ending`) instead of keeping a flag. A saucer that keeps the ball a
-  moment is `BallHold("bd_x", release_after=1)`. `outlasts_mode=True` keeps a mode's last scene or show up
-  until it's over.
+  moment is `BallHold("bd_x", release_after=1)`. `does_outlast_mode=True` keeps
+  a mode's last scene or show up until it's over.
 - What a scene says is published (`self.publish`), not kept in player variables.
   A number that counts (a hurry-up's worth, a bonus) is
   `self.worth = self.count_from("worth", 50_000, to=5_000, seconds=30)`, and

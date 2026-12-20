@@ -87,8 +87,8 @@ way makes its own, with `GameRig(game_folder, ...)`, and stops it
 
 | Option | Default | |
 |---|---|---|
-| `fill_troughs` | `True` | Every trough switch starts active (all balls home); other ball devices start empty |
-| `simulate_balls` | `True` | An ejected ball leaves the trough by itself, and lands in its eject target (a plunger lane, say) |
+| `does_fill_troughs` | `True` | Every trough switch starts active (all balls home); other ball devices start empty |
+| `does_simulate_balls` | `True` | An ejected ball leaves the trough by itself, and lands in its eject target (a plunger lane, say) |
 | `data_dir` | a temporary folder | Where the machine keeps its data (high scores…). Specs never write into the machine folder; pass another rig's `machine.data_dir` to read what it saved |
 
 ### Actions
@@ -103,7 +103,7 @@ way makes its own, with `GameRig(game_folder, ...)`, and stops it
 | `game.advance(3)` | Let 3 seconds pass |
 | `game.start_game(players=2)` | Press start (a switch tagged `start`) once per player |
 | `game.drain()` | Return a ball to the trough, then let a second pass once it's counted (a ball waiting in a plunger lane is shot first; one on its way to the playfield gets there first) |
-| `game.drain(saves=False)` | The same, with the ball saves over: it's lost for good |
+| `game.drain(is_saved=False)` | The same, with the ball saves over: it's lost for good |
 | `game.plunge()` | Shoot the ball waiting in the plunger lane |
 | `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
@@ -212,7 +212,7 @@ a whole game, so it's for before a release, not every run.
 | `expect(game.switches("s_hole")).to_be_active()` / `.to_be_inactive()` | |
 | `expect(game.lights("l_lane_a")).to_be_on()` / `.to_be_off()` | any color but black, once its fade is done |
 | `expect(game.lights("l_lane_a")).to_have_color("orange")` | a name, hex or `(r, g, b)` |
-| `expect(game.segment_displays("display1")).to_show("1986")` | its text as given (`""`: blank); `flashing=True` or `False` checks that too |
+| `expect(game.segment_displays("display1")).to_show("1986")` | its text as given (`""`: blank); `is_flashing=True` or `False` checks that too |
 | `expect(game).to_be_flashing("l_lane_a")` / `.not_to_be_flashing(...)` | it changes over the next 2 seconds (`within=`), which pass |
 | `expect(game.coils("c_knocker")).to_have_pulsed()` / `.not_to_have_pulsed()` | `times=` for exactly that many |
 | `expect(game).to_have_posted("ball_started")` | posted at least once |

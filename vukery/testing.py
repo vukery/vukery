@@ -49,14 +49,20 @@ __all__ = ["GameRig", "expect"]
 class GameRig:
     """Runs a game folder in the test environment, for specs."""
 
-    def __init__(self, game_dir: Path | str, simulate_balls: bool = True, fill_troughs: bool = True,
-                 dashboard: bool = False, data_dir: Path | str | None = None):
-        """``simulate_balls``: ejected balls leave the trough by themselves (as in development).
-        ``fill_troughs``: every trough switch starts active (all balls home). ``dashboard``:
-        attach an in-process vuk me dashboard, as ``rig.dashboard``. ``data_dir``: where the
-        machine keeps its data (high scores…). A temporary folder by default, removed when the
-        rig stops, so specs never write into the machine folder; pass another rig's
-        ``machine.data_dir`` to read what it saved."""
+    def __init__(
+        self,
+        game_dir: Path | str,
+        does_simulate_balls: bool = True,
+        does_fill_troughs: bool = True,
+        has_dashboard: bool = False,
+        data_dir: Path | str | None = None,
+    ):
+        """``does_simulate_balls``: ejected balls leave the trough by themselves (as in
+        development). ``does_fill_troughs``: every trough switch starts active (all balls home).
+        ``has_dashboard``: attach an in-process vuk me dashboard, as ``rig.dashboard``.
+        ``data_dir``: where the machine keeps its data (high scores…). A temporary folder by
+        default, removed when the rig stops, so specs never write into the machine folder; pass
+        another rig's ``machine.data_dir`` to read what it saved."""
         self.loop = asyncio.new_event_loop()
         self.clock = VirtualClock(self.loop)
         try:
@@ -64,13 +70,13 @@ class GameRig:
                 Path(game_dir),
                 env="test",
                 clock=self.clock,
-                dashboard=dashboard,
+                dashboard=has_dashboard,
             )
             self._own_data = data_dir is None
             self.machine.data_dir = (
                 Path(data_dir) if data_dir is not None else Path(tempfile.mkdtemp(prefix="vukery-"))
             )
-            self.machine.platform.simulate_balls = simulate_balls
+            self.machine.platform.simulate_balls = does_simulate_balls
             self.posted: list[tuple[str, dict[str, Any]]] = []
             self.machine.events.monitors.append(
                 lambda event, kwargs: self.posted.append((event, kwargs)),
@@ -88,9 +94,9 @@ class GameRig:
             if self.machine.media is not None:
                 # the scenes the modes defined as it started
                 self.display.apply(self.machine.media.welcome())
-                if dashboard:
+                if has_dashboard:
                     self.machine.media.attach(self.dashboard.apply, dashboard=True)
-            if fill_troughs:
+            if does_fill_troughs:
                 self.machine.fill_troughs()   # balls start in the trough, as in the engine
             self.advance()
         except BaseException:
@@ -194,15 +200,15 @@ class GameRig:
             if self.machine.switches[switch].state
         ]
 
-    def drain(self, balls: int = 1, *, saves: bool = True) -> None:
+    def drain(self, balls: int = 1, *, is_saved: bool = True) -> None:
         """Put balls back into the trough, as if they drained. A ball still waiting in a
         plunger lane (``mechanical_eject``) is shot first: it can't drain from there.
-        ``saves=False``: the ball saves have run out, so it's lost for good."""
+        ``is_saved=False``: the ball saves have run out, so it's lost for good."""
         trough = self.machine.trough()
         if trough is None:
             raise ConfigError("There's no trough to drain into")
         self.settle()
-        if not saves:
+        if not is_saved:
             for save in self.machine.ball_saves.values():
                 save.disable()
         for name in self._waiting_to_plunge()[:balls]:
@@ -536,16 +542,16 @@ class Expectation:
     def not_to_be_playing(self, sound: str) -> None:
         assert not self._rig().is_playing(sound), f"expected {sound!r} not to be playing, but it is"
 
-    def to_show(self, text: str, flashing: bool | None = None) -> None:
+    def to_show(self, text: str, is_flashing: bool | None = None) -> None:
         """A segment display shows ``text`` (``""``: blank), as it was given, and is flashing or
-        not (``flashing``: either, if left out)."""
+        not (``is_flashing``: either, if left out)."""
         display = self._segment_display()
         assert display.text == text, (
             f"expected {display.name} to show {text!r}, but it shows {display.text!r}"
         )
-        if flashing is not None:
-            assert display.is_flashing == flashing, (
-                f"expected {display.name} {'' if flashing else 'not '}to be flashing"
+        if is_flashing is not None:
+            assert display.is_flashing == is_flashing, (
+                f"expected {display.name} {'' if is_flashing else 'not '}to be flashing"
             )
 
     def to_have_written(self, data: bytes, times: int | None = None) -> None:

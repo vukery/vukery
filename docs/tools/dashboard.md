@@ -257,7 +257,7 @@ vuk me --from 192.168.1.87          # or its address
   the dashboard as to `vuk me`'s own: on real hardware, that's still only
   ignoring its switches, events and cues.
 
-## Status (0.0.x)
+## Status (0.1.x)
 
 Works: everything above, on the simulated platforms, including your own
 playfield and backbox pictures, and watching a machine on real hardware with

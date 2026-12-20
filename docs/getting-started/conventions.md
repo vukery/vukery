@@ -45,7 +45,7 @@ class SpinnerFrenzy(Mode):
     priority = 200
     start_on = "frenzy_lit"
 
-    scoring = {"s_spinner": Score(1000, block=True)}
+    scoring = {"s_spinner": Score(1000, does_block=True)}
 
     def mode_start(self):
         self.light("l_spinner", GOLD)
@@ -78,7 +78,7 @@ class SpinnerFrenzy(Mode):
 - **Switches scored alike are a switch group,** and its name is their key in
   the `scoring` table: [see below](#scoring-many-switches-alike).
 - **A mode shows its own ending,** with
-  [`outlasts_mode=True`](../media/scenes.md#a-modes-last-scene).
+  [`does_outlast_mode=True`](../media/scenes.md#a-modes-last-scene).
 - **A sound on a switch or an event is an entry in the mode's
   [`sounds`](../media/sound.md#what-things-sound-like) table,**
   `"sw_tag_slings": "boing"`, not a handler: the highest running mode's is
@@ -160,10 +160,10 @@ class Hunt(Mode):
     start_on = "hunt_lit"
     stop_on = "multiball_hunt_ended"
 
-    multiball = Multiball(ball_count=2, shoot_again=15)   # 15 seconds of ball save
+    multiball = Multiball(balls=2, shoot_again=15)   # 15 seconds of ball save
     music = Music("hunt")                                  # over the base's, while it runs
 
-    scoring = {"s_scoop": Score(JACKPOT, block=True)}
+    scoring = {"s_scoop": Score(JACKPOT, does_block=True)}
 ```
 
 See [Multiballs](../devices/multiballs.md) and
@@ -348,7 +348,7 @@ made by `vuk it` is set up for it:
           Text("pericolo!", y=0.3, size=0.4, color=RED),
       ).placed(height=0.5)
 
-      return Scene(warning.blinks(every=0.25, fade=True))
+      return Scene(warning.blinks(every=0.25, does_fade=True))
   ```
 
   rather than one nested expression with calls chained across lines.

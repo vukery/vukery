@@ -41,7 +41,7 @@ class Game(BuiltInMode, built_in=True):
     priority = 20
     start_on = "game_start"
     stop_on = "game_ended"
-    game_mode = False  # the game itself starts outside a game
+    is_game = False  # the game itself starts outside a game
 
     def __init__(self, machine: Any):
         super().__init__(machine)
@@ -201,7 +201,7 @@ class Game(BuiltInMode, built_in=True):
         if self.balls_in_play == 0:
             self.end_ball()
 
-    def end_game(self) -> None:
+    def end(self) -> None:
         """Step: end the game after this ball, ending the ball now (e.g. when ball search gives up
         on the last ball)."""
         self.ending = True

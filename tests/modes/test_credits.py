@@ -15,7 +15,7 @@ MODE = """
     class TestCredits(Credits):
         coins = (Coin("s_quarter", 0.25, "Quarters"), Coin("s_dollar", 1))
         pricing = {pricing}
-        max_credits = {most}
+        maximum = {most}
 """
 DEALS = '{"50c a game, 3 for $1": ((0.50, 1), (1, 3))}'
 SEVERAL = '{"50c a game": ((0.50, 1),), "75c, 2 for $1": ((0.75, 1), (1, 2))}'
@@ -294,7 +294,7 @@ def describe_mistakes():
         (('"s_quarter", 0.25', '"s_quarter", 0'), "has to be worth something"),
         (("(0.50, 1), (1, 3)", "(0.50, 2), (1, 3)"), "starts with the price of 1 credit"),
         (("(0.50, 1), (1, 3)", "(0.50, 1), (1, 2)"), "be a better deal"),
-        (("max_credits = 0", "max_credits = -1"), "max_credits is 0"),
+        (("maximum = 0", "maximum = -1"), "maximum is 0"),
     ])
     def it_says_whats_wrong(tmp_path, change, message):
         files = {name: code.replace(*change) for name, code in _files().items()}

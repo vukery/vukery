@@ -213,7 +213,7 @@ def describe_customizing_it():
 
 
             class HighScore(Mode):   # not vukery's: replaces it
-                game_mode = False
+                is_game = False
         """
             },
         )

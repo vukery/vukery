@@ -21,11 +21,11 @@ Both are declared on a mode, like its ``scoring``::
 
 **A bank** pairs a switch group with a light group of the same length (or
 lists of names). Hitting a switch lights its light; once every light is lit
-the bank is complete. ``in_order`` lights only the next one in order (MPF's
+the bank is complete. ``is_in_order`` lights only the next one in order (MPF's
 sequences); lane change rotates which are lit (MPF's shot group rotation).
 Events: ``<name>_hit`` (``index``, ``switch``, ``lit``: whether the hit lit
 it), ``<name>_lit`` (``index``) and ``<name>_complete``. Once complete, it
-starts over unlit (``reset_on_complete``).
+starts over unlit (``does_reset_on_complete``).
 
 **A ladder** is a light group lit from the bottom up, one step at a time
 (bonus X, a mystery ladder). ``advance()`` lights the next step and posts
@@ -35,8 +35,8 @@ starts over unlit (``reset_on_complete``).
 **Each player keeps their own:** the state is the player variable named
 after the bank or ladder (``player.lanes`` is ``"x.x"``, lit and unlit;
 ``player.bonus_x`` is the step), so a half-lit bank comes back on that
-player's next ball, and scenes can read it. ``persist=False`` starts it over
-each time the mode starts instead.
+player's next ball, and scenes can read it. ``is_persistent=False`` starts it
+over each time the mode starts instead.
 
 The lights show at the mode's priority while it runs, lit in ``color``;
 unlit lights show what's under them (a show, or off).
@@ -168,11 +168,11 @@ class Bank(Part["RunningBank"]):
         lights: Names,
         *,
         color: Any = "white",
-        in_order: bool = False,
+        is_in_order: bool = False,
         rotate_left_on: Names = (),
         rotate_right_on: Names = (),
-        reset_on_complete: bool = True,
-        persist: bool = True,
+        does_reset_on_complete: bool = True,
+        is_persistent: bool = True,
         name: str = "",
     ):
         """``switches``: a switch group or names; ``lights``: a light group or names, as many, in
@@ -180,7 +180,9 @@ class Bank(Part["RunningBank"]):
         what's lit (lane change). ``name``: its events and player variable (default: the
         attribute's name)."""
         self.switches, self.lights, self.color = switches, lights, color
-        self.in_order, self.reset_on_complete, self.persist = in_order, reset_on_complete, persist
+        self.is_in_order = is_in_order
+        self.does_reset_on_complete = does_reset_on_complete
+        self.is_persistent = is_persistent
         self.rotate_left_on, self.rotate_right_on = rotate_left_on, rotate_right_on
         self.name = name
 
@@ -229,7 +231,8 @@ class RunningBank(Running):
 
     def hit(self, index: int) -> None:
         """Its switch at ``index`` was hit: light it (in order, only if it's the next one)."""
-        lights = not self.lit[index] and (not self.bank.in_order or index == self.lit.index(False))
+        is_next = not self.bank.is_in_order or index == self.lit.index(False)
+        lights = not self.lit[index] and is_next
         self.mode.post(f"{self.name}_hit", index=index, switch=self.switches[index], lit=lights)
         if lights:
             self.light(index)
@@ -242,7 +245,7 @@ class RunningBank(Running):
         self.mode.post(f"{self.name}_lit", index=index)
         if self.is_complete:
             self.mode.post(f"{self.name}_complete")
-            if self.bank.reset_on_complete:
+            if self.bank.does_reset_on_complete:
                 self.lit = [False] * len(self.lit)
         self._save()
 
@@ -260,13 +263,13 @@ class RunningBank(Running):
 
     def _save(self) -> None:
         player = self.mode.player
-        if self.bank.persist and player is not None:
+        if self.bank.is_persistent and player is not None:
             player.put(self.name, self.pattern)
         self._show()
 
     def _load(self) -> None:
         player = self.mode.player
-        saved = player.get(self.name) if self.bank.persist and player is not None else None
+        saved = player.get(self.name) if self.bank.is_persistent and player is not None else None
         if isinstance(saved, str) and len(saved) == len(self.lit):
             self.lit = [mark == LIT for mark in saved]
         else:
@@ -293,11 +296,11 @@ class Ladder(Part["RunningLadder"]):
         lights: Names,
         *,
         color: Any = "white",
-        persist: bool = True,
+        is_persistent: bool = True,
         name: str = "",
     ):
         """``lights``: a light group or names, bottom step first."""
-        self.lights, self.color, self.persist = lights, color, persist
+        self.lights, self.color, self.is_persistent = lights, color, is_persistent
         self.name = name
 
     def bind(self, mode: Mode) -> RunningLadder:
@@ -336,13 +339,13 @@ class RunningLadder(Running):
 
     def _save(self) -> None:
         player = self.mode.player
-        if self.ladder.persist and player is not None:
+        if self.ladder.is_persistent and player is not None:
             player.put(self.name, self.step)
         self._show()
 
     def _load(self) -> None:
         player = self.mode.player
-        saved = player.get(self.name) if self.ladder.persist and player is not None else None
+        saved = player.get(self.name) if self.ladder.is_persistent and player is not None else None
         self.step = min(saved, len(self.lights)) if isinstance(saved, int) and saved >= 0 else 0
         self._show()
 

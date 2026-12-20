@@ -37,7 +37,7 @@ def _play(game, hits=2):
     game.start_game()
     game.switch("s_target", times=hits, every=0.5)
     for _ in range(3):
-        game.drain(saves=False)
+        game.drain(is_saved=False)
         game.advance(2)
 
 

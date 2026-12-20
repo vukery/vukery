@@ -47,7 +47,7 @@ think one is wrong, say so instead of working around it.
   how the code is laid out.
 - **No `CustomCode`.** Anything that hooks into the machine is a `Mode`,
   named for what it does (`HoleScore`, not `Custom`). Always-on code uses
-  `game_mode = False`. Customize a built-in mode by subclassing it.
+  `is_game = False`. Customize a built-in mode by subclassing it.
 - **No Godot, no MPF 0.8x, no BCP.** Media controllers use vukery's own
   JSON media protocol. The default media controller uses pyglet, and the
   engine never imports any media library.
@@ -107,7 +107,11 @@ think one is wrong, say so instead of working around it.
   (`ball_started`, `mode_<name>_started`, `<switch>_active`), hardware YAML
   keys and device fields. That's what makes MPF games easy to migrate with
   an LLM. Core config and hardware config (`fast:`, `io_loop`, device
-  settings) stay 1:1 with MPF: don't rename them.
+  settings) stay 1:1 with MPF: don't rename them. The one exception is a
+  Python name that repeats what its place already says (`BallHold(balls=…)`,
+  not `balls_to_hold`): it's shorter, and listed in the table in
+  `docs/getting-started/coming-from-mpf.md` (a renamed mode setting also goes
+  in `RENAMED` in `vukery/core/modes.py`, which refuses the old name).
 - **One method per concept, with options. Never combined helper names.**
   Tests use pytest with pytest-describe (`describe_` / `context_` /
   `it_`):
@@ -153,7 +157,8 @@ think one is wrong, say so instead of working around it.
     where the docs name the latest (a docs spec fails until it's done).
   - Add an entry to `docs/changelog.md`.
   - Commit, then tag `vX.Y.Z` and push the tag with `main`.
-  - Stay in 0.0.x until reasonable parity with MPF; then 0.1.0.
+  - A breaking change bumps the minor version (`uv version --bump minor`): 0.1.0 shortened
+    names that repeated their place. Otherwise patch.
 - **Run the specs with `uv run vuk you`** here, and `vuk you` (or
   `uv run vuk you`) in machine folders, never plain `pytest`. In a machine
   folder, an installed `vuk` hands off to the machine's own (`uv run vuk`). It sets the test environment and measures coverage.
@@ -175,7 +180,7 @@ think one is wrong, say so instead of working around it.
   [its repo](https://github.com/deathsave/combat)** (code blocks aside).
 - **Build the docs as you build the features.** Every user-visible change
   updates its page in `docs/` and the table in `docs/status.md` in the same
-  commit. Pages say plainly what works in 0.0.x and what's planned, and never
+  commit. Pages say plainly what works in 0.1.x and what's planned, and never
   describe planned features as working. User docs (how to use vukery,
   `MIGRATING.md`, `MEDIA_PROTOCOL.md`, `SEMANTICS.md`) go in `docs/`, are
   listed in `mkdocs.yml`'s `nav`, and must pass
@@ -185,6 +190,7 @@ think one is wrong, say so instead of working around it.
 
 - MPF 0.57.x on GitHub at the pinned commit is the reference for the
   rewrite. MPF's tests list the behaviors to cover.
-- The first target game is COMBAT (`../combat`, FAST Nano). Its vukery
-  version is that repo's `main`; the MPF version is its `mpf` branch. Grand Prix
-  (`../grand-prix`) and Fallout (`../fallout`) come later.
+- Two games run on vukery: COMBAT (`../combat`, FAST Nano) and Grand Prix
+  (`../grand-prix`, legacy OPP boards and a CobraPin). In each, the vukery
+  version is the repo's `main` and the MPF version its `mpf` branch. Fallout
+  (`../fallout`) comes later.

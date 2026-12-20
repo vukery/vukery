@@ -67,7 +67,7 @@ def luxury_over(self):
 | `flipper_pressed()` | a flipper button: with both down, posts `flipper_cancel` (what hurries the bonus) |
 | `ball_drained(balls)` | `ball_drain`, after anything (a ball save) that keeps balls: the last one in play ends the ball |
 | `end_ball()` | the ball ends now (a tilt does this) |
-| `end_game()` | the game ends after this ball, which ends now (ball search giving up does this) |
+| `end()` | the game ends after this ball, which ends now (ball search giving up does this; MPF's `end_game()`) |
 | `abandon()` | the game stops where it is: `ball_will_end`, its modes stop, `game_ended`; no bonus, high scores or match (maintenance does this, entered mid-game) |
 
 | Decision | Returns |

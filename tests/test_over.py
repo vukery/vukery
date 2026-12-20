@@ -58,7 +58,7 @@ def _record(game_dir, folder, hits=3):
         for ball in range(3):
             # every ball hits the target before it drains
             rig.switch("s_target", times=hits if ball == 0 else 1, every=0.7)
-            rig.drain(saves=False)
+            rig.drain(is_saved=False)
             rig.advance(2)
     finally:
         rig.stop()

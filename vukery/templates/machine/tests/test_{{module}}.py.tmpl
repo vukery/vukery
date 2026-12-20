@@ -42,7 +42,7 @@ def describe_{{module}}():
             expect(len(game.machine.platform.rules)).to_equal(4)
 
         def it_refuses_to_start_unless_every_ball_is_home():
-            rig = GameRig(GAME, fill_troughs=False)  # an empty trough: balls aren't home
+            rig = GameRig(GAME, does_fill_troughs=False)  # an empty trough: balls aren't home
             try:
                 rig.switch("s_start")
                 expect(rig.mode("attract")).to_be_running()

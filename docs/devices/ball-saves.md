@@ -1,6 +1,6 @@
 # Ball saves
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     MPF's `ball_saves:` device: timer, hurry-up, grace period, how many
     balls, only the last ball, eject delay. Specced with MPF's ball save
     scenarios. Early saves, delayed ejects and saving into ball locks come
@@ -29,7 +29,7 @@ class Pit(Mode):
     )
 ```
 
-It's on while the mode runs; `with_mode=False` leaves
+It's on while the mode runs; `does_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.ball_save.enable()`.
 Times are in seconds.

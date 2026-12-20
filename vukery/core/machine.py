@@ -330,7 +330,7 @@ class Machine(Logs):
         coil = self.coils[name]
         coil.strength = strength
         saved = {"strength": strength, **coil.configured_pulse()}
-        self.variables.set(f"coil_strength_{name}", saved, persist=True)
+        self.variables.set(f"coil_strength_{name}", saved, is_persistent=True)
 
     def _restore_strength(self, coil: Coil) -> None:
         """The strength an operator chose, unless the config's pulse has changed since: whoever

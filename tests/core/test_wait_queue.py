@@ -9,9 +9,9 @@ GAME_OVER = """
 
     class GameOver(Mode):
         start_on = "game_ending"
-        use_wait_queue = True       # the game ends when this mode stops
-        game_mode = False
-        stop_on_ball_end = False
+        does_use_wait_queue = True       # the game ends when this mode stops
+        is_game = False
+        does_stop_on_ball_end = False
 
         def mode_start(self, **_):
             self.delay("over", 5, self.stop)

@@ -23,7 +23,7 @@ def game(tmp_path):
     def edit(config):
         config["keyboard"] = KEYBOARD
 
-    rig = GameRig(basic_machine(tmp_path, edit=edit), dashboard=True)
+    rig = GameRig(basic_machine(tmp_path, edit=edit), has_dashboard=True)
     sent = []
 
     def send(message):

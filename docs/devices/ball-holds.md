@@ -1,6 +1,6 @@
 # Ball holds
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     MPF's `ball_holds:` device: holding balls in ball devices, releasing
     one, all, or one if full, resetting at the ball's start and end, and
     events with delays. Specced with MPF's ball hold scenarios.
@@ -20,14 +20,14 @@ from vukery import BallHold, Mode
 class Locks(Mode):
     start_on = "ball_starting"
 
-    pot_hole = BallHold("bd_pot_hole", with_mode=False)
+    pot_hole = BallHold("bd_pot_hole", does_start_with_mode=False)
 
     def light_the_lock(self):
         self.pot_hole.enable()
 ```
 
 It holds balls while the mode runs, and lets them go as it stops;
-`with_mode=False` leaves the holding to the mode. It's named after the mode
+`does_start_with_mode=False` leaves the holding to the mode. It's named after the mode
 (give a second one a `name=`), and it's the device itself:
 `self.pot_hole.release_one()`.
 
@@ -35,7 +35,7 @@ A saucer that keeps the ball for a moment, then kicks it out, says how long:
 
 ```python
 class HoleScore(Mode):
-    saucer = BallHold("bd_missile", balls_to_hold=1, release_after=1)   # each, a second later
+    saucer = BallHold("bd_missile", balls=1, release_after=1)   # each, a second later
 ```
 
 `release_after` is MPF's `release_one_events: ball_hold_<name>_held_ball: 1s`:

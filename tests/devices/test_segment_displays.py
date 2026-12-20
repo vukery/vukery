@@ -15,7 +15,7 @@ FRENZY = """
         priority = 200
         start_on = "frenzy_starts"
         stop_on = "frenzy_stops"
-        game_mode = False
+        is_game = False
 
         def mode_start(self):
             self.segment_display("display1", "666")
@@ -85,7 +85,7 @@ def describe_the_config():
 
 def describe_the_text_stack():
     def it_is_blank_with_nothing_on_it(rig):
-        expect(rig.segment_displays("display1")).to_show("", flashing=False)
+        expect(rig.segment_displays("display1")).to_show("", is_flashing=False)
 
     def it_shows_the_highest_priority(rig):
         display = rig.segment_displays("display1")
@@ -97,9 +97,9 @@ def describe_the_text_stack():
     def it_shows_whats_underneath_when_a_key_is_removed(rig):
         display = rig.segment_displays("display1")
         display.add_text("100", key="score")
-        display.add_text("666", priority=10, key="evil", flashing=True)
-        display.remove_text_by_key("evil")
-        expect(display).to_show("100", flashing=False)
+        display.add_text("666", priority=10, key="evil", is_flashing=True)
+        display.remove_text("evil")
+        expect(display).to_show("100", is_flashing=False)
 
     def it_replaces_a_text_with_the_same_key(rig):
         display = rig.segment_displays("display1")
@@ -124,7 +124,7 @@ def describe_the_text_stack():
 def describe_a_change():
     def it_is_posted_with_what_shows(rig):
         seen = _changes(rig)
-        rig.segment_displays("display1").add_text("1986", flashing=True)
+        rig.segment_displays("display1").add_text("1986", is_flashing=True)
         rig.advance(0.01)
         expect(seen).to_equal(
             [{"display": "display1", "number": "1", "text": "1986", "flashing": True}],
@@ -171,9 +171,9 @@ def describe_a_modes_text():
 
     def it_shows_on_several_at_once_and_flashes(rig):
         frenzy = rig.mode("frenzy")
-        frenzy.segment_display(["display1", "display2"], 50, flashing=True)
-        expect(rig.segment_displays("display1")).to_show("50", flashing=True)
-        expect(rig.segment_displays("display2")).to_show("50", flashing=True)
+        frenzy.segment_display(["display1", "display2"], 50, is_flashing=True)
+        expect(rig.segment_displays("display1")).to_show("50", is_flashing=True)
+        expect(rig.segment_displays("display2")).to_show("50", is_flashing=True)
 
     def it_refuses_a_display_that_isnt_there(rig):
         with pytest.raises(ConfigError, match="no segment display named display9"):

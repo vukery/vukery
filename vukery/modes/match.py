@@ -9,14 +9,14 @@ it. With the high score mode too, the high scores come first, then the match
 - **The match number:** each different player number has a
   ``match_percentage`` chance of coming up (an operator setting the mode adds,
   as MPF's: 0 Never, 2, 5, 10 (the default), 15, 30 or 50%). Otherwise it's a
-  number nobody has, a multiple of ``non_match_number_step`` (10: scores end
+  number nobody has, a multiple of ``non_match_step`` (10: scores end
   in 0).
 - **Events** (MPF's), queue events a show or a sound can hold:
   ``match_has_match`` or ``match_no_match``, with ``winner_number``,
   ``winners`` (how many players matched) and ``match_number0`` …
   ``match_number<max_players - 1>`` (each player's number, or ``""``). The
   ``match_number`` machine variable holds the drawn number.
-- **The look:** a scene for ``match_seconds`` (the mode stops once that has
+- **The look:** a scene for ``seconds`` (the mode stops once that has
   passed and the event is released), and a sound if ``look`` names one.
 - A slam tilted game ends with no match.
 
@@ -24,7 +24,7 @@ The credits mode gives each player who matched a credit. On free play, a match
 is for show.
 
 A game changes it with a subclass (``modes/match/mode.py``):
-``non_match_number_step``, ``match_seconds``, ``look``, and its steps
+``non_match_step``, ``seconds``, ``look``, and its steps
 (``show_match``, ``numbers``, ``winner_number``).
 
 **Scenes** read ``{match.number}`` (two digits), ``{match.numbers}`` (every
@@ -62,28 +62,28 @@ def match() -> Scene:
 
 
 class Match(BuiltInMode, built_in=True):
-    optional = True
+    is_optional = True
     # below high score: it starts on game_ending once the high scores are done
     priority = 400
     start_on = "game_ending"
-    use_wait_queue = True              # the game ends after it, as in MPF
-    game_mode = False                  # it runs as the game ends
+    does_use_wait_queue = True              # the game ends after it, as in MPF
+    is_game = False                  # it runs as the game ends
 
     @dataclass(frozen=True)
     class Look:
         scene: SceneFunction | None = match
         sound: str | None = None       # played as the number is drawn
 
-    non_match_number_step: ClassVar[int] = 10   # MPF's mode setting
-    match_seconds: ClassVar[float] = 3.0
+    non_match_step: ClassVar[int] = 10   # MPF's non_match_number_step
+    seconds: ClassVar[float] = 3.0
     look: ClassVar[Look] = Look()
 
     def __init__(self, machine: Any):
         super().__init__(machine)
-        if not 1 <= self.non_match_number_step <= 100:
+        if not 1 <= self.non_match_step <= 100:
             raise ConfigError(
-                f"{type(self).__name__}: non_match_number_step is 1 to 100, "
-                f"not {self.non_match_number_step!r}"
+                f"{type(self).__name__}: non_match_step is 1 to 100, "
+                f"not {self.non_match_step!r}"
             )
         machine.settings.add(MATCH_PERCENTAGE)
         self._waiting: set[str] = set()
@@ -100,13 +100,13 @@ class Match(BuiltInMode, built_in=True):
 
     def winner_number(self, numbers: list[int]) -> int:
         """Decision: the match number, one of ``numbers`` (each different one has
-        ``match_percentage`` chance), or a multiple of ``non_match_number_step`` that none of them
+        ``match_percentage`` chance), or a multiple of ``non_match_step`` that none of them
         is."""
         theirs = sorted(set(numbers))
         percent = self.machine.settings.get(MATCH_PERCENTAGE.name)
         if self.machine.random.chance(100 * (1 - (1 - percent / 100) ** len(theirs))):
             return self.machine.random.choice(theirs)
-        others = sorted(set(range(0, 100, self.non_match_number_step)) - set(theirs)) or sorted(
+        others = sorted(set(range(0, 100, self.non_match_step)) - set(theirs)) or sorted(
             set(range(100)) - set(theirs)
         )
         return self.machine.random.choice(others)
@@ -132,7 +132,7 @@ class Match(BuiltInMode, built_in=True):
             callback=self._event_released,
             **args,
         )
-        self.delay("match", self.match_seconds, lambda: self._done("time"))
+        self.delay("match", self.seconds, lambda: self._done("time"))
 
     def show_match(self, number: int, numbers: list[int], winners: int) -> None:
         """Step: the match number drawn, against each player's ``numbers``, with how many

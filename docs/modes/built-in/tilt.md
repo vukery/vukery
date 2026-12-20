@@ -1,6 +1,6 @@
 # Tilt
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Built: warnings, tilt, slam tilt, settling, the look. As MPF's `tilt`
     mode, and specced with MPF's tilt scenarios.
 
@@ -60,8 +60,8 @@ class GrandPrixTilt(Tilt):
 | `multiple_hit_window` | `0.3` (seconds) | `multiple_hit_window` |
 | `settle_time` | `5` (seconds) | `settle_time` |
 | `reset_warnings_events` | `("ball_will_end",)` | `reset_warnings_events` |
-| `tilt_warning_switch_tag`, `tilt_switch_tag`, `slam_tilt_switch_tag` | `tilt_warning`, `tilt`, `slam_tilt` | the same |
-| `tilt_warnings_player_var` | `tilt_warnings` | the same |
+| `warning_switch_tag`, `switch_tag`, `slam_switch_tag` | `tilt_warning`, `tilt`, `slam_tilt` | `tilt_warning_switch_tag`, `tilt_switch_tag`, `slam_tilt_switch_tag` |
+| `warnings_player_var` | `tilt_warnings` | `tilt_warnings_player_var` |
 
 **An operator setting:** the mode adds `warnings_to_tilt` (1 to 5) to the
 [settings](../../machine/settings-and-audits.md), so an operator changes it

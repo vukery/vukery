@@ -13,18 +13,23 @@ BONUS = """
 
 
     class TestBonus(Bonus):
-        keep_multiplier = {keep}
+        does_keep_multiplier = {keep}
         entries = (
             Entry(
                 "bonus_ramps",
                 1000,
                 player_variable="ramps",
                 label="RAMPS",
-                reset=True,
-                skip_if_zero=False,
+                does_reset=True,
+                is_skipped_if_zero=False,
             ),
             Entry("bonus_modes", 5000, player_variable="modes"),
-            Entry("bonus_undefined_var", 5000, player_variable="undefined_var", skip_if_zero=False),
+            Entry(
+                "bonus_undefined_var",
+                5000,
+                player_variable="undefined_var",
+                is_skipped_if_zero=False,
+            ),
             Entry("bonus_static", 2000),{more}
         ){settings}
 """
@@ -186,8 +191,8 @@ def describe_the_bonus():
 def describe_customizing_it():
     def it_skips_a_bonus_worth_nothing(tmp_path):
         game = _rig(tmp_path, settings="""
-        skip_if_zero = True
-        entries = (Entry("bonus_ramps", 1000, player_variable="ramps", reset=True),)""")
+        is_skipped_if_zero = True
+        entries = (Entry("bonus_ramps", 1000, player_variable="ramps", does_reset=True),)""")
         _scored(game, ramps=0)
         game.drain()
         expect(game).not_to_have_posted("bonus_start")
@@ -242,7 +247,7 @@ def describe_customizing_it():
 
     # MPF: testBonusStopEvent (Grand Prix uses it)
     def it_waits_for_end_bonus_event_to_end(tmp_path):
-        rig = _rig(tmp_path, settings='\n        end_bonus_event = "bonus_show_ended"')
+        rig = _rig(tmp_path, settings='\n        end_event = "bonus_show_ended"')
         try:
             _scored(rig)
             _bonus(rig, seconds=60)

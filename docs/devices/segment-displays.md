@@ -1,6 +1,6 @@
 # Segment displays
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Segment displays are built and tested on [Grand
     Prix](https://github.com/deathsave/grand-prix)'s four MyPinballs score
     displays: the text stack, modes' texts, flashing, and `vuk me` drawing
@@ -32,7 +32,7 @@ segment_displays:
 
 ```python
 self.segment_display("display1", "1986")
-self.segment_display("display1", self.player.score, flashing=True)
+self.segment_display("display1", self.player.score, is_flashing=True)
 self.segment_display(["display1", "display2"], "6666666")   # several at once
 self.segment_display("display1", "")                        # blank, over what's under it
 self.segment_display("display1", None)                      # given back: what's under it shows
@@ -56,8 +56,8 @@ display with its own keys:
 ```python
 display = self.machine.segment_displays["display1"]
 display.add_text(str(score), key="score")
-display.add_text(str(rolling), priority=1, key="roll", flashing=False)
-display.remove_text_by_key("roll")                          # the score again
+display.add_text(str(rolling), priority=1, key="roll", is_flashing=False)
+display.remove_text("roll")                                 # the score again
 ```
 
 `display.text` is what it shows (`""` when blank), `display.flashing`
@@ -72,7 +72,7 @@ posted while what shows stays the same, so the board only hears what's new:
 
 ```python
 class ScoreDisplays(Mode):
-    game_mode = False
+    is_game = False
     start_on = "reset_complete"
 
     @on.event("segment_display_changed")
@@ -92,7 +92,7 @@ flashing. Unlit segments show faintly, as on the glass.
 
 ```python
 expect(game.segment_displays("display1")).to_show("1986")
-expect(game.segment_displays("display1")).to_show("50", flashing=True)
+expect(game.segment_displays("display1")).to_show("50", is_flashing=True)
 expect(game.segment_displays("display2")).to_show("")     # blank
 ```
 
@@ -103,8 +103,8 @@ expect(game.segment_displays("display2")).to_show("")     # blank
 | `segment_displays:` with `number`, `size` and `default_color` | the same (`default_color` is one color, for `vuk me`) |
 | `segment_display_player:` | `self.segment_display(...)` in a mode |
 | `action: add` with `priority` and `key` | `self.segment_display(...)`, or `add_text(text, priority, key)` |
-| `action: remove` | `self.segment_display(..., None)`, `remove_text_by_key(key)`, or the mode stopping |
-| `flashing: all` | `flashing=True` |
+| `action: remove` | `self.segment_display(..., None)`, `remove_text(key)` (MPF's `remove_text_by_key`), or the mode stopping |
+| `flashing: all` | `is_flashing=True` |
 | a platform for the board (`mypinballs:`) | a mode that handles `segment_display_changed` and writes to a [serial port](../hardware/serial-ports.md) |
 | MPF's segment display emulator in MPF-MC | `vuk me`, in the backbox |
 

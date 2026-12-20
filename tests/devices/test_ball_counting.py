@@ -13,7 +13,7 @@ MODE = """
         start_on = "ball_starting"
 
         left = BallHold("bd_left", name="left")
-        multiball = Multiball(ball_count=2, shoot_again=0, with_mode=False)
+        multiball = Multiball(balls=2, shoot_again=0, does_start_with_mode=False)
 """
 
 

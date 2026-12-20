@@ -1,6 +1,6 @@
 # Multiballs
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     MPF's `multiballs:` device: ball counts (total or add), balls from ball
     locks first, shoot again with hurry-up and grace period, and the end.
     Specced with MPF's multiball scenarios. Add-a-ball, the restart grace
@@ -21,10 +21,10 @@ class Grooveline(Mode):
     start_on = "grooveline_lit"
     stop_on = "multiball_grooveline_ended"
 
-    multiball = Multiball(ball_count=2, shoot_again=10)
+    multiball = Multiball(balls=2, shoot_again=10)
 ```
 
-It starts as the mode does, and stops giving balls back as it stops; `with_mode=False` leaves
+It starts as the mode does, and stops giving balls back as it stops; `does_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.

@@ -1,8 +1,8 @@
 # Changelog
 
-vukery is in **0.0.x** while it works toward parity with MPF. Every push to
-`main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
-**0.1.0** will mark reasonable parity with MPF.
+Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
+(`v0.1.1`). A change that breaks games bumps the middle one: **0.1.0** shortened
+names that repeated their place (see [Coming from MPF](getting-started/coming-from-mpf.md)).
 
 The latest is **<!--version-->0.0.136<!--/version-->**. Check yours with `vuk --version`.
 

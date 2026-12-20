@@ -1,6 +1,6 @@
 # Settings, machine variables and audits
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     vukery keeps machine variables, operator settings and audits, and saves
     them in `data/`. The [maintenance mode](../modes/built-in/maintenance.md)
     changes settings and shows the audits on the machine, and `vuk what
@@ -42,7 +42,7 @@ machine_vars:
 
 ```python
 class Service(Mode):
-    game_mode = False
+    is_game = False
 
     @on.event("game_ended")
     def count(self):
@@ -54,7 +54,7 @@ class Service(Mode):
   `set` posts MPF's `machine_var_<name>` with `value`, `prev_value` and
   `change`, if the value changed.
 - A variable that isn't in `machine_vars:` is set the same way, and doesn't
-  persist unless it's set with `persist=True`.
+  persist unless it's set with `is_persistent=True`.
 - A file MPF saved (`master_volume: {value: 0.9, expire: null, ...}`) is
   read as is: each variable gets its `value`.
 

@@ -4,7 +4,7 @@
   values that belong to the machine, not a player. ``set()`` posts MPF's
   ``machine_var_<name>`` (``value``, ``prev_value``, ``change``). The ones
   that persist (every one in ``machine_vars:``, unless it says
-  ``persist: false``, and any set with ``persist=True``) are kept in
+  ``persist: false``, and any set with ``is_persistent=True``) are kept in
   ``data/machine_vars.yaml``.
 - **Settings** (MPF: ``settings:``, ``machine.settings``) are what an operator
   changes: each has a label, its choices (``values``, value → label), a
@@ -119,7 +119,7 @@ class Saver:
 @dataclass
 class _Var:
     value: Any
-    persist: bool
+    is_persistent: bool
 
 
 class MachineVariables:
@@ -173,7 +173,7 @@ class MachineVariables:
                 case value:
                     pass
             var = self._vars.setdefault(name, _Var(None, True))
-            var.value, var.persist = value, True
+            var.value, var.is_persistent = value, True
 
     def get(self, name: str, default: Any = None) -> Any:
         var = self._vars.get(name)
@@ -187,13 +187,13 @@ class MachineVariables:
         """Every variable and its value (a copy)."""
         return {name: var.value for name, var in self._vars.items()}
 
-    def set(self, name: str, value: Any, persist: bool | None = None) -> None:
-        """Set a variable, posting ``machine_var_<name>`` if it changed. ``persist`` keeps it
-        across restarts; a variable in ``machine_vars:`` keeps its own setting unless this says
-        otherwise."""
+    def set(self, name: str, value: Any, is_persistent: bool | None = None) -> None:
+        """Set a variable, posting ``machine_var_<name>`` if it changed. ``is_persistent``
+        keeps it across restarts; a variable in ``machine_vars:`` keeps its own setting unless this
+        says otherwise."""
         var = self._vars.get(name)
         if var is None:
-            var = self._vars[name] = _Var(None, bool(persist))
+            var = self._vars[name] = _Var(None, bool(is_persistent))
             prev, change = None, True
         else:
             prev = var.value
@@ -201,12 +201,12 @@ class MachineVariables:
                 change = value - prev
             except TypeError:
                 change = prev != value
-            if persist is not None:
-                var.persist = persist
+            if is_persistent is not None:
+                var.is_persistent = is_persistent
         var.value = value
         if not change:
             return
-        if var.persist:
+        if var.is_persistent:
             self._saver.soon()
         log.debug("machine_var %s = %r (was %r)", name, value, prev)
         self._events.post(f"machine_var_{name}", value=value, prev_value=prev, change=change)
@@ -217,7 +217,7 @@ class MachineVariables:
             self._saver.now()
 
     def _persisted(self) -> dict[str, Any]:
-        return {name: var.value for name, var in self._vars.items() if var.persist}
+        return {name: var.value for name, var in self._vars.items() if var.is_persistent}
 
 
 @dataclass(frozen=True)
@@ -303,12 +303,12 @@ class Settings:
                 f"settings: {name}: {value!r} isn't one of its values "
                 f"({', '.join(repr(v) for v in setting.values)})"
             )
-        self._variables.set(setting.machine_var, value, persist=True)
+        self._variables.set(setting.machine_var, value, is_persistent=True)
 
     def reset(self) -> None:
         """Every setting back to its default (MPF's factory reset, for settings)."""
         for setting in self._settings.values():
-            self._variables.set(setting.machine_var, setting.default, persist=True)
+            self._variables.set(setting.machine_var, setting.default, is_persistent=True)
         log.info("Settings reset to their defaults")
 
     def entries(self, setting_type: str = "standard") -> list[Setting]:

@@ -142,6 +142,12 @@ def describe_handlers():
         expect(game).to_have_posted("base_off", times=1)
 
 
+def describe_renamed_settings():
+    def it_names_the_new_one_for_a_setting_renamed_in_0_1(play):
+        with pytest.raises(ConfigError, match="game_mode is is_game"):
+            play("game_mode = False")
+
+
 def describe_every():
     def it_repeats_until_its_cancelled(play):
         game = play("""
@@ -356,7 +362,7 @@ def describe_light():
 
         base.light(["l_lane_a", "l_lane_b"], "red")
         base.light("l_lane_c", flash=0.25)
-        base.light("l_lane_b", "red", exactly=True)
+        base.light("l_lane_b", "red", is_exact=True)
 
         expect(game.lights("l_lane_a")).to_be_off()
         expect(game).not_to_be_flashing("l_lane_c")
@@ -468,7 +474,7 @@ def describe_modes_outside_games():
     def it_keeps_them_through_the_end_of_a_ball(play):
         game = play("""
             start_on = "reset_complete"
-            game_mode = False
+            is_game = False
         """)
 
         game.drain()
@@ -476,8 +482,8 @@ def describe_modes_outside_games():
 
     def it_still_ends_one_that_asks_to_with_the_ball(play):
         game = play("""
-            game_mode = False
-            stop_on_ball_end = True
+            is_game = False
+            does_stop_on_ball_end = True
             start_on = "once"
         """)
 

@@ -1,6 +1,6 @@
 # Match
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Built: the match number, its events, the `match_percentage` setting, the
     screen. With the [credits](credits.md) mode, each player who matched gets a
     credit. On free play, a match is for show.
@@ -19,9 +19,9 @@ number:
 - **Each player's number** is the last two digits of their score.
 - **The match:** each different player number has a `match_percentage`
   chance of coming up. Otherwise the number is one nobody has, a multiple of
-  `non_match_number_step` (10, since scores usually end in 0).
+  `non_match_step` (10, since scores usually end in 0).
 - **The screen** shows `MATCH`, the number and every player's number for
-  `match_seconds`. The game ends once that time has passed and every handler
+  `seconds`. The game ends once that time has passed and every handler
   of the match event has let it go.
 - With the [high score](high-score.md) mode too, initials come first, then
   the match, as in MPF.
@@ -56,14 +56,14 @@ from .scenes import match
 
 
 class CombatMatch(Match):
-    match_seconds = 4
+    seconds = 4
     look = Match.Look(scene=match, sound="match_spin")
 ```
 
 | Setting | Default | MPF |
 |---|---|---|
-| `non_match_number_step` | `10` | `mode_settings: non_match_number_step` |
-| `match_seconds` | `3` | (MPF shows it with slides) |
+| `non_match_step` | `10` | `mode_settings: non_match_number_step` |
+| `seconds` | `3` | (MPF shows it with slides) |
 | `look` | `Match.Look(scene=match, sound=None)` | slides and sounds on the events |
 
 Scenes read `{match.number}` (two digits), `{match.numbers}` (every
@@ -93,5 +93,5 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 | `modes: - match` | the same |
 | `match_percentage` setting | the same setting and values |
 | `match_has_match`, `match_no_match` | the same events and arguments |
-| `non_match_number_step` | a class setting |
+| `non_match_number_step` | `non_match_step`, a class setting |
 | the credits mode awards a credit for a match | the same, with nothing to configure |
