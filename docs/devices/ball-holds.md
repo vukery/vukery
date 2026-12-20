@@ -31,10 +31,21 @@ It holds balls while the mode runs, and lets them go as it stops;
 (give a second one a `name=`), and it's the device itself:
 `self.pot_hole.release_one()`.
 
+A saucer that keeps the ball for a moment, then kicks it out, says how long:
+
+```python
+class HoleScore(Mode):
+    saucer = BallHold("bd_missile", balls_to_hold=1, release_after=1)   # each, a second later
+```
+
+`release_after` is MPF's `release_one_events: ball_hold_<name>_held_ball: 1s`:
+each ball held is let go that many seconds later (a mode that stops sooner lets
+them all go then).
+
 ## In the config
 
-[COMBAT](https://github.com/deathsave/combat) kicks the missile out a second after it
-lands:
+MPF's `ball_holds:` still loads, for a game moving over a piece at a time. This
+is COMBAT's missile saucer as MPF had it:
 
 ```yaml
 ball_holds:

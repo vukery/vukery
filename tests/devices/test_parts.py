@@ -114,6 +114,26 @@ def describe_a_ball_hold():
         expect(game.machine.coils["c_lock"].pulses).to_equal(1)
         game.stop()
 
+    # a saucer that keeps the ball a moment: COMBAT's gun and missile, Grand Prix's Backfire Hole
+    def it_lets_each_ball_go_a_while_after_holding_it(tmp_path):
+        game = _rig(tmp_path, 'hold = BallHold("bd_lock", release_after=2)')
+        _start(game)
+        game.switch("s_lock", state="active")
+        game.advance(1)
+        expect(game.mode("frenzy").hold.balls_held).to_equal(1)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(0)
+
+        game.advance(2)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+        expect(game.mode("frenzy").hold.balls_held).to_equal(0)
+        game.stop()
+
+    def it_needs_some_time_to_let_go_after():
+        from vukery import BallHold
+
+        with pytest.raises(ValueError, match="release_after is seconds above 0"):
+            BallHold("bd_lock", release_after=0)
+
     def it_can_wait_for_the_mode(tmp_path):
         game = _rig(tmp_path, 'hold = BallHold("bd_lock", with_mode=False)')
         _start(game)
