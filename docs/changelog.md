@@ -4,7 +4,12 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.133<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.134<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.134 (2026-12-19)
+
+- **The media controller's waiting screen** is made again for each window's GL context: a window
+  opened after another had closed drew with the closed one's shaders, a GL error.
 
 ## 0.0.133 (2026-12-19)
 
