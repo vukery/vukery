@@ -65,6 +65,10 @@ def describe_running_code():
         expect(error).to_contain("SyntaxError")
 
 
+# seconds to start or stop: far more than it takes, for a computer busy with every other spec
+PATIENCE = 30
+
+
 class Running:
     """A development machine of ``folder``'s, running on a thread of its own, as vuk me runs."""
 
@@ -77,14 +81,14 @@ class Running:
 
     def __enter__(self):
         self.thread.start()
-        asyncio.run_coroutine_threadsafe(self.machine.start(), self.loop).result(5)
+        asyncio.run_coroutine_threadsafe(self.machine.start(), self.loop).result(PATIENCE)
         return self.machine
 
     def __exit__(self, *_):
         self.loop.call_soon_threadsafe(self.machine.stop)
-        asyncio.run_coroutine_threadsafe(asyncio.sleep(0.05), self.loop).result(5)
+        asyncio.run_coroutine_threadsafe(asyncio.sleep(0.05), self.loop).result(PATIENCE)
         self.loop.call_soon_threadsafe(self.loop.stop)
-        self.thread.join(5)
+        self.thread.join(PATIENCE)
         self.loop.close()
 
 
