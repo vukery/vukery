@@ -4,7 +4,17 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.134<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.135<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.135 (2026-12-19)
+
+- **A light lit again the same way is left alone:** a flashing one keeps its beat, so a mode can
+  light everything again on each change. See [Lights](devices/lights.md#lighting-one-from-a-mode).
+- **Where the ball is:** `game.is_ball_ending` (from `ball_will_end` until the next ball starts)
+  and `game.is_ball_in_play` (out, not ending, not tilted). See
+  [the game](modes/built-in/attract-and-game.md).
+- **`BallHold(..., release_after=1)`:** a saucer that keeps each ball a moment, then lets it go,
+  as MPF's `release_one_events` with a delay. See [Ball holds](devices/ball-holds.md#on-a-mode).
 
 ## 0.0.134 (2026-12-19)
 
