@@ -4,7 +4,20 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.132<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.133<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.133 (2026-12-19)
+
+- **A coverage floor:** `fail_under` in `[tool.coverage.report]` makes `vuk you` fail the whole
+  suite under it; a run of some of the specs never does. vukery holds its own to 95%. See
+  [A coverage floor](getting-started/testing.md#a-coverage-floor).
+- **FAST:** a switch's `debounce_open` or `debounce_close` given as `2ms` works (it crashed). A
+  Neuron I/O board missing from the loop says which position, and stops the machine.
+- **Shows:** a step whose next `time` comes earlier is a config error (it held the step).
+- **The dashboard and the media controller** close the image and font files they read, and a
+  media connection closes when it's cancelled.
+- **Specs** for what had none: the windows themselves (CI draws them on a virtual screen), the
+  pytest plugin, the FAST Neuron's startup, and more.
 
 ## 0.0.132 (2026-12-19)
 
