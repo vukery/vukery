@@ -1,6 +1,6 @@
 # Serial ports
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     A game can **write** to its own serial ports. Reading what a board sends
     back isn't built: vukery reads it and logs it at `debug` level, then
     drops it.
@@ -54,7 +54,7 @@ from vukery import Mode, on
 
 class ScoreDisplays(Mode):
     start_on = "reset_complete"
-    game_mode = False             # always on, in games and out
+    is_game = False             # always on, in games and out
 
     @on.event("player_score")
     def show_score(self, value=0):

@@ -1,6 +1,6 @@
 # Credits
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Built: coins, pricing, what a game costs, awards, earnings, the screens.
     Tried in specs, not with a coin mech yet. MPF's credit expiration times, coin
     lockout output, service credit switch and tokens come later.
@@ -21,7 +21,7 @@ from vukery.modes import Coin, Credits
 class GrandPrixCredits(Credits):
     coins = (Coin("s_credit", 0.25),)
     pricing = {"50c a game, 3 for $1": ((0.50, 1), (1, 3))}
-    max_credits = 30
+    maximum = 30
 ```
 
 **It starts on free play.** The operator changes that with the `free_play`
@@ -121,7 +121,7 @@ MPF's:
 |---|---|
 | `credits_added` | a coin or an award added some |
 | `not_enough_credits` | someone pressed start without one |
-| `max_credits_reached` | there were more than `max_credits`; the rest are lost |
+| `max_credits_reached` | there were more than `maximum`; the rest are lost |
 | `enabling_free_play`, `enabling_credit_play` | it changed |
 
 It listens for these: `enable_free_play`, `enable_credit_play`,
@@ -134,7 +134,7 @@ It listens for these: `enable_free_play`, `enable_credit_play`,
 |---|---|
 | `coins` | none: a machine has to say |
 | `pricing` | `{"50c a game": ((0.50, 1),)}` |
-| `max_credits` | `0`: no limit |
+| `maximum` | `0`: no limit |
 | `look` | `Credits.Look(added=Moment(credits_added, 5), needed=Moment(credits_needed, 3))` |
 
 A `Moment` (from `vukery.modes`) is a scene, its seconds and a sound.
@@ -176,7 +176,7 @@ there are, in the smallest part of one a coin or price makes) and
 |---|---|
 | `credits: switches:` (`switch`, `value`, `label`) | `coins = (Coin(switch, value, label),)` |
 | `pricing_tiers:` (`price`, `credits`) | a pricing, `((price, credits), …)` |
-| `max_credits` | the same |
+| `max_credits` | `maximum` |
 | `free_play: yes` | the `free_play` setting, and its default |
 | `events:` for a match or a replay | built in; `award()` for the rest |
 | `credits_string`, `credits_value`, `credits_whole_num`, `credits_numerator`, `credits_denominator`, `credit_units` | the same machine variables |

@@ -1,6 +1,6 @@
 # Shows
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Shows drive lights, coils and events over time. Sounds, scenes and other
     shows inside a show come later.
 
@@ -106,7 +106,7 @@ self.play_show(flash("shoot_again", "ff8000", every=0.1), key="hurry")   # a key
 | `speed` | `1.0` | `2` plays twice as fast |
 | `loops` | `-1` | how many times to repeat; `-1` forever, `0` plays once |
 | `start_step` | `1` | where to start; negative counts from the end |
-| `show_tokens` | none | values for a YAML show's [tokens](#tokens) |
+| `tokens` | none | values for a YAML show's [tokens](#tokens) (MPF's `show_tokens`) |
 | `key` | the show's name | playing again under the same key replaces the running show |
 | `outlasts_mode` | `False` | `True` plays it to its end even if the mode stops first. It needs an end: `loops` from 0 up, and no step that holds |
 | `events_when_played`, `events_when_stopped`, `events_when_looped`, `events_when_completed` | none | events to post |
@@ -193,7 +193,7 @@ That works in names and in values:
 ```
 
 ```python
-self.play_show("lit", show_tokens={"lights": "hole_score_lanes", "color": "00ff00"})
+self.play_show("lit", tokens={"lights": "hole_score_lanes", "color": "00ff00"})
 ```
 
 A token can be a whole light group. Playing a show with a token it doesn't
@@ -208,7 +208,7 @@ the tokens `lights` and `color`.
 |---|---|
 | `shows/bumper_flash.yaml` | a `@show` function in `modes/<mode>/shows.py`: a show belongs to a mode |
 | `show_player: event: show_name` | `self.play_show(show_name)` in a handler |
-| `show_player` options | the same names on `play_show` |
+| `show_player` options | the same names on `play_show`, but `show_tokens` is `tokens` |
 | `show_tokens` | the function's arguments, which can be whole light groups |
 | `(light1)` … `(light5)` tokens for a list of lights | one argument naming a light group |
 | a light listed in every step | a `frames` grid over a light group |

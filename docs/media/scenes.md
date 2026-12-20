@@ -1,6 +1,6 @@
 # Scenes
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Scenes with text, images, videos and nested scenes, entrances and exits, moves
     and blinks, on one or more displays, drawn by the pyglet media controller.
     Sprite sheets and sound in scenes come later. The complete examples are

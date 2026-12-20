@@ -1,6 +1,6 @@
 # Groups, banks and ladders
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Built: switch groups, light groups, banks (with lane change and in-order
     banks) and ladders, each kept per player. Planned: ordering a group by
     where its switches and lights sit on the playfield.

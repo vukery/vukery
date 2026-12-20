@@ -1,6 +1,6 @@
 # Ball holds
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     MPF's `ball_holds:` device: holding balls in ball devices, releasing
     one, all, or one if full, resetting at the ball's start and end, and
     events with delays. Specced with MPF's ball hold scenarios.
@@ -35,7 +35,7 @@ A saucer that keeps the ball for a moment, then kicks it out, says how long:
 
 ```python
 class HoleScore(Mode):
-    saucer = BallHold("bd_missile", balls_to_hold=1, release_after=1)   # each, a second later
+    saucer = BallHold("bd_missile", balls=1, release_after=1)   # each, a second later
 ```
 
 `release_after` is MPF's `release_one_events: ball_hold_<name>_held_ball: 1s`:

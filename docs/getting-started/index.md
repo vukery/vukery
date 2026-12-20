@@ -1,6 +1,6 @@
 # Getting started
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     vukery runs games on its simulated platforms, on the FAST Nano
     ([COMBAT](https://github.com/deathsave/combat)), and on CobraPin and
     older OPP boards ([Grand Prix](https://github.com/deathsave/grand-prix)).

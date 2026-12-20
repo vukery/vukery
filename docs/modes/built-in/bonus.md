@@ -1,6 +1,6 @@
 # Bonus
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Built: entries (points, or a function of the mode, times a player
     variable), skipping, resetting, rounding, the multiplier, hurry-up, an
     end event, the look. As MPF's `bonus` mode, and specced with MPF's bonus
@@ -49,7 +49,7 @@ reset.
 | `skip_if_zero` | `False` | no bonus at all when every entry is worth nothing |
 | `hurry_up_event` | `"flipper_cancel"` | speeds the rest up… (posted by both flippers pressed together, during a game) |
 | `hurry_up_seconds` | `0.5` | …to this |
-| `end_bonus_event` | `None` | wait for this event to end, instead of `display_seconds` after the total |
+| `end_event` | `None` | wait for this event to end, instead of `display_seconds` after the total |
 | `keep_multiplier` | `False` | or a function of the mode |
 | `rounding_value` | `None` | round each entry to a multiple of this… |
 | `rounding_direction` | `"up"` | …`up` or `down` |

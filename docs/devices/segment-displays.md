@@ -1,6 +1,6 @@
 # Segment displays
 
-!!! note "0.0.x"
+!!! note "0.1.x"
     Segment displays are built and tested on [Grand
     Prix](https://github.com/deathsave/grand-prix)'s four MyPinballs score
     displays: the text stack, modes' texts, flashing, and `vuk me` drawing
@@ -57,7 +57,7 @@ display with its own keys:
 display = self.machine.segment_displays["display1"]
 display.add_text(str(score), key="score")
 display.add_text(str(rolling), priority=1, key="roll", flashing=False)
-display.remove_text_by_key("roll")                          # the score again
+display.remove_text("roll")                                 # the score again
 ```
 
 `display.text` is what it shows (`""` when blank), `display.flashing`
@@ -72,7 +72,7 @@ posted while what shows stays the same, so the board only hears what's new:
 
 ```python
 class ScoreDisplays(Mode):
-    game_mode = False
+    is_game = False
     start_on = "reset_complete"
 
     @on.event("segment_display_changed")
@@ -103,7 +103,7 @@ expect(game.segment_displays("display2")).to_show("")     # blank
 | `segment_displays:` with `number`, `size` and `default_color` | the same (`default_color` is one color, for `vuk me`) |
 | `segment_display_player:` | `self.segment_display(...)` in a mode |
 | `action: add` with `priority` and `key` | `self.segment_display(...)`, or `add_text(text, priority, key)` |
-| `action: remove` | `self.segment_display(..., None)`, `remove_text_by_key(key)`, or the mode stopping |
+| `action: remove` | `self.segment_display(..., None)`, `remove_text(key)` (MPF's `remove_text_by_key`), or the mode stopping |
 | `flashing: all` | `flashing=True` |
 | a platform for the board (`mypinballs:`) | a mode that handles `segment_display_changed` and writes to a [serial port](../hardware/serial-ports.md) |
 | MPF's segment display emulator in MPF-MC | `vuk me`, in the backbox |
