@@ -4,7 +4,7 @@
   values that belong to the machine, not a player. ``set()`` posts MPF's
   ``machine_var_<name>`` (``value``, ``prev_value``, ``change``). The ones
   that persist (every one in ``machine_vars:``, unless it says
-  ``persist: false``, and any set with ``is_persistent=True``) are kept in
+  ``is_persistent: false``, and any set with ``is_persistent=True``) are kept in
   ``data/machine_vars.yaml``.
 - **Settings** (MPF: ``settings:``, ``machine.settings``) are what an operator
   changes: each has a label, its choices (``values``, value → label), a
@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import get_logger
 from vukery.core.yaml_values import mapping
 
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 log = get_logger("variables")
 
-MACHINE_VAR_SETTINGS = frozenset({"initial_value", "value_type", "persist"})
+MACHINE_VAR_SETTINGS = frozenset({"initial_value", "value_type", "is_persistent"})
 SETTING_SETTINGS = frozenset(
     {"label", "sort", "values", "key_type", "default", "machine_var", "settingType"}
 )
@@ -144,7 +144,7 @@ class MachineVariables:
         for name, spec in config.items():
             entry = mapping(spec, f"machine_vars: {name}")
             if unknown := sorted(set(entry) - MACHINE_VAR_SETTINGS):
-                raise ConfigError(f"machine_vars: {name}: unknown setting(s): {', '.join(unknown)}")
+                raise unknown_settings(f"machine_vars: {name}", unknown)
             kind = str(entry.get("value_type", "int"))
             if kind not in VALUE_TYPES:
                 raise ConfigError(
@@ -157,7 +157,7 @@ class MachineVariables:
                 raise ConfigError(
                     f"machine_vars: {name}: initial_value {value!r} isn't a {kind}"
                 ) from None
-            self._vars[str(name)] = _Var(value, bool(entry.get("persist", True)))
+            self._vars[str(name)] = _Var(value, bool(entry.get("is_persistent", True)))
 
     @property
     def file(self) -> Path:
@@ -332,7 +332,7 @@ class Settings:
 def _setting(name: str, data: dict[str, Any]) -> Setting:
     where = f"settings: {name}"
     if unknown := sorted(set(data) - SETTING_SETTINGS):
-        raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+        raise unknown_settings(f"{where}", unknown)
     if missing := [key for key in ("label", "sort", "values", "default") if key not in data]:
         raise ConfigError(f"{where}: needs {', '.join(missing)}")
     kind = str(data.get("key_type", "str"))

@@ -60,7 +60,7 @@ The files:
 | [`config/dashboard.yaml`](https://github.com/vukery/vukery/blob/main/examples/basic/config/dashboard.yaml) | `vuk me`'s pane sizes and playfield positions |
 | [`config/environments/development.yaml`](https://github.com/vukery/vukery/blob/main/examples/basic/config/environments/development.yaml) | logging for development |
 | [`modes/base/mode.py`](https://github.com/vukery/vukery/blob/main/examples/basic/modes/base/mode.py) | the scoring table, and lighting Frenzy |
-| [`modes/frenzy/mode.py`](https://github.com/vukery/vukery/blob/main/examples/basic/modes/frenzy/mode.py) | priority, `Score(does_block=True)`, a timed mode, a light |
+| [`modes/frenzy/mode.py`](https://github.com/vukery/vukery/blob/main/examples/basic/modes/frenzy/mode.py) | priority, `Score(will_block=True)`, a timed mode, a light |
 | [`tests/test_basic.py`](https://github.com/vukery/vukery/blob/main/examples/basic/tests/test_basic.py) | the specs |
 
 ## `examples/display`

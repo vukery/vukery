@@ -1,75 +1,102 @@
 # Coming from MPF
 
-vukery keeps MPF's names wherever it can: events, the hardware's YAML, device
-settings and most of a mode's. A game moving over (by hand, or with an LLM)
-finds what it knows under the same name. Each page's **Coming from MPF** section
-maps the rest of what it covers.
+vukery keeps most of MPF's names (events, sections, device settings, a mode's
+start and stop), so a game moving over, by hand or with an LLM, finds what it
+knows. A few names are different, for two reasons:
 
-## Names vukery shortens
+- **A name doesn't repeat its place:** `BallHold(balls=1)`, since a ball hold's
+  balls are the ones it holds (MPF's `balls_to_hold`).
+- **A yes or no reads like a question:** it starts with `is_`, `will_`, `can_`
+  or `has_` (`is_game`, `will_block`, `can_enable`).
 
-A name that repeats what its place already says is shorter in vukery's Python:
-`BallHold(balls=1)`, since a ball hold's balls are the ones it holds. A yes or no
-reads like a question (`is_game`). YAML keeps MPF's names, so MPF's config still
-loads as it is.
+The tables below list every one: in game code, and in the config. Each page's
+**Coming from MPF** section maps the rest of what it covers. An old name is
+refused, with its new one: a mode setting `game_mode = False`, or a config with
+`auto_launch: false`, stops the machine and says what it's called now. An old
+argument or method name fails as any unknown one does.
+
+## In game code
 
 | Where | MPF | vukery |
 |---|---|---|
-| a mode | `game_mode: false` | `is_game = False` |
-| `Multiball(…)` on a mode | `ball_count` | `balls` |
-| `BallSave(…)` on a mode | `balls_to_save` | `balls` |
-| `BallHold(…)` on a mode | `balls_to_hold` | `balls` |
+| a mode | `game_mode` | `is_game` |
+| a mode | `stop_on_ball_end` | `will_stop_on_ball_end` |
+| a mode | `use_wait_queue` | `will_use_wait_queue` |
+| a built-in mode | (none) | `is_optional` |
+| `Multiball(…)` | `ball_count` | `balls` |
+| `Multiball(…)` | `ball_count_type: add` | `will_add=True` |
+| `BallSave(…)` | `balls_to_save` | `balls` |
+| `BallSave(…)` | `only_last_ball` | `is_last_ball_only` |
+| `BallSave(…)` | `auto_launch` | `is_auto_launch` |
+| `BallHold(…)` | `balls_to_hold` | `balls` |
+| `Multiball(…)`, `BallSave(…)`, `BallHold(…)` | (none) | `will_start_with_mode` |
+| `Bank(…)` | `sequence_shots:` | `is_in_order` |
+| `Bank(…)` | `reset_on_complete` | `will_reset_on_complete` |
+| `Bank(…)`, `Ladder(…)` | (none) | `is_persistent` |
+| `Score(…)`, `Award(…)` | `\|block` | `will_block` |
+| `self.light(…)` | (none) | `is_exact` |
+| `self.show_scene(…)` | a widget | `is_overlay` |
+| `self.show_scene(…)`, `self.play_show(…)` | (none) | `will_outlast_mode` |
 | `self.play_show(…)` | `show_tokens` | `tokens` |
+| `self.segment_display(…)`, `add_text(…)` | `flashing` | `is_flashing` |
 | a segment display | `remove_text_by_key(key)` | `remove_text(key)` |
+| `.moves(…)` | `repeat` | `will_repeat`, `will_return`, `will_turn` |
+| `.blinks(…)` | pulsate | `will_fade` |
+| `machine.variables.set(…)` | `persist` | `is_persistent` |
 | the game | `end_game()` | `end()` |
 | [bonus](../modes/built-in/bonus.md) | `end_bonus_event` | `end_event` |
+| [bonus](../modes/built-in/bonus.md) | `keep_multiplier` | `will_keep_multiplier` |
+| [bonus](../modes/built-in/bonus.md) | `skip_if_zero`, `skip_if_negative` | `is_skipped_if_zero`, `is_skipped_if_negative` |
+| [bonus](../modes/built-in/bonus.md) `Entry(…)` | `reset_player_score_entry` | `will_reset` |
 | [credits](../modes/built-in/credits.md) | `max_credits` | `maximum` |
 | [match](../modes/built-in/match.md) | `non_match_number_step` | `non_match_step` |
 | [match](../modes/built-in/match.md) | (slides) | `seconds` |
 | [tilt](../modes/built-in/tilt.md) | `tilt_warning_switch_tag`, `tilt_switch_tag`, `slam_tilt_switch_tag` | `warning_switch_tag`, `switch_tag`, `slam_switch_tag` |
 | [tilt](../modes/built-in/tilt.md) | `tilt_warnings_player_var` | `warnings_player_var` |
 | [replay](../modes/built-in/replay.md) | (its own code) | `starting_score`, `current_score`, `readjust()` |
-
-## Yes or no reads like a question
-
-A setting or an option that's yes or no starts with `is_`, `does_` or `has_`.
-YAML keeps MPF's (`auto_launch: false`).
-
-| Where | MPF | vukery |
-|---|---|---|
-| a mode | `stop_on_ball_end` | `does_stop_on_ball_end` |
-| a mode | `use_wait_queue` | `does_use_wait_queue` |
-| a built-in mode | (none) | `is_optional` |
-| `Multiball(…)` | `ball_count_type: add` | `does_add=True` |
-| `Multiball(…)`, `BallSave(…)`, `BallHold(…)` | (none) | `does_start_with_mode` |
-| `BallSave(…)` | `only_last_ball` | `is_last_ball_only` |
-| `BallSave(…)` | `auto_launch` | `does_auto_launch` |
-| `Bank(…)` | `sequence_shots:` | `is_in_order` |
-| `Bank(…)` | `reset_on_complete` | `does_reset_on_complete` |
-| `Bank(…)`, `Ladder(…)` | (none) | `is_persistent` |
-| `Score(…)`, `Award(…)` | `\|block` | `does_block` |
-| `self.light(…)` | (none) | `is_exact` |
-| `self.show_scene(…)` | a widget | `is_overlay` |
-| `self.show_scene(…)`, `self.play_show(…)` | (none) | `does_outlast_mode` |
-| `self.segment_display(…)`, `add_text(…)` | `flashing` | `is_flashing` |
-| `.moves(…)` | `repeat` | `does_repeat`, `does_return`, `does_turn` |
-| `.blinks(…)` | pulsate | `does_fade` |
-| `machine.variables.set(…)` | `persist` | `is_persistent` |
-| [bonus](../modes/built-in/bonus.md) | `keep_multiplier` | `does_keep_multiplier` |
-| [bonus](../modes/built-in/bonus.md) `Entry(…)` | `reset_player_score_entry` | `does_reset` |
-| [bonus](../modes/built-in/bonus.md) | `skip_if_zero`, `skip_if_negative` | `is_skipped_if_zero`, `is_skipped_if_negative` |
-| specs: `GameRig(…)` | (none) | `does_simulate_balls`, `does_fill_troughs`, `has_dashboard` |
+| specs: `GameRig(…)` | (none) | `will_simulate_balls`, `will_fill_troughs`, `has_dashboard` |
 | specs: `game.drain(…)` | (none) | `is_saved=False` |
 | specs: `expect(…).to_show(…)` | (none) | `is_flashing` |
 
+## In the config
 
+| Section | MPF | vukery |
+|---|---|---|
+| `switches:`, `coils:`, `lights:` | (none) | `is_wired` |
+| `coils:` | `default_recycle` | `will_recycle` |
+| `coils:` | `allow_enable` | `can_enable` |
+| `coils:` | `pulse_with_timed_enable` | `will_pulse_with_timed_enable` |
+| `ball_devices:` | `mechanical_eject` | `is_mechanical_eject` |
+| `ball_devices:` | `auto_fire_on_unexpected_ball` | `will_auto_fire_on_unexpected_ball` |
+| `playfields:` | `enable_ball_search` | `is_ball_search_enabled` |
+| `ball_saves:` | `balls_to_save` | `balls` |
+| `ball_saves:` | `auto_launch` | `is_auto_launch` |
+| `ball_saves:` | `only_last_ball` | `is_last_ball_only` |
+| `ball_holds:` | `balls_to_hold` | `balls` |
+| `multiballs:` | `ball_count` | `balls` |
+| `multiballs:` | `ball_count_type: add` | `will_add: true` |
+| `autofire_coils:` | `reverse_switch` | `is_switch_reversed` |
+| `flippers:` | `use_eos` | `will_use_eos` |
+| `flippers:` | `repulse_on_eos_open` | `will_repulse_on_eos_open` |
+| `fast:`, `cobrapin:`, `ball_devices:`, `ball_saves:`, `ball_holds:`, `multiballs:`, `drop_targets:`, `drop_target_banks:`, `keyboard:` | `debug` | `is_debugging` |
+| `fast: net:` | `mute_unconfigured_switches` | `will_mute_unconfigured_switches` |
+| `fast: rgb:` | `ignore_reboot` | `will_ignore_reboot` |
+| `cobrapin: chains:` | (MPF's `opp:` platform) | `is_opp` |
+| `keyboard:` | `toggle` | `is_toggle` |
+| `keyboard:` | `invert` | `is_inverted` |
+| sound tracks | `preload` | `is_preloaded` |
+| `machine_vars:` | `persist` | `is_persistent` |
+| `auditor:` | `enabled` | `is_enabled` |
+| `auditor:` | `autosave` | `will_autosave` |
+| `maintenance:` | (none) | `is_enabled` |
+| `dashboard:` | (none) | `is_arrangement_locked` |
 
-**Kept as MPF has them,** though they repeat a word: the tilt's
-`warnings_to_tilt` (the operator setting's name too), events like
-`ball_hold_<name>_held_ball`, and `mode_start` and `mode_stop`.
+## Kept as MPF has them
 
-A mode still setting one of the old class settings (`game_mode = False`,
-`stop_on_ball_end = False`) is refused, with the new name: left alone, it would
-do nothing. An old argument or method name fails as any unknown one does.
+Though they repeat a word or aren't questions, these keep MPF's names: events
+(`ball_hold_<name>_held_ball`, `max_credits_reached`), saved machine variables
+(`replay_score`, `free_play`), the tilt's `warnings_to_tilt` (the operator
+setting's name too), and `mode_start` and `mode_stop`.
 
 ## From vukery 0.0.x
 

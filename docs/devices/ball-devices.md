@@ -26,7 +26,7 @@ ball_devices:
     eject_coil_jam_pulse: 15ms
   bd_shooter_lane:
     ball_switches: s_shooter_lane
-    mechanical_eject: true        # the player shoots it
+    is_mechanical_eject: true        # the player shoots it
     eject_timeouts: 3s
   bd_gun:
     entrance_switch: s_kicker_gun # each time it closes is a ball
@@ -59,7 +59,7 @@ Either way, `balldevice_<name>_ball_enter` is posted as a relay with
 `unclaimed_balls`. A [ball hold](ball-holds.md) claims balls by lowering it,
 and so does the drain for the game (`ball_drain`). Balls nobody claims stay
 in a trough, go from a drain to the trough, and are ejected to the
-playfield from anything else (`auto_fire_on_unexpected_ball: false` lets a
+playfield from anything else (`will_auto_fire_on_unexpected_ball: false` lets a
 plunger lane wait for the player instead).
 
 ## Ejecting
@@ -101,10 +101,10 @@ that's the ball: a ball that drained into the trough's spot just as the
 trough ejected can hide that one left, but not that it reached the plunger
 lane. The ball that took its place counts as drained.
 
-A **plunger lane** (`mechanical_eject`), or any device without an eject
+A **plunger lane** (`is_mechanical_eject`), or any device without an eject
 coil, waits for the player to shoot the ball, as long as that takes. With an
 eject coil, it launches the balls asked for without the player
-(`add_ball(player_controlled=False)`, a ball save's `auto_launch`). If the
+(`add_ball(player_controlled=False)`, a ball save's `is_auto_launch`). If the
 player plunges one of those first, while the lane is still busy with the ball
 before it, that counts as its launch, so the next ball keeps its turn.
 
@@ -186,6 +186,8 @@ target device (over the entrance switch, for a kicker). A ball ejected to
 the playfield is just gone.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 - Settings and events keep MPF's names. Event arguments name devices
   (`target: bd_shooter_lane`) rather than passing objects.

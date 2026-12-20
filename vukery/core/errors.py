@@ -15,3 +15,50 @@ class HardwareError(VukeryError):
 
 class CoilLimitError(VukeryError):
     """A coil was asked to do something outside its configured limits."""
+
+
+# config keys vukery 0.1 named again: a yes or no reads like a question, and a name doesn't
+# repeat its section (docs/getting-started/coming-from-mpf.md). An old one is refused with its new
+# name.
+RENAMED_SETTINGS = {
+    "debug": "is_debugging",
+    "wired": "is_wired",
+    "enabled": "is_enabled",
+    "autosave": "will_autosave",
+    "persist": "is_persistent",
+    "toggle": "is_toggle",
+    "invert": "is_inverted",
+    "preload": "is_preloaded",
+    "arrangement_lock": "is_arrangement_locked",
+    "opp": "is_opp",
+    "mute_unconfigured_switches": "will_mute_unconfigured_switches",
+    "ignore_reboot": "will_ignore_reboot",
+    "default_recycle": "will_recycle",
+    "allow_enable": "can_enable",
+    "pulse_with_timed_enable": "will_pulse_with_timed_enable",
+    "mechanical_eject": "is_mechanical_eject",
+    "auto_fire_on_unexpected_ball": "will_auto_fire_on_unexpected_ball",
+    "enable_ball_search": "is_ball_search_enabled",
+    "reverse_switch": "is_switch_reversed",
+    "use_eos": "will_use_eos",
+    "repulse_on_eos_open": "will_repulse_on_eos_open",
+    "auto_launch": "is_auto_launch",
+    "only_last_ball": "is_last_ball_only",
+    "balls_to_save": "balls",
+    "balls_to_hold": "balls",
+    "ball_count": "balls",
+    "ball_count_type": "will_add",
+}
+
+
+def unknown_settings(where: str, unknown: list[str]) -> ConfigError:
+    """The error for settings a section doesn't take, naming the new name of a renamed one."""
+    renamed = [f"{old} is {RENAMED_SETTINGS[old]}" for old in unknown if old in RENAMED_SETTINGS]
+    others = [name for name in unknown if name not in RENAMED_SETTINGS]
+
+    parts: list[str] = []
+    if others:
+        parts.append(f"unknown setting(s): {', '.join(others)}")
+    if renamed:
+        parts.append(f"renamed in vukery 0.1: {', '.join(renamed)}")
+    return ConfigError(f"{where}: {'; '.join(parts)}")

@@ -38,10 +38,10 @@ def yes_or_no(value: Any, where: str = "") -> bool:
 
 
 def number_of(name: str, data: dict[str, Any]) -> str:
-    """A device's ``number``. One that isn't wired yet (``wired: false``) may not have one: its name
-    stands in."""
+    """A device's ``number``. One that isn't wired yet (``is_wired: false``) may not have one:
+    its name stands in."""
     number = data.get("number")
-    if number is None and data.get("wired") is False:
+    if number is None and data.get("is_wired") is False:
         return name
     return "" if number is None else str(number)
 

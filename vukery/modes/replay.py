@@ -88,7 +88,7 @@ class Replay(BuiltInMode, built_in=True):
     is_optional = True
     priority = 900                     # its scene goes over the game's
     start_on = "game_started"
-    does_stop_on_ball_end = False
+    will_stop_on_ball_end = False
 
     @dataclass(frozen=True)
     class Percentage:

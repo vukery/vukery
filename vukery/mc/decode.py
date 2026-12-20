@@ -31,7 +31,7 @@ class SoundDecodeError(VukeryError):
     """A sound file couldn't be decoded (no ffmpeg command, or a file it can't read)."""
 
 
-def does_use_ffmpeg(file: str) -> bool:
+def will_use_ffmpeg(file: str) -> bool:
     """Whether vukery decodes this file with the ffmpeg command (anything but .wav)."""
     return not file.lower().endswith(".wav")
 

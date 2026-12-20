@@ -51,7 +51,9 @@ a great choice.
   copies files from it where useful, but never depends on the `mpf`
   package.
 - **LLM-friendly.** Typed APIs, deterministic headless tests, and MPF's
-  names, events and test API kept so an LLM can help migrate an MPF game.
+  names, events and test API kept so an LLM can help migrate an MPF game. The
+  names vukery changed are in
+  [one table](https://github.com/vukery/vukery/blob/main/docs/getting-started/coming-from-mpf.md).
 - **Pinball basics are built in.** Attract, game, ball search, ball saves,
   tilt, bonus, high score, match, replay and a maintenance mode (switch,
   lamp and coil tests, settings, audits).

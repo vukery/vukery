@@ -9,7 +9,7 @@ Changes from MPF (trimmed to what vukery supports):
 - Built from a ``PlatformHost`` and a typed ``CobraPinConfig`` instead of MPF's ``machine``.
   Lifecycle is explicit methods the host calls (``initialize``, ``soft_reset``, ``start``,
   ``stop``) instead of init-phase events.
-- A chain of boards from before firmware 2.1.0.0 has to say so (``opp: true``).
+- A chain of boards from before firmware 2.1.0.0 has to say so (``is_opp: true``).
 - The protocol has no watchdog that we know of, and the boards keep their rules when vukery stops.
   So both as it starts and as it stops, vukery turns every coil off and takes away every rule.
 """
@@ -58,7 +58,7 @@ class CobraPinPlatform(Logs):
     def __init__(self, host: PlatformHost, config: CobraPinConfig):
         self.host = host
         self.config = config
-        self.configure_logging("cobrapin", config.debug)
+        self.configure_logging("cobrapin", config.is_debugging)
         self.chains: dict[str, Chain] = {
             chain.name: Chain(host, self, config, chain, index)
             for index, chain in enumerate(config.chains)

@@ -22,7 +22,7 @@ lights in those panes, as ``[x, y]`` fractions from the pane's bottom-left
 corner, so they move and scale with it.
 
 ``vuk me`` rewrites ``config/dashboard.yaml`` when a pane is resized or
-something is placed, unless ``arrangement_lock: true``.
+something is placed, unless ``is_arrangement_locked: true``.
 """
 
 from collections.abc import Mapping, Sequence
@@ -143,7 +143,7 @@ class Arrangement:
 
 HEADER = """\
 # vuk me's dashboard. vuk me rewrites this file when you resize a pane or drag
-# a switch or light into place, unless arrangement_lock is true. Hand edits are
+# a switch or light into place, unless is_arrangement_locked is true. Hand edits are
 # fine, too.
 """
 
@@ -161,13 +161,12 @@ def write_config(
     other settings."""
     data = mapping(yaml.safe_load(path.read_text()) if path.is_file() else None, str(path))
     dashboard = mapping(data.pop("dashboard", None), f"{path}: dashboard")
+    is_locked = "true" if dashboard.get("is_arrangement_locked") else "false"
+
     lines = [
         HEADER,
         "dashboard:",
-        (
-            f"  arrangement_lock: {'true' if dashboard.get('arrangement_lock') else 'false'}"
-            "  # true: vuk me can't change the layout"
-        ),
+        f"  is_arrangement_locked: {is_locked}  # true: vuk me can't change the layout",
         "  # Pane sizes, as a % of the window. The playfield is as wide as its 1:2 shape",
         "  # needs (at most 33%); the backbox and displays take the rest.",
         "  panes:",

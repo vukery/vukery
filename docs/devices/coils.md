@@ -33,11 +33,11 @@ coils:
 | `max_pulse_power` | `1.0` | |
 | `default_hold_power` | none | Power when the coil is enabled (held on). |
 | `max_hold_power` | none | |
-| `allow_enable` | `false` | Allow holding the coil on at full power |
+| `can_enable` | `false` | Allow holding the coil on at full power |
 | `default_timed_enable_ms` | `0` | How long a timed enable holds |
-| `pulse_with_timed_enable` | `false` | Make every pulse a timed enable |
-| `default_recycle` | none | FAST: use `platform_settings: recycle_ms` instead |
-| `wired` | `true` | `false`: it's [not in the machine yet](switches.md#not-wired-yet) |
+| `will_pulse_with_timed_enable` | `false` | Make every pulse a timed enable |
+| `will_recycle` | none | FAST: use `platform_settings: recycle_ms` instead |
+| `is_wired` | `true` | `false`: it's [not in the machine yet](switches.md#not-wired-yet) |
 | `platform_settings` | | FAST: `recycle_ms`, `pwm2_ms`. [CobraPin](../hardware/cobrapin.md): `recycle_factor` |
 
 ## Starting points by use
@@ -51,7 +51,7 @@ counted once, and "most machines" is the middle half of them.
 |---|---|---|---|---|
 | Flipper, single-wound (one coil pulses, then holds) | `25` | 20 to 35 | `default_hold_power: 0.125` (most: 0.1 to 0.25) | 6 |
 | Flipper, dual-wound: the main (power) winding | `20` | 20 to 30 | none: the hold winding holds | 14 |
-| Flipper, dual-wound: the hold winding | | | `allow_enable: true`, or `default_hold_power` 0.5 to 1.0 | 27 |
+| Flipper, dual-wound: the hold winding | | | `can_enable: true`, or `default_hold_power` 0.5 to 1.0 | 27 |
 | Slingshot | `15` | 10 to 25 | | 26 |
 | Pop bumper | `20` | 12 to 37 | | 21 |
 | Trough eject | `20` | 16 to 30 | | 30 |
@@ -121,11 +121,11 @@ vukery checks every pulse and enable before it reaches the hardware:
 - **Pulse time must be between 0 and `max_pulse_ms`** (or the platform's
   maximum).
 - **A coil can only be enabled (held on) if it has hold power:** a
-  `default_hold_power`, a `max_hold_power`, or `allow_enable: true`.
+  `default_hold_power`, a `max_hold_power`, or `can_enable: true`.
 
 A request outside these limits raises a `CoilLimitError` and the coil isn't
 touched.
 
 The hold power used when you don't give one follows MPF's order:
-`default_hold_power`, then `max_hold_power`, then `1.0` if `allow_enable`,
+`default_hold_power`, then `max_hold_power`, then `1.0` if `can_enable`,
 otherwise none.

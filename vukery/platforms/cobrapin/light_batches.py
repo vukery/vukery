@@ -83,7 +83,7 @@ def _batches(channels: list[FadingChannel], now: float) -> list[list[FadingChann
     for before, channel in pairwise(channels):
         batch = batches[-1]
         same_fade = abs(channel.fade_ms(now) - batch[0].fade_ms(now)) < SAME_FADE_MS
-        if channel.does_follow(before) and same_fade and len(batch) < MAX_BATCH:
+        if channel.is_next_after(before) and same_fade and len(batch) < MAX_BATCH:
             batch.append(channel)
         else:
             batches.append([channel])

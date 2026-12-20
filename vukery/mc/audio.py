@@ -116,13 +116,13 @@ class Audio:
         return player
 
     def _preload(self) -> None:
-        """Start loading the sounds (but for tracks with ``preload: false``)."""
+        """Start loading the sounds (but for tracks with ``is_preloaded: false``)."""
         self._decoders = self._decoders or ThreadPoolExecutor(DECODERS, "decode")
         for sound, entry in self.state.sound_files.items():
             track = self.state.tracks.get(str(entry.get("track")), {})
             known = sound in self._static or sound in self._lengths or sound in self._loading
             file = self._file(sound)
-            if known or not track.get("preload", True) or not decode.does_use_ffmpeg(file):
+            if known or not track.get("is_preloaded", True) or not decode.will_use_ffmpeg(file):
                 continue
 
             long = Path(file).stat().st_size > STREAM_BYTES
@@ -172,13 +172,13 @@ class Audio:
             # a long one streams, and a streaming source plays once: open one each time. A loop
             # goes around in the source, without a gap: a pyglet player stops before it goes back
             if Path(file).stat().st_size > STREAM_BYTES:
-                if loop or decode.does_use_ffmpeg(file):
+                if loop or decode.will_use_ffmpeg(file):
                     return decode.pipe_source(file, self._length(sound), loop, loop_start_at)
                 return pyglet.media.load(file)
             if sound not in self._static:
                 self._static[sound] = (
                     decode.memory_source(decode.decoded(file))
-                    if decode.does_use_ffmpeg(file)
+                    if decode.will_use_ffmpeg(file)
                     else pyglet.media.load(file, streaming=False)
                 )
             if loop:
@@ -195,7 +195,7 @@ class Audio:
             file = self._file(sound)
             if sound in self._static:
                 self._lengths[sound] = self._static[sound].duration
-            elif decode.does_use_ffmpeg(file):
+            elif decode.will_use_ffmpeg(file):
                 self._lengths[sound] = decode.duration(file)
             else:
                 import pyglet

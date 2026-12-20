@@ -59,7 +59,7 @@ SOUND_SETTINGS = {
 }
 STEALING_METHODS = ("oldest", "newest", "skip")
 DUCKING_SETTINGS = {"target", "attack", "attenuation", "release_point", "release"}
-TRACK_SETTINGS = {"volume", "simultaneous_sounds", "preload", "ducking"}
+TRACK_SETTINGS = {"volume", "simultaneous_sounds", "is_preloaded", "ducking"}
 POOL_SETTINGS = {"sounds", "type", "track"}
 # the last three: pyglet picks these itself
 SYSTEM_SETTINGS = {"tracks", "buffer", "frequency", "channels"}
@@ -96,7 +96,7 @@ class Track:
     volume: float = 0.5
     simultaneous_sounds: int = 8
     # load its sounds as the machine starts, not when first played
-    preload: bool = True
+    is_preloaded: bool = True
     # what its sounds turn down while they play, unless they have their own
     ducking: Ducking | None = None
 
@@ -250,7 +250,7 @@ class Sounds:
                     "name": track.name,
                     "volume": track.volume,
                     "simultaneous_sounds": track.simultaneous_sounds,
-                    "preload": track.preload,
+                    "is_preloaded": track.is_preloaded,
                 }
                 for name, track in self.tracks.items()
             },
@@ -271,7 +271,7 @@ def _track(name: str, data: dict[str, Any]) -> Track:
         name,
         _volume(data.get("volume", 0.5), f"{where}: volume"),
         limit,
-        bool(data.get("preload", True)),
+        bool(data.get("is_preloaded", True)),
     )
 
 

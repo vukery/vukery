@@ -98,6 +98,8 @@ expect(game.segment_displays("display2")).to_show("")     # blank
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `segment_displays:` with `number`, `size` and `default_color` | the same (`default_color` is one color, for `vuk me`) |

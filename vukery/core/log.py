@@ -12,8 +12,8 @@
   ``devices.coil.c_test``, ``modes.hole_score``…). A level set on a name applies to
   everything under it, so ``fast: debug`` turns on all FAST logging and
   ``fast.rgb: off`` silences just the RGB port. There's no other on/off mechanism:
-  MPF's per-component ``debug: true`` keys are accepted and mean the same as setting
-  that component to ``debug`` here.
+  the per-component ``is_debugging: true`` keys (MPF's ``debug: true``) mean the same as
+  setting that component to ``debug`` here.
 
 ``VUK_LOG`` sets one level for everything on the fly, overriding the whole
 ``logging:`` config (like Rails' log level)::
@@ -270,7 +270,7 @@ class Logs:
     log: logging.Logger
 
     def configure_logging(self, name: str, debug: bool = False) -> None:
-        """Use the logger for component ``name``. ``debug=True`` is MPF's ``debug: true``."""
+        """Use the logger for component ``name``. ``debug=True`` is ``is_debugging: true``."""
         self.log = get_logger(name)
         if debug:
             self.log.setLevel(logging.DEBUG)

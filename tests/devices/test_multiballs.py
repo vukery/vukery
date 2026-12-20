@@ -11,7 +11,7 @@ from vukery.testing import GameRig, expect
 def _multiballs(**settings):
     def edit(config):
         config["ball_holds"] = {"lock_hold": {"hold_devices": "bd_lock"}}
-        config["multiballs"] = {"mb": {"ball_count": 2, "start_events": "start_mb"} | settings}
+        config["multiballs"] = {"mb": {"balls": 2, "start_events": "start_mb"} | settings}
     return edit
 
 
@@ -31,14 +31,14 @@ def _start(game):
 
 
 def describe_starting():
-    def it_puts_ball_count_balls_in_play(game):
+    def it_puts_its_balls_in_play(game):
         _start(game)
         expect(game.game.balls_in_play).to_equal(2)
         expect(game.machine.trough().balls).to_equal(1)
         expect(game).to_have_posted("multiball_mb_started")
 
-    def it_adds_ball_count_balls_with_ball_count_type_add(tmp_path):
-        rig = _rig(tmp_path, _devices, _multiballs(ball_count=2, ball_count_type="add"))
+    def it_adds_its_balls_with_will_add(tmp_path):
+        rig = _rig(tmp_path, _devices, _multiballs(balls=2, will_add=True))
         try:
             rig.start_game()
             rig.post("start_mb")
@@ -151,13 +151,14 @@ def describe_multiball_config():
     @pytest.mark.parametrize(
         ("settings", "message"),
         [
-            ({}, "needs a ball_count"),
-            ({"ball_count": 1}, "at least 2"),
-            ({"ball_count": 0, "ball_count_type": "add"}, "at least 1"),
-            ({"ball_count": 2, "ball_count_type": "more"}, "total or add"),
-            ({"ball_count": 2, "ball_locks": "bd_nope"}, "no ball device named bd_nope"),
-            ({"ball_count": 2, "add_a_ball_events": "x"}, "not supported yet"),
-            ({"ball_count": 2, "colour": "red"}, "unknown setting"),
+            ({}, "needs balls"),
+            ({"balls": 1}, "at least 2"),
+            ({"balls": 0, "will_add": True}, "at least 1"),
+            ({"balls": 2, "will_add": "more"}, "will_add"),
+            ({"balls": 2, "ball_locks": "bd_nope"}, "no ball device named bd_nope"),
+            ({"balls": 2, "add_a_ball_events": "x"}, "not supported yet"),
+            ({"balls": 2, "colour": "red"}, "unknown setting"),
+            ({"balls": 2, "ball_count_type": "add"}, "ball_count_type is will_add"),
         ],
     )
     def it_explains_a_mistake(tmp_path, settings, message):

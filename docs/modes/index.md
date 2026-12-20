@@ -20,7 +20,7 @@ class Frenzy(Mode):
     start_on = "frenzy_lit"
 
     scoring = {
-        "s_target": Score(5000, does_block=True),
+        "s_target": Score(5000, will_block=True),
         "s_left_sling": 100,
     }
 
@@ -117,9 +117,9 @@ Settings are class attributes:
 | `stop_on` | none | Event name(s) that stop it | `stop_events` |
 | `start_priority` | `0` | Added to its priority for when it starts among an event's handlers. `ball_ending` stops the ball's modes at 0, so a mode that starts below that comes after them | `start_priority` |
 | `is_game` | `True` | Only runs during a game, and stops when it ends | `game_mode` |
-| `does_stop_on_ball_end` | as `is_game` | Stops at the end of each ball | `stop_on_ball_end` |
+| `will_stop_on_ball_end` | as `is_game` | Stops at the end of each ball | `stop_on_ball_end` |
 | `stop_after` | none | Seconds it runs for, from its start, unless something stops it sooner: a hurry-up. `self.stop(after=…)` starts the clock over | a `timers:` device that stops the mode |
-| `does_use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |
+| `will_use_wait_queue` | `False` | Started by a queue event (such as `game_ending`), holds it until the mode stops: the game ends after it | `use_wait_queue` |
 | `scoring` | `{}` | What the mode scores (see [Scoring](#scoring)) | `variable_player` |
 | `player_vars` | `{}` | The player variables it keeps, and what each starts a game as: `{"ramps": 0}` | `player_vars` |
 | `scenes` | `()` | The `@scene` functions the mode can show (see [Displays and scenes](../media/scenes.md)) | `slides` / `slide_player` |
@@ -263,7 +263,7 @@ see [A mode's music](../media/sound.md#a-modes-music).
 | `self.cancel_delay("name")` | cancel either |
 | `self.light(lights, color="on", priority=0, fade_ms=None, flash=None, first=None, rest=None, is_exact=False)` | light a light, a group or a list until the mode stops; `"off"` keeps it dark, and `None` gives it back. `flash=0.25` flashes it, `first=3` lights the first of a group, `is_exact=True` gives back everything else it lit: see [Lights](../devices/lights.md#lighting-one-from-a-mode) |
 | `self.segment_display(displays, text, priority=0, is_flashing=False)` | show text on a segment display or several until the mode stops; `None` gives it back: see [Segment displays](../devices/segment-displays.md#showing-text-from-a-mode) |
-| `self.show_scene(scene, display=None, priority=0, seconds=None, does_outlast_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
+| `self.show_scene(scene, display=None, priority=0, seconds=None, will_outlast_mode=False)` / `self.remove_scene(scene)` | see [Displays and scenes](../media/scenes.md) |
 | `self.publish(**values)` | values for scenes, as `{<mode name>.<key>}`: see [values from modes](../media/scenes.md#values-from-modes) |
 | `self.count_from("worth", 50_000, to=5_000, seconds=30, every=0.1, step=10)` | publish a number counting from one value to another, with commas: a hurry-up's worth, a bonus counting up. Its `.value` is what it's at now (what to pay), `.finish()` jumps to the end, `.stop()` publishes no more; see [values from modes](../media/scenes.md#counting) |
 | `self.play_show(show, ...)` / `self.stop_show(show)` | see [Shows](../media/shows.md) |
@@ -371,7 +371,7 @@ stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelle
 ```
 
 A mode stops on its `stop_on` events, at the end of each ball
-(`does_stop_on_ball_end`), when the game ends (`is_game`), or when it calls
+(`will_stop_on_ball_end`), when the game ends (`is_game`), or when it calls
 `self.stop()`, or after its `stop_after` or a `self.stop(after=…)`:
 
 ```python
@@ -385,6 +385,8 @@ class FlashScore(Mode):
 ```
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

@@ -94,6 +94,8 @@ engine ignores everything it sends. The message formats are in
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `displays:` | `displays:` (`width`, `height`, `screen`) |

@@ -19,7 +19,7 @@ from typing import Any, cast
 
 import yaml
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.yaml_values import mapping, names
 
 ENVIRONMENTS = ("development", "test", "production")
@@ -111,7 +111,7 @@ CONFIG_FILE = {
 HARDWARE_SETTINGS = frozenset({"platform"})
 GAME_SETTINGS = frozenset({"balls_per_game", "max_players"})
 MACHINE_SETTINGS = frozenset({"name", "balls_installed", "min_balls"})
-MAINTENANCE_SETTINGS = frozenset({"enabled", "hold", "columns", "rows"})
+MAINTENANCE_SETTINGS = frozenset({"is_enabled", "hold", "columns", "rows"})
 MEDIA_SETTINGS = frozenset({"port", "font"})
 # value_type: MPF's; the value keeps its own type
 PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})
@@ -256,10 +256,10 @@ def _check_settings(data: dict[str, Any]) -> None:
         ("maintenance", MAINTENANCE_SETTINGS),
     ):
         if unknown := sorted(set(mapping(data.get(section), section)) - settings):
-            raise ConfigError(f"{section}: unknown setting(s): {', '.join(unknown)}")
+            raise unknown_settings(f"{section}", unknown)
     for name, spec in mapping(data.get("player_vars"), "player_vars").items():
         match spec:
             case dict() if unknown := sorted(set(cast(dict[str, Any], spec)) - PLAYER_VAR_SETTINGS):
-                raise ConfigError(f"player_vars: {name}: unknown setting(s): {', '.join(unknown)}")
+                raise unknown_settings(f"player_vars: {name}", unknown)
             case _:
                 pass

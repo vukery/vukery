@@ -15,7 +15,7 @@ past the coil's limit.
 from dataclasses import dataclass
 from typing import Any
 
-from vukery.core.errors import CoilLimitError, ConfigError
+from vukery.core.errors import CoilLimitError, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSettings
@@ -40,22 +40,22 @@ class CoilConfig:
     default_pulse_power: float | None = None
     default_hold_power: float | None = None
     default_timed_enable_ms: int | None = None
-    default_recycle: bool | None = None
+    will_recycle: bool | None = None
     max_pulse_ms: int | None = None
     max_pulse_power: float = 1.0
     max_hold_power: float | None = None
-    allow_enable: bool = False
-    pulse_with_timed_enable: bool = False
+    can_enable: bool = False
+    will_pulse_with_timed_enable: bool = False
     platform_settings: dict[str, Any] | None = None
-    wired: bool = True   # false: not yet, so the hardware never hears of it
+    is_wired: bool = True   # false: not yet, so the hardware never hears of it
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> CoilConfig:
         known = set(cls.__dataclass_fields__) - {"name"}
         unknown = sorted(set(data) - known)
         if unknown:
-            raise ConfigError(f"coils: {name}: unknown setting(s): {', '.join(unknown)}")
-        yes_or_no(data.get("wired", True), f"coils: {name}: wired")
+            raise unknown_settings(f"coils: {name}", unknown)
+        yes_or_no(data.get("is_wired", True), f"coils: {name}: is_wired")
         # numbers are strings, as with switches and lights: 1 means "1"
         values: dict[str, Any] = {**data, "number": number_of(name, data)}
         return cls(name=name, **values)
@@ -147,7 +147,7 @@ class Coil(Logs):
         match self.config:
             case CoilConfig(max_hold_power=float() | int() as limit) if limit:
                 return float(limit)
-            case CoilConfig(allow_enable=True):
+            case CoilConfig(can_enable=True):
                 return 1.0
             case CoilConfig(default_hold_power=float() | int() as default) if default:
                 return float(default)
@@ -160,7 +160,7 @@ class Coil(Logs):
                 hold_power = default
             case None, CoilConfig(max_hold_power=float() | int() as limit) if limit:
                 hold_power = limit
-            case None, CoilConfig(allow_enable=True):
+            case None, CoilConfig(can_enable=True):
                 hold_power = 1.0
             case None, _:
                 hold_power = 0.0
@@ -190,7 +190,7 @@ class Coil(Logs):
             default_pulse_power=self.pulse_power(),
             default_hold_power=self.hold_power(),
             default_timed_enable_ms=self.timed_enable_ms(),
-            default_recycle=self.config.default_recycle,
+            default_recycle=self.config.will_recycle,   # the platform interface keeps MPF's name
             max_pulse_ms=self.config.max_pulse_ms,
             max_pulse_power=self.config.max_pulse_power,
             max_hold_power=self.config.max_hold_power,
@@ -199,7 +199,7 @@ class Coil(Logs):
     # --- actions
 
     def pulse(self, pulse_ms: int | None = None, pulse_power: float | None = None) -> None:
-        if self.config.pulse_with_timed_enable:
+        if self.config.will_pulse_with_timed_enable:
             self.timed_enable(pulse_ms=pulse_ms, pulse_power=pulse_power)
             return
         ms, power = self.pulse_ms(pulse_ms), self.pulse_power(pulse_power)
@@ -221,7 +221,7 @@ class Coil(Logs):
         if hold == 0.0:
             raise CoilLimitError(
                 f"Coil {self.name} can't be enabled: it has no hold power "
-                "(set default_hold_power, max_hold_power or allow_enable)"
+                "(set default_hold_power, max_hold_power or can_enable)"
             )
         self.debug_log("On: %s ms at %s, then holding at %s", ms, power, hold)
         self.hw_driver.enable(PulseSettings(power=power, duration=ms), HoldSettings(power=hold))

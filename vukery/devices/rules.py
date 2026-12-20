@@ -55,7 +55,7 @@ class RuleConfig:
     name: str
     coil: str
     switch: str
-    reverse_switch: bool = False
+    is_switch_reversed: bool = False
     enable_events: tuple[str, ...] = DEFAULT_ENABLE
     disable_events: tuple[str, ...] = DEFAULT_DISABLE
 
@@ -86,7 +86,7 @@ class _Rule(Logs):
     def _settings(self) -> tuple[SwitchSettings, DriverSettings]:
         switch = SwitchSettings(
             hw_switch=self.switch.hw,
-            invert=self.switch.invert ^ self.config.reverse_switch,
+            invert=self.switch.invert ^ self.config.is_switch_reversed,
             debounce=False,
         )
         return switch, self._driver_settings()
@@ -108,7 +108,14 @@ class AutofireCoil(_Rule):
 
     kind = "autofire"
     SETTINGS = frozenset(
-        {"coil", "switch", "reverse_switch", "enable_events", "disable_events", "ball_search_order"}
+        {
+            "coil",
+            "switch",
+            "is_switch_reversed",
+            "enable_events",
+            "disable_events",
+            "ball_search_order",
+        }
     )
 
     @classmethod
@@ -123,7 +130,7 @@ class AutofireCoil(_Rule):
                 name=name,
                 coil=data["coil"],
                 switch=data["switch"],
-                reverse_switch=bool(data.get("reverse_switch", False)),
+                is_switch_reversed=bool(data.get("is_switch_reversed", False)),
                 enable_events=_events(data.get("enable_events"), DEFAULT_ENABLE),
                 disable_events=_events(data.get("disable_events"), DEFAULT_DISABLE),
             ),
@@ -171,10 +178,10 @@ class Flipper(_Rule):
     |---|---|---|
     | single-wound | pulse, then hold, until the button opens | |
     | dual-wound | pulse until the button opens | pulse, then hold, until the button opens |
-    | dual-wound, ``use_eos`` | pulse until the button opens or EOS closes | pulse, then hold |
-    | single-wound, ``use_eos`` | pulse, then hold; EOS closing cuts it to hold | |
+    | dual-wound, ``will_use_eos`` | pulse until the button opens or EOS closes | pulse, then hold |
+    | single-wound, ``will_use_eos`` | pulse, then hold; EOS closing cuts it to hold | |
 
-    ``repulse_on_eos_open`` (with ``eos_active_ms_before_repulse``) pulses the
+    ``will_repulse_on_eos_open`` (with ``eos_active_ms_before_repulse``) pulses the
     main coil again when EOS opens while the button is held: the ball knocked
     the flipper down.
     """
@@ -186,8 +193,8 @@ class Flipper(_Rule):
             "hold_coil",
             "activation_switch",
             "eos_switch",
-            "use_eos",
-            "repulse_on_eos_open",
+            "will_use_eos",
+            "will_repulse_on_eos_open",
             "eos_active_ms_before_repulse",
             "enable_events",
             "disable_events",
@@ -201,17 +208,17 @@ class Flipper(_Rule):
         machine: Machine,
         hold_coil: str | None = None,
         eos_switch: str | None = None,
-        use_eos: bool = False,
+        will_use_eos: bool = False,
         repulse: RepulseSettings = NO_REPULSE,
         label: str | None = None,
     ):
         super().__init__(config, machine)
         self.hold_coil = machine.coils[hold_coil] if hold_coil else None
         self.eos_switch = machine.switches[eos_switch] if eos_switch else None
-        self.use_eos = use_eos
+        self.will_use_eos = will_use_eos
         self.repulse = repulse
         self.label = label or config.name
-        parts = (self.coil, self.switch, self.hold_coil, self.eos_switch if use_eos else None)
+        parts = (self.coil, self.switch, self.hold_coil, self.eos_switch if will_use_eos else None)
         self.platform = machine.platform_for(*parts)
         holder = self.hold_coil or self.coil
         if self.hold_coil is not None and not self.hold_coil.hold_power():
@@ -230,11 +237,11 @@ class Flipper(_Rule):
         unsupported = sorted(set(data) - cls.SETTINGS)
         if unsupported:
             raise ConfigError(f"flippers: {name}: not supported yet: {', '.join(unsupported)}")
-        use_eos = bool(data.get("use_eos", False))
-        if use_eos and not data.get("eos_switch"):
-            raise ConfigError(f"flippers: {name}: use_eos needs an eos_switch")
+        will_use_eos = bool(data.get("will_use_eos", False))
+        if will_use_eos and not data.get("eos_switch"):
+            raise ConfigError(f"flippers: {name}: will_use_eos needs an eos_switch")
         repulse = RepulseSettings(
-            enable_repulse=bool(data.get("repulse_on_eos_open", False)),
+            enable_repulse=bool(data.get("will_repulse_on_eos_open", False)),
             debounce_ms=_ms(
                 data.get("eos_active_ms_before_repulse", 500),
                 f"flippers: {name}: eos_active_ms_before_repulse",
@@ -251,7 +258,7 @@ class Flipper(_Rule):
             machine,
             hold_coil=data.get("hold_coil"),
             eos_switch=data.get("eos_switch"),
-            use_eos=use_eos,
+            will_use_eos=will_use_eos,
             repulse=repulse,
             label=data.get("label"),
         )
@@ -283,7 +290,7 @@ class Flipper(_Rule):
             return
         platform = self.platform
         button = self._switch(self.switch)
-        match self.is_dual_wound, self.use_eos:
+        match self.is_dual_wound, self.will_use_eos:
             case True, True:
                 platform.set_pulse_on_hit_and_release_and_disable_rule(
                     button,
@@ -324,7 +331,7 @@ class Flipper(_Rule):
         platform = self.platform
         main = self._driver(self.coil, hold=not self.is_dual_wound)
         platform.clear_hw_rule(self._switch(self.switch), main)
-        if self.use_eos and self.eos_switch is not None:
+        if self.will_use_eos and self.eos_switch is not None:
             platform.clear_hw_rule(self._switch(self.eos_switch), main)
         if self.hold_coil is not None:
             platform.clear_hw_rule(
@@ -378,7 +385,7 @@ class Flipper(_Rule):
             return set()
         on: set[str] = {self.hold_coil.name} if self.hold_coil is not None else set()
         if not (
-            self.use_eos
+            self.will_use_eos
             and self.eos_switch is not None
             and self.eos_switch.state
             and self.is_dual_wound

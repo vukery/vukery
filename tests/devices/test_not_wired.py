@@ -20,10 +20,10 @@ class Boards:
 
 
 def _config(config):
-    config["switches"]["s_tilt"] = {"number": "40", "wired": False}
-    config["switches"]["s_knock"] = {"wired": False}
-    config["coils"]["c_post"] = {"wired": False, "default_pulse_ms": 30}
-    config["lights"]["l_quest"] = {"wired": False, "previous": "l_frenzy", "type": "grb"}
+    config["switches"]["s_tilt"] = {"number": "40", "is_wired": False}
+    config["switches"]["s_knock"] = {"is_wired": False}
+    config["coils"]["c_post"] = {"is_wired": False, "default_pulse_ms": 30}
+    config["lights"]["l_quest"] = {"is_wired": False, "previous": "l_frenzy", "type": "grb"}
     config["autofire_coils"] = {"ac_post": {"coil": "c_post", "switch": "s_target"}}
 
 
@@ -77,14 +77,14 @@ def describe_simulated():
 def describe_mistakes():
     def it_wants_true_or_false(tmp_path):
         def edit(config):
-            config["switches"]["s_tilt"] = {"wired": "soon"}
+            config["switches"]["s_tilt"] = {"is_wired": "soon"}
 
-        with pytest.raises(ConfigError, match="s_tilt: wired: expected true or false"):
+        with pytest.raises(ConfigError, match="s_tilt: is_wired: expected true or false"):
             GameRig(basic_machine(tmp_path, edit=edit))
 
     def it_refuses_a_light_chained_after_one(tmp_path):
         def edit(config):
-            config["lights"]["l_quest"] = {"wired": False}
+            config["lights"]["l_quest"] = {"is_wired": False}
             config["lights"]["l_next"] = {"previous": "l_quest", "type": "grb"}
 
         with pytest.raises(ConfigError, match="'l_quest' isn't wired yet"):

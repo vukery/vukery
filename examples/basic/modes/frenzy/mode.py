@@ -1,7 +1,7 @@
 """Frenzy: lit by every third target, for 10 seconds.
 
 Shows priority and scoring blocks. Frenzy (priority 200) runs above Base (100):
-- the target scores 5000 *instead of* Base's 1000 (does_block=True);
+- the target scores 5000 *instead of* Base's 1000 (will_block=True);
 - slingshots score 100 *as well as* Base's 10 (no block): 110.
 
 Its light (l_frenzy) is on while it runs.
@@ -18,9 +18,9 @@ class Frenzy(Mode):
     start_on = "frenzy_lit"     # Base posts this on every third target
 
     scoring = {
-        # does_block=True: lower-priority modes don't score this hit (MPF's |block).
+        # will_block=True: lower-priority modes don't score this hit (MPF's |block).
         # Only their scoring is blocked; Base's other handlers for the target still run.
-        "s_target": Score(5000, does_block=True),
+        "s_target": Score(5000, will_block=True),
         # No block: Base's 10 is added too, for 110.
         "s_left_sling": 100,
         "s_right_sling": 100,

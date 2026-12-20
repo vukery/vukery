@@ -2,7 +2,7 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_incand.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""Lamps on legacy boards (``opp: true``, firmware before 2.1.0.0): on or off.
+"""Lamps on legacy boards (``is_opp: true``, firmware before 2.1.0.0): on or off.
 
 Changes from MPF:
 - The lamp follows its fade from the platform's regular update, instead of a task for each lamp.

@@ -123,7 +123,7 @@ class Chain(Logs):
         self.index = index
         self.boards: dict[int, Board] = {}   # by card number
         self.switches: dict[int, bool] = {}  # the configured ones, by number: NC?
-        self.configure_logging(f"cobrapin.{self.name}", config.debug)
+        self.configure_logging(f"cobrapin.{self.name}", config.is_debugging)
         # lamp and LED changes: many a second in a light show, so they're off (info) unless the
         # logging: config names them
         self.lights_log = get_logger(f"cobrapin.{self.name}.lights")

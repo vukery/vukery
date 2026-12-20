@@ -109,4 +109,4 @@ keyboard:
     switch: s_lane_c
   "1":
     switch: s_trough1
-    toggle: true
+    is_toggle: true

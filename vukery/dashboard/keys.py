@@ -54,7 +54,7 @@ class KeyboardInput:
         self._layout_version = self.state.layout_version
         self.held = {}
         for key in self.keys.values():
-            if key.get("switch") and key.get("invert") and not key.get("toggle"):
+            if key.get("switch") and key.get("is_inverted") and not key.get("is_toggle"):
                 self._switch(key["switch"], 1)
 
     def press(self, symbol: int, name: str) -> None:
@@ -63,10 +63,10 @@ class KeyboardInput:
             return
         self.held[symbol] = name
         match key:
-            case {"switch": str() as switch, "toggle": True}:
+            case {"switch": str() as switch, "is_toggle": True}:
                 self._switch(switch, 0 if self.state.is_switch_active(switch) else 1)
             case {"switch": str() as switch}:
-                self._switch(switch, 0 if key.get("invert") else 1)
+                self._switch(switch, 0 if key.get("is_inverted") else 1)
             case {"event": str() as event}:
                 if self.state.layout.get("switch_input"):
                     self.send(
@@ -78,8 +78,8 @@ class KeyboardInput:
     def release(self, symbol: int) -> None:
         key = self.keys.get(self.held.pop(symbol, ""))
         match key:
-            case {"switch": str() as switch} if not key.get("toggle"):
-                self._switch(switch, 1 if key.get("invert") else 0)
+            case {"switch": str() as switch} if not key.get("is_toggle"):
+                self._switch(switch, 1 if key.get("is_inverted") else 0)
             case _:
                 pass
 

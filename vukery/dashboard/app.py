@@ -20,7 +20,7 @@ a media controller with ``"dashboard": true``. It opens as a 1280×800 window
 - **Drag the edge between two panes** to resize them.
 
 Layout changes are saved to ``config/dashboard.yaml``, unless
-``arrangement_lock: true``. Nothing here can fire a coil: the protocol has
+``is_arrangement_locked: true``. Nothing here can fire a coil: the protocol has
 no message for it. Esc closes the dashboard, and ``vuk me`` stops the game
 with it.
 """
@@ -768,7 +768,7 @@ class DashboardView:
         )
 
     def can_change(self) -> bool:
-        return self.state.connected and not self.state.layout.get("arrangement_lock", False)
+        return self.state.connected and not self.state.layout.get("is_arrangement_locked", False)
 
     def item_at(self, x: float, y: float) -> tuple[str, str] | None:
         """The switch, light or segment display (name, kind) under the pointer, in a pane or in

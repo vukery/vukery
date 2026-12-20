@@ -106,6 +106,8 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 The `tilt:` settings become class attributes on a subclass, with MPF's names
 and seconds instead of `500ms`. The `tilt_warning_1`, `tilt_warning_2` and
 `tilt` slides become the `look`; `show_player` and `sound_player` entries on

@@ -45,7 +45,7 @@ class SpinnerFrenzy(Mode):
     priority = 200
     start_on = "frenzy_lit"
 
-    scoring = {"s_spinner": Score(1000, does_block=True)}
+    scoring = {"s_spinner": Score(1000, will_block=True)}
 
     def mode_start(self):
         self.light("l_spinner", GOLD)
@@ -63,6 +63,8 @@ class SpinnerFrenzy(Mode):
 - **A method takes only the arguments it uses:** `def start_clock(self)`, not
   `def start_clock(self, **_)`.
 - **One decorator for several names:** `@on.switch("s_left_hole", "s_right_hole")`.
+- **A yes or no reads like a question,** as vukery's do: `is_`, `will_`, `can_`
+  or `has_`, never `does_` (`def is_lit(self)`, `Score(5000, will_block=True)`).
 - **No type hints.** Game code reads better without them, and nothing in a
   game checks them.
 - **A number is written once.** A comment says why, or what the rule is; it
@@ -78,7 +80,7 @@ class SpinnerFrenzy(Mode):
 - **Switches scored alike are a switch group,** and its name is their key in
   the `scoring` table: [see below](#scoring-many-switches-alike).
 - **A mode shows its own ending,** with
-  [`does_outlast_mode=True`](../media/scenes.md#a-modes-last-scene).
+  [`will_outlast_mode=True`](../media/scenes.md#a-modes-last-scene).
 - **A sound on a switch or an event is an entry in the mode's
   [`sounds`](../media/sound.md#what-things-sound-like) table,**
   `"sw_tag_slings": "boing"`, not a handler: the highest running mode's is
@@ -163,7 +165,7 @@ class Hunt(Mode):
     multiball = Multiball(balls=2, shoot_again=15)   # 15 seconds of ball save
     music = Music("hunt")                                  # over the base's, while it runs
 
-    scoring = {"s_scoop": Score(JACKPOT, does_block=True)}
+    scoring = {"s_scoop": Score(JACKPOT, will_block=True)}
 ```
 
 See [Multiballs](../devices/multiballs.md) and
@@ -330,7 +332,7 @@ uv run ruff check     # the layout
 what it's right about, and mark what's on purpose with `# smells fine`.
 
 Hardware that's planned but not installed is
-[`wired: false`](../devices/switches.md#not-wired-yet), never a made-up number.
+[`is_wired: false`](../devices/switches.md#not-wired-yet), never a made-up number.
 
 ## Code layout
 
@@ -348,7 +350,7 @@ made by `vuk it` is set up for it:
           Text("pericolo!", y=0.3, size=0.4, color=RED),
       ).placed(height=0.5)
 
-      return Scene(warning.blinks(every=0.25, does_fade=True))
+      return Scene(warning.blinks(every=0.25, will_fade=True))
   ```
 
   rather than one nested expression with calls chained across lines.

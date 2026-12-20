@@ -25,7 +25,7 @@ the bank is complete. ``is_in_order`` lights only the next one in order (MPF's
 sequences); lane change rotates which are lit (MPF's shot group rotation).
 Events: ``<name>_hit`` (``index``, ``switch``, ``lit``: whether the hit lit
 it), ``<name>_lit`` (``index``) and ``<name>_complete``. Once complete, it
-starts over unlit (``does_reset_on_complete``).
+starts over unlit (``will_reset_on_complete``).
 
 **A ladder** is a light group lit from the bottom up, one step at a time
 (bonus X, a mystery ladder). ``advance()`` lights the next step and posts
@@ -171,7 +171,7 @@ class Bank(Part["RunningBank"]):
         is_in_order: bool = False,
         rotate_left_on: Names = (),
         rotate_right_on: Names = (),
-        does_reset_on_complete: bool = True,
+        will_reset_on_complete: bool = True,
         is_persistent: bool = True,
         name: str = "",
     ):
@@ -181,7 +181,7 @@ class Bank(Part["RunningBank"]):
         attribute's name)."""
         self.switches, self.lights, self.color = switches, lights, color
         self.is_in_order = is_in_order
-        self.does_reset_on_complete = does_reset_on_complete
+        self.will_reset_on_complete = will_reset_on_complete
         self.is_persistent = is_persistent
         self.rotate_left_on, self.rotate_right_on = rotate_left_on, rotate_right_on
         self.name = name
@@ -245,7 +245,7 @@ class RunningBank(Running):
         self.mode.post(f"{self.name}_lit", index=index)
         if self.is_complete:
             self.mode.post(f"{self.name}_complete")
-            if self.bank.does_reset_on_complete:
+            if self.bank.will_reset_on_complete:
                 self.lit = [False] * len(self.lit)
         self._save()
 

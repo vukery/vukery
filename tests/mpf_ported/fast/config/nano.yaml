@@ -16,7 +16,7 @@ fast:
     net:
         port: com6
         controller: nano
-        mute_unconfigured_switches: true  # Until tests are updated
+        will_mute_unconfigured_switches: true  # Until tests are updated
         io_loop:
             3208:
                 model: FP-I/O-3208
@@ -83,7 +83,7 @@ coils:
         number: 3208-6
         default_pulse_ms: 23
         max_hold_power: 1.0
-        allow_enable: true
+        can_enable: true
     c_slingshot_test:     # DN:07,81,00,10,0A,FF,00,00,00
         number: 3208-7
     c_pulse_pwm_mask:   # DN:11,81,00,10,0A,AA,00,92,00
@@ -108,7 +108,7 @@ coils:
         default_pulse_ms: 20
         default_timed_enable_ms: 200
         default_hold_power: 0.25
-        pulse_with_timed_enable: true
+        will_pulse_with_timed_enable: true
     c_flipper_main:         # DN:20,81,00,10,0A,FF,00,01,00
         number: 1616_2-4
         default_pulse_ms: 10
@@ -144,25 +144,25 @@ autofire_coils:
 
 flippers:
     f_test_single:
-        debug: true
+        is_debugging: true
         main_coil_overwrite:
             pulse_ms: 11
         main_coil: c_flipper_main
         activation_switch: s_flipper
 
     f_test_hold:
-        debug: true
+        is_debugging: true
         main_coil: c_flipper_main
         hold_coil: c_flipper_hold
         activation_switch: s_flipper
 
     f_test_hold_eos:
-        debug: true
+        is_debugging: true
         main_coil: c_flipper_main
         hold_coil: c_flipper_hold
         activation_switch: s_flipper
         eos_switch: s_flipper_eos
-        use_eos: true
+        will_use_eos: true
 
 lights:
   old_style_number:

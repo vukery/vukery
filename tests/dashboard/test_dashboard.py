@@ -276,8 +276,8 @@ def describe_the_dashboard_config():
             GameRig(game)
 
     def it_needs_a_true_or_false_lock():
-        with pytest.raises(ConfigError, match="arrangement_lock"):
-            DashboardConfig.from_yaml({"arrangement_lock": "yes"})
+        with pytest.raises(ConfigError, match="is_arrangement_locked"):
+            DashboardConfig.from_yaml({"is_arrangement_locked": "yes"})
 
 
 def describe_the_layout():
@@ -440,7 +440,7 @@ def describe_the_arrangement():
 def describe_config_dashboard_yaml():
     def it_saves_every_pane_and_place(tmp_path):
         path = tmp_path / "dashboard.yaml"
-        path.write_text("dashboard:\n  arrangement_lock: false\n")
+        path.write_text("dashboard:\n  is_arrangement_locked: false\n")
         positions = {"backbox": {"l_frenzy": [0.25, 0.5]}, "playfield": {"s_target": [0.5, 0.62]}}
         write_config(path, Arrangement().drag("x1", 33.33), positions)
         config = DashboardConfig.from_yaml(yaml.safe_load(path.read_text())["dashboard"])
@@ -453,7 +453,7 @@ def describe_config_dashboard_yaml():
             rig.dashboard.layout["config_file"].endswith("examples/basic/config/dashboard.yaml")
         ).to_equal(True)
         expect(rig.dashboard.layout["panes"]).to_equal(Arrangement().to_panes())
-        expect(rig.dashboard.layout["arrangement_lock"]).to_equal(False)
+        expect(rig.dashboard.layout["is_arrangement_locked"]).to_equal(False)
 
 
 class _Window:  # what the view needs from a pyglet window, for specs
@@ -498,7 +498,7 @@ def describe_the_dashboard_window():
                 "state": {},
                 "dashboard": {
                     "panes": Arrangement().to_panes(),
-                    "arrangement_lock": lock,
+                    "is_arrangement_locked": lock,
                     "config_file": str(tmp_path / "dashboard.yaml"),
                     "switch_input": True,
                     "modes": [

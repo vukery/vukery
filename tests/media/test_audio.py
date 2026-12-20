@@ -280,7 +280,7 @@ def describe_audio():
             expect(list(audio.players)).to_equal([1])
 
         def it_leaves_a_track_for_later_when_told_to(pyglet, tmp_path, monkeypatch):
-            audio = Audio(_with_songs(tmp_path, monkeypatch, preload=False))
+            audio = Audio(_with_songs(tmp_path, monkeypatch, is_preloaded=False))
             audio.frame()
             expect(audio.is_loading).to_be_false()
             expect(audio._static).to_equal({})

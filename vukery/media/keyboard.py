@@ -8,7 +8,7 @@ only (as clicking does), so they can never touch real hardware::
         switch: s_left_flipper     # active while the key is held
       "1":
         switch: s_trough1
-        toggle: true               # each press flips it
+        is_toggle: true               # each press flips it
       ctrl+l:
         event: light_all           # posted when the key goes down
         params:
@@ -16,13 +16,13 @@ only (as clicking does), so they can never touch real hardware::
 
 A key is a character (``z``, ``/``, ``1``) or a name (``space``, ``enter``,
 ``left``…), with ``ctrl+``, ``shift+``, ``alt+`` in front as needed.
-``invert: true`` holds a switch active until its key is pressed.
+``is_inverted: true`` holds a switch active until its key is pressed.
 """
 
 from dataclasses import dataclass, field
 from typing import Any
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.yaml_values import mapping
 
 MODIFIERS = ("ctrl", "shift", "alt")
@@ -39,16 +39,17 @@ ALIASES = {
     "apostrophe": "'",
     "backslash": "\\",
 }
-SETTINGS = {"switch", "toggle", "invert", "event", "params"}
-SECTION_SETTINGS = {"debug"}   # MPF's keyboard: debug: true; vukery logs keys at debug level anyway
+SETTINGS = {"switch", "is_toggle", "is_inverted", "event", "params"}
+# MPF's keyboard: debug: true; vukery logs keys at debug level anyway
+SECTION_SETTINGS = {"is_debugging"}
 
 
 @dataclass(frozen=True)
 class Key:
     name: str                    # normalized: "ctrl+shift+l"
     switch: str | None = None
-    toggle: bool = False
-    invert: bool = False
+    is_toggle: bool = False
+    is_inverted: bool = False
     event: str | None = None
     params: dict[str, Any] = field(default_factory=dict[str, Any])
 
@@ -56,10 +57,10 @@ class Key:
         data: dict[str, Any] = (
             {"switch": self.switch} if self.switch else {"event": self.event, "params": self.params}
         )
-        if self.toggle:
-            data["toggle"] = True
-        if self.invert:
-            data["invert"] = True
+        if self.is_toggle:
+            data["is_toggle"] = True
+        if self.is_inverted:
+            data["is_inverted"] = True
         return data
 
 
@@ -85,6 +86,8 @@ def load(section: dict[str, Any], switches: set[str]) -> dict[str, Key]:
     for raw, entry in section.items():
         if str(raw) in SECTION_SETTINGS:
             continue
+        if str(raw) == "debug":
+            raise unknown_settings("keyboard", ["debug"])
         name = key_name(raw)
         data = mapping(entry, f"keyboard: {raw}")
         where = f"keyboard: {raw}"
@@ -106,8 +109,8 @@ def load(section: dict[str, Any], switches: set[str]) -> dict[str, Key]:
         keys[name] = Key(
             name,
             None if switch is None else str(switch),
-            bool(data.get("toggle", False)),
-            bool(data.get("invert", False)),
+            bool(data.get("is_toggle", False)),
+            bool(data.get("is_inverted", False)),
             None if event is None else str(event),
             mapping(data.get("params"), f"{where}: params"),
         )

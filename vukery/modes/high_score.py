@@ -114,7 +114,7 @@ class HighScore(BuiltInMode, built_in=True):
     is_optional = True
     priority = 500                     # over everything, as in MPF
     start_on = "game_ending"
-    does_use_wait_queue = True              # the game ends after it, as in MPF
+    will_use_wait_queue = True              # the game ends after it, as in MPF
     is_game = False                  # it runs as the game ends
 
     @dataclass(frozen=True)

@@ -142,5 +142,5 @@ def describe_yaml_values():
         expect(values.ms_times(None)).to_equal(())
 
     def it_lets_an_unwired_device_go_by_its_name():
-        expect(values.number_of("s_later", {"wired": False})).to_equal("s_later")
+        expect(values.number_of("s_later", {"is_wired": False})).to_equal("s_later")
         expect(values.number_of("s_x", {})).to_equal("")

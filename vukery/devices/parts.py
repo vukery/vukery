@@ -10,7 +10,7 @@
 
 Each runs with its mode: the multiball starts as the mode does, and stops giving balls back when
 it stops; a ball save is on while it runs; a ball hold keeps balls while it runs, then lets them go.
-With ``does_start_with_mode=False`` the mode says when instead::
+With ``will_start_with_mode=False`` the mode says when instead::
 
     def pot_hole_lit(self):
         self.lock.enable()
@@ -51,7 +51,7 @@ def _names(names: str | tuple[str, ...]) -> tuple[str, ...]:
 
 
 class Multiball(Part[MultiballDevice]):
-    """``balls`` in play (or that many more, with ``does_add=True``). A drained one comes
+    """``balls`` in play (or that many more, with ``will_add=True``). A drained one comes
     back for ``shoot_again`` seconds, and it ends with one ball left."""
 
     def __init__(
@@ -60,14 +60,14 @@ class Multiball(Part[MultiballDevice]):
         shoot_again: float = 10.0,
         hurry_up_time: float = 0.0,
         grace_period: float = 0.0,
-        does_add: bool = False,
+        will_add: bool = False,
         ball_locks: str | tuple[str, ...] = (),
-        does_start_with_mode: bool = True,
+        will_start_with_mode: bool = True,
         name: str = "",
     ) -> None:
         self.settings = {
-            "ball_count": balls,
-            "ball_count_type": "add" if does_add else "total",
+            "balls": balls,
+            "will_add": will_add,
             "shoot_again": f"{shoot_again}s",
             "hurry_up_time": f"{hurry_up_time}s",
             "grace_period": f"{grace_period}s",
@@ -75,7 +75,7 @@ class Multiball(Part[MultiballDevice]):
             "enable_events": [],
             "disable_events": [],
         }
-        self.does_start_with_mode = does_start_with_mode
+        self.will_start_with_mode = will_start_with_mode
         self.device_name = name
 
     def bind(self, mode: Mode) -> MultiballDevice:
@@ -87,7 +87,7 @@ class Multiball(Part[MultiballDevice]):
     def mode_started(self, mode: Mode) -> None:
         device = self.__get__(mode, type(mode))
         device.enable()
-        if self.does_start_with_mode:
+        if self.will_start_with_mode:
             device.start()
 
     def mode_stopped(self, mode: Mode) -> None:
@@ -113,13 +113,13 @@ class BallSave(Part[BallSaveDevice]):
         grace_period: float = 0.0,
         balls: int = 1,
         is_last_ball_only: bool = False,
-        does_auto_launch: bool = True,
+        is_auto_launch: bool = True,
         eject_delay: float = 0.0,
         timer_start_events: str | tuple[str, ...] = (),
         light: str | tuple[str, ...] = (),
         light_color: str = "on",
         light_flash: float = 0.25,
-        does_start_with_mode: bool = True,
+        will_start_with_mode: bool = True,
         name: str = "",
     ) -> None:
         if light_flash <= 0:
@@ -133,13 +133,13 @@ class BallSave(Part[BallSaveDevice]):
             "active_time": active_time,
             "hurry_up_time": f"{hurry_up_time}s",
             "grace_period": f"{grace_period}s",
-            "balls_to_save": balls,
-            "only_last_ball": is_last_ball_only,
-            "auto_launch": does_auto_launch,
+            "balls": balls,
+            "is_last_ball_only": is_last_ball_only,
+            "is_auto_launch": is_auto_launch,
             "eject_delay": f"{eject_delay}s",
             "timer_start_events": list(_names(timer_start_events)),
         }
-        self.does_start_with_mode = does_start_with_mode
+        self.will_start_with_mode = will_start_with_mode
         self.device_name = name
 
     def bind(self, mode: Mode) -> BallSaveDevice:
@@ -176,7 +176,7 @@ class BallSave(Part[BallSaveDevice]):
         events.add_handler(f"{key}_disabled", dark)
 
     def mode_started(self, mode: Mode) -> None:
-        if self.does_start_with_mode:
+        if self.will_start_with_mode:
             self.__get__(mode, type(mode)).enable()
 
     def mode_stopped(self, mode: Mode) -> None:
@@ -194,7 +194,7 @@ class BallHold(Part[BallHoldDevice]):
         hold_devices: str | tuple[str, ...],
         balls: int | None = None,
         priority: int = 0,
-        does_start_with_mode: bool = True,
+        will_start_with_mode: bool = True,
         name: str = "",
         release_after: float | None = None,
     ) -> None:
@@ -203,11 +203,11 @@ class BallHold(Part[BallHoldDevice]):
 
         self.settings = {
             "hold_devices": list(_names(hold_devices)),
-            "balls_to_hold": balls,
+            "balls": balls,
             "priority": priority,
             "enable_events": [],
         }
-        self.does_start_with_mode = does_start_with_mode
+        self.will_start_with_mode = will_start_with_mode
         self.device_name = name
         self.release_after = release_after
 
@@ -223,7 +223,7 @@ class BallHold(Part[BallHoldDevice]):
         return _add(machine.ball_holds, name, BallHoldDevice(config, machine), "ball hold")
 
     def mode_started(self, mode: Mode) -> None:
-        if self.does_start_with_mode:
+        if self.will_start_with_mode:
             self.__get__(mode, type(mode)).enable()
 
     def mode_stopped(self, mode: Mode) -> None:

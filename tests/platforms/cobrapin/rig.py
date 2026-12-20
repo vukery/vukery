@@ -28,7 +28,7 @@ COBRAPIN_FIRMWARE = "03000000"
 NOTHING_CLOSED = 0xFFFFFFFF
 
 COBRAPIN = {"ports": "cobra"}
-GRAND_PRIX = {"chains": {"0": {"port": "legacy", "opp": True}, "1": "cobra"}}
+GRAND_PRIX = {"chains": {"0": {"port": "legacy", "is_opp": True}, "1": "cobra"}}
 
 LENGTHS = {
     protocol.FIRE_COILS: 7,

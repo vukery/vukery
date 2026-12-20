@@ -96,7 +96,7 @@ def describe_match():
             class MatchShow(Mode):
                 is_game = False
                 start_on = "init_done"
-                does_stop_on_ball_end = False
+                will_stop_on_ball_end = False
 
                 @on.event("match_no_match")
                 def hold(self, queue, **_):

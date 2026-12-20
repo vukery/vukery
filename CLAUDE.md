@@ -99,19 +99,23 @@ think one is wrong, say so instead of working around it.
   Plain `if` is fine for a single condition or guard. Code copied from MPF
   stays close to the original until it's properly reworked, so its diffs
   against the import commit stay readable.
-- **A function or property that answers yes or no reads like a question:**
-  `will_ball_return()`, `is_complete`, `does_play_sound()`, `can_fade_lamps`.
+- **Anything that answers yes or no reads like a question,** in Python and in
+  YAML: a function, a property, a setting, an option, a config key. It starts
+  with `is_`, `will_`, `can_` or `has_`, never `does_` (`will_ball_return()`,
+  `is_complete`, `will_block=True`, `is_auto_launch: false`, `can_enable`).
   Actions that also report how they went (`eject()`, `reset()`) keep their
-  verb. MPF's own names stay as they are (a drop target's `complete`).
-- **Keep MPF's names wherever there's an equivalent:** events
-  (`ball_started`, `mode_<name>_started`, `<switch>_active`), hardware YAML
-  keys and device fields. That's what makes MPF games easy to migrate with
-  an LLM. Core config and hardware config (`fast:`, `io_loop`, device
-  settings) stay 1:1 with MPF: don't rename them. The one exception is a
-  Python name that repeats what its place already says (`BallHold(balls=…)`,
-  not `balls_to_hold`): it's shorter, and listed in the table in
-  `docs/getting-started/coming-from-mpf.md` (a renamed mode setting also goes
-  in `RENAMED` in `vukery/core/modes.py`, which refuses the old name).
+  verb. Device and mode state MPF names (`enabled`, `active`, a drop target's
+  `complete`) keeps MPF's names for now: ask before renaming it.
+- **Keep MPF's names wherever there's an equivalent,** except where they
+  repeat their place or a yes or no isn't a question: events (`ball_started`,
+  `mode_<name>_started`, `<switch>_active`), sections, config keys and device
+  fields (`fast:`, `io_loop`). That's what makes MPF games easy to migrate
+  with an LLM. A name that repeats its place is shorter (`BallHold(balls=…)`,
+  `balls:` in `ball_holds:`, not `balls_to_hold`). Every name vukery changed
+  is in the tables in `docs/getting-started/coming-from-mpf.md`, and refused
+  with its new one: a mode setting in `RENAMED` (`vukery/core/modes.py`), a
+  config key in `RENAMED_SETTINGS` (`vukery/core/errors.py`). Events, saved
+  machine variables and code copied from MPF keep MPF's names.
 - **One method per concept, with options. Never combined helper names.**
   Tests use pytest with pytest-describe (`describe_` / `context_` /
   `it_`):

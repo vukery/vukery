@@ -23,7 +23,7 @@ fast:
     net:
         port: com3
         controller: neuron
-        mute_unconfigured_switches: true  # Until tests are updated
+        will_mute_unconfigured_switches: true  # Until tests are updated
         io_loop:
             io3208:  # drivers 0-8 (0x00-0x08), switches 0-31 (0x00-0x1F)
                 model: FP-I/O-3208
@@ -89,7 +89,7 @@ coils:
         number: io3208-0  # 0x00
     c_allow_enable:  # DL:01,81,00,10,0A,FF,00,FF,00
         number: io3208-1  # 0x01
-        allow_enable: true
+        can_enable: true
     c_custom_pulse:  # DL:02,81,00,10,17,AA,00,00,00
         number: io3208-2  # 0x02
         default_pulse_ms: 23  # 0x17
@@ -130,7 +130,7 @@ coils:
         default_pulse_ms: 10  # 0x0A
     c_flipper_hold:  # DL:0E,81,00,10,0A,FF,00,00,00
         number: io1616-2  # 0x0E
-        allow_enable: true
+        can_enable: true
     c_flipper_single_wound:  # DL:0F,81,00,10,0E,FF,00,01,00
         number: io1616-3  # 0x0F
         default_pulse_ms: 14  # 0x0A
@@ -144,13 +144,13 @@ coils:
         default_pulse_ms: 15  # 0x0A
     c_flipper2_hold:
         number: io1616-7 # 0x13
-        allow_enable: true
+        can_enable: true
     c_flipper3_main:
         number: io1616-8  # 0x14
         default_pulse_ms: 17  # 0x11
     c_flipper3_hold:
         number: io1616-9 # 0x15
-        allow_enable: true
+        can_enable: true
 
 autofire_coils:
     ac_baseline:
@@ -181,14 +181,14 @@ flippers:
         hold_coil: c_flipper2_hold
         activation_switch: s_cab_flipper
         eos_switch: s_flipper_eos
-        use_eos: true
+        will_use_eos: true
 
     f_eos_nc:
         main_coil: c_flipper3_main
         hold_coil: c_flipper3_hold
         activation_switch: s_flipper3
         eos_switch: s_flipper3_eos_nc
-        use_eos: true
+        will_use_eos: true
 
 playfields:
   playfield:

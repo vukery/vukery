@@ -93,7 +93,6 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "switch type": ("NO", "NC"),
     "debounce": ("auto", "quick", "normal"),
     "ball_search_failed_action": ball_search.FAILED_ACTIONS,
-    "ball_count_type": multiball.COUNT_TYPES,
     "mode_end_action": sounds.MODE_END_ACTIONS,
     "sound pool type": sounds.POOL_TYPES,
     "FAST controller": fast_config.CONTROLLERS,

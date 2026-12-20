@@ -21,9 +21,9 @@ class Base(Mode):
         "playfield_switches": 10,                            # a switch group: each of its switches
         "ramp_made": 2500,                                   # any event
         "s_spinner": lambda mode: 10 * mode.player.lanes,    # computed when it's hit
-        "s_hole": Score(5000, does_block=True),                   # blocks lower modes (see below)
+        "s_hole": Score(5000, will_block=True),                   # blocks lower modes (see below)
         "s_lane": Award(lanes=1),                            # another player variable
-        "s_bumper": (Score(1000, does_block=True), Award(mb_score=1000)),   # several at once
+        "s_bumper": (Score(1000, will_block=True), Award(mb_score=1000)),   # several at once
     }
 ```
 
@@ -59,7 +59,7 @@ class HardBase(Base):
 
 There are two ways a mode can change what lower-priority modes do.
 
-### `Score(..., does_block=True)`: replace their points for one switch
+### `Score(..., will_block=True)`: replace their points for one switch
 
 A higher-priority mode's value replaces a lower one's, instead of adding to
 it. This is MPF's `|block`.
@@ -70,7 +70,7 @@ class Base(Mode):            # priority 100
 
 class Frenzy(Mode):          # priority 200
     scoring = {
-        "s_target": Score(5000, does_block=True),  # 5000, not 6000
+        "s_target": Score(5000, will_block=True),  # 5000, not 6000
         "s_left_sling": 100,                  # no block: 100 + 10 = 110
     }
 ```
@@ -87,7 +87,7 @@ class Frenzy(Mode):          # priority 200
 
 ```python
 scoring = {
-    "s_hole": Score(5000, does_block=lambda mode: mode.player.hole_lit),
+    "s_hole": Score(5000, will_block=lambda mode: mode.player.hole_lit),
 }
 ```
 
@@ -125,16 +125,18 @@ class RedLine(Mode):         # at the red line, only the target still scores
   whatever was passed to `self.score(points, source)`.
 - `Award` variables don't go through adjusters; only the score does.
 
-**Block or adjust?** Use `does_block` when one switch is worth something different
+**Block or adjust?** Use `will_block` when one switch is worth something different
 while a mode runs. Use `adjust_score` when a rule changes all scoring
 (multipliers, "nothing scores at the red line").
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `variable_player: s_target_active: score: 1000` | `scoring = {"s_target": 1000}` |
-| `score: 5000\|block` | `Score(5000, does_block=True)` |
+| `score: 5000\|block` | `Score(5000, will_block=True)` |
 | `variable_player: s_lane_active: lanes: 1` | `Award(lanes=1)` |
 | `score: 50 * current_player.multiplier` on every line | one `adjust_score` in a multiplier mode |
 | `score: (1 - current_player.red_line) * …` | `adjust_score` returning 0 |

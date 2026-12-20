@@ -172,6 +172,8 @@ there are, in the smallest part of one a coin or price makes) and
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `credits: switches:` (`switch`, `value`, `label`) | `coins = (Coin(switch, value, label),)` |

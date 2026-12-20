@@ -112,7 +112,7 @@ More names are added as more of vukery is built.
 !!! warning "Light changes are left out of the log, even at `debug`"
     A light show changes lights many times a second, so the lamp and LED
     messages sent to the boards are logged only when the config names them,
-    one chain at a time. `level: debug`, `VUK_LOG=debug` and `debug: true`
+    one chain at a time. `level: debug`, `VUK_LOG=debug` and `is_debugging: true`
     don't turn them on. A run logging at `debug` says so in its log, once
     for each chain:
 
@@ -133,8 +133,8 @@ More names are added as more of vukery is built.
     `debug` either way (`devices.light`). See
     [CobraPin](../hardware/cobrapin.md#light-changes-in-the-log).
 
-On FAST, the boards' traffic is logged with MPF's `debug: true` on the port
-(`fast: net: debug: true`).
+On FAST, the boards' traffic is logged with `is_debugging: true` on the port
+(`fast: net: is_debugging: true`).
 
 ## Changing the level on the fly
 
@@ -150,10 +150,12 @@ use the `logging:` config.
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 - **The line format is the same as MPF's.**
 - **No more timestamped file per run.** vukery appends to one file per
   environment.
-- **`debug: true` still works** on the settings that had it in MPF, such as
-  `fast: net: debug: true`. It means the same as setting that component to
-  `debug` in `logging:`.
+- **MPF's `debug: true` is `is_debugging: true`,** on the settings that had it,
+  such as `fast: net: is_debugging: true`. It means the same as setting that
+  component to `debug` in `logging:`.
 - **MPF's `-v` and `-V` flags** become `VUK_LOG=debug`.

@@ -5,18 +5,18 @@ hardware:
   platform: fast                  # fast or cobrapin; development and test need nothing here
 
 fast:
-  debug: false                    # log every serial message (default: false)
+  is_debugging: false             # log every serial message (default: false)
   net:
     controller: nano              # nano or neuron
     port: auto                    # auto (the default), or the serial port(s): /dev/ttyACM0
     baud: 921600                  # default: 921600
-    debug: false                  # default: false
+    is_debugging: false           # default: false
     watchdog: 1000                # ms without hearing from vukery before the boards turn off (default: 1000)
     default_quick_debounce_open: 2      # ms (defaults: 2, 2, 4, 4)
     default_quick_debounce_close: 2
     default_normal_debounce_open: 4
     default_normal_debounce_close: 4
-    mute_unconfigured_switches: false   # don't log switches the config doesn't name (default: false)
+    will_mute_unconfigured_switches: false  # don't log switches the config doesn't name (default: false)
     io_loop:                      # the I/O boards, named; switches and coils use the names (io3208-0)
       io3208:
         model: FP-I/O-3208
@@ -27,18 +27,18 @@ fast:
   rgb:                            # the Nano's LED port
     port: auto                    # default: auto
     baud: 921600                  # default: 921600
-    debug: false                  # default: false
+    is_debugging: false           # default: false
     led_hz: 30                    # LED updates per second, at most 30 (default: 30)
-    ignore_reboot: true           # default: true
+    will_ignore_reboot: true      # default: true
 
 cobrapin:                         # with hardware: platform: cobrapin (this machine's is fast)
   ports: /dev/ttyACM0             # with one port, only this; with chains: it can be left out
   chains:                         # a name for each port; numbers start with it: 0-1-24 (chain-board-number)
     0:
       port: /dev/ttyACM0
-      opp: true                   # legacy OPP boards, firmware before 2.1.0.0 (default: false)
+      is_opp: true                # legacy OPP boards, firmware before 2.1.0.0 (default: false)
     1: auto                       # a CobraPin: just its port. auto finds the board by its USB ID
   baud: 115200                    # default: 115200
   poll_hz: 100                    # how often the switches are read, at most (default: 100)
   incand_update_hz: 25            # how often legacy boards' lamps are updated (default: 25)
-  debug: false                    # log every serial message (default: false)
+  is_debugging: false             # log every serial message (default: false)

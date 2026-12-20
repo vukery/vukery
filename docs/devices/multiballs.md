@@ -24,7 +24,7 @@ class Grooveline(Mode):
     multiball = Multiball(balls=2, shoot_again=10)
 ```
 
-It starts as the mode does, and stops giving balls back as it stops; `does_start_with_mode=False` leaves
+It starts as the mode does, and stops giving balls back as it stops; `will_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.
@@ -37,7 +37,7 @@ mode does:
 ```yaml
 multiballs:
   multi_bombs:
-    ball_count: 2
+    balls: 2
     shoot_again: 0              # no shoot again in COMBAT
     start_events: mode_multiball_started
 ```
@@ -50,8 +50,8 @@ self.machine.multiballs["multi_bombs"].start()
 
 ## How it works
 
-- **Starting**, while it's enabled: up to `ball_count` balls in all
-  (`ball_count_type: total`, the default), or `ball_count` more (`add`).
+- **Starting**, while it's enabled: up to `balls` balls in all, or `balls`
+  more with `will_add`.
   They come from its `ball_locks` devices first, then from the trough. If the
   trough doesn't have enough, [ball holds](ball-holds.md) let go of theirs, so
   a multiball never waits for a ball the machine doesn't have.
@@ -69,8 +69,8 @@ self.machine.multiballs["multi_bombs"].start()
 
 | Setting | Default | |
 |---|---|---|
-| `ball_count` | (required) | at least 2 for `total`, 1 for `add` |
-| `ball_count_type` | `total` | `total` or `add` |
+| `balls` | (required) | at least 2, or 1 with `will_add` |
+| `will_add` | `false` | `true`: `balls` more than are in play, instead of that many in all |
 | `ball_locks` | | ball devices to take balls from first |
 | `shoot_again` | `10s` | |
 | `hurry_up_time` | `0` | before shoot again ends |
@@ -88,6 +88,8 @@ MPF's: `multiball_<name>_started` (`balls`), `_shoot_again` (`balls`),
 and `ball_save_<name>_timer_start`.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 As with [ball holds](ball-holds.md#coming-from-mpf), vukery's config is the
 machine's: name the mode's events where MPF relied on the mode running.

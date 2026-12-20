@@ -108,7 +108,7 @@ self.play_show(flash("shoot_again", "ff8000", every=0.1), key="hurry")   # a key
 | `start_step` | `1` | where to start; negative counts from the end |
 | `tokens` | none | values for a YAML show's [tokens](#tokens) (MPF's `show_tokens`) |
 | `key` | the show's name | playing again under the same key replaces the running show |
-| `does_outlast_mode` | `False` | `True` plays it to its end even if the mode stops first. It needs an end: `loops` from 0 up, and no step that holds |
+| `will_outlast_mode` | `False` | `True` plays it to its end even if the mode stops first. It needs an end: `loops` from 0 up, and no step that holds |
 | `events_when_played`, `events_when_stopped`, `events_when_looped`, `events_when_completed` | none | events to post |
 
 It returns the running show: `stop()`, `pause()`, `resume()` and
@@ -123,7 +123,7 @@ key, so:
   when it stops;
 - when a show stops, its lights go back to whatever was there before;
 - **a mode's shows stop when the mode stops,** but for one played with
-  `does_outlast_mode=True`.
+  `will_outlast_mode=True`.
 
 ## Light groups
 
@@ -203,6 +203,8 @@ MPF's `on`, `off`, `led_color`, `flash` and `flash_color` work by name, with
 the tokens `lights` and `color`.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

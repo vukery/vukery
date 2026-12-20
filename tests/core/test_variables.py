@@ -22,7 +22,7 @@ FREE_PLAY = {
 def _config(config):
     config["machine_vars"] = {
         "games_since_service": {"initial_value": 0},
-        "nickname": {"value_type": "str", "persist": False},
+        "nickname": {"value_type": "str", "is_persistent": False},
     }
     config["settings"] = {
         "free_play": FREE_PLAY,
@@ -237,7 +237,7 @@ def describe_the_auditor():
 
     def it_keeps_only_the_totals_when_turned_off(tmp_path):
         def edit(config):
-            config["auditor"] = {"enabled": False}
+            config["auditor"] = {"is_enabled": False}
 
         game = GameRig(basic_machine(tmp_path, edit=edit))
         try:

@@ -28,31 +28,31 @@ cobrapin:
   chains:
     0:
       port: auto
-      opp: true           # legacy OPP boards
+      is_opp: true           # legacy OPP boards
     1: auto               # a CobraPin
 ```
 
 | Setting | Default | |
 |---|---|---|
 | `ports` | | The serial port, or `auto`. With `chains:`, it can be left out. |
-| `chains` | chain `0` on the one port | A name for each chain of boards, with its port: just the port, or `port:` and `opp:` |
+| `chains` | chain `0` on the one port | A name for each chain of boards, with its port: just the port, or `port:` and `is_opp:` |
 | `baud` | `115200` | |
 | `poll_hz` | `100` | How many times a second the switches are read, at most |
 | `incand_update_hz` | `25` | How many times a second legacy boards' lamps are updated |
 | `debug` | `false` | Log every serial message but the light changes (see [below](#light-changes-in-the-log)). The same as `cobrapin: debug` in [logging](../tools/logging.md) |
 
 **`auto` finds the board by its USB ID:** legacy boards on a chain with
-`opp: true`, a CobraPin on one without. There's no need for udev rules that
+`is_opp: true`, a CobraPin on one without. There's no need for udev rules that
 name the ports. With two boards of the same kind (a CobraPin main board has a
 port for each of its processors), `auto` can't tell them apart: give each
 chain its link in `/dev/serial/by-id/`. Those always name the same board,
 where `/dev/ttyACM0` and `/dev/ttyACM1` can change places from one boot to
 the next.
 
-## Legacy OPP boards: `opp: true`
+## Legacy OPP boards: `is_opp: true`
 
 Boards with firmware older than 2.1.0.0, such as the original Cypress ones,
-run as legacy hardware. vukery asks for `opp: true` on their chain, so the
+run as legacy hardware. vukery asks for `is_opp: true` on their chain, so the
 config says what's there, and stops at startup if it's missing. They're the
 same to the game, except that:
 
@@ -115,7 +115,7 @@ coil by itself:
 
 - the switch and the coil have to be on the same board;
 - an NC switch can't fire a coil;
-- an EOS switch can't end a pulse, so flippers need `use_eos: false`.
+- an EOS switch can't end a pulse, so flippers need `will_use_eos: false`.
 
 **The boards don't confirm what they're told,** and one that gets a garbled
 message (a coil firing nearby can do it) drops it. So vukery says which
@@ -174,7 +174,7 @@ legacy boards included) says what to look for:
 !!! warning "Light changes are left out of the log, even at `debug`"
     A light show changes lights many times a second, so the lamp and LED
     messages sent to the boards are logged only when the config names them,
-    one chain at a time. `level: debug`, `VUK_LOG=debug` and `debug: true`
+    one chain at a time. `level: debug`, `VUK_LOG=debug` and `is_debugging: true`
     don't turn them on. A run logging at `debug` says so in its log, once
     for each chain:
 
@@ -212,9 +212,11 @@ Timed enables aren't available on these boards. A pulse is 255 ms at most.
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 - `platform: opp` and the `opp:` section become `cobrapin`. The settings in
   it and the switch, coil and light numbers are unchanged.
-- Add `opp: true` to the chain of any board with firmware older than 2.1.0.0.
+- Add `is_opp: true` to the chain of any board with firmware older than 2.1.0.0.
 - `opp_coils:` settings (`recycle_factor`) are the same, in
   `platform_settings:`.
 - Not built: the switch matrix, the lamp matrix, servos, and delayed pulses

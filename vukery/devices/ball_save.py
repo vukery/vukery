@@ -5,8 +5,8 @@ mode), its timer runs ``active_time`` (from enabling, or from one of its
 ``timer_start_events``), with a hurry-up ``hurry_up_time`` before the end and
 a ``grace_period`` after it. While it's enabled, a ball that drains is
 claimed from ``ball_drain`` (so the game doesn't count it) and a new one is
-served, up to ``balls_to_save`` (``-1``: any number), or only the last ball
-in play (``only_last_ball``). It's disabled by its ``disable_events``
+served, up to ``balls`` (``-1``: any number), or only the last ball
+in play (``is_last_ball_only``). It's disabled by its ``disable_events``
 (``ball_will_end`` and ``service_mode_entered`` by default).
 
 Events, MPF's: ``ball_save_<name>_enabled``, ``_timer_start``, ``_hurry_up``,
@@ -16,7 +16,7 @@ Events, MPF's: ``ball_save_<name>_enabled``, ``_timer_start``, ``_hurry_up``,
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import names
@@ -28,14 +28,14 @@ SETTINGS = {
     "active_time",
     "hurry_up_time",
     "grace_period",
-    "auto_launch",
-    "balls_to_save",
-    "only_last_ball",
+    "is_auto_launch",
+    "balls",
+    "is_last_ball_only",
     "eject_delay",
     "enable_events",
     "disable_events",
     "timer_start_events",
-    "debug",
+    "is_debugging",
 }
 LATER = {"source_playfield", "ball_locks", "early_ball_save_events", "delayed_eject_events"}
 
@@ -53,9 +53,9 @@ class BallSaveConfig:
     active_time: float = 0.0     # seconds; 0: until disabled
     hurry_up_time: float = 0.0
     grace_period: float = 0.0
-    auto_launch: bool = True     # false: the new ball waits in the plunger lane for the player
-    balls_to_save: int = 1       # -1: any number
-    only_last_ball: bool = False
+    is_auto_launch: bool = True     # false: the new ball waits in the plunger lane for the player
+    balls: int = 1       # -1: any number
+    is_last_ball_only: bool = False
     eject_delay: float = 0.0
     enable_events: tuple[str, ...] = ()
     disable_events: tuple[str, ...] = ("ball_will_end", "service_mode_entered")
@@ -67,16 +67,16 @@ class BallSaveConfig:
         if later := sorted(set(data) & LATER):
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
         if unknown := sorted(set(data) - SETTINGS):
-            raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+            raise unknown_settings(f"{where}", unknown)
         config = cls(
             name=name,
             # MPF's active_time is in seconds (template_secs); "+15s" reads as 15 s
             active_time=seconds(data.get("active_time", 0), f"{where}: active_time"),
             hurry_up_time=_ms_or_seconds(data.get("hurry_up_time", 0), f"{where}: hurry_up_time"),
             grace_period=_ms_or_seconds(data.get("grace_period", 0), f"{where}: grace_period"),
-            auto_launch=bool(data.get("auto_launch", True)),
-            balls_to_save=int(data.get("balls_to_save", 1)),
-            only_last_ball=bool(data.get("only_last_ball", False)),
+            is_auto_launch=bool(data.get("is_auto_launch", True)),
+            balls=int(data.get("balls", 1)),
+            is_last_ball_only=bool(data.get("is_last_ball_only", False)),
             eject_delay=_ms_or_seconds(data.get("eject_delay", 0), f"{where}: eject_delay"),
             enable_events=names(data.get("enable_events"), f"{where}: enable_events"),
             disable_events=(
@@ -129,18 +129,18 @@ class BallSave(Logs):
 
     @property
     def is_unlimited(self) -> bool:
-        return self.config.balls_to_save == -1
+        return self.config.balls == -1
 
     def enable(self) -> None:
         if self.enabled:
             return
         self.enabled = True
         self.state = "enabled"
-        self.saves_remaining = self.config.balls_to_save
+        self.saves_remaining = self.config.balls
         self.debug_log(
             "Enabling: %s s, %s ball(s)",
             self.config.active_time,
-            self.config.balls_to_save,
+            self.config.balls,
         )
         self._drain_handler = self.machine.events.add_handler(
             "ball_drain",
@@ -194,9 +194,9 @@ class BallSave(Logs):
         game = self.machine.game
         if not game or game.balls_in_play <= 0:
             return 0
-        if self.config.only_last_ball and game.balls_in_play > 1:
+        if self.config.is_last_ball_only and game.balls_in_play > 1:
             return 0
-        count = min(drained, game.balls_in_play, 1 if self.config.only_last_ball else drained)
+        count = min(drained, game.balls_in_play, 1 if self.config.is_last_ball_only else drained)
         return count if self.is_unlimited else min(count, self.saves_remaining)
 
     def _ball_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:
@@ -222,5 +222,6 @@ class BallSave(Logs):
         return {"balls": balls - saving}
 
     def _serve(self, balls: int) -> None:
-        """MPF: a new ball to the playfield, waiting in the plunger lane unless ``auto_launch``."""
-        self.machine.playfield.add_ball(balls, player_controlled=not self.config.auto_launch)
+        """MPF: a new ball to the playfield, waiting in the plunger lane unless
+        ``is_auto_launch``."""
+        self.machine.playfield.add_ball(balls, player_controlled=not self.config.is_auto_launch)

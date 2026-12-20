@@ -16,7 +16,7 @@ from vukery.modes import Bonus, Entry
 
 class FuturamaBonus(Bonus):
     entries = (
-        Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", does_reset=True),
+        Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", will_reset=True),
         Entry("bonus_caps", lambda mode: mode.player.slurm_caps_total * 25, label="SLURM CAPS"),
         Entry("bonus_lit", 5000, label="ALL LIT"),     # no player variable: counted once
     )
@@ -29,28 +29,28 @@ modes have stopped, unless the ball was tilted:
 2. each entry, `display_seconds` apart: its score times its player variable,
    posting its event with `score`, `bonus_score` (the running total) and
    `hits`. An entry worth 0 is skipped (`is_skipped_if_zero=True`), and so is a
-   negative one with `is_skipped_if_negative=True`. `does_reset=True` sets the player
+   negative one with `is_skipped_if_negative=True`. `will_reset=True` sets the player
    variable back to 0;
 3. with a `bonus_multiplier` player variable other than 1: `bonus_subtotal`,
    then `bonus_multiplier` (`multiplier`);
 4. `bonus_total`: the total goes straight to the player's score (no scoring
    rules or adjusters, as in MPF), and `bonus_multiplier` goes back to 1
-   unless `does_keep_multiplier`.
+   unless `will_keep_multiplier`.
 
-After a tilt, there's no bonus, but entries with `does_reset=True` are still
+After a tilt, there's no bonus, but entries with `will_reset=True` are still
 reset.
 
 ## Its settings
 
 | Setting | Default | |
 |---|---|---|
-| `entries` | (required) | `Entry(event, score, player_variable=None, label="", does_reset=False, is_skipped_if_zero=True, is_skipped_if_negative=False)` |
+| `entries` | (required) | `Entry(event, score, player_variable=None, label="", will_reset=False, is_skipped_if_zero=True, is_skipped_if_negative=False)` |
 | `display_seconds` | `2.0` | between steps |
 | `is_skipped_if_zero` | `False` | no bonus at all when every entry is worth nothing |
 | `hurry_up_event` | `"flipper_cancel"` | speeds the rest up… (posted by both flippers pressed together, during a game) |
 | `hurry_up_seconds` | `0.5` | …to this |
 | `end_event` | `None` | wait for this event to end, instead of `display_seconds` after the total |
-| `does_keep_multiplier` | `False` | or a function of the mode |
+| `will_keep_multiplier` | `False` | or a function of the mode |
 | `rounding_value` | `None` | round each entry to a multiple of this… |
 | `rounding_direction` | `"up"` | …`up` or `down` |
 | `look` | `Bonus.Look(scene=bonus, music=None)` | |
@@ -82,9 +82,11 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 - `mode_settings: bonus_entries:` become `entries = (Entry(...), ...)`:
   `player_score_entry` is `player_variable`, `reset_player_score_entry` is
-  `does_reset`. A template score (`(current_player.caps * 25)`) is a function.
+  `will_reset`. A template score (`(current_player.caps * 25)`) is a function.
 - `display_delay_ms` and `hurry_up_delay_ms` are `display_seconds` and
   `hurry_up_seconds`.
 - Slides per entry event are scenes, reading what the bonus publishes.

@@ -1,19 +1,19 @@
 """Typed config for the CobraPin platform: the ``cobrapin:`` section of machine YAML.
 
-The settings keep the names and defaults of MPF's ``opp:`` section:
+The settings keep the names and defaults of MPF's ``is_opp:`` section:
 https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/config_spec.yaml
-``chains:`` also takes a mapping for each chain, to say ``opp: true``.
+``chains:`` also takes a mapping for each chain, to say ``is_opp: true``.
 """
 
 from dataclasses import dataclass
 from typing import Any, cast
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.yaml_values import mapping, names
 
 # Every setting each part of cobrapin: takes; anything else is refused.
-SETTINGS = frozenset({"ports", "chains", "baud", "poll_hz", "incand_update_hz", "debug"})
-CHAIN_SETTINGS = frozenset({"port", "opp"})
+SETTINGS = frozenset({"ports", "chains", "baud", "poll_hz", "incand_update_hz", "is_debugging"})
+CHAIN_SETTINGS = frozenset({"port", "is_opp"})
 AUTO = "auto"                 # a port: found by its USB ID
 
 
@@ -32,18 +32,18 @@ class CobraPinConfig:
     baud: int = 115200
     poll_hz: int = 100        # how often the switches are read, at most
     incand_update_hz: int = 25                # legacy boards' lamps
-    debug: bool = False
+    is_debugging: bool = False
 
     @classmethod
     def from_yaml(cls, data: dict[str, Any]) -> CobraPinConfig:
         if unknown := sorted(set(data) - SETTINGS):
-            raise ConfigError(f"cobrapin: unknown setting(s): {', '.join(unknown)}")
+            raise unknown_settings("cobrapin", unknown)
         return cls(
             chains=_chains(data),
             baud=_positive(data, "baud", 115200),
             poll_hz=_positive(data, "poll_hz", 100),
             incand_update_hz=_positive(data, "incand_update_hz", 25),
-            debug=bool(data.get("debug", False)),
+            is_debugging=bool(data.get("is_debugging", False)),
         )
 
 
@@ -99,10 +99,10 @@ def _chain(name: str, entry: Any) -> ChainConfig:
             raise ConfigError(f"{where}: expected a port, or port: and opp:, got {entry!r}")
 
     if unknown := sorted(set(settings) - CHAIN_SETTINGS):
-        raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+        raise unknown_settings(f"{where}", unknown)
     if not settings.get("port"):
         raise ConfigError(f"{where}: needs a port")
-    opp = settings.get("opp", False)
+    opp = settings.get("is_opp", False)
     if not isinstance(opp, bool):
         raise ConfigError(f"{where}: opp must be true or false, got {opp!r}")
     return ChainConfig(name, str(settings["port"]), opp)

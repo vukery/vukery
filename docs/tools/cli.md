@@ -163,6 +163,8 @@ print(machine.game.player.score)
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `-X` (smart virtual), `-x` (virtual), `-P` (production) | `VUK_ENV=development`, `VUK_ENV=test`, `VUK_ENV=production` |

@@ -252,7 +252,7 @@ def describe_show_steps():
         )
         def holding(config):
             _machine(config)
-            config["coils"]["c_left_sling"]["allow_enable"] = True
+            config["coils"]["c_left_sling"]["can_enable"] = True
 
         folder = basic_machine(tmp_path, edit=holding, files={"modes/base/blink.yaml": text})
         game = GameRig(folder)

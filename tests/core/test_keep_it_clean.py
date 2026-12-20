@@ -77,7 +77,7 @@ def hunt(tmp_path):
 
 def describe_a_scene_that_outlasts_its_mode():
     def it_stays_for_its_seconds_after_the_mode_stops(hunt):
-        game = hunt("self.show_scene(killed, seconds=3, does_outlast_mode=True)")
+        game = hunt("self.show_scene(killed, seconds=3, will_outlast_mode=True)")
         expect(game.scene()).to_equal("hunting")
 
         game.post("creature_killed")
@@ -95,18 +95,18 @@ def describe_a_scene_that_outlasts_its_mode():
         expect(game.scene()).not_to_equal("killed")
 
     def it_can_be_shown_from_mode_stop(hunt):
-        game = hunt(mode_stop="self.show_scene(killed, seconds=3, does_outlast_mode=True)")
+        game = hunt(mode_stop="self.show_scene(killed, seconds=3, will_outlast_mode=True)")
         game.post("creature_killed")
         expect(game.scene()).to_equal("killed")
 
     def it_can_be_taken_down_early(hunt):
-        game = hunt("self.show_scene(killed, seconds=3, does_outlast_mode=True)")
+        game = hunt("self.show_scene(killed, seconds=3, will_outlast_mode=True)")
         game.post("creature_killed")
         game.mode("hunt").remove_scene("killed")
         expect(game.scene()).not_to_equal("killed")
 
     def it_gives_way_to_the_same_scene_shown_the_ordinary_way(hunt):
-        game = hunt("self.show_scene(killed, seconds=3, does_outlast_mode=True)")
+        game = hunt("self.show_scene(killed, seconds=3, will_outlast_mode=True)")
         game.post("creature_killed")
         game.post("hunt")                                # the next hunt
         game.mode("hunt").show_scene("killed", priority=5)
@@ -116,12 +116,12 @@ def describe_a_scene_that_outlasts_its_mode():
     def it_has_to_say_for_how_long(hunt):
         game = hunt()
         with pytest.raises(ValueError, match="seconds="):
-            game.mode("hunt").show_scene("killed", does_outlast_mode=True)
+            game.mode("hunt").show_scene("killed", will_outlast_mode=True)
 
 
 def describe_a_show_that_outlasts_its_mode():
     def it_plays_to_its_end(hunt):
-        game = hunt("self.play_show(flash, loops=1, does_outlast_mode=True)")
+        game = hunt("self.play_show(flash, loops=1, will_outlast_mode=True)")
         game.post("creature_killed")
         expect(game.mode("hunt")).to_be_stopped()
 
@@ -141,9 +141,9 @@ def describe_a_show_that_outlasts_its_mode():
         show = {name: getattr(_module(mode), name) for name in ("flash", "held")}
 
         with pytest.raises(ValueError, match="needs an end"):
-            mode.play_show(show["flash"], does_outlast_mode=True)
+            mode.play_show(show["flash"], will_outlast_mode=True)
         with pytest.raises(ValueError, match="no step that holds"):
-            mode.play_show(show["held"], loops=0, does_outlast_mode=True)
+            mode.play_show(show["held"], loops=0, will_outlast_mode=True)
 
 
 def _module(mode):

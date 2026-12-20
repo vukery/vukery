@@ -72,7 +72,7 @@ def describe_replaying_a_game():
 
         replayed = replay(game_dir, recorded, tmp_path / "replay.log")
 
-        expect(replayed.does_match(recorded)).to_be_true()
+        expect(replayed.is_same_as(recorded)).to_be_true()
         expect(replayed.scores).to_equal(recorded.scores)
         expect(replayed.left).to_equal([])
 
@@ -91,7 +91,7 @@ def describe_replaying_a_game():
 
         replayed = replay(game_dir, recorded, tmp_path / "replay.log")
 
-        expect(replayed.does_match(recorded)).to_be_true()
+        expect(replayed.is_same_as(recorded)).to_be_true()
         expect(set(replayed.unrecorded)).to_equal({"modes/lucky/mode.py:10"})   # the new one
 
     def it_says_when_a_change_ends_it_differently(game_dir, tmp_path):
@@ -100,7 +100,7 @@ def describe_replaying_a_game():
 
         replayed = replay(game_dir, recorded, tmp_path / "replay.log")
 
-        expect(replayed.does_match(recorded)).to_be_false()
+        expect(replayed.is_same_as(recorded)).to_be_false()
 
     def it_replays_a_game_still_going_up_to_where_it_got(game_dir, tmp_path):
         path = _record(game_dir, tmp_path / "recordings")
@@ -112,7 +112,7 @@ def describe_replaying_a_game():
         replayed = replay(game_dir, recorded, tmp_path / "replay.log")
 
         expect(recorded.end).to_be_none()
-        expect(replayed.does_match(recorded)).to_be_none()
+        expect(replayed.is_same_as(recorded)).to_be_none()
 
 
 def describe_replayed_picks():
@@ -285,7 +285,7 @@ def describe_vuk_over():
         replayed = replay(game_dir, played, tmp_path / "replay.log")
 
         expect((tmp_path / "replay.log").read_text()).to_contain("something_happened")
-        expect(replayed.does_match(played)).to_equal(True)
+        expect(replayed.is_same_as(played)).to_equal(True)
 
 
 def describe_vuk_over_from_the_machine():

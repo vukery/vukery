@@ -97,10 +97,10 @@ keyboard:
     switch: s_right_flipper
   "1":
     switch: s_trough1
-    toggle: true               # each press flips it
+    is_toggle: true               # each press flips it
   t:
     switch: s_tilt
-    invert: true               # active until the key is pressed
+    is_inverted: true               # active until the key is pressed
   ctrl+l:
     event: light_all           # posted as the key goes down
     params:
@@ -110,15 +110,15 @@ keyboard:
 | Setting | |
 |---|---|
 | `switch` | the switch the key presses |
-| `toggle` | each press flips the switch, instead of holding it |
-| `invert` | the switch is active until the key is pressed |
+| `is_toggle` | each press flips the switch, instead of holding it |
+| `is_inverted` | the switch is active until the key is pressed |
 | `event` | an event to post instead |
 | `params` | the event's arguments |
 
 **Keys** are a character (`z`, `/`, `1`) or a name (`space`, `enter`,
 `left`, `escape`, `num_1`…), with `ctrl+`, `shift+` or `alt+` in front as
 needed. MPF's names (`slash`, `spacebar`) work too. A section-wide
-`debug: true` is accepted. Escape closes the window.
+`is_debugging: true` is accepted. Escape closes the window.
 
 ## Placing switches and lights
 
@@ -188,11 +188,11 @@ everything you've placed:
 
 ```yaml
 # vuk me's dashboard. vuk me rewrites this file when you resize a pane or drag
-# a switch or light into place, unless arrangement_lock is true. Hand edits are
+# a switch or light into place, unless is_arrangement_locked is true. Hand edits are
 # fine, too.
 
 dashboard:
-  arrangement_lock: false  # true: vuk me can't change the layout
+  is_arrangement_locked: false  # true: vuk me can't change the layout
   # Pane sizes, as a % of the window. The playfield is as wide as its 1:2 shape
   # needs (at most 33%); the backbox and displays take the rest.
   panes:
@@ -208,7 +208,7 @@ dashboard:
     s_target: [0.5, 0.62]
 ```
 
-- **Set `arrangement_lock: true`** once the layout is right. Then panes
+- **Set `is_arrangement_locked: true`** once the layout is right. Then panes
   can't be resized, and nothing can be placed or moved.
 - **Each display has a pane named after it** (`main` and `apron` above).
 - **If you edit sizes by hand,** the list's width is 5 to 50, and the
@@ -265,6 +265,8 @@ playfield and backbox pictures, and watching a machine on real hardware with
 `--hardware`.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

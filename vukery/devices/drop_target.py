@@ -48,7 +48,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from vukery.core.clock import Timer
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.yaml_values import ms_time, names, timed_events
 from vukery.devices.device_events import on_events
@@ -72,7 +72,7 @@ TARGET_SETTINGS = frozenset(
         "max_knockdown_attempts",
         "ignore_switch_ms",
         "playfield",
-        "debug",
+        "is_debugging",
     }
 )
 BANK_SETTINGS = frozenset(
@@ -86,7 +86,7 @@ BANK_SETTINGS = frozenset(
         "max_reset_attempts",
         "ignore_switch_ms",
         "playfield",
-        "debug",
+        "is_debugging",
     }
 )
 LATER = frozenset({"reset_coil_max_wait_ms", "knockdown_coil_max_wait_ms"})   # MPF's coil queueing
@@ -98,7 +98,7 @@ def _check(data: dict[str, Any], where: str, settings: frozenset[str]) -> None:
     if later := sorted(set(data) & LATER):
         raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
     if unknown := sorted(set(data) - settings):
-        raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+        raise unknown_settings(f"{where}", unknown)
     if data.get("playfield", "playfield") != "playfield":
         raise ConfigError(f"{where}: playfield: there's one playfield, named playfield")
 
@@ -134,7 +134,7 @@ class DropTargetConfig:
     max_reset_attempts: int | None = None
     max_knockdown_attempts: int | None = None
     ignore_switch_ms: float = 0.5  # in seconds (YAML: MPF's ms)
-    debug: bool = False
+    is_debugging: bool = False
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> DropTargetConfig:
@@ -158,7 +158,7 @@ class DropTargetConfig:
                 data.get("ignore_switch_ms", 500),
                 f"{where}: ignore_switch_ms",
             ),
-            debug=bool(data.get("debug", False)),
+            is_debugging=bool(data.get("is_debugging", False)),
         )
 
 
@@ -172,7 +172,7 @@ class DropTargetBankConfig:
     ball_search_order: int = 100
     max_reset_attempts: int | None = None
     ignore_switch_ms: float = 0.5
-    debug: bool = False
+    is_debugging: bool = False
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> DropTargetBankConfig:
@@ -200,7 +200,7 @@ class DropTargetBankConfig:
                 data.get("ignore_switch_ms", 500),
                 f"{where}: ignore_switch_ms",
             ),
-            debug=bool(data.get("debug", False)),
+            is_debugging=bool(data.get("is_debugging", False)),
         )
 
 
@@ -209,7 +209,7 @@ class DropTarget(Logs):
         self.config = config
         self.name = config.name
         self.machine = machine
-        self.configure_logging(f"devices.drop_target.{self.name}", config.debug)
+        self.configure_logging(f"devices.drop_target.{self.name}", config.is_debugging)
         where = f"drop_targets: {self.name}"
         self.switch = machine.switches[config.switch]
         if "playfield_active" in self.switch.config.tags:
@@ -385,7 +385,7 @@ class DropTargetBank(Logs):
         self.config = config
         self.name = config.name
         self.machine = machine
-        self.configure_logging(f"devices.drop_target_bank.{self.name}", config.debug)
+        self.configure_logging(f"devices.drop_target_bank.{self.name}", config.is_debugging)
         where = f"drop_target_banks: {self.name}"
         if missing := [name for name in config.drop_targets if name not in machine.drop_targets]:
             raise ConfigError(f"{where}: drop_targets: no drop target named {', '.join(missing)}")

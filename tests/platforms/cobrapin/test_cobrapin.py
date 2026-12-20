@@ -111,7 +111,7 @@ def describe_connecting():
             rigs({"ports": "missing"})
 
     def describe_port_auto():
-        AUTO = {"chains": {"0": {"port": "auto", "opp": True}, "1": "auto"}}
+        AUTO = {"chains": {"0": {"port": "auto", "is_opp": True}, "1": "auto"}}
         COBRA = SerialPortInfo("cobra", 0x0483, 0x5740)
         LEGACY = SerialPortInfo("legacy", 0x04B4, 0x0002)
         OTHER = SerialPortInfo("display", 0x2341, 0x0043)
@@ -240,7 +240,7 @@ def describe_coils():
     COILS = {
         "c_pulse": {"number": "0-0-4", "default_pulse_ms": 23},
         "c_hold": {"number": "0-0-5", "default_pulse_ms": 10, "default_hold_power": 0.375},
-        "c_full": {"number": "0-0-6", "default_pulse_ms": 23, "allow_enable": True},
+        "c_full": {"number": "0-0-6", "default_pulse_ms": 23, "can_enable": True},
     }
 
     @pytest.fixture

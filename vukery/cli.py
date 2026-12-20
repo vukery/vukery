@@ -503,7 +503,7 @@ def _specs(args: argparse.Namespace) -> int:
             coverage = ["--cov=modes", "--cov-branch", "--cov-report=term-missing:skip-covered"]
         else:
             coverage = ["--cov"]  # [tool.coverage] in pyproject.toml says what and how
-        if coverage and does_leave_specs_out(args.pytest_args, folder):
+        if coverage and will_leave_specs_out(args.pytest_args, folder):
             coverage.append("--cov-fail-under=0")
     parallel: list[str] = []
     if importlib.util.find_spec("xdist") is not None and _is_whole_suite(args.pytest_args, folder):
@@ -585,7 +585,7 @@ SOME_SPECS = (
 )
 
 
-def does_leave_specs_out(pytest_args: list[str], folder: Path) -> bool:
+def will_leave_specs_out(pytest_args: list[str], folder: Path) -> bool:
     """Whether these arguments run only some of the specs: their coverage says nothing."""
     for arg in pytest_args:
         option = arg.partition("=")[0]
@@ -696,7 +696,7 @@ def _run(args: argparse.Namespace) -> int:
             media_controllers = _start_media_controllers(
                 game_dir,
                 machine.media_controllers(),
-                machine.does_play_sound(),
+                machine.will_play_sound(),
             )
 
         loop.run_until_complete(machine.start(wait_for_media=True))
@@ -803,7 +803,7 @@ def _start_media_controllers(game_dir: Any, displays: list[str], audio: bool) ->
     ]
 
 
-def does_machine_pin_vukery(folder: Path) -> bool:
+def is_vukery_pinned(folder: Path) -> bool:
     """Whether the folder is a machine with vukery among its dependencies (in pyproject.toml)."""
     import re
     import tomllib
@@ -822,7 +822,7 @@ def handoff(folder: Path, environ: dict[str, str], prefix: str) -> list[str] | N
     it's the vukery in its ``uv.lock``; uv makes ``.venv`` the first time. None when this is
     already it: run from the folder's ``.venv``, or inside an environment someone chose
     (``uv run``, an activated one, which set ``VIRTUAL_ENV``)."""
-    if "VIRTUAL_ENV" in environ or not does_machine_pin_vukery(folder):
+    if "VIRTUAL_ENV" in environ or not is_vukery_pinned(folder):
         return None
     if Path(prefix).resolve() == (folder / ".venv").resolve():
         return None

@@ -169,7 +169,7 @@ def describe_getting_in():
 
     def it_is_off_wherever_its_turned_off(tmp_path):
         def edit(config):
-            config["maintenance"] = {"enabled": False}
+            config["maintenance"] = {"is_enabled": False}
             config["switches"]["s_service_enter"] = {"number": "40", "tags": "service_enter"}
 
         game = GameRig(basic_machine(tmp_path, edit=edit))
@@ -351,7 +351,7 @@ def describe_the_light_test():
             channels = {"red": {"number": "4"}, "green": {"number": "5"}, "blue": {"number": "6"}}
             config["lights"] = {
                 "l_rgb": {"channels": channels},
-                "l_later": {"wired": False},
+                "l_later": {"is_wired": False},
             }
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=wiring))
@@ -413,7 +413,7 @@ def describe_the_coil_test():
 def describe_the_coil_test_and_hold_coils():
     def it_leaves_out_a_flippers_hold_coil(tmp_path):
         def edit(config):
-            config["coils"]["c_left_hold"] = {"number": "20", "allow_enable": True}
+            config["coils"]["c_left_hold"] = {"number": "20", "can_enable": True}
             config["flippers"]["left_flipper"]["hold_coil"] = "c_left_hold"
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
@@ -457,7 +457,7 @@ def describe_its_default():
 
         create_machine(tmp_path / "combat")
         text = (tmp_path / "combat" / "config" / "environments" / "production.yaml").read_text()
-        expect(yaml.safe_load(text)["maintenance"]).to_equal({"enabled": True})
+        expect(yaml.safe_load(text)["maintenance"]).to_equal({"is_enabled": True})
         expect(text).to_contain("unattended without service switches")
 
 
@@ -466,7 +466,7 @@ def describe_maintenance_and_the_balls():   # seen on COMBAT: a trough that ejec
         from tests.devices.test_ball_devices import _plunger_lane
 
         def edit(config):
-            config["playfields"] = {"playfield": {"enable_ball_search": True}}
+            config["playfields"] = {"playfield": {"is_ball_search_enabled": True}}
             config["switches"]["s_target"]["tags"] = "playfield_active"
             if plunger_lane:
                 _plunger_lane(config)
@@ -655,7 +655,7 @@ def describe_the_audits_page():
     def it_shows_only_the_totals_with_the_auditor_off(tmp_path):
         def edit(config):
             _lights(config)
-            config["auditor"] = {"enabled": False}
+            config["auditor"] = {"is_enabled": False}
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:
@@ -968,7 +968,7 @@ def describe_coil_strength():
 
     def it_leaves_out_coils_that_arent_wired(tmp_path):
         def edit(config):
-            config["coils"]["c_knocker"] = {"number": "9", "wired": False}
+            config["coils"]["c_knocker"] = {"number": "9", "is_wired": False}
 
         game = GameRig(basic_machine(tmp_path, example="display", edit=edit))
         try:

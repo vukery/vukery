@@ -146,6 +146,8 @@ data folder).
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `high_score:` in the mode's config | settings on a subclass of `HighScore` |

@@ -87,7 +87,7 @@ def describe_sounds():
     def it_tells_media_controllers_the_tracks_and_files(game):
         welcome = game.messages[0]
         expect(welcome["tracks"]["sfx"]).to_equal(
-            {"name": "sfx", "volume": 0.6, "simultaneous_sounds": 6, "preload": True}
+            {"name": "sfx", "volume": 0.6, "simultaneous_sounds": 6, "is_preloaded": True}
         )
         expect(welcome["sounds"]["base_bgm"]["file"]).to_contain("music.ogg")
 
@@ -455,7 +455,7 @@ def describe_sound_config():
         rig = GameRig(basic_machine(tmp_path))
         try:
             rig.start_game()
-            expect(rig.machine.does_play_sound()).to_be_false()
+            expect(rig.machine.will_play_sound()).to_be_false()
             with pytest.raises(ConfigError, match="No sound or sound pool named 'boom'"):
                 rig.mode("base").play_sound("boom")
         finally:

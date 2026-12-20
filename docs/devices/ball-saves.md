@@ -29,7 +29,7 @@ class Pit(Mode):
     )
 ```
 
-It's on while the mode runs; `does_start_with_mode=False` leaves
+It's on while the mode runs; `will_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.ball_save.enable()`.
 Times are in seconds.
@@ -58,11 +58,11 @@ ball_saves:
     grace_period: 2s            # after the end: still saves, lights already off
     enable_events: mode_base_started
     timer_start_events: sw_playfield_active   # the clock starts once the ball's in play
-    balls_to_save: 1
+    balls: 1
   pazuzu:
     active_time: 50s
     enable_events: start_pazuzu
-    balls_to_save: 2
+    balls: 2
 ```
 
 While it's on, a ball that drains is claimed before the game counts it, and
@@ -80,13 +80,13 @@ self.machine.ball_saves["pazuzu"].enable()
 | `active_time` | `0` | seconds; `0` saves until it's disabled. MPF's `+15s` reads as 15 s |
 | `hurry_up_time` | `0` | how long before the end the hurry-up starts |
 | `grace_period` | `0` | how long after the end it still saves |
-| `balls_to_save` | `1` | `-1`: any number |
-| `only_last_ball` | `false` | only save the last ball in play (not during a multiball) |
+| `balls` | `1` | `-1`: any number |
+| `is_last_ball_only` | `false` | only save the last ball in play (not during a multiball) |
 | `eject_delay` | `0` | wait before serving the new ball |
 | `enable_events` | none | |
 | `timer_start_events` | none | start the clock on these instead of when enabled (can't also be in `enable_events`) |
 | `disable_events` | `ball_will_end, service_mode_entered` | |
-| `auto_launch` | `true` | `false`: the new ball waits in the plunger lane for the player |
+| `is_auto_launch` | `true` | `false`: the new ball waits in the plunger lane for the player |
 
 Times take `10s`, `500ms` or a number: seconds for `active_time` (as MPF's),
 milliseconds for the others (as MPF's).
@@ -111,6 +111,8 @@ says, for any ball save that's on and any multiball's shoot again: a "whoosh"
 instead of a "welp" for an outlane, say.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 The section, settings and events are MPF's. A ball save defined in a mode's
 config in MPF goes in the machine config here; its `enable_events` (the

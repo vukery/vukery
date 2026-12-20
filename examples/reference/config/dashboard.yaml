@@ -1,8 +1,8 @@
 # vuk me's dashboard. vuk me rewrites this file when you resize a pane or drag
-# a switch or light into place, unless arrangement_lock is true.
+# a switch or light into place, unless is_arrangement_locked is true.
 
 dashboard:
-  arrangement_lock: false         # true: vuk me can't change the layout (default: false)
+  is_arrangement_locked: false    # true: vuk me can't change the layout (default: false)
   panes:                          # each pane's size, as a % of the window (default: an even split)
     list:
       width: 40.0                 # the list of everything, on the left

@@ -135,11 +135,11 @@ class Cue(Logs):
         self._add("start a game", lambda running: running.start_game_now(players))
 
     def plunge(self) -> None:
-        """Shoot the ball waiting in a plunger lane (``mechanical_eject``), once it's there."""
+        """Shoot the ball waiting in a plunger lane (``is_mechanical_eject``), once it's there."""
         lanes = [
             device
             for device in self.machine.ball_devices.values()
-            if device.config.mechanical_eject
+            if device.config.is_mechanical_eject
         ]
         if not lanes:
             return             # the machine launches its balls itself
@@ -303,7 +303,7 @@ class Cue(Logs):
         return [
             switch
             for device in self.machine.ball_devices.values()
-            if device.config.mechanical_eject and device.balls
+            if device.config.is_mechanical_eject and device.balls
             for switch in device.config.ball_switches
             if self.machine.switches[switch].state
         ]

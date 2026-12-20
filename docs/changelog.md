@@ -18,21 +18,28 @@ Games written for 0.0.x need the new names: the tables in
   `non_match_step`, tilt `warning_switch_tag`, `switch_tag`, `slam_switch_tag` and
   `warnings_player_var`.
 - **Every yes or no is a question:** `is_game` (was `game_mode`),
-  `does_stop_on_ball_end`, `does_use_wait_queue`, `is_optional`; `does_add`,
-  `does_start_with_mode`, `is_last_ball_only`, `does_auto_launch`; `is_in_order`,
-  `does_reset_on_complete`, `is_persistent`; `does_block`; `light(is_exact=)`;
-  `show_scene(is_overlay=, does_outlast_mode=)`; `is_flashing`;
-  `moves(does_repeat=, does_return=, does_turn=)`; `blinks(does_fade=)`; bonus
-  `does_keep_multiplier`, `is_skipped_if_zero`, `Entry(does_reset=,
-  is_skipped_if_negative=)`; in specs, `GameRig(does_simulate_balls=,
-  does_fill_troughs=, has_dashboard=)`, `drain(is_saved=)` and `to_show(is_flashing=)`.
+  `will_stop_on_ball_end`, `will_use_wait_queue`, `is_optional`; `will_add`,
+  `will_start_with_mode`, `is_last_ball_only`, `is_auto_launch`; `is_in_order`,
+  `will_reset_on_complete`, `is_persistent`; `will_block`; `light(is_exact=)`;
+  `show_scene(is_overlay=, will_outlast_mode=)`; `is_flashing`;
+  `moves(will_repeat=, will_return=, will_turn=)`; `blinks(will_fade=)`; bonus
+  `will_keep_multiplier`, `is_skipped_if_zero`, `Entry(will_reset=,
+  is_skipped_if_negative=)`; in specs, `GameRig(will_simulate_balls=,
+  will_fill_troughs=, has_dashboard=)`, `drain(is_saved=)` and `to_show(is_flashing=)`.
 - **Replay:** `starting_score`, `current_score` and `readjust()` (were
   `replay_score`, `replay_at` and `adjust_replay()`). The `replay_score` machine
   variable keeps its name.
+- **The config too:** every yes-or-no key is a question (`is_debugging`, `is_wired`,
+  `can_enable`, `will_recycle`, `is_mechanical_eject`, `is_auto_launch`,
+  `is_last_ball_only`, `will_use_eos`, `is_persistent`, `is_toggle`, `is_inverted`,
+  `is_preloaded`, `is_enabled`…), and `balls:` replaces `ball_count`, `balls_to_save`
+  and `balls_to_hold` (`will_add: true` is `ball_count_type: add`).
+- **`will_`, never `does_`:** the yes-or-no functions are `will_play_sound()`,
+  `will_end_with_ball`, `will_use_ffmpeg()`…, or another question where `will_`
+  reads badly (`is_same_as()`, `is_vukery_pinned()`).
 - **Old names refused:** a mode that still sets a renamed setting
-  (`game_mode = False`) stops the machine with the new name, instead of the setting
-  doing nothing.
-- **YAML keeps MPF's names,** so MPF config still loads as it is.
+  (`game_mode = False`), or a config with an old key (`auto_launch: false`), stops
+  the machine with the new name, instead of the setting doing nothing.
 - **Media protocol 3:** a move's and a blink's fields are named as their options are.
 - **Docs:** both [COMBAT](https://github.com/deathsave/combat) and Grand Prix run
   on vukery and vukery-os; "early" is gone.

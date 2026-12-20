@@ -116,6 +116,8 @@ for the game in that user's `game/` folder, as [vukery-os](../running/vukery-os.
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 MPF's switch player plays back a list of switch changes from its config. `vuk over` plays back a
 whole game the machine recorded: the switches, and the random picks and finished sounds the game
 went by.

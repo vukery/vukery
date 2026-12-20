@@ -4,17 +4,17 @@
 # --- vuk me (simulated platforms only) --------------------------------------
 
 keyboard:                         # keys in vuk me's window (dashboard.yaml places switches and lights)
-  debug: false                    # MPF's; vuk me logs keys at debug level
+  is_debugging: false             # MPF's; vuk me logs keys at debug level
   z:
     switch: s_left_flipper        # active while the key is held
   slash:
     switch: s_right_flipper
   "1":
     switch: s_trough1
-    toggle: true                  # each press flips it (default: false)
+    is_toggle: true               # each press flips it (default: false)
   s:
     switch: s_slam
-    invert: true                  # active until the key is pressed: an NC switch (default: false)
+    is_inverted: true             # active until the key is pressed: an NC switch (default: false)
   ctrl+j:
     event: award_jackpot          # posted when the key goes down
     params:                       # the event's arguments (default: none)

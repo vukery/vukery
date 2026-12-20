@@ -160,3 +160,27 @@ def describe_the_built_in_modes_pages():
             found = _public(name).items()
             missing = [attribute for attribute, value in found if not (value.__doc__ or "").strip()]
             expect((name, missing)).to_equal((name, []))
+
+
+def describe_the_coming_from_mpf_page():
+    PAGE = DOCS / "getting-started" / "coming-from-mpf.md"
+
+    def it_lists_every_renamed_setting_and_key():
+        from vukery.core.errors import RENAMED_SETTINGS
+        from vukery.core.modes import RENAMED
+
+        text = PAGE.read_text()
+        names = {*RENAMED.values(), *RENAMED_SETTINGS.values()}
+        missing = sorted(name for name in names if f"`{name}" not in text)
+
+        expect(missing).to_equal([])
+
+    def it_is_linked_from_every_coming_from_mpf_section():
+        unlinked = [
+            str(page.relative_to(DOCS))
+            for page in DOCS.rglob("*.md")
+            if "## Coming from MPF" in page.read_text()
+            and "coming-from-mpf.md" not in page.read_text().split("## Coming from MPF")[1]
+        ]
+
+        expect(unlinked).to_equal([])

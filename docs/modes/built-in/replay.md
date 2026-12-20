@@ -124,6 +124,8 @@ aims for, the operator's setting (0 with any other `adjust`).
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 MPF games write replay as their own code, reacting to `player_score`. Such a
 mode becomes a subclass of `Replay`, or replaces it: a mode named `replay`
 that isn't a subclass runs instead.

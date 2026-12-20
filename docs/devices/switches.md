@@ -25,7 +25,7 @@ switches:
 | `tags` | none | what the switch is for (below) |
 | `label` | the name | what [`vuk me`](../tools/dashboard.md) shows |
 | `events_when_activated`, `events_when_deactivated` | none | more events to post when it closes or opens |
-| `wired` | `true` | `false`: it's [not in the machine yet](#not-wired-yet) |
+| `is_wired` | `true` | `false`: it's [not in the machine yet](#not-wired-yet) |
 | `platform_settings` | none | FAST only: `debounce_open` and `debounce_close`, in ms, for this switch |
 
 ## Not wired yet
@@ -35,7 +35,7 @@ A switch, coil or light can be in the config before it's in the machine:
 ```yaml
 switches:
   s_ramp_enter:
-    wired: false        # no number yet, or a planned one
+    is_wired: false        # no number yet, or a planned one
 ```
 
 - **In development and in specs it's like any other:** click it in `vuk me`,
@@ -49,7 +49,7 @@ switches:
 - **`number` can wait.** There's no need for a made-up one, which a real board
   might have.
 
-When it's in, give it its number and take `wired` out.
+When it's in, give it its number and take `is_wired` out.
 
 ## The events a switch posts
 
@@ -91,6 +91,8 @@ Ball devices have tags of their own (`trough`, `home`, `drain`): see
 state="active")` sets one. See [Testing a game](../getting-started/testing.md).
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

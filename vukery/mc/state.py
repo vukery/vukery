@@ -172,10 +172,10 @@ def _leg(motion: dict[str, Any], t: float) -> tuple[float, bool]:
     """How far along its move an actor is after ``t`` seconds (0 to 1), and whether it's on the
     way back."""
     legs = max(t, 0.0) / float(motion["seconds"])   # how many moves' worth of time has passed
-    if motion.get("does_repeat"):
-        legs %= 2 if motion.get("does_return") else 1
-    elif legs >= (2 if motion.get("does_return") else 1):
-        legs = 0.0 if motion.get("does_return") else 1.0
+    if motion.get("will_repeat"):
+        legs %= 2 if motion.get("will_return") else 1
+    elif legs >= (2 if motion.get("will_return") else 1):
+        legs = 0.0 if motion.get("will_return") else 1.0
     returning = legs > 1
     return (2 - legs if returning else legs), returning
 
@@ -195,7 +195,7 @@ def _heading(actor: dict[str, Any], t: float, shape: float) -> float:
     """The way an actor that turns is going, in degrees counterclockwise from the right. ``shape``:
     its scene's width / height, as it looks on the display."""
     motion = actor.get("motion")
-    if not motion or not motion.get("does_turn"):
+    if not motion or not motion.get("will_turn"):
         return 0.0
     p, returning = _leg(motion, t)
     dx = (float(motion["x"]) - float(actor.get("x", 0.5))) * shape
@@ -215,7 +215,7 @@ def _opacity(actor: dict[str, Any], t: float) -> float:
     if blink.get("times") is not None and t >= 2 * every * int(blink["times"]):
         return 1.0                           # done blinking
     phase = t % (2 * every)
-    if blink.get("does_fade"):                    # out, then back in
+    if blink.get("will_fade"):                    # out, then back in
         return 1 - phase / every if phase < every else phase / every - 1
     return 1.0 if phase < every else 0.0
 

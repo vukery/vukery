@@ -5,7 +5,7 @@ As MPF's (``mpf/core/ball_search.py``), configured on the playfield
 
     playfields:
       playfield:
-        enable_ball_search: true
+        is_ball_search_enabled: true
         ball_search_timeout: 15s              # quiet this long, with a ball out: search
         ball_search_interval: 250ms           # between coils
         ball_search_wait_after_iteration: 10s # between rounds
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 FAILED_ACTIONS = ("new_ball", "end_ball", "end_game")
 SETTINGS = {
-    "enable_ball_search",
+    "is_ball_search_enabled",
     "ball_search_timeout",
     "ball_search_interval",
     "ball_search_wait_after_iteration",
@@ -74,7 +74,7 @@ def _ms(value: Any, where: str) -> float:
 class PlayfieldConfig:
     """``playfields: playfield:``, MPF's settings and defaults."""
 
-    enable_ball_search: bool = False
+    is_ball_search_enabled: bool = False
     ball_search_timeout: float = 15.0
     ball_search_interval: float = 0.15
     ball_search_wait_after_iteration: float = 5.0
@@ -105,7 +105,7 @@ class PlayfieldConfig:
             )
         defaults = cls()
         return cls(
-            enable_ball_search=bool(data.get("enable_ball_search", False)),
+            is_ball_search_enabled=bool(data.get("is_ball_search_enabled", False)),
             ball_search_timeout=_ms(
                 data.get("ball_search_timeout", "15s"),
                 f"{where}: ball_search_timeout",
@@ -206,7 +206,7 @@ class BallSearch(Logs):
     # --- arming
 
     def enable(self) -> None:
-        if self.blocked or not self.config.enable_ball_search or not self.searchers:
+        if self.blocked or not self.config.is_ball_search_enabled or not self.searchers:
             return
         self.enabled = True
         self.reset_timer()

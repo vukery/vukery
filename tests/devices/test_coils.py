@@ -106,8 +106,8 @@ def describe_strength():
             tmp_path,
             strength="strong",
             default_pulse_ms=20,
-            allow_enable=True,
-            pulse_with_timed_enable=True,
+            can_enable=True,
+            will_pulse_with_timed_enable=True,
         )
         sent = []
         coil.hw_driver.timed_enable = lambda pulse, hold: sent.append(pulse.duration)

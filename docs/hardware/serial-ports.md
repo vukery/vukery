@@ -102,6 +102,8 @@ the port opening at `info`, and each write, and what the board sends, at
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
 MPF drives boards like these through a platform of their own (for example,
 `mypinballs:` for MyPinballs segment displays) and a config player
 (`segment_display_player:`). In vukery, a mode does that job: it writes the

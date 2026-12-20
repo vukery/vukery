@@ -88,6 +88,8 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `modes: - match` | the same |

@@ -52,13 +52,13 @@ class GameRig:
     def __init__(
         self,
         game_dir: Path | str,
-        does_simulate_balls: bool = True,
-        does_fill_troughs: bool = True,
+        will_simulate_balls: bool = True,
+        will_fill_troughs: bool = True,
         has_dashboard: bool = False,
         data_dir: Path | str | None = None,
     ):
-        """``does_simulate_balls``: ejected balls leave the trough by themselves (as in
-        development). ``does_fill_troughs``: every trough switch starts active (all balls home).
+        """``will_simulate_balls``: ejected balls leave the trough by themselves (as in
+        development). ``will_fill_troughs``: every trough switch starts active (all balls home).
         ``has_dashboard``: attach an in-process vuk me dashboard, as ``rig.dashboard``.
         ``data_dir``: where the machine keeps its data (high scores…). A temporary folder by
         default, removed when the rig stops, so specs never write into the machine folder; pass
@@ -76,7 +76,7 @@ class GameRig:
             self.machine.data_dir = (
                 Path(data_dir) if data_dir is not None else Path(tempfile.mkdtemp(prefix="vukery-"))
             )
-            self.machine.platform.simulate_balls = does_simulate_balls
+            self.machine.platform.simulate_balls = will_simulate_balls
             self.posted: list[tuple[str, dict[str, Any]]] = []
             self.machine.events.monitors.append(
                 lambda event, kwargs: self.posted.append((event, kwargs)),
@@ -96,7 +96,7 @@ class GameRig:
                 self.display.apply(self.machine.media.welcome())
                 if has_dashboard:
                     self.machine.media.attach(self.dashboard.apply, dashboard=True)
-            if does_fill_troughs:
+            if will_fill_troughs:
                 self.machine.fill_troughs()   # balls start in the trough, as in the engine
             self.advance()
         except BaseException:
@@ -184,7 +184,7 @@ class GameRig:
         self.advance(1)
 
     def plunge(self) -> None:
-        """Shoot the ball waiting in a plunger lane (``mechanical_eject``) onto the playfield."""
+        """Shoot the ball waiting in a plunger lane (``is_mechanical_eject``) onto the playfield."""
         self.settle()                  # the lane counts it first
         waiting = self._waiting_to_plunge()
         if not waiting:
@@ -195,14 +195,14 @@ class GameRig:
         return [
             switch
             for device in self.machine.ball_devices.values()
-            if device.config.mechanical_eject
+            if device.config.is_mechanical_eject
             for switch in device.config.ball_switches
             if self.machine.switches[switch].state
         ]
 
     def drain(self, balls: int = 1, *, is_saved: bool = True) -> None:
         """Put balls back into the trough, as if they drained. A ball still waiting in a
-        plunger lane (``mechanical_eject``) is shot first: it can't drain from there.
+        plunger lane (``is_mechanical_eject``) is shot first: it can't drain from there.
         ``is_saved=False``: the ball saves have run out, so it's lost for good."""
         trough = self.machine.trough()
         if trough is None:

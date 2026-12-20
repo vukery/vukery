@@ -229,18 +229,18 @@ class Machine(Logs):
                 )
 
     def platform_for(self, *devices: Any) -> Any:
-        """Where a device is: the platform, or the stand-in for what isn't wired yet (``wired:
+        """Where a device is: the platform, or the stand-in for what isn't wired yet (``is_wired:
         false``), which keeps its state and reaches no hardware. A rule that needs one unwired part
         is the stand-in's too: half a flipper on the boards is worse than none."""
-        wired = all(device is None or device.config.wired for device in devices)
+        wired = all(device is None or device.config.is_wired for device in devices)
         return self.platform if wired else self.unwired
 
     def not_wired(self) -> list[str]:
         """The switches, coils and lights the config says aren't wired yet."""
         devices = (*self.switches.switches.values(), *self.coils.values(), *self.lights.values())
-        return [device.name for device in devices if not device.config.wired]
+        return [device.name for device in devices if not device.config.is_wired]
 
-    def does_open_serial_ports(self) -> bool:
+    def will_open_serial_ports(self) -> bool:
         """Whether the game's own serial ports really open: never in test, and in development
         only with --hardware."""
         match self.environment:
@@ -267,7 +267,7 @@ class Machine(Logs):
         """
         return list(self.media.displays) if self.media is not None else []
 
-    def does_play_sound(self) -> bool:
+    def will_play_sound(self) -> bool:
         """Whether there's anything to play: a file in assets/sounds/, or a sounds: entry."""
         return bool(self.sounds.sounds)
 
@@ -275,7 +275,7 @@ class Machine(Logs):
         """The development or test platform: switches can be set from code and from vuk me."""
         return isinstance(self.platform, SimulatedPlatform)
 
-    def does_platform_simulate_balls(self) -> bool:
+    def will_platform_simulate_balls(self) -> bool:
         return isinstance(self.platform, SimulatedPlatform) and self.platform.simulate_balls
 
     # --- startup and shutdown
@@ -286,7 +286,7 @@ class Machine(Logs):
         music and the displays start together."""
         self.variables.load()   # data_dir is set by now (specs give a temporary one)
         await self.platform.initialize()
-        if self.does_open_serial_ports():
+        if self.will_open_serial_ports():
             for port in self.serial_ports.values():
                 await port.open(self)
         self._create_devices()
@@ -351,7 +351,7 @@ class Machine(Logs):
         self.set_coil_strength(coil.name, NORMAL)
 
     def _platform_of(self, config: SwitchConfig | CoilConfig | LightConfig) -> Any:
-        return self.platform if config.wired else self.unwired
+        return self.platform if config.is_wired else self.unwired
 
     def _create_devices(self) -> None:
         config = self.config
@@ -560,7 +560,7 @@ class Machine(Logs):
     def is_maintenance_enabled(self) -> bool:
         """``maintenance: enabled``: by default on in production and test, off in development."""
         return bool(
-            self.config.section("maintenance").get("enabled", self.environment != "development")
+            self.config.section("maintenance").get("is_enabled", self.environment != "development")
         )
 
     @property
@@ -668,7 +668,7 @@ class Machine(Logs):
         player to shoot it."""
         trough = self.trough()
         for device in self.ball_devices.values():
-            waits_for_player = device.config.mechanical_eject and device.coil is None
+            waits_for_player = device.config.is_mechanical_eject and device.coil is None
             if device in home or device.available <= 0 or waits_for_player:
                 continue
             self.info_log("Collecting %s ball(s) from %s", device.available, device.name)

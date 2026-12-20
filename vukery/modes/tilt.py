@@ -46,7 +46,7 @@ def tilt_danger() -> Scene:
 def tilted() -> Scene:
     tilt = Text("TILT", size=0.35, color="ff0000")
 
-    return Scene(tilt.blinks(every=0.5, does_fade=True))
+    return Scene(tilt.blinks(every=0.5, will_fade=True))
 
 
 @dataclass(frozen=True)

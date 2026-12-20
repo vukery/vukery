@@ -87,8 +87,8 @@ way makes its own, with `GameRig(game_folder, ...)`, and stops it
 
 | Option | Default | |
 |---|---|---|
-| `does_fill_troughs` | `True` | Every trough switch starts active (all balls home); other ball devices start empty |
-| `does_simulate_balls` | `True` | An ejected ball leaves the trough by itself, and lands in its eject target (a plunger lane, say) |
+| `will_fill_troughs` | `True` | Every trough switch starts active (all balls home); other ball devices start empty |
+| `will_simulate_balls` | `True` | An ejected ball leaves the trough by itself, and lands in its eject target (a plunger lane, say) |
 | `data_dir` | a temporary folder | Where the machine keeps its data (high scores…). Specs never write into the machine folder; pass another rig's `machine.data_dir` to read what it saved |
 
 ### Actions
@@ -225,6 +225,8 @@ A matcher that's missing is added to `vukery.testing`, never written as a
 bare `assert`.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](coming-from-mpf.md).
 
 | MPF test case | vukery |
 |---|---|

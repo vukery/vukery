@@ -237,7 +237,7 @@ class Replayed:
     unrecorded: list[str] = field(default_factory=list[str])   # picks made from the seed
     left: list[str] = field(default_factory=list[str])         # recorded picks not made
 
-    def does_match(self, recording: Recording) -> bool | None:
+    def is_same_as(self, recording: Recording) -> bool | None:
         """Whether it ended with the machine's scores; None for a game still going."""
         if recording.scores is None:
             return None
@@ -258,8 +258,8 @@ def replay(game_dir: Path, recording: Recording, log: Path) -> Replayed:
     try:
         rig = GameRig(
             game_dir,
-            does_simulate_balls=False,
-            does_fill_troughs=False,
+            will_simulate_balls=False,
+            will_fill_troughs=False,
             data_dir=data_dir,
         )
         try:
@@ -372,7 +372,7 @@ def main(
         return 1
 
     print(_report(game_dir, played, replayed, machine_log))
-    return 0 if replayed.does_match(played) is not False else 1
+    return 0 if replayed.is_same_as(played) is not False else 1
 
 
 def _list(machine: Machine) -> int:
@@ -401,7 +401,7 @@ def _report(
     if here != played:
         lines.append(f"  replayed on {here}")
 
-    match replayed.does_match(recording):
+    match replayed.is_same_as(recording):
         case None:
             lines.append(f"  a game still going: replayed to {replayed.reached:.1f} s")
         case True:

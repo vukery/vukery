@@ -678,7 +678,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def _strength_coils(self) -> list[Coil]:
         """The coils with a strength to choose: those that pulse, and are wired."""
         coils = [self.machine.coils[name] for name in self._things("coils")]
-        return [coil for coil in coils if coil.config.wired and coil.pulse_ms() > 0]
+        return [coil for coil in coils if coil.config.is_wired and coil.pulse_ms() > 0]
 
     def _coil(self) -> Coil:
         return self._strength_coils()[self.index["strength"]]
@@ -860,7 +860,7 @@ class Maintenance(BuiltInMode, built_in=True):
 
     def _number(self, page: str, name: str) -> str:
         """Where it's wired: its ``number`` (a light's channels, when it has those instead)."""
-        if not self._device(page, name).config.wired:
+        if not self._device(page, name).config.is_wired:
             return "NOT WIRED"
         match page:
             case "switches":

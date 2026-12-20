@@ -7,7 +7,7 @@ files of its own:
   with the screen kept from blanking, started again if it stops;
 - **udev rules:** ModemManager leaves the FAST and CobraPin boards'
   serial ports alone;
-- **legacy OPP boards** (``cobrapin: chains:`` with ``opp: true``): Linux's
+- **legacy OPP boards** (``cobrapin: chains:`` with ``is_opp: true``): Linux's
   driver for a USB thermometer with the same ID is kept from taking them;
 - **the serial ports:** you join the ``dialout`` group (if you aren't in it);
 - **auto-login:** the machine logs you in to the desktop at boot, on Xorg,

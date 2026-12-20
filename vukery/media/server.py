@@ -165,7 +165,7 @@ class MediaServer(Logs):
         """Call ``then`` once every display has the machine's sounds and pictures, or after
         ``LOADED_WITHIN`` seconds. False: there's none to wait for."""
         self._loading = set(self.displays)
-        if not self._loading and self.machine.does_play_sound():
+        if not self._loading and self.machine.will_play_sound():
             self._loading = {SOUND_ONLY}
         if not self._loading:
             return False

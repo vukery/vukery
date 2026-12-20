@@ -48,7 +48,7 @@ def describe_a_ball_hold():
 
     def it_holds_up_to_its_devices_capacity_by_default(game):
         _lock(game, "s_lock1", "s_lock2")
-        expect(game.machine.ball_holds["lock_hold"].config.balls_to_hold).to_equal(2)
+        expect(game.machine.ball_holds["lock_hold"].config.balls).to_equal(2)
         expect(game).to_have_posted("ball_hold_lock_hold_full")
 
     def it_lets_one_go_on_its_release_one_events(game):

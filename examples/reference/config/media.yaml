@@ -34,7 +34,7 @@ sound_system:
     effects:
       volume: 0.8
       simultaneous_sounds: 8
-      preload: true               # load its sounds as the machine starts, not on first play (default: true)
+      is_preloaded: true          # load its sounds as the machine starts, not on first play (default: true)
     voice:
       volume: 1.0
       simultaneous_sounds: 1

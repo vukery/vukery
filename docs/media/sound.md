@@ -226,7 +226,7 @@ sound_pools:
 |---|---|---|
 | `volume` | `0.5` | 0.0 to 1.0, or decibels: `-6db` |
 | `simultaneous_sounds` | `8` | how many sounds it plays at once |
-| `preload` | `true` | load its sounds as the machine starts, so their first play isn't late |
+| `is_preloaded` | `true` | load its sounds as the machine starts, so their first play isn't late |
 | `ducking` | none | what its sounds turn down while they play: a sound's [`ducking`](#ducking) settings, for the whole track |
 
 Without tracks, there are two: `music` and `effects`. A sound plays on
@@ -343,6 +343,8 @@ def it_shows_a_picture_while_the_callout_plays(game):
 ```
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

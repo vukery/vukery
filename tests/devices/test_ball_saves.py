@@ -15,18 +15,22 @@ SAVES = {
         "grace_period": "2s",
         "enable_events": "mode_base_started",
         "timer_start_events": "sw_playfield_active",
-        "auto_launch": False,
-        "balls_to_save": 1,
+        "is_auto_launch": False,
+        "balls": 1,
     },
     # Futurama's kind: two balls, enabled by a game event, the clock running at once
     "pazuzu": {
         "active_time": "+50s",
         "hurry_up_time": "10s",
         "enable_events": "start_pazuzu",
-        "balls_to_save": 2,
+        "balls": 2,
     },
-    "unlimited": {"active_time": 0, "enable_events": "start_unlimited", "balls_to_save": -1},
-    "last_ball": {"active_time": "10s", "enable_events": "start_last_ball", "only_last_ball": True},
+    "unlimited": {"active_time": 0, "enable_events": "start_unlimited", "balls": -1},
+    "last_ball": {
+        "active_time": "10s",
+        "enable_events": "start_last_ball",
+        "is_last_ball_only": True,
+    },
 }
 
 

@@ -14,7 +14,7 @@ playfield, with MPF's settings:
 ```yaml
 playfields:
   playfield:
-    enable_ball_search: true
+    is_ball_search_enabled: true
     ball_search_timeout: 15s               # quiet this long, with a ball out: search
     ball_search_interval: 250ms            # between coils
     ball_search_wait_after_iteration: 10s  # between rounds
@@ -68,7 +68,7 @@ it (MPF's defaults); posting `cancel_ball_search` gives up now.
 
 | Setting | Default |
 |---|---|
-| `enable_ball_search` | `false` |
+| `is_ball_search_enabled` | `false` |
 | `ball_search_timeout` | `15s` |
 | `ball_search_interval` | `150ms` |
 | `ball_search_wait_after_iteration` | `5s` |

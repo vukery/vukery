@@ -73,7 +73,7 @@ class Base(Mode):
 | `color` | `white` | the lit color |
 | `is_in_order` | `False` | only the next unlit one, from the left, lights (MPF's sequences) |
 | `rotate_left_on`, `rotate_right_on` | none | switches or events that shift what's lit, wrapping around (lane change) |
-| `does_reset_on_complete` | `True` | start over unlit once complete |
+| `will_reset_on_complete` | `True` | start over unlit once complete |
 | `is_persistent` | `True` | keep each player's (see below) |
 | `name` | the attribute's | its events and its player variable |
 
@@ -124,6 +124,8 @@ whatever is under them, a show or off. When the mode stops, it gives its
 lights back.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

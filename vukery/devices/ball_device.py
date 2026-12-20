@@ -14,7 +14,7 @@ or unexpected: captured from the playfield. Either way
 ``balldevice_<name>_ball_enter`` is posted as a relay, and a ball hold, a
 lock or the drain claims it by lowering ``unclaimed_balls``. Balls nobody
 claims stay in a trough, go to the trough from a drain, and are ejected to
-the playfield from anything else (``auto_fire_on_unexpected_ball``).
+the playfield from anything else (``will_auto_fire_on_unexpected_ball``).
 
 **Ejecting**, one ball at a time, in order. The device waits for a ball and
 for its target to have room, posts ``balldevice_<name>_ball_eject_attempt``,
@@ -28,7 +28,7 @@ three tries), with ``eject_coil_retry_pulse`` from try
 ``max_eject_attempts`` (0: never). A ball that never gets to a device within
 ``ball_missing_timeouts`` is missing: the playfield gets it.
 
-A plunger lane (``mechanical_eject``) waits for the player to shoot the ball;
+A plunger lane (``is_mechanical_eject``) waits for the player to shoot the ball;
 so does any device with no eject coil.
 
 **Ejects chain:** asking the shooter lane for a ball to the playfield when
@@ -86,11 +86,11 @@ SETTINGS = frozenset(
         "ball_missing_timeouts",
         "max_eject_attempts",
         "tags",
-        "mechanical_eject",
-        "auto_fire_on_unexpected_ball",
+        "is_mechanical_eject",
+        "will_auto_fire_on_unexpected_ball",
         "eject_all_events",
         "ball_search_order",
-        "debug",
+        "is_debugging",
     }
 )  # a ball device's settings in ball_devices:
 
@@ -133,11 +133,11 @@ class BallDeviceConfig:
     max_eject_attempts: int = 0
     tags: tuple[str, ...] = ()
     # a plunger the player pulls: the ball leaves when they shoot it
-    mechanical_eject: bool = False
-    auto_fire_on_unexpected_ball: bool = True
+    is_mechanical_eject: bool = False
+    will_auto_fire_on_unexpected_ball: bool = True
     eject_all_events: tuple[str, ...] = ()
     ball_search_order: int = 200     # 0 leaves it out of ball search
-    debug: bool = False
+    is_debugging: bool = False
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> BallDeviceConfig:
@@ -185,11 +185,13 @@ class BallDeviceConfig:
             ),
             max_eject_attempts=int(data.get("max_eject_attempts", 0)),
             tags=names(data.get("tags"), f"{where}: tags"),
-            mechanical_eject=bool(data.get("mechanical_eject", False)),
-            auto_fire_on_unexpected_ball=bool(data.get("auto_fire_on_unexpected_ball", True)),
+            is_mechanical_eject=bool(data.get("is_mechanical_eject", False)),
+            will_auto_fire_on_unexpected_ball=bool(
+                data.get("will_auto_fire_on_unexpected_ball", True),
+            ),
             eject_all_events=names(data.get("eject_all_events"), f"{where}: eject_all_events"),
             ball_search_order=int(data.get("ball_search_order", 200)),
-            debug=bool(data.get("debug", False)),
+            is_debugging=bool(data.get("is_debugging", False)),
         )
         config.check(where)
         return config
@@ -214,10 +216,10 @@ class BallDeviceConfig:
                 raise ConfigError(f"{where}: an entrance_switch needs a ball_capacity")
             case _:
                 pass
-        if not self.eject_coil and not self.mechanical_eject:
-            raise ConfigError(f"{where}: needs an eject_coil, or mechanical_eject: true")
-        if self.mechanical_eject and len(self.ball_switches) > 1:
-            raise ConfigError(f"{where}: mechanical_eject is for a device with one ball switch")
+        if not self.eject_coil and not self.is_mechanical_eject:
+            raise ConfigError(f"{where}: needs an eject_coil, or is_mechanical_eject: true")
+        if self.is_mechanical_eject and len(self.ball_switches) > 1:
+            raise ConfigError(f"{where}: is_mechanical_eject is for a device with one ball switch")
         if self.ball_switches and min(self.eject_timeouts) < max(
             self.entrance_count_delay,
             self.exit_count_delay,
@@ -420,7 +422,7 @@ class BallDevice(Logs):
         for event in config.eject_all_events:
             machine.events.add_handler(event, self._eject_all_event)
         machine.events.add_handler("balldevice_balls_available", self._serve_requests)
-        if self.coil and machine.does_platform_simulate_balls():
+        if self.coil and machine.will_platform_simulate_balls():
             machine.platform.on_driver_fired(self.coil.hw_driver, self._simulate_eject)
 
     def __repr__(self) -> str:
@@ -505,7 +507,7 @@ class BallDevice(Logs):
         """A ball left while nothing was ejecting it."""
         target = self.targets[0]
 
-        if self.config.mechanical_eject:
+        if self.config.is_mechanical_eject:
             self._plunged()
             self._player_shot(target)
             return
@@ -563,7 +565,7 @@ class BallDevice(Logs):
                     for _ in range(unclaimed):
                         self.setup_eject(
                             self.machine.playfield,
-                            player_controlled=not self.config.auto_fire_on_unexpected_ball,
+                            player_controlled=not self.config.will_auto_fire_on_unexpected_ball,
                         )
         for _ in range(new_balls):
             self.machine.events.post_boolean("balldevice_balls_available")
@@ -775,7 +777,7 @@ class BallDevice(Logs):
                 balls=1,
                 target=eject.target.name,
                 source=self.name,
-                mechanical_eject=eject.player_controlled,
+                is_mechanical_eject=eject.player_controlled,
                 num_attempts=tries,
             )
             await self._until(eject.target.is_ready_to_receive)
@@ -795,7 +797,7 @@ class BallDevice(Logs):
         """One try: fire, wait for the ball to leave, then for it to get there."""
         await self._post("ejecting_ball", eject, tries)
         waits_for_player = self.coil is None or (
-            eject.player_controlled and self.config.mechanical_eject
+            eject.player_controlled and self.config.is_mechanical_eject
         )
         left: asyncio.Future[bool] = self.machine.loop.create_future()
         self._watch = self.counter.watch(left)
@@ -838,7 +840,7 @@ class BallDevice(Logs):
         self.counter.ball_left()
         self.state = "ball_left"
         watch.left.set_result(True)
-        if self.config.mechanical_eject:
+        if self.config.is_mechanical_eject:
             # it's a plunge once the lane's switch has stayed open (it can bounce)
             self._did_post_plunge = False
             delay = self.config.exit_count_delay
@@ -919,7 +921,7 @@ class BallDevice(Logs):
             balls=1,
             target=eject.target.name,
             source=self.name,
-            mechanical_eject=eject.player_controlled,
+            is_mechanical_eject=eject.player_controlled,
             num_attempts=tries,
         )
 

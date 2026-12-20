@@ -483,7 +483,7 @@ def describe_modes_outside_games():
     def it_still_ends_one_that_asks_to_with_the_ball(play):
         game = play("""
             is_game = False
-            does_stop_on_ball_end = True
+            will_stop_on_ball_end = True
             start_on = "once"
         """)
 

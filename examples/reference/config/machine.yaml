@@ -31,7 +31,7 @@ modes:                            # vukery's optional built-in modes, which run 
 # --- maintenance: tests from the machine's own buttons and display -----------
 
 maintenance:
-  enabled: true                   # default: true in production and test, false in development
+  is_enabled: true                # default: true in production and test, false in development
   hold: 2s                        # how long start + both flippers are held to get in (default: 2s)
   columns: 4                      # the tests' grids, a page (default: they fit the display,
   rows: 9                         # each test its own: 4 by 9 for 36 switches on 1920x720)
@@ -49,7 +49,7 @@ machine_vars:                     # the machine's own values, not a player's (da
   games_since_service:
     initial_value: 0              # before it's ever set (default: 0, or "" for a str)
     value_type: int               # int (the default), float or str
-    persist: true                 # kept across restarts (default: true)
+    is_persistent: true           # kept across restarts (default: true)
 
 # what an operator can change; each is kept in a machine variable. Every machine has volume
 # (0 to 20, kept in master_volume), balls_per_game (from game: balls_per_game) and free_play,
@@ -69,12 +69,12 @@ settings:
 # what the machine has been doing, in data/audits.yaml (vuk what audits); on for every machine, as
 # in MPF: this section only changes its defaults
 auditor:
-  enabled: true                   # false: only the totals (games, balls, play time) (default: true)
+  is_enabled: true                # false: only the totals (games, balls, play time) (default: true)
   audit: switches, events, player # what it keeps (default: all three)
   enable_events: game_starting    # when it counts from (default: game_starting)
   disable_events: game_ended      # and until (default: game_ended)
   save_events: ball_ended         # when it writes the file anyway (default: ball_ended)
-  autosave: true                  # write soon after each change (default: true)
+  will_autosave: true             # write soon after each change (default: true)
   autosave_events: true           # write soon after each audited event, even without autosave (default: true)
   events:                         # events to count (default: game_started, game_ended)
     - ball_started

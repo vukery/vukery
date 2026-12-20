@@ -13,7 +13,7 @@ game ends that game** where it is.
 
 ```yaml
 maintenance:
-  enabled: true      # default: true in production and test, false in development
+  is_enabled: true      # default: true in production and test, false in development
   hold: 2s           # how long the combo is held (default: 2s)
 ```
 
@@ -324,6 +324,8 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 | `cells(page)` | how many cells a test's page has, from its grid |
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

@@ -37,7 +37,7 @@ machine_vars:
   games_since_service:
     initial_value: 0              # before it's ever set (default: 0, or "" for a str)
     value_type: int               # int (the default), float or str
-    persist: true                 # kept across restarts (default: true)
+    is_persistent: true                 # kept across restarts (default: true)
 ```
 
 ```python
@@ -143,7 +143,7 @@ auditor:
   num_player_top_records: 3
 ```
 
-`enabled: false` turns MPF's audits off; the totals are still kept. A game
+`is_enabled: false` turns MPF's audits off; the totals are still kept. A game
 migrated from MPF keeps its `data/audits.yaml`: vukery reads it as it is
 (its `shots` are kept, though vukery doesn't count shots yet).
 
@@ -170,6 +170,8 @@ Switches that haven't closed in 10 games or more (broken? stuck?):
 ```
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 | MPF | vukery |
 |---|---|

@@ -77,5 +77,7 @@ def luxury_over(self):
 
 ## Coming from MPF
 
+Names vukery changed from MPF's are all in [one table](../../getting-started/coming-from-mpf.md).
+
 MPF's `attract` and `game` modes, with the same events. MPF's
 `add_player_switch_tag` and `start_game_switch_tag` are the `start` tag here.

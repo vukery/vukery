@@ -8,21 +8,21 @@ from vukery.devices.ball_search import PlayfieldConfig
 from vukery.testing import GameRig, expect
 
 PLAYFIELD = {
-    "enable_ball_search": True,
+    "is_ball_search_enabled": True,
     "ball_search_timeout": "15s",
     "ball_search_interval": "250ms",
     "ball_search_wait_after_iteration": "10s",
 }
 
 
-def _machine(tmp_path, playfield=None, edit=None, does_simulate_balls=True):
+def _machine(tmp_path, playfield=None, edit=None, will_simulate_balls=True):
     def change(config):
         config["switches"]["s_target"]["tags"] = "playfield_active"
         config["playfields"] = {"playfield": PLAYFIELD | (playfield or {})}
         if edit:
             edit(config)
 
-    return GameRig(basic_machine(tmp_path, edit=change), does_simulate_balls=does_simulate_balls)
+    return GameRig(basic_machine(tmp_path, edit=change), will_simulate_balls=will_simulate_balls)
 
 
 @pytest.fixture
@@ -133,7 +133,7 @@ def describe_ball_search():
         expect(fired).to_equal([1])
 
     def it_stays_off_unless_enabled(tmp_path):  # MPF: test_ball_search_does_not_start_when_disabled
-        rig = _machine(tmp_path, {"enable_ball_search": False})
+        rig = _machine(tmp_path, {"is_ball_search_enabled": False})
         try:
             rig.start_game()
             rig.advance(60)
@@ -177,7 +177,7 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             config["ball_devices"]["bd_trough"]["eject_targets"] = "bd_shooter_lane"
             config["ball_devices"]["bd_shooter_lane"] = {
                 "ball_switches": "s_shooter_lane",
-                "mechanical_eject": True,
+                "is_mechanical_eject": True,
             }
 
         rig = _machine(tmp_path, edit=lane)
@@ -203,7 +203,7 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             config["coils"]["c_kicker"] = {"number": "30"}
             config["ball_devices"]["bd_trough"]["eject_targets"] = "bd_shooter_lane"
             config["ball_devices"] |= {
-                "bd_shooter_lane": {"ball_switches": "s_shooter_lane", "mechanical_eject": True},
+                "bd_shooter_lane": {"ball_switches": "s_shooter_lane", "is_mechanical_eject": True},
                 "bd_kicker": {
                     "entrance_switch": "s_kicker",
                     "ball_capacity": 1,
@@ -212,7 +212,7 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
                 },
             }
 
-        rig = _machine(tmp_path, edit=lane_and_kicker, does_simulate_balls=False)
+        rig = _machine(tmp_path, edit=lane_and_kicker, will_simulate_balls=False)
         playfield = rig.machine.playfield
         try:
             rig.start_game()
@@ -314,7 +314,7 @@ def describe_playfield_config():
         )
         expect(
             (
-                config.enable_ball_search,
+                config.is_ball_search_enabled,
                 config.ball_search_interval,
                 config.ball_search_timeout,
                 config.phase_searches,

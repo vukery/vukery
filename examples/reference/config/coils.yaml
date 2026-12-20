@@ -10,7 +10,7 @@ coils:
     default_pulse_power: 1.0      # 0.0 to 1.0 (default: 1.0)
     max_pulse_ms: 40              # vukery refuses longer pulses (default: the platform's maximum)
     max_pulse_power: 1.0          # 0.0 to 1.0 (default: 1.0)
-    default_recycle: true         # wait after a pulse before it can fire again (default: the platform's)
+    will_recycle: true            # wait after a pulse before it can fire again (default: the platform's)
     platform_settings:            # FAST's; CobraPin's is recycle_factor: 2 (its wait in pulses, 1 to 7)
       recycle_ms: 100             # the wait, in ms
   c_left_flipper_main:
@@ -18,13 +18,13 @@ coils:
     default_pulse_ms: 30
   c_left_flipper_hold:
     number: 2
-    allow_enable: true            # may be held on (default: false). Needs default_hold_power
+    can_enable: true              # may be held on (default: false). Needs default_hold_power
     default_hold_power: 1.0       # 0.0 to 1.0: the power while held
     max_hold_power: 1.0           # vukery refuses more (default: default_hold_power)
   c_right_flipper:
     number: 3                     # a single-wound flipper: one coil, pulsed then held at low power
     default_pulse_ms: 30
-    allow_enable: true
+    can_enable: true
     default_hold_power: 0.125
   c_left_sling:
     number: 4
@@ -38,8 +38,8 @@ coils:
   c_diverter:
     number: 5
     default_timed_enable_ms: 2000      # how long timed_enable() holds it (default: none)
-    pulse_with_timed_enable: true      # pulse() holds it for default_timed_enable_ms (default: false)
-    allow_enable: true
+    will_pulse_with_timed_enable: true  # pulse() holds it for default_timed_enable_ms (default: false)
+    can_enable: true
     default_hold_power: 0.25
     platform_settings:
       pwm2_ms: 2000                    # FAST only: hold up to 25.5 s (over 255 ms, in steps of 100)
@@ -49,13 +49,13 @@ coils:
   c_dt_right_reset:
     number: 9
     default_pulse_ms: 25
-    allow_enable: true            # enable_keep_up_events holds it on
+    can_enable: true              # enable_keep_up_events holds it on
     default_hold_power: 0.25
   c_dt_right_knockdown:
     number: 10
     default_pulse_ms: 20
   c_ramp_post:
-    wired: false                  # not in the machine yet, as with a switch (default: true)
+    is_wired: false               # not in the machine yet, as with a switch (default: true)
     default_pulse_ms: 30
 
 # --- flippers and autofire coils (hardware rules) ----------------------------
@@ -66,8 +66,8 @@ flippers:
     hold_coil: c_left_flipper_hold          # dual-wound: the hold winding (default: none: single-wound)
     activation_switch: s_left_flipper
     eos_switch: s_left_flipper_eos
-    use_eos: true                 # the EOS switch ends the power stroke (default: false: timed)
-    repulse_on_eos_open: true     # re-pulse if the ball knocks the flipper down (default: false)
+    will_use_eos: true                      # the EOS switch ends the power stroke (default: false: timed)
+    will_repulse_on_eos_open: true          # re-pulse if the ball knocks the flipper down (default: false)
     eos_active_ms_before_repulse: 20        # how long the EOS must be closed first (default: 500)
     enable_events: ball_started             # default: ball_started
     disable_events: ball_will_end, service_mode_entered   # default: these two
@@ -80,7 +80,7 @@ autofire_coils:                   # slingshots and pop bumpers: the switch fires
   left_sling:
     coil: c_left_sling
     switch: s_left_sling
-    reverse_switch: false         # fire when the switch opens instead (default: false)
+    is_switch_reversed: false     # fire when the switch opens instead (default: false)
     enable_events: ball_started   # default: ball_started
     disable_events: ball_will_end, service_mode_entered   # default: these two
     ball_search_order: 100        # its turn in ball search (default: 100); 0: left out

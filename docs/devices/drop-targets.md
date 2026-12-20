@@ -111,7 +111,7 @@ class PureEvil(Mode):
   look at it.
 - **Keeping it up:** `enable_keep_up_events` holds the reset coil on, so
   the target can't drop, until `disable_keep_up_events`. The coil needs
-  `allow_enable` and hold power ([Coils](coils.md)).
+  `can_enable` and hold power ([Coils](coils.md)).
 - **Reset on complete:** a bank with `reset_on_complete` resets itself that
   long after its last target drops.
 - **Ball search:** a target with coils takes part. In phase 1 it fires the
@@ -170,6 +170,8 @@ Each is posted once per change. While a bank's reset is settling, its
 events wait until the switches are read again.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 The names, settings and events are MPF's, and `max_knockdown_attempts` is
 vukery's own. MPF also lets a mode's config hold a bank. In vukery the bank is in the machine config, and the mode

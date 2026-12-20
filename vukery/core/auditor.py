@@ -8,7 +8,7 @@ kept start the games from MPF's ``game_ended`` count; those games weren't timed
 
 As in MPF, the auditor is on for every machine, with MPF's defaults (every
 switch, the ``game_started`` and ``game_ended`` events, the top 10 scores);
-an ``auditor:`` section changes them, and ``enabled: false`` turns it off
+an ``auditor:`` section changes them, and ``is_enabled: false`` turns it off
 (the totals stay). It counts during games (between its ``enable_events``
 and ``disable_events``, by default ``game_starting`` and ``game_ended``):
 
@@ -32,7 +32,7 @@ https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036a
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import get_logger
 from vukery.core.variables import Saver, read_yaml
 from vukery.core.yaml_values import mapping, names
@@ -49,14 +49,14 @@ SETTINGS = frozenset(
         "disable_events",
         "save_events",
         "audit",
-        "autosave",
+        "will_autosave",
         "autosave_events",
         "events",
         "player",
         "missing_switch_min_games",
         "num_player_top_records",
         "reset_audit_events",
-        "enabled",
+        "is_enabled",
     }
 )
 LATER = {"audit_shots": "vukery has no shots yet"}
@@ -75,7 +75,7 @@ TOTALS = ("games", "balls", "seconds")
 
 
 class Auditor:
-    """``machine.auditor``. With ``enabled: false`` it keeps only the totals, and ``audit()``
+    """``machine.auditor``. With ``is_enabled: false`` it keeps only the totals, and ``audit()``
     does nothing."""
 
     def __init__(self, machine: Machine, config: dict[str, Any]) -> None:
@@ -85,9 +85,9 @@ class Auditor:
             if key in data:
                 raise ConfigError(f"auditor: {key} isn't supported yet ({why})")
         if unknown := sorted(set(data) - SETTINGS):
-            raise ConfigError(f"auditor: unknown setting(s): {', '.join(unknown)}")
+            raise unknown_settings("auditor", unknown)
         # on, unless the game turns it off (vukery's setting: MPF drops the plugin)
-        self.on = bool(data.get("enabled", True))
+        self.on = bool(data.get("is_enabled", True))
         self.audit_kinds = list(names(data.get("audit"), "auditor: audit")) or list(CATEGORIES)
         if wrong := [kind for kind in self.audit_kinds if kind not in CATEGORIES]:
             raise ConfigError(
@@ -113,7 +113,7 @@ class Auditor:
             names(data.get("events", "game_started, game_ended"), "auditor: events")
         )
         self.player_vars = list(names(data.get("player", "score"), "auditor: player"))
-        self.autosave = bool(data.get("autosave", True))
+        self.will_autosave = bool(data.get("will_autosave", True))
         self.autosave_events = bool(data.get("autosave_events", True))
         self.missing_switch_min_games = int(data.get("missing_switch_min_games", 10))
         self.top_records = int(data.get("num_player_top_records", 10))
@@ -175,7 +175,7 @@ class Auditor:
         self._switches = {
             switch.name
             for switch in self.machine.switches.switches.values()
-            if switch.config.wired
+            if switch.config.is_wired
             and "no_audit" not in switch.config.tags
             and not ("no_audit_free" in switch.config.tags and free_play)
         }
@@ -303,5 +303,5 @@ class Auditor:
         self._changed()
 
     def _changed(self, force: bool = False) -> None:
-        if self.autosave or force:
+        if self.will_autosave or force:
             self._saver.soon()

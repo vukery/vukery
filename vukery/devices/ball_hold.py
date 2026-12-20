@@ -3,7 +3,7 @@ events.
 
 As MPF's ball hold device. While it's enabled, a ball coming into one of
 its ``hold_devices`` is held (claimed from ``balldevice_<name>_ball_enter``,
-so the device doesn't eject it), up to ``balls_to_hold`` (default: the
+so the device doesn't eject it), up to ``balls`` (default: the
 devices' capacity). ``release_one_events``, ``release_all_events`` and
 ``release_one_if_full_events`` eject them to the playfield, the last held
 first.
@@ -19,7 +19,7 @@ disabled on ``ball_will_end`` unless its ``enable_events`` and
     ball_holds:
       missile_hold:
         hold_devices: bd_missile
-        balls_to_hold: 1
+        balls: 1
         enable_events: ball_starting
         release_one_events:
           s_kicker_missile_active: 1s     # a second after the ball lands
@@ -35,7 +35,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.events import Handler
 from vukery.core.log import Logs
 from vukery.core.yaml_values import names, timed_events
@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 TimedEvents = tuple[tuple[str, float], ...]
 SETTINGS = frozenset(
     {
-        "balls_to_hold",
+        "balls",
         "hold_devices",
         "enable_events",
         "disable_events",
@@ -57,7 +57,7 @@ SETTINGS = frozenset(
         "release_one_events",
         "release_all_events",
         "release_one_if_full_events",
-        "debug",
+        "is_debugging",
     }
 )
 LATER = frozenset({"source_playfield"})
@@ -73,7 +73,7 @@ RESET_EVENTS: TimedEvents = (
 class BallHoldConfig:
     name: str
     hold_devices: tuple[str, ...]
-    balls_to_hold: int
+    balls: int
     enable_events: TimedEvents = (("ball_started", 0.0),)
     disable_events: TimedEvents = (("ball_will_end", 0.0),)
     reset_events: TimedEvents = RESET_EVENTS
@@ -93,13 +93,13 @@ class BallHoldConfig:
         if later := sorted(set(data) & LATER):
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
         if unknown := sorted(set(data) - SETTINGS):
-            raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+            raise unknown_settings(f"{where}", unknown)
         holds = names(data.get("hold_devices"), f"{where}: hold_devices")
         if not holds:
             raise ConfigError(f"{where}: needs hold_devices")
         if missing := [device for device in holds if device not in devices]:
             raise ConfigError(f"{where}: hold_devices: no ball device named {', '.join(missing)}")
-        balls = data.get("balls_to_hold")
+        balls = data.get("balls")
 
         def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
             return timed_events(data[key], f"{where}: {key}") if key in data else default
@@ -107,7 +107,7 @@ class BallHoldConfig:
         return cls(
             name=name,
             hold_devices=holds,
-            balls_to_hold=int(balls)
+            balls=int(balls)
             if balls is not None
             else sum(devices[d].capacity for d in holds),
             enable_events=timed("enable_events", cls.enable_events),
@@ -142,7 +142,7 @@ class BallHold(Logs):
         on_events(machine, config.release_one_if_full_events, self.release_one_if_full)
 
     def __repr__(self) -> str:
-        return f"<BallHold {self.name}: {self.balls_held}/{self.config.balls_to_hold}>"
+        return f"<BallHold {self.name}: {self.balls_held}/{self.config.balls}>"
 
     # --- on and off
 
@@ -180,7 +180,7 @@ class BallHold(Logs):
 
     @property
     def remaining_space(self) -> int:
-        return max(self.config.balls_to_hold - self.balls_held, 0)
+        return max(self.config.balls - self.balls_held, 0)
 
     def is_full(self) -> bool:
         return self.remaining_space == 0

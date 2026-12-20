@@ -20,14 +20,14 @@ from vukery import BallHold, Mode
 class Locks(Mode):
     start_on = "ball_starting"
 
-    pot_hole = BallHold("bd_pot_hole", does_start_with_mode=False)
+    pot_hole = BallHold("bd_pot_hole", will_start_with_mode=False)
 
     def light_the_lock(self):
         self.pot_hole.enable()
 ```
 
 It holds balls while the mode runs, and lets them go as it stops;
-`does_start_with_mode=False` leaves the holding to the mode. It's named after the mode
+`will_start_with_mode=False` leaves the holding to the mode. It's named after the mode
 (give a second one a `name=`), and it's the device itself:
 `self.pot_hole.release_one()`.
 
@@ -51,7 +51,7 @@ is [COMBAT](https://github.com/deathsave/combat)'s missile saucer as MPF had it:
 ball_holds:
   missile_hold:
     hold_devices: bd_missile
-    balls_to_hold: 1
+    balls: 1
     enable_events: ball_starting
     release_one_events:
       s_kicker_missile_active: 1s   # any event can wait first: event: delay
@@ -68,7 +68,7 @@ self.machine.ball_holds["missile_hold"].is_holding("bd_missile")   # a ball held
 
 - **Holding:** while it's enabled, a ball coming into one of its
   `hold_devices` is claimed (from the device's `ball_enter` relay), up to
-  `balls_to_hold` (default: the devices' capacity). The device keeps it.
+  `balls` (default: the devices' capacity). The device keeps it.
 - **Releasing:** `release_one_events`, `release_all_events` and
   `release_one_if_full_events` eject held balls to the playfield, the last
   held first.
@@ -86,7 +86,7 @@ self.machine.ball_holds["missile_hold"].is_holding("bd_missile")   # a ball held
 | Setting | Default | |
 |---|---|---|
 | `hold_devices` | (required) | ball devices |
-| `balls_to_hold` | their capacity | |
+| `balls` | their capacity | |
 | `enable_events` | `ball_started` | |
 | `disable_events` | `ball_will_end` | |
 | `release_one_events` | | |
@@ -102,6 +102,8 @@ MPF's: `ball_hold_<name>_held_ball` (`balls_held`, `total_balls_held`),
 (`balls_released`).
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 MPF's ball holds usually live in a mode's config, and are on while their
 mode runs. vukery's config is the machine's, so name the mode's events

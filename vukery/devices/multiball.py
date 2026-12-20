@@ -2,8 +2,8 @@
 while.
 
 As MPF's multiball device. ``start()`` (or a ``start_events`` event), while
-it's enabled, puts balls in play: up to ``ball_count`` in all
-(``ball_count_type: total``, the default) or ``ball_count`` more (``add``).
+it's enabled, puts balls in play: up to ``balls`` in all, or ``balls`` more
+with ``will_add`` (MPF's ``balls`` and ``will_add: add``).
 They come from its ``ball_locks`` devices first, then from the trough. If the
 trough doesn't have enough, ball holds let go of theirs: a multiball never
 asks for more balls than there are.
@@ -19,7 +19,7 @@ disabled on ``ball_will_end`` unless its ``enable_events`` and
 
     multiballs:
       multi_bombs:
-        ball_count: 2
+        balls: 2
         shoot_again: 0
         start_events: mode_multiball_started
 
@@ -33,10 +33,10 @@ Events (MPF's): ``multiball_<name>_started`` (``balls``), ``_shoot_again``
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.events import Handler
 from vukery.core.log import Logs
-from vukery.core.yaml_values import ms_time, names, timed_events
+from vukery.core.yaml_values import ms_time, names, timed_events, yes_or_no
 from vukery.devices.device_events import on_events
 
 if TYPE_CHECKING:
@@ -46,8 +46,8 @@ if TYPE_CHECKING:
 TimedEvents = tuple[tuple[str, float], ...]
 SETTINGS = frozenset(
     {
-        "ball_count",
-        "ball_count_type",
+        "balls",
+        "will_add",
         "shoot_again",
         "hurry_up_time",
         "grace_period",
@@ -57,7 +57,7 @@ SETTINGS = frozenset(
         "reset_events",
         "start_events",
         "stop_events",
-        "debug",
+        "is_debugging",
     }
 )
 LATER = frozenset(
@@ -72,14 +72,13 @@ LATER = frozenset(
         "start_or_add_a_ball_events",
     }
 )
-COUNT_TYPES = ("total", "add")
 
 
 @dataclass(frozen=True)
 class MultiballConfig:
     name: str
-    ball_count: int
-    ball_count_type: str = "total"
+    balls: int
+    will_add: bool = False
     shoot_again: float = 10.0
     hurry_up_time: float = 0.0
     grace_period: float = 0.0
@@ -101,16 +100,15 @@ class MultiballConfig:
         if later := sorted(set(data) & LATER):
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
         if unknown := sorted(set(data) - SETTINGS):
-            raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
-        if "ball_count" not in data:
-            raise ConfigError(f"{where}: needs a ball_count")
-        count, kind = int(data["ball_count"]), str(data.get("ball_count_type", "total"))
-        if kind not in COUNT_TYPES:
-            raise ConfigError(f"{where}: ball_count_type is total or add, not {kind!r}")
-        if kind == "total" and count <= 1:
-            raise ConfigError(f"{where}: with ball_count_type total, ball_count must be at least 2")
-        if kind == "add" and count <= 0:
-            raise ConfigError(f"{where}: with ball_count_type add, ball_count must be at least 1")
+            raise unknown_settings(f"{where}", unknown)
+        if "balls" not in data:
+            raise ConfigError(f"{where}: needs balls")
+        count = int(data["balls"])
+        will_add = yes_or_no(data.get("will_add", False), f"{where}: will_add")
+        if not will_add and count <= 1:
+            raise ConfigError(f"{where}: balls must be at least 2 (or say will_add)")
+        if will_add and count <= 0:
+            raise ConfigError(f"{where}: with will_add, balls must be at least 1")
         locks = names(data.get("ball_locks"), f"{where}: ball_locks")
         if missing := [device for device in locks if device not in devices]:
             raise ConfigError(f"{where}: ball_locks: no ball device named {', '.join(missing)}")
@@ -120,8 +118,8 @@ class MultiballConfig:
 
         return cls(
             name=name,
-            ball_count=count,
-            ball_count_type=kind,
+            balls=count,
+            will_add=will_add,
             shoot_again=ms_time(data.get("shoot_again", "10s"), f"{where}: shoot_again"),
             hurry_up_time=ms_time(data.get("hurry_up_time", 0), f"{where}: hurry_up_time"),
             grace_period=ms_time(data.get("grace_period", 0), f"{where}: grace_period"),
@@ -186,8 +184,8 @@ class Multiball(Logs):
             self.debug_log("Can't start: it's still running (%s balls)", self.balls_live_target)
             return
         self.shoot_again = True
-        count = self.config.ball_count
-        if self.config.ball_count_type == "total":
+        count = self.config.balls
+        if not self.config.will_add:
             self.balls_added_live = max(count - game.balls_in_play, 0)
             game.balls_in_play = max(game.balls_in_play, count)
             self.balls_live_target = count

@@ -7,7 +7,7 @@ entries in a subclass (``modes/bonus/mode.py``)::
 
     class FuturamaBonus(Bonus):
         entries = (
-            Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", does_reset=True),
+            Entry("bonus_ramps", 1000, player_variable="ramps", label="RAMPS", will_reset=True),
             Entry("bonus_caps", lambda mode: mode.player.slurm_caps_total * 25, label="SLURM CAPS"),
         )
 
@@ -19,12 +19,12 @@ ball's modes have stopped, unless the ball was tilted:
    the mode) times its player variable (or once, without one), posting its
    event (``score``, ``bonus_score``: the running total, ``hits``). An entry
    worth 0 is skipped (``is_skipped_if_zero``), and so is a negative one with
-   ``is_skipped_if_negative``. ``does_reset`` sets the player variable back to 0;
+   ``is_skipped_if_negative``. ``will_reset`` sets the player variable back to 0;
 3. with a ``bonus_multiplier`` player variable other than 1:
    ``bonus_subtotal``, then ``bonus_multiplier`` (``multiplier``);
 4. ``bonus_total``: the total goes to the player's score (no scoring rules or
    adjusters, as MPF's), and ``bonus_multiplier`` goes back to 1 unless
-   ``does_keep_multiplier``.
+   ``will_keep_multiplier``.
 
 ``hurry_up_event`` (``flipper_cancel``) speeds it up to ``hurry_up_seconds``
 an entry. With an ``end_event``, it waits for that event to end instead
@@ -55,7 +55,7 @@ class Entry:
     score: Points
     player_variable: str | None = None  # MPF: player_score_entry; none: counted once
     label: str = ""                     # what the scene shows (default: the event)
-    does_reset: bool = False            # MPF: reset_player_score_entry
+    will_reset: bool = False            # MPF: reset_player_score_entry
     is_skipped_if_zero: bool = True
     is_skipped_if_negative: bool = False
 
@@ -74,8 +74,8 @@ class Bonus(BuiltInMode, built_in=True):
     priority = 500                     # as MPF's
     start_on = "ball_ending"
     start_priority = -502              # once the ball's modes have stopped (0), so at -1
-    does_use_wait_queue = True              # the ball ends once the bonus is done
-    does_stop_on_ball_end = False
+    will_use_wait_queue = True              # the ball ends once the bonus is done
+    will_stop_on_ball_end = False
 
     @dataclass(frozen=True)
     class Look:
@@ -89,7 +89,7 @@ class Bonus(BuiltInMode, built_in=True):
     hurry_up_seconds: ClassVar[float] = 0.5
     hurry_up_event: ClassVar[str | None] = "flipper_cancel"
     end_event: ClassVar[str | None] = None
-    does_keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
+    will_keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
     # no bonus at all when every entry is worth nothing
     is_skipped_if_zero: ClassVar[bool] = False
     rounding_value: ClassVar[int | None] = None
@@ -213,7 +213,7 @@ class Bonus(BuiltInMode, built_in=True):
             hits=hits,
             total=self._total,
         )
-        if entry.does_reset and entry.player_variable:
+        if entry.will_reset and entry.player_variable:
             self._player.put(entry.player_variable, 0)
 
     @property
@@ -265,15 +265,15 @@ class Bonus(BuiltInMode, built_in=True):
             self._then(self.finish)
 
     def finish(self, **_: Any) -> None:
-        """Step: the multiplier goes back to 1 (unless ``does_keep_multiplier``), and the ball goes
+        """Step: the multiplier goes back to 1 (unless ``will_keep_multiplier``), and the ball goes
         on to end."""
         # from the class: a function given here isn't a method
-        keep: Any = type(self).does_keep_multiplier
+        keep: Any = type(self).will_keep_multiplier
         if not (keep(self) if callable(keep) else keep):
             self._player.put("bonus_multiplier", 1)
         self.stop()
 
     def _reset_variables(self) -> None:
         for entry in self.entries:
-            if entry.does_reset and entry.player_variable:
+            if entry.will_reset and entry.player_variable:
                 self._player.put(entry.player_variable, 0)

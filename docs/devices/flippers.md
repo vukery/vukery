@@ -19,7 +19,7 @@ flippers:
     hold_coil: c_flipper_hold_1      # the hold winding: dual-wound
     activation_switch: s_flipper_1   # the cabinet button
     eos_switch: s_flipper_1_eos      # end of stroke
-    use_eos: true
+    will_use_eos: true
 ```
 
 ## What each kind does
@@ -28,13 +28,13 @@ flippers:
 |---|---|---|
 | single-wound | pulses, then holds, until the button opens | |
 | dual-wound | pulses until the button opens | pulses, then holds, until the button opens |
-| dual-wound, `use_eos` | pulses until the button opens or EOS closes | pulses, then holds, until it opens |
-| single-wound, `use_eos` | pulses, then holds; EOS closing cuts it to hold | |
+| dual-wound, `will_use_eos` | pulses until the button opens or EOS closes | pulses, then holds, until it opens |
+| single-wound, `will_use_eos` | pulses, then holds; EOS closing cuts it to hold | |
 
 Each coil fires with its own settings from `coils:` (`default_pulse_ms`,
 `default_hold_power`), within its [limits](coils.md#limits-are-enforced). A
 hold coil must be allowed to stay on: give it `default_hold_power`,
-`max_hold_power` or `allow_enable: true`, or vukery stops with an error.
+`max_hold_power` or `can_enable: true`, or vukery stops with an error.
 
 ## Settings
 
@@ -44,8 +44,8 @@ hold coil must be allowed to stay on: give it `default_hold_power`,
 | `hold_coil` | none | a dual-wound flipper's hold winding |
 | `activation_switch` | (required) | the button |
 | `eos_switch` | none | the end-of-stroke switch |
-| `use_eos` | `false` | cut the main coil (or drop a single-wound coil to hold) when EOS closes |
-| `repulse_on_eos_open` | `false` | pulse again if EOS opens while the button is held (the ball knocked it down) |
+| `will_use_eos` | `false` | cut the main coil (or drop a single-wound coil to hold) when EOS closes |
+| `will_repulse_on_eos_open` | `false` | pulse again if EOS opens while the button is held (the ball knocked it down) |
 | `eos_active_ms_before_repulse` | `500` | |
 | `enable_events` | `ball_started` | |
 | `disable_events` | `ball_will_end, service_mode_entered` | |
@@ -71,7 +71,7 @@ autofire_coils:
 |---|---|---|
 | `coil` | (required) | fired with its `default_pulse_ms` |
 | `switch` | (required) | |
-| `reverse_switch` | `false` | fire when the switch opens instead |
+| `is_switch_reversed` | `false` | fire when the switch opens instead |
 | `enable_events` | `ball_started` | |
 | `disable_events` | `ball_will_end, service_mode_entered` | |
 | `ball_search_order` | `100` | its turn in [ball search](ball-search.md); `0` leaves it out |
@@ -100,6 +100,8 @@ held, the hold coil, and the main coil until EOS closes. On the simulated
 platforms nothing moves the EOS switch by itself; press it to see the cut.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 The section, settings and rules are MPF's, so an MPF machine's `flippers:`
 carries over. On FAST hardware the rules are FAST's driver modes 18 (pulse

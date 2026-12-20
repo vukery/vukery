@@ -10,10 +10,10 @@ from vukery.testing import GameRig, expect
 
 KEYBOARD = {
     "z": {"switch": "s_left_flipper"},
-    1: {"switch": "s_trough1", "toggle": True},     # YAML reads 1: as a number
-    "t": {"switch": "s_target", "invert": True},
+    1: {"switch": "s_trough1", "is_toggle": True},     # YAML reads 1: as a number
+    "t": {"switch": "s_target", "is_inverted": True},
     "Ctrl+L": {"event": "light_all", "params": {"color": "ffffff"}},
-    "debug": True,                                  # MPF's section-wide setting
+    "is_debugging": True,                                  # MPF's section-wide setting
 }
 Z, ONE, T, L = ord("z"), ord("1"), ord("t"), ord("l")
 
@@ -106,7 +106,7 @@ def describe_keys():
             {"event": "light_all", "params": {"color": "ffffff"}}
         )
         expect(game.dashboard.layout["keyboard"]["1"]).to_equal(
-            {"switch": "s_trough1", "toggle": True}
+            {"switch": "s_trough1", "is_toggle": True}
         )
 
 
@@ -124,7 +124,7 @@ def describe_key_names():
         [
             ({"z": {"switch": "s_nope"}}, "no switch named 's_nope'"),
             ({"z": {"event": "x", "switch": "s_start"}}, "not both"),
-            ({"z": {"toggle": True}}, "a switch or an event"),
+            ({"z": {"is_toggle": True}}, "a switch or an event"),
             ({"z": {"switch": "s_start", "mc_event": "x"}}, "not supported: mc_event"),
             ({"hyper+z": {"switch": "s_start"}}, "isn't a modifier"),
             ({"ctrl+z": {"switch": "s_start"}, "Ctrl+Z": {"event": "x"}}, "the same key"),

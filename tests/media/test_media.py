@@ -259,17 +259,17 @@ def describe_animations():
             expect(_at(state, clock, 3)).to_equal([("A", 1.0, 0.5)])
 
         def it_repeats_by_jumping_back_to_the_start():  # MPF: repeat: true, as in a scroll
-            state, clock = _showing(Text("A", x=1.5).moves(x=-0.5, seconds=4, does_repeat=True))
+            state, clock = _showing(Text("A", x=1.5).moves(x=-0.5, seconds=4, will_repeat=True))
             expect(_at(state, clock, 5)).to_equal([("A", 1.0, 0.5)])
 
         def it_goes_there_and_back():
-            state, clock = _showing(Text("A", x=0.0).moves(x=1.0, seconds=2, does_return=True))
+            state, clock = _showing(Text("A", x=0.0).moves(x=1.0, seconds=2, will_return=True))
             expect(_at(state, clock, 3)).to_equal([("A", 0.5, 0.5)])   # on the way back
             expect(_at(state, clock, 9)).to_equal([("A", 0.0, 0.5)])   # back where it started
 
         def it_goes_there_and_back_forever():
             state, clock = _showing(
-                Text("A", y=0.0).moves(y=1.0, seconds=1, does_repeat=True, does_return=True)
+                Text("A", y=0.0).moves(y=1.0, seconds=1, will_repeat=True, will_return=True)
             )
             expect(_at(state, clock, 2.25)).to_equal([("A", 0.5, 0.25)])
             expect(_at(state, clock, 3.75)).to_equal([("A", 0.5, 0.25)])
@@ -283,13 +283,13 @@ def describe_animations():
 
         def it_points_an_image_the_way_its_going():
             # 800x480: 0.6 of the height is 288, as far as it goes sideways (0.36 of the width)
-            rising = Image("rocket", x=0.0, y=0.0).moves(x=0.36, y=0.6, seconds=2, does_turn=True)
+            rising = Image("rocket", x=0.0, y=0.0).moves(x=0.36, y=0.6, seconds=2, will_turn=True)
             state, clock = _showing(rising)
             clock.time = 1
             expect(_angles(state)).to_equal([pytest.approx(45)])
 
         def it_turns_an_image_over_the_top_of_its_arch():
-            flight = Image("rocket", x=0.0).moves(x=1.0, seconds=2, arch=0.5, does_turn=True)
+            flight = Image("rocket", x=0.0).moves(x=1.0, seconds=2, arch=0.5, will_turn=True)
             state, clock = _showing(flight)
             angles = []
             for seconds in (0, 1, 2):
@@ -300,7 +300,7 @@ def describe_animations():
 
         def it_turns_an_image_around_to_come_back():
             rocket = Image("rocket", x=0.0)
-            there_and_back = rocket.moves(x=1.0, seconds=1, does_return=True, does_turn=True)
+            there_and_back = rocket.moves(x=1.0, seconds=1, will_return=True, will_turn=True)
             state, clock = _showing(there_and_back)
             clock.time = 1.5
             expect([abs(angle) for angle in _angles(state)]).to_equal([180])
@@ -344,7 +344,7 @@ def describe_animations():
             expect(_at(state, clock, 2.75)).to_equal([("A", 0.5, 0.5)])
 
         def it_fades_out_and_in():  # MPF: pulsate, on opacity
-            state, clock = _showing(Text("A").blinks(every=0.25, does_fade=True))
+            state, clock = _showing(Text("A").blinks(every=0.25, will_fade=True))
             clock.time = 0.125
             expect(state.draws("main")[0].opacity).to_be_close_to(0.5)
             clock.time = 0.375
@@ -352,11 +352,11 @@ def describe_animations():
             expect(_at(state, clock, 0.25)).to_equal([])   # faded all the way out
 
         def it_blinks_everything_in_a_nested_scene():
-            group = Scene(Text("B").blinks(every=1, does_fade=True), background="202060").placed(
+            group = Scene(Text("B").blinks(every=1, will_fade=True), background="202060").placed(
                 width=0.5,
                 height=0.5,
             )
-            state, clock = _showing(group.blinks(every=1, does_fade=True))
+            state, clock = _showing(group.blinks(every=1, will_fade=True))
             clock.time = 0.5
             rect, text = state.draws("main")
             expect(rect.opacity).to_be_close_to(0.5)

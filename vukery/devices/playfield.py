@@ -198,7 +198,7 @@ class Playfield(Logs):
         player_controlled: bool = False,
     ) -> bool:
         """Serve balls to the playfield (MPF's ``add_ball``). A player-controlled ball waits in a
-        plunger lane (``mechanical_eject``) for the player to shoot it."""
+        plunger lane (``is_mechanical_eject``) for the player to shoot it."""
         if balls <= 0:
             return False
         source = source_device or self.source_device()
@@ -211,6 +211,6 @@ class Playfield(Logs):
         for _ in range(balls):
             source.setup_eject(
                 self,
-                player_controlled=player_controlled and source.config.mechanical_eject,
+                player_controlled=player_controlled and source.config.is_mechanical_eject,
             )
         return True

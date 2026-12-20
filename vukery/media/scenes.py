@@ -37,10 +37,10 @@ and widgets, as one idea). Scenes are made by functions in a mode's ``scenes.py`
 - **Entrances and exits:** ``.enters("left", seconds=0.3)`` slides an actor in
   from that side when the scene appears; ``.exits("right")`` slides it out
   when the scene goes away. Sides: left, right, top, bottom.
-- **Animations:** ``.moves(x=-0.5, seconds=4, does_repeat=True)`` moves an actor
+- **Animations:** ``.moves(x=-0.5, seconds=4, will_repeat=True)`` moves an actor
   from where it's placed to another point; ``arch=0.6`` curves it up on the
-  way, and ``does_turn=True`` points an image the way it's going.
-  ``.blinks(every=0.25)`` turns an actor off and on (``does_fade=True`` fades it
+  way, and ``will_turn=True`` points an image the way it's going.
+  ``.blinks(every=0.25)`` turns an actor off and on (``will_fade=True`` fades it
   instead). Both start once it has entered.
 - **Live values:** ``{player.score:,}`` is filled in by the media controller,
   with Python formatting, from the current player's variables.
@@ -117,10 +117,10 @@ class Motion:
     x: float
     y: float
     seconds: float
-    does_repeat: bool = False
-    does_return: bool = False   # there and back again, instead of jumping back to the start
+    will_repeat: bool = False
+    will_return: bool = False   # there and back again, instead of jumping back to the start
     arch: float = 0.0    # how far over the straight line it is halfway (below 0: under it)
-    does_turn: bool = False  # an image points the way it's going
+    will_turn: bool = False  # an image points the way it's going
 
     def __post_init__(self) -> None:
         if self.seconds <= 0:
@@ -133,7 +133,7 @@ class Blink:
 
     every: float
     times: int | None = None
-    does_fade: bool = False
+    will_fade: bool = False
 
     def __post_init__(self) -> None:
         if self.every <= 0:
@@ -166,20 +166,20 @@ class Actor:
         x: float | None = None,
         y: float | None = None,
         seconds: float = 1.0,
-        does_repeat: bool = False,
-        does_return: bool = False,
+        will_repeat: bool = False,
+        will_return: bool = False,
         arch: float = 0.0,
-        does_turn: bool = False,
+        will_turn: bool = False,
     ) -> Self:
         """Move from where it's placed to ``x``, ``y`` (fractions of its scene; either one may stay
         put).
 
-        ``does_repeat``: keep moving (MPF's ``repeat: true``), jumping back to the start each time,
-        or with ``does_return``, going there and back again. Without ``does_repeat`` it stays at the
-        end (or, with ``does_return``, back where it started).
+        ``will_repeat``: keep moving (MPF's ``repeat: true``), jumping back to the start each time,
+        or with ``will_return``, going there and back again. Without ``will_repeat`` it stays at the
+        end (or, with ``will_return``, back where it started).
 
         ``arch``: curve up on the way, as something thrown does, to this far over the straight line
-        halfway (a fraction of its scene's height; below 0, under it). ``does_turn``: an image
+        halfway (a fraction of its scene's height; below 0, under it). ``will_turn``: an image
         points the way it's going, its right side first."""
         if x is None and y is None:
             raise ConfigError("moves() needs an x or a y to move to")
@@ -189,19 +189,19 @@ class Actor:
                 self.x if x is None else x,
                 self.y if y is None else y,
                 seconds,
-                does_repeat,
-                does_return,
+                will_repeat,
+                will_return,
                 arch,
-                does_turn,
+                will_turn,
             ),
         )
 
-    def blinks(self, every: float = 0.5, times: int | None = None, does_fade: bool = False) -> Self:
+    def blinks(self, every: float = 0.5, times: int | None = None, will_fade: bool = False) -> Self:
         """On for ``every`` seconds, then off for ``every`` seconds, ``times`` times or forever.
 
-        ``does_fade``: fade out and back in instead (MPF's ``pulsate`` animations, on opacity).
+        ``will_fade``: fade out and back in instead (MPF's ``pulsate`` animations, on opacity).
         """
-        return _with(self, blink=Blink(every, times, does_fade))
+        return _with(self, blink=Blink(every, times, will_fade))
 
     def to_data(self) -> dict[str, Any]:
         raise NotImplementedError

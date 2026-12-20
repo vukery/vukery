@@ -9,35 +9,35 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.yaml_values import mapping
 
 CONTROLLERS = ("nano", "neuron")
 UNSUPPORTED_PORTS = {"aud", "dmd", "seg", "emu", "exp_int"}
 # Every setting each part of fast: takes (MPF's names); anything else is refused.
-SETTINGS = frozenset({"net", "rgb", "debug"})
+SETTINGS = frozenset({"net", "rgb", "is_debugging"})
 NET_SETTINGS = frozenset(
     {
         "controller",
         "port",
         "io_loop",
         "baud",
-        "debug",
+        "is_debugging",
         "watchdog",
         "default_quick_debounce_open",
         "default_quick_debounce_close",
         "default_normal_debounce_open",
         "default_normal_debounce_close",
-        "mute_unconfigured_switches",
+        "will_mute_unconfigured_switches",
     }
 )
 IO_BOARD_SETTINGS = frozenset({"model", "order"})
-RGB_SETTINGS = frozenset({"port", "baud", "debug", "led_hz", "ignore_reboot"})
+RGB_SETTINGS = frozenset({"port", "baud", "is_debugging", "led_hz", "will_ignore_reboot"})
 
 
 def _known(data: dict[str, Any], settings: frozenset[str], where: str) -> None:
     if unknown := sorted(set(data) - settings):
-        raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+        raise unknown_settings(f"{where}", unknown)
 
 
 def ms(value: Any) -> int:
@@ -108,13 +108,13 @@ class NetConfig:
             port=ports(data.get("port")),
             io_loop=io_loop,
             baud=int(data.get("baud", 921600)),
-            debug=bool(data.get("debug", False)),
+            debug=bool(data.get("is_debugging", False)),
             watchdog=ms(data.get("watchdog", 1000)),
             default_quick_debounce_open=ms(data.get("default_quick_debounce_open", 2)),
             default_quick_debounce_close=ms(data.get("default_quick_debounce_close", 2)),
             default_normal_debounce_open=ms(data.get("default_normal_debounce_open", 4)),
             default_normal_debounce_close=ms(data.get("default_normal_debounce_close", 4)),
-            mute_unconfigured_switches=bool(data.get("mute_unconfigured_switches", False)),
+            mute_unconfigured_switches=bool(data.get("will_mute_unconfigured_switches", False)),
         )
 
     def board_names_in_order(self) -> list[str]:
@@ -137,9 +137,9 @@ class RgbConfig:
         return cls(
             port=ports(data.get("port")),
             baud=int(data.get("baud", 921600)),
-            debug=bool(data.get("debug", False)),
+            debug=bool(data.get("is_debugging", False)),
             led_hz=min(int(data.get("led_hz", 30)), 30),
-            ignore_reboot=bool(data.get("ignore_reboot", True)),
+            ignore_reboot=bool(data.get("will_ignore_reboot", True)),
         )
 
 
@@ -160,5 +160,5 @@ class FastConfig:
         return cls(
             net=NetConfig.from_yaml(data["net"]) if data.get("net") else None,
             rgb=RgbConfig.from_yaml(data["rgb"]) if data.get("rgb") else None,
-            debug=bool(data.get("debug", False)),
+            debug=bool(data.get("is_debugging", False)),
         )

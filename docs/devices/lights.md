@@ -43,7 +43,7 @@ lights:
 | `channels` | Name each color's channel yourself. Can't be combined with `number`. |
 | `default_on_color` | Color for `on()`. Default `ffffff`. |
 | `fade_ms` | Default fade time |
-| `wired` | `false`: it's [not in the machine yet](switches.md#not-wired-yet). Default `true`. |
+| `is_wired` | `false`: it's [not in the machine yet](switches.md#not-wired-yet). Default `true`. |
 | `subtype` | `led` (the default). On [CobraPin](../hardware/cobrapin.md), `incand` is a lamp. MPF's matrix lights and GI come later. |
 
 Use one of `number`, `previous`, `start_channel` or `channels`.
@@ -113,6 +113,8 @@ color goes to the white channel and the rest stays on red, green and blue.
 and blue to `22`. This is MPF's default (`duck_rgb`).
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 - `number`, `previous`, `start_channel`, `channels` and `type` work the same.
 - Color correction profiles and gamma aren't supported yet.

@@ -9,7 +9,7 @@ from vukery.testing import GameRig, expect
 
 COILS = {
     "c_flipper_main": {"number": "20", "default_pulse_ms": 10, "default_hold_power": 0.125},
-    "c_flipper_hold": {"number": "21", "allow_enable": True},
+    "c_flipper_hold": {"number": "21", "can_enable": True},
 }
 SWITCHES = {"s_flipper": {"number": "30"}, "s_flipper_eos": {"number": "31"}}
 
@@ -113,7 +113,7 @@ def describe_flippers():
     def it_cuts_the_main_coil_at_eos_and_holds_with_the_hold_coil(tmp_path, calls):
         game = _machine(
             tmp_path,
-            {"hold_coil": "c_flipper_hold", "eos_switch": "s_flipper_eos", "use_eos": True},
+            {"hold_coil": "c_flipper_hold", "eos_switch": "s_flipper_eos", "will_use_eos": True},
         )
         try:
             enabled, cleared = _flip(game, calls)
@@ -186,8 +186,8 @@ def describe_flippers():
             tmp_path,
             {
                 "eos_switch": "s_flipper_eos",
-                "use_eos": True,
-                "repulse_on_eos_open": True,
+                "will_use_eos": True,
+                "will_repulse_on_eos_open": True,
                 "eos_active_ms_before_repulse": "20ms",
             },
         )
@@ -212,7 +212,7 @@ def describe_flippers():
     def it_enables_with_the_ball_and_disables_as_it_ends(tmp_path):
         game = _machine(
             tmp_path,
-            {"hold_coil": "c_flipper_hold", "eos_switch": "s_flipper_eos", "use_eos": True},
+            {"hold_coil": "c_flipper_hold", "eos_switch": "s_flipper_eos", "will_use_eos": True},
         )
         try:
             rules = game.machine.platform.rules
@@ -229,7 +229,7 @@ def describe_flippers():
     def it_shows_vuk_me_which_coils_its_rules_hold_on(tmp_path):
         game = _machine(
             tmp_path,
-            {"hold_coil": "c_flipper_hold", "eos_switch": "s_flipper_eos", "use_eos": True},
+            {"hold_coil": "c_flipper_hold", "eos_switch": "s_flipper_eos", "will_use_eos": True},
         )
         try:
             flipper = game.machine.flippers["f_test"]
@@ -268,7 +268,7 @@ def describe_flippers():
     @pytest.mark.parametrize(
         ("flipper", "message"),
         [
-            ({"use_eos": True}, "use_eos needs an eos_switch"),
+            ({"will_use_eos": True}, "use_eos needs an eos_switch"),
             ({"hold_coil": "c_left_sling"}, "can't be held on"),
             ({"main_coil_overwrite": {"pulse_ms": 20}}, "not supported yet: main_coil_overwrite"),
         ],

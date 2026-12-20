@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from itertools import count
 from typing import Any, cast
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.devices.color_names import NAMED_RGB_COLORS
@@ -70,19 +70,19 @@ class LightConfig:
     platform_settings: dict[str, Any] | None = None
     default_on_color: str = "ffffff"
     fade_ms: int | None = None
-    wired: bool = True   # false: not yet, so the hardware never hears of it
+    is_wired: bool = True   # false: not yet, so the hardware never hears of it
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> LightConfig:
         known = set(cls.__dataclass_fields__) - {"name"}
         unknown = sorted(set(data) - known)
         if unknown:
-            raise ConfigError(f"lights: {name}: unknown setting(s): {', '.join(unknown)}")
+            raise unknown_settings(f"lights: {name}", unknown)
         values: dict[str, Any] = {
             key: (str(value) if key in ("number", "start_channel") else value)
             for key, value in data.items()
         }
-        if not yes_or_no(data.get("wired", True), f"lights: {name}: wired"):
+        if not yes_or_no(data.get("is_wired", True), f"lights: {name}: is_wired"):
             # how it's going to be connected (its channels, the light before it…) comes later
             values = {key: value for key, value in values.items() if key not in CONNECTION}
             values["number"] = number_of(name, data)
@@ -140,7 +140,7 @@ class Light(Logs):
                     raise ConfigError(
                         f"Light {self.name}: previous light {previous!r} must be defined first"
                     )
-                if self.config.wired and not lights[previous].config.wired:
+                if self.config.is_wired and not lights[previous].config.is_wired:
                     raise ConfigError(
                         f"Light {self.name}: previous light {previous!r} isn't wired yet, so "
                         "there's no telling where this one is: give it a number"

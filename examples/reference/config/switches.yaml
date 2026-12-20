@@ -60,7 +60,7 @@ switches:
   s_dt_right:
     number: 18
   s_ramp_enter:
-    wired: false                  # not in the machine yet (default: true): it works in vuk me, and real
+    is_wired: false               # not in the machine yet (default: true): it works in vuk me, and real
                                   # boards never hear of it. number: can wait, its name stands in
 
 switch_groups:                    # switches in order, acting as one: @on.switch("dt_switches") gets index

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from vukery.core.machine import Machine
 
 
-SETTINGS = frozenset({*PLACES, "panes", "arrangement_lock"})   # dashboard:
+SETTINGS = frozenset({*PLACES, "panes", "is_arrangement_locked"})   # dashboard:
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class DashboardConfig:
     """The ``dashboard:`` section (see ``vukery.media.arrangement``).
 
     - ``panes:``: each pane's size;
-    - ``arrangement_lock:``: true stops vuk me from changing the layout;
+    - ``is_arrangement_locked:``: true stops vuk me from changing the layout;
     - ``backbox:`` and ``playfield:``: switches, lights and segment displays
       placed in those panes, as ``[x, y]`` fractions from the pane's
       bottom-left corner (a segment display's middle).
@@ -44,7 +44,7 @@ class DashboardConfig:
 
     positions: dict[str, dict[str, tuple[float, float]]]
     arrangement: Arrangement = field(default_factory=Arrangement)
-    arrangement_lock: bool = False
+    is_arrangement_locked: bool = False
 
     @classmethod
     def from_yaml(cls, data: dict[str, Any], displays: Sequence[str] = ()) -> DashboardConfig:
@@ -69,9 +69,9 @@ class DashboardConfig:
             raise ConfigError(
                 f"dashboard: {', '.join(both)} can be in the backbox or on the playfield, not both"
             )
-        lock = data.get("arrangement_lock", False)
+        lock = data.get("is_arrangement_locked", False)
         if not isinstance(lock, bool):
-            raise ConfigError(f"dashboard: arrangement_lock: use true or false, got {lock!r}")
+            raise ConfigError(f"dashboard: is_arrangement_locked: use true or false, got {lock!r}")
         arrangement = Arrangement.from_panes(
             mapping(data.get("panes"), "dashboard: panes"),
             displays,
@@ -138,7 +138,7 @@ def layout(machine: Machine) -> dict[str, Any]:
             for place, placed in settings.positions.items()
         },
         "panes": settings.arrangement.to_panes(),
-        "arrangement_lock": settings.arrangement_lock,
+        "is_arrangement_locked": settings.is_arrangement_locked,
         # where vuk me saves the layout
         "config_file": str(machine.config.game_dir / "config" / "dashboard.yaml"),
         "switch_input": machine.is_platform_simulated(),

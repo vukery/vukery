@@ -127,7 +127,7 @@ octal number.
 `hardware`, `fast`, `logging`.
 
 **Ball devices:** a trough (`tags: trough`) and a mechanical plunger lane
-(`mechanical_eject: true`), with MPF's settings `ball_switches`,
+(`is_mechanical_eject: true`), with MPF's settings `ball_switches`,
 `eject_coil`, `eject_targets`, `tags` and `ball_search_order`. A device tagged `drain` reports
 drains. On the simulated platforms, as on MPF's smart_virtual platform, balls
 start in the trough, and an eject moves the ball into its eject target:
@@ -141,7 +141,7 @@ ball_devices:
     tags: trough, home, drain
   bd_shooter_lane:
     ball_switches: s_shooter_lane
-    mechanical_eject: true             # the player plunges it: in vuk me, click the switch
+    is_mechanical_eject: true             # the player plunges it: in vuk me, click the switch
 ```
 
 **Game logic sections aren't allowed.** vukery stops with an error that
@@ -232,6 +232,8 @@ On the machine itself, `vuk us` runs the game with its displays full screen
 (see [The vuk command](../tools/cli.md)).
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](coming-from-mpf.md).
 
 The section names in config are MPF's. Game logic moves from YAML to modes:
 see [Modes: Coming from MPF](../modes/index.md#coming-from-mpf).

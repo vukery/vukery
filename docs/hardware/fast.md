@@ -40,7 +40,7 @@ fast:
 | `watchdog` | `1000` (ms) | If vukery stops talking to the board for this long, the board turns every coil off |
 | `default_quick_debounce_open` / `_close` | `2` (ms) | For switches with `debounce: quick` |
 | `default_normal_debounce_open` / `_close` | `4` (ms) | For switches with `debounce: normal` or `auto` |
-| `mute_unconfigured_switches` | `false` | Ignore switches that aren't in your config |
+| `will_mute_unconfigured_switches` | `false` | Ignore switches that aren't in your config |
 | `debug` | `false` | Same as setting `fast.net: debug` in [logging](../tools/logging.md) |
 
 ### `rgb:`
@@ -50,7 +50,7 @@ fast:
 | `port` | `auto` | |
 | `baud` | `921600` | |
 | `led_hz` | `30` | LED updates per second. FAST's maximum is 30. |
-| `ignore_reboot` | `true` | If the RGB processor reboots, log it and carry on. With `false`, the machine stops. |
+| `will_ignore_reboot` | `true` | If the RGB processor reboots, log it and carry on. With `false`, the machine stops. |
 | `debug` | `false` | Same as `fast.rgb: debug` in logging |
 
 These MPF `fast:` sections aren't supported (yet): `exp`, `exp_int`, `aud`,
@@ -112,6 +112,8 @@ is older than this:
   that error and the serial ports are closed.
 
 ## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 - The `fast:` section and the switch and coil numbers are unchanged.
 - Only the Nano for now. Retro controllers, FAST audio, DMD and segment
