@@ -45,6 +45,20 @@ How many balls and players are the `game:` section's `balls_per_game` and
 `slam_tilted` (set by [tilt](tilt.md)) and `id` (when it started, as the log
 names it).
 
+Two questions say where the ball is, so a mode doesn't keep flags of its own:
+
+- `is_ball_ending`: from `ball_will_end` until the next ball starts (its
+  handlers already see it true);
+- `is_ball_in_play`: a ball is out and still counts: it isn't ending, and it
+  isn't tilted.
+
+```python
+@on.event("mode_luxury_stopped")
+def luxury_over(self):
+    if self.machine.game.is_ball_in_play:     # not as the ball ends, or tilted
+        self.post("grooveline_qualifier_hit")    # the next multiball, at once
+```
+
 ### Its steps
 
 | Step | When |

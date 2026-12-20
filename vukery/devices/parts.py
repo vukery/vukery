@@ -185,7 +185,9 @@ class BallSave(Part[BallSaveDevice]):
 
 class BallHold(Part[BallHoldDevice]):
     """Keeps the balls that land in ``hold_devices``, up to ``balls_to_hold`` (as many as fit, by
-    default), until they're released."""
+    default), until they're released. ``release_after``: let each go again this many seconds
+    after it was held (a saucer that keeps the ball for a moment), as MPF's
+    ``release_one_events: ball_hold_<name>_held_ball: 1s``."""
 
     def __init__(
         self,
@@ -194,7 +196,11 @@ class BallHold(Part[BallHoldDevice]):
         priority: int = 0,
         with_mode: bool = True,
         name: str = "",
+        release_after: float | None = None,
     ) -> None:
+        if release_after is not None and release_after <= 0:
+            raise ValueError(f"BallHold: release_after is seconds above 0, not {release_after}")
+
         self.settings = {
             "hold_devices": list(_names(hold_devices)),
             "balls_to_hold": balls_to_hold,
@@ -203,11 +209,17 @@ class BallHold(Part[BallHoldDevice]):
         }
         self.with_mode = with_mode
         self.device_name = name
+        self.release_after = release_after
 
     def bind(self, mode: Mode) -> BallHoldDevice:
         machine = mode.machine
         name = self.device_name or mode.name
-        config = BallHoldConfig.from_yaml(name, self.settings, machine.ball_devices)
+        settings: dict[str, Any] = dict(self.settings)
+        if self.release_after is not None:
+            settings["release_one_events"] = {
+                f"ball_hold_{name}_held_ball": f"{self.release_after}s",
+            }
+        config = BallHoldConfig.from_yaml(name, settings, machine.ball_devices)
         return _add(machine.ball_holds, name, BallHoldDevice(config, machine), "ball hold")
 
     def mode_started(self, mode: Mode) -> None:

@@ -169,7 +169,8 @@ class Mode(Logs):
         self._timed: list[Any] = []
         self._delays: dict[str, Timer] = {}
         self._lit: dict[str, Light] = {}   # what light() has lit
-        self.__flashing: set[str] = set()   # and what it flashes, each with a show of its own
+        # what it flashes, each with a show of its own: its color, seconds and priority
+        self.__flashing: dict[str, tuple[Any, float, int]] = {}
         self._written: dict[str, SegmentDisplay] = {}   # what segment_display() has shown on
         self._outlasting: dict[str, Timer] = {}   # scenes shown with outlasts_mode, by name
         self.configure_logging(f"modes.{self.name}")
@@ -284,7 +285,8 @@ class Mode(Logs):
         under it; None gives it back, showing what's under it. ``priority`` is added to the mode's.
 
         - ``flash``: on and off, this many seconds each, instead of steady. Lighting it again
-          (steady, flashing at another rate, or None) replaces it.
+          (steady, flashing at another rate, or None) replaces it; lighting it again the same way
+          leaves it alone, so it keeps its beat.
         - ``first``: only the first this many, in the group's order (a ladder, a count); the rest
           are ``rest`` (None: given back).
         - ``exactly``: these are all the lights this mode has on: any other it lit is given back
@@ -314,8 +316,9 @@ class Mode(Logs):
         flash: float | None,
     ) -> None:
         for light in lights:
-            if light.name in self.__flashing:
-                self.__flashing.discard(light.name)
+            if self.__flashing.get(light.name) == (color, flash, priority):
+                continue        # flashing as asked already: starting over would lose its beat
+            if self.__flashing.pop(light.name, None) is not None:
                 self.stop_show(f"{FLASHING} {light.name}")
 
             match color, flash:
@@ -326,7 +329,7 @@ class Mode(Logs):
                 case _, float() | int() as every if every > 0:
                     light.remove(self._key)
                     self._lit.pop(light.name, None)
-                    self.__flashing.add(light.name)
+                    self.__flashing[light.name] = (color, every, priority)
                     self.play_show(
                         flashing(light.name, color, every=every),
                         priority=priority,
@@ -349,7 +352,7 @@ class Mode(Logs):
         for light in self._lit.values():
             light.remove(self._key)
         self._lit = {}
-        self.__flashing = set()   # its shows stop with the mode
+        self.__flashing = {}   # its shows stop with the mode
         for display in self._written.values():
             display.remove_text_by_key(self._key)
         self._written = {}

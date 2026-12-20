@@ -52,6 +52,7 @@ class Game(BuiltInMode, built_in=True):
         # this ball is tilted (the tilt mode sets and clears it), as MPF's
         self.tilted = False
         self.slam_tilted = False   # slam tilted: no extra balls, and the game ends after this ball
+        self.is_ball_ending = False   # from ball_will_end until the next ball starts
         self._ball_over: asyncio.Event | None = None
         self._task: asyncio.Task[None] | None = None
         self.id: str | None = None   # when it started, for the log: 2026-12-18-213004
@@ -66,6 +67,11 @@ class Game(BuiltInMode, built_in=True):
         self._player = value
 
     @property
+    def is_ball_in_play(self) -> bool:
+        """A ball is out and still counts: it isn't ending, and the ball isn't tilted."""
+        return self.balls_in_play > 0 and not self.is_ball_ending and not self.tilted
+
+    @property
     def balls_per_game(self) -> int:
         """The operator's ``balls_per_game`` setting (the game's ``balls_per_game`` by default)."""
         return int(self.machine.settings.get("balls_per_game"))
@@ -77,7 +83,7 @@ class Game(BuiltInMode, built_in=True):
 
     def mode_start(self, **_: Any) -> None:
         self.players, self.player, self.balls_in_play, self.ending = [], None, 0, False
-        self.tilted = self.slam_tilted = False
+        self.tilted = self.slam_tilted = self.is_ball_ending = False
         self.machine.game = self
         self.id = f"{datetime.now():%Y-%m-%d-%H%M%S}"
         self.info_log("Game %s started", self.id)
@@ -149,6 +155,7 @@ class Game(BuiltInMode, built_in=True):
 
     async def _run_ball(self, extra_ball: bool = False) -> None:
         events, player = self.machine.events, self._current()
+        self.is_ball_ending = False
         if not extra_ball:
             player.ball += 1
         info: dict[str, Any] = {
@@ -175,6 +182,7 @@ class Game(BuiltInMode, built_in=True):
 
         await ball_over.wait()
 
+        self.is_ball_ending = True
         await events.post_async("ball_will_end")
         # the ball's modes stop in here (ModeController)
         await events.post_queue_async("ball_ending")
@@ -206,7 +214,7 @@ class Game(BuiltInMode, built_in=True):
         if self._task is not None:
             self._task.cancel()
             self._task = None
-        self.ending = True
+        self.ending = self.is_ball_ending = True
         self.balls_in_play = 0
         self.info_log("Game %s abandoned", self.id)
         self._log_scores()

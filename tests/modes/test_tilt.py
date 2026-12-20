@@ -55,6 +55,7 @@ def describe_tilt():
             game.switch("s_tilt")
             expect(game).to_have_posted("tilt", times=1)
             expect(game.game.tilted).to_be_true()
+            expect(game.game.is_ball_in_play).to_be_false()     # its balls are still out
             expect(game.machine.flippers["left_flipper"].enabled).to_be_false()
             game.switch("s_target")
             expect(_player(game).score).to_equal(1000)              # no scoring while tilted

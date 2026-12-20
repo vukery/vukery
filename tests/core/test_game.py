@@ -51,6 +51,28 @@ def describe_the_game():
 
         expect(caplog.text).to_contain("Player 1, ball 1 (extra ball)")
 
+    def describe_the_ball():
+        def it_is_in_play_from_its_start_until_it_ends(game):
+            seen = []
+
+            def ending(**_):
+                seen.append((game.game.is_ball_ending, game.game.is_ball_in_play))
+
+            game.machine.events.add_handler("ball_will_end", ending)
+            game.start_game()
+            expect(game.game.is_ball_in_play).to_be_true()
+            expect(game.game.is_ball_ending).to_be_false()
+
+            game.drain()
+            expect(seen).to_equal([(True, False)])            # a handler of ball_will_end knows
+            expect(game.game.is_ball_ending).to_be_false()     # ball 2 is under way
+            expect(game.game.is_ball_in_play).to_be_true()
+
+        def it_is_ending_once_the_game_is_abandoned(game):
+            game.start_game()
+            game.game.abandon()
+            expect(game.game.is_ball_in_play).to_be_false()
+
     def describe_player_variables():
         # MPF: player_vars: initial_value:
         def it_starts_each_player_with_the_configured_values(game):

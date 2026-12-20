@@ -305,6 +305,20 @@ def describe_light():
         expect(game).not_to_be_flashing("l_lane_a")
         expect(game.lights("l_lane_a")).to_have_color("red")
 
+    # Grand Prix relights its pit inserts on every change: their flashing mustn't start over
+    def it_keeps_the_beat_when_lit_again_the_same_way(play):
+        game = play("", example="lanes")
+        base = game.mode("base")
+
+        base.light("l_lane_a", "red", flash=0.25)
+        game.advance(0.3)                                 # in its off quarter-second
+        expect(game.lights("l_lane_a")).to_be_off()
+
+        base.light("l_lane_a", "red", flash=0.25)
+        expect(game.lights("l_lane_a")).to_be_off()       # not on again from the start
+        game.advance(0.25)
+        expect(game.lights("l_lane_a")).to_have_color("red")
+
     def it_flashes_at_another_rate_in_place_of_the_first(play):
         game = play("", example="lanes")
         base = game.mode("base")
