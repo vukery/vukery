@@ -159,7 +159,7 @@ print(machine.game.player.score)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.0.135<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.0.136<!--/version-->`) |
 
 ## Coming from MPF
 

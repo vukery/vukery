@@ -4,7 +4,13 @@ vukery is in **0.0.x** while it works toward parity with MPF. Every push to
 `main` bumps the last digit (0.0.1, 0.0.2, …) and is tagged (`v0.0.1`).
 **0.1.0** will mark reasonable parity with MPF.
 
-The latest is **<!--version-->0.0.135<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.0.136<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.0.136 (2026-12-19)
+
+- **Default sound tracks:** a machine that configures none has `music` and `effects` (it was one,
+  `sfx`), so `assets/sounds/music/` works from the start. A sound with no track plays on
+  `effects`, then `sfx` (an MPF game's), then the first track. See [Sound](media/sound.md).
 
 ## 0.0.135 (2026-12-19)
 
