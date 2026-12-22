@@ -8,8 +8,12 @@ only [change them with a subclass](index.md#changing-one), in
 ## Attract
 
 Attract runs between games (priority 10), from `reset_complete` and each
-`game_ended` until `game_start`. A switch tagged `start` asks to start a
-game: `request_to_start_game` is a boolean event, so any mode can refuse
+`game_ended` until `game_start`. While [maintenance](maintenance.md) is open
+it waits: it stops as maintenance opens and starts again as it closes, so
+nothing plays under the menu. A switch tagged `start` asks to start a
+game as it's let go, not as it goes down, so start held with both flippers
+opens maintenance whatever order the three went down in:
+`request_to_start_game` is a boolean event, so any mode can refuse
 (credits does with none, and a game can when not every ball is home). If
 nothing refuses, attract posts `game_start`. What attract shows is the
 game's: a mode of its own started on `mode_attract_started`, or attract's
@@ -19,7 +23,8 @@ subclass.
 
 | Step | When |
 |---|---|
-| `start_pressed()` | the start button: asks `request_to_start_game`, then posts `game_start` |
+| `start_pressed()` | the start button goes down: nothing starts yet |
+| `start_released()` | the start button, let go after going down in attract: asks `request_to_start_game`, then posts `game_start` |
 
 ```python
 # modes/attract/mode.py
@@ -63,7 +68,8 @@ def luxury_over(self):
 
 | Step | When |
 |---|---|
-| `start_pressed()` | the start button during the first ball: a player joins (`player_add_request`, which any mode can refuse), up to `max_players` |
+| `start_pressed()` | the start button goes down: nothing happens yet |
+| `start_released()` | the start button, let go during the first ball: a player joins (`player_add_request`, which any mode can refuse), up to `max_players` |
 | `flipper_pressed()` | a flipper button: with both down, posts `flipper_cancel` (what hurries the bonus) |
 | `ball_drained(balls)` | `ball_drain`, after anything (a ball save) that keeps balls: the last one in play ends the ball |
 | `end_ball()` | the ball ends now (a tilt does this) |

@@ -32,7 +32,7 @@ still applies.
 
 | | With the game's buttons | With service buttons |
 |---|---|---|
-| **Get in** (any time) | hold both flippers, then hold start too, for `hold` | enter |
+| **Get in** (any time) | hold both flippers and start, in any order, for `hold` | enter |
 | **Next / previous** | right flipper / left flipper | up / down |
 | **Pick** | start | enter |
 | **Back** (and out, from the menu) | both flippers together | esc |
@@ -40,9 +40,12 @@ still applies.
 - The buttons are the switches tagged `start`, `left_flipper` and
   `right_flipper`. Service buttons are switches tagged MPF's
   `service_enter`, `service_up`, `service_down` and `service_esc`.
-- Start pressed while both flippers are down doesn't start a game or add a
-  player, so the combo never does either. Start with one flipper down still
-  does.
+- A game starts, and a player joins, as start is let go, so the combo never
+  does either, whatever order the buttons went down in: a start press that had
+  both flippers down with it at any time starts nothing, even given up on
+  before `hold`. Start with one flipper down still does.
+- While it's open, attract waits: no music, light show or attract scenes
+  under the menu. It starts again as maintenance closes.
 - **During a game,** getting in ends it at once, as
   [`abandon()`](attract-and-game.md) does: the flippers and ball saves go off,
   the game's modes stop and `game_ended` is posted, with no bonus, high scores
@@ -322,6 +325,7 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 |---|---|
 | `menu(page)` | a menu's items: each one's label, and its page or the game's [item](#a-games-own-items) |
 | `cells(page)` | how many cells a test's page has, from its grid |
+| `is_in_use` | it's open or opening: attract waits, and no game starts or player joins |
 
 ## Coming from MPF
 

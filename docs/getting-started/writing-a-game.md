@@ -201,9 +201,10 @@ game_will_end → game_ending (queue) → game_ended
 After every ball's `ball_started` comes `single_player_ball_started` or
 `multi_player_ball_started`.
 
-A switch tagged `start` posts `sw_start`. In attract it asks to start a game
-(`request_to_start_game`, which is refused unless every ball is home). During
-the first ball it adds a player: `player_add_request` (a boolean event a
+A switch tagged `start` posts `sw_start`, and `sw_start_inactive` as it's let go. Let go in
+attract, it asks to start a game
+(`request_to_start_game`, which is refused unless every ball is home). Let go during
+the first ball, it adds a player: `player_add_request` (a boolean event a
 handler can refuse) → `player_will_add` → `player_adding` (queue) →
 `player_added`.
 

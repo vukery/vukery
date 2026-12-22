@@ -56,6 +56,7 @@ class Game(BuiltInMode, built_in=True):
         self._ball_over: asyncio.Event | None = None
         self._task: asyncio.Task[None] | None = None
         self.id: str | None = None   # when it started, for the log: 2026-12-18-213004
+        self._is_start_down = False   # start went down in this game, so letting it go adds a player
 
     @property
     def player(self) -> Player | None:
@@ -84,6 +85,7 @@ class Game(BuiltInMode, built_in=True):
     def mode_start(self, **_: Any) -> None:
         self.players, self.player, self.balls_in_play, self.ending = [], None, 0, False
         self.tilted = self.slam_tilted = self.is_ball_ending = False
+        self._is_start_down = False   # the press that started it isn't one that adds a player
         self.machine.game = self
         self.id = f"{datetime.now():%Y-%m-%d-%H%M%S}"
         self.info_log("Game %s started", self.id)
@@ -245,8 +247,17 @@ class Game(BuiltInMode, built_in=True):
 
     @on.event("sw_start")
     def start_pressed(self, **_: Any) -> None:
-        """Step: during the first ball, the start button adds a player (MPF's
+        """Step: the start button goes down. Nothing happens until it's let go."""
+        self._is_start_down = True
+
+    @on.event("sw_start_inactive")
+    def start_released(self, **_: Any) -> None:
+        """Step: during the first ball, the start button, let go, adds a player (MPF's
         add_player_switch_tag)."""
+        if not self._is_start_down:
+            return
+
+        self._is_start_down = False
         if self.player and self.player.ball <= 1 and len(self.players) < self.max_players:
             self.events.post_boolean("player_add_request", callback=self._player_add_allowed)
 

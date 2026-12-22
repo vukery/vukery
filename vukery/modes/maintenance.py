@@ -5,9 +5,10 @@ vukery's counterpart of MPF's service mode. It's on when
 development. A machine left unattended without service switches is better
 off without it (``vuk it``'s production config says so).
 
-- **Getting in:** hold both flippers, then hold start too, for
-  ``maintenance: hold`` seconds (2 by default). A start pressed while both
-  flippers are down doesn't start a game or add a player. During a game, getting
+- **Getting in:** hold both flippers and start, in any order, for
+  ``maintenance: hold`` seconds (2 by default). A game starts, and a player joins, as start
+  is let go: a start press that had both flippers down with it starts nothing. While it's
+  open, attract waits. During a game, getting
   in ends it where it is (``Game.abandon``): no bonus, high scores or match. A
   machine with service buttons
   (switches tagged ``service_enter``, ``service_up``, ``service_down``,
@@ -386,6 +387,11 @@ class Maintenance(BuiltInMode, built_in=True):
     def cue(self, cue: Any) -> None:
         """Its door opens it, with no game on: so does a cue."""
         cue.start(self.name)
+
+    @property
+    def is_in_use(self) -> bool:
+        """Open, or opening: no game, and no attract, until it's closed."""
+        return (self.active or self.starting) and not self.stopping
 
     def mode_start(self, **_: Any) -> None:
         self.info_log("Entering maintenance")
@@ -974,31 +980,46 @@ class MaintenanceDoor:
     def __init__(self, machine: Any, mode: Maintenance, hold: float) -> None:
         self.machine, self.mode, self.hold = machine, mode, hold
         self._timer: Any = None
+        self._was_combo = False            # this start press had both flippers down with it
         mode.door = self
         events = machine.events
         events.add_handler("request_to_start_game", self._may_start_game, priority=1_000)
         events.add_handler("player_add_request", self._may_start_game, priority=1_000)
         events.add_handler("sw_start", self._start_pressed)
+        for event in ("sw_left_flipper", "sw_right_flipper"):
+            events.add_handler(event, self._button_pressed)
         for event in ("sw_start_inactive", "sw_left_flipper_inactive", "sw_right_flipper_inactive"):
             events.add_handler(event, self._let_go)
         events.add_handler("sw_service_enter", self._service_enter)
         machine.switches.monitors.append(self._switch_changed)
 
     def _is_open(self) -> bool:
-        return not (self.mode.active or self.mode.starting)
+        return not self.mode.is_in_use
 
     def _are_flippers_down(self) -> bool:
         """Both flipper buttons (tagged left_flipper and right_flipper) are down."""
         sides = [self.machine.switches.tagged(f"{side}_flipper") for side in ("left", "right")]
         return all(sides) and all(switch.state for switches in sides for switch in switches)
 
+    def _is_start_down(self) -> bool:
+        return any(switch.state for switch in self.machine.switches.tagged("start"))
+
     def _may_start_game(self, **_: Any) -> bool:
-        """No game while it's in use, or while both flippers are down (someone's getting in)."""
-        return not (self.mode.active or self.mode.starting or self._are_flippers_down())
+        """No game or player while it's in use, or from a start press that was part of the combo
+        (someone getting in, or giving up on it)."""
+        return not (self.mode.is_in_use or self._was_combo or self._are_flippers_down())
 
     def _start_pressed(self, **_: Any) -> None:
-        if self._is_open() and self._are_flippers_down():
-            self._let_go()
+        self._was_combo = False
+        self._button_pressed()
+
+    def _button_pressed(self, **_: Any) -> None:
+        """Start or a flipper went down: with all three down, in any order, the hold begins."""
+        if not (self._is_start_down() and self._are_flippers_down()):
+            return
+
+        self._was_combo = True
+        if self._is_open() and self._timer is None:
             self._timer = self.machine.clock.call_later(self.hold, self._enter)
 
     def _let_go(self, **_: Any) -> None:

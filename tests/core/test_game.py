@@ -51,6 +51,30 @@ def describe_the_game():
 
         expect(caplog.text).to_contain("Player 1, ball 1 (extra ball)")
 
+    def describe_the_start_button():
+        def it_starts_a_game_as_its_let_go(game):
+            game.switch("s_start", state="active")
+            expect(game.game).to_be_none()
+
+            game.switch("s_start", state="inactive")
+            expect(game.game).not_to_be_none()
+
+        def it_adds_a_player_as_its_let_go(game):
+            game.start_game()
+
+            game.switch("s_start", state="active")
+            expect(len(game.game.players)).to_equal(1)
+
+            game.switch("s_start", state="inactive")
+            game.advance(1)
+            expect(len(game.game.players)).to_equal(2)
+
+        def it_adds_no_player_for_the_press_that_started_the_game(game):
+            game.switch("s_start", state="active")
+            game.switch("s_start", state="inactive")
+            game.advance(1)
+            expect(len(game.game.players)).to_equal(1)
+
     def describe_the_ball():
         def it_is_in_play_from_its_start_until_it_ends(game):
             seen = []

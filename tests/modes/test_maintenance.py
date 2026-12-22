@@ -94,10 +94,36 @@ def describe_getting_in():
         game.advance(2)
         expect(game.mode("maintenance")).to_be_stopped()
 
+    def it_opens_with_start_down_first_too(game):
+        game.switch("s_start", state="active")                     # on separate boards, a few
+        game.switch("s_left_flipper", "s_right_flipper", state="active")   # ms apart either way
+        game.advance(2)
+        expect(game.mode("maintenance")).to_be_running()
+
+        game.switch("s_start", "s_left_flipper", "s_right_flipper", state="inactive")
+        expect(game.game).to_be_none()
+
+    def it_starts_no_game_when_given_up_on(game):
+        game.switch("s_left_flipper", "s_right_flipper", state="active")
+        game.switch("s_start", state="active")
+        game.advance(1)
+        game.switch("s_left_flipper", "s_right_flipper", state="inactive")
+        game.switch("s_start", state="inactive")
+        game.advance(2)
+        expect(game.mode("maintenance")).to_be_stopped()
+        expect(game.game).to_be_none()
+
     def it_leaves_start_alone_otherwise(game):
         game.switch("s_left_flipper", state="active")              # one flipper is fine
         game.switch("s_start")
         expect(game.game).not_to_be_none()
+
+    def it_holds_attract_back_until_its_closed(game):
+        _enter(game)
+        expect(game.mode("attract")).to_be_stopped()
+
+        _both_flippers(game)                                      # out, from the menu
+        expect(game.mode("attract")).to_be_running()
 
     def context_during_a_game():
         def it_ends_the_game_where_it_is(game):
@@ -110,6 +136,14 @@ def describe_getting_in():
             expect(game.game).to_be_none()
             expect(game).to_have_posted("game_ended", times=1)
             expect(game).not_to_have_posted("ball_ending")       # no bonus, high scores or match
+
+        def it_starts_no_attract_under_it(game):
+            game.start_game()
+
+            _enter(game)
+
+            expect(game.mode("attract")).to_be_stopped()
+            expect(game).to_have_posted("mode_attract_started", times=1)    # as the machine began
 
         def it_turns_the_flippers_off(game):
             game.start_game()
