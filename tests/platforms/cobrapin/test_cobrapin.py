@@ -209,6 +209,17 @@ def describe_switches():
         rig.settle(0.5)
         expect(rig.host.stopped).to_contain("haven't answered")
 
+    def it_says_nothing_when_every_board_answers_as_time_runs_out(rig, monkeypatch, caplog):
+        async def late(waiting, timeout):   # a busy loop: the answers and the timeout at once
+            await waiting
+            raise TimeoutError
+
+        monkeypatch.setattr("vukery.platforms.cobrapin.chain.asyncio.wait_for", late)
+        rig.settle(0.3)
+
+        expect(caplog.text).not_to_contain("No answer")
+        expect(rig.host.stopped).to_be_none()
+
     @pytest.mark.parametrize(
         ("number", "message"),
         [

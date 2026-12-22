@@ -355,7 +355,10 @@ class Chain(Logs):
                 await asyncio.wait_for(self._answered.wait(), POLL_SECONDS)
                 heard_at = self.host.now()
             except TimeoutError:
-                self.warning_log("No answer from board(s) %s", sorted(self._waiting_for))
+                if not self._waiting_for:   # they all answered as time ran out: a busy loop
+                    heard_at = self.host.now()
+                else:
+                    self.warning_log("No answer from board(s) %s", sorted(self._waiting_for))
                 if self.host.now() - heard_at >= SILENT_SECONDS:
                     self._lost(f"its boards haven't answered for {SILENT_SECONDS:g} seconds")
                     return
