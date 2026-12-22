@@ -5,7 +5,15 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)).
 
-The latest is **<!--version-->0.1.0<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.1.1<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.1.1 (2026-12-21)
+
+- **Start acts as it's let go:** attract starts a game, and a game adds a player, when start is
+  let go (`start_released()`); `start_pressed()` is the press. So maintenance's combo works in
+  any order, and a start press that had both flippers down with it starts nothing.
+- **Attract waits for maintenance:** it stops as maintenance opens and starts again as it
+  closes, so nothing plays under the menu (`Maintenance.is_in_use`).
 
 ## 0.1.0 (2026-12-20)
 
