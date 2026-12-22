@@ -5,7 +5,12 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)).
 
-The latest is **<!--version-->0.1.1<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.1.2<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.1.2 (2026-12-21)
+
+- **CobraPin:** no "No answer from board(s) []" warning when every board answered just as a poll
+  timed out (a busy moment, like a game starting).
 
 ## 0.1.1 (2026-12-21)
 
