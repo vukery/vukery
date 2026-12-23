@@ -5,7 +5,16 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.7<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.8<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.8 (2026-12-22)
+
+- **A game's scores stay up for 10 seconds after it ends,** before attract starts: the new core
+  mode, [final scores](modes/built-in/attract-and-game.md#final-scores) (`scores_for`), runs from
+  `game_ended`, then posts `final_scores_ended`, which is what starts attract now. Start still
+  starts a game meanwhile. Something between games that isn't over the scores can start on
+  `mode_final_scores_started` too. A game with a mode of its own named `final_scores` changes
+  it with a subclass of `vukery.modes.FinalScores`.
 
 ## 0.2.7 (2026-12-22)
 
