@@ -30,7 +30,7 @@ FRAME_SECONDS = 1 / 60
 OUTLINE_STEPS = 16
 # on every display as the machine starts, until it's ready (and in vuk me, until the engine answers)
 WAITING = "brace for vukery…"
-WAITING_AT_LEAST = 3.0          # seconds, so it can be read
+WAITING_AT_LEAST = 1.0          # seconds, so it can be read
 WAITING_AT_MOST = 30.0          # for sounds and pictures to load: then the rest load as they play
 # above it, vukery's logo: "vuk" and a blinking cursor (vukery-os boots to the same screen)
 LOGO = "vuk"

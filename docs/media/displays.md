@@ -42,7 +42,7 @@ the monitor.
 ### As the machine starts
 
 Each display shows vukery's logo (`vuk` and a blinking cursor) over "brace for vukery…" while
-the game loads and then while its sounds, pictures and videos load, for 3 seconds at least.
+the game loads and then while its sounds, pictures and videos load, for a second at least.
 `vuk us` opens the windows first, before it loads the game, so the screen is never left black. **Nothing starts until they all have:** `reset_complete`,
 which starts attract, waits for every display, so the music and the picture
 start together. Under `vuk me` it waits for the dashboard, for as long as
