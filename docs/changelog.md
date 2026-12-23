@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.10<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.11<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.2.11 (2026-12-23)
 
 - **`vuk what smells` holds a game to [Sandi Metz's rules](tools/smells.md#sandi-metzs-rules):**
   a class of 100 lines of code at most, a function of 10 steps (statements, so a call laid out
