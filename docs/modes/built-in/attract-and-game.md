@@ -1,14 +1,14 @@
 # Attract and game
 
-The two core modes: every machine runs them, and a game can't replace them,
+The core modes: every machine runs them, and a game can't replace them,
 only [change them with a subclass](index.md#changing-one), in
-`modes/attract/mode.py` or `modes/game/mode.py`. Neither has to be listed in
-`modes:`, and a folder for one is picked up on its own.
+`modes/attract/mode.py`, `modes/game/mode.py` or `modes/final_scores/mode.py`. None has to be
+listed in `modes:`, and a folder for one is picked up on its own.
 
 ## Attract
 
-Attract runs between games (priority 10), from `reset_complete` and each
-`game_ended` until `game_start`. While [maintenance](maintenance.md) is open
+Attract runs between games (priority 10), from `reset_complete`, and after each game
+once its [final scores](#final-scores) have been up, until `game_start`. While [maintenance](maintenance.md) is open
 it waits: it stops as maintenance opens and starts again as it closes, so
 nothing plays under the menu. A switch tagged `start` asks to start a
 game as it's let go, not as it goes down, so start held with both flippers
@@ -37,6 +37,29 @@ class ClickyAttract(Attract):
         super().start_pressed()
 ```
 
+## Final scores
+
+As a game ends (`game_ended`), its scores stay on the displays for `scores_for` seconds (10)
+before attract starts: nothing started on `mode_attract_started` goes over them. What shows the
+scores is the game's (its score displays, say), and keeps them up until `final_scores_ended`.
+Start still starts a game meanwhile, as in attract, and the maintenance combo still opens
+maintenance. Then it posts `final_scores_ended`, and attract starts. Something between games
+that isn't over the scores (a screen's animation, on a machine whose scores are in the
+backbox) can start on `mode_final_scores_started` as well as `mode_attract_started`.
+
+| Step | When |
+|---|---|
+| `shown()` | the scores have been up for `scores_for` seconds: it stops, and posts `final_scores_ended` |
+
+```python
+# modes/final_scores/mode.py
+from vukery.modes import FinalScores
+
+
+class LongerScores(FinalScores):
+    scores_for = 20.0
+```
+
 ## Game
 
 Game runs a game (priority 20), from `game_start` to `game_ended`: the
@@ -46,8 +69,8 @@ How many balls and players are the `game:` section's `balls_per_game` and
 `max_players`, and the operator's `balls_per_game` setting.
 
 `self.machine.game` is the game while one is on. It tells `players` (each a
-`Player`), `player` (whose turn it is), `balls_in_play`, `tilted` and
-`slam_tilted` (set by [tilt](tilt.md)) and `id` (when it started, as the log
+`Player`), `player` (whose turn it is), `balls_in_play`, `is_tilted` and
+`is_slam_tilted` (set by [tilt](tilt.md)) and `id` (when it started, as the log
 names it).
 
 Two questions say where the ball is, so a mode doesn't keep flags of its own:

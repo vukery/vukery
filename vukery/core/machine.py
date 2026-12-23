@@ -64,6 +64,7 @@ from vukery.modes.attract import Attract
 from vukery.modes.bonus import Bonus
 from vukery.modes.built_in import BuiltInMode, resolve
 from vukery.modes.credits import Credits
+from vukery.modes.final_scores import FinalScores
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
 from vukery.modes.maintenance import Maintenance, MaintenanceDoor
@@ -74,7 +75,7 @@ from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
 from vukery.prompt import PromptServer
 
-BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, Game)   # always loaded
+BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, FinalScores, Game)   # always loaded
 # when listed in modes:
 OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {
     mode.name: mode for mode in (Bonus, Credits, HighScore, Match, Replay, Tilt)

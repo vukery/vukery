@@ -52,6 +52,7 @@ def describe_the_engine_side():
                 ("base", 100),
                 ("game", 20),
                 ("attract", 10),
+                ("final_scores", 10),
             ]
         )
         expect(layout["switch_input"]).to_equal(True)
@@ -315,7 +316,7 @@ def describe_the_layout():
     def it_lists_every_mode_after_the_game(rig):
         rows, _ = lay.list_rows(rig.dashboard.layout)
         expect([r.name for r in rows if r.kind == "mode"]).to_equal(
-            ["maintenance", "frenzy", "base", "game", "attract"]     # highest priority first
+            ["maintenance", "frenzy", "base", "game", "attract", "final_scores"]   # highest first
         )
 
     def describe_a_segment_display():

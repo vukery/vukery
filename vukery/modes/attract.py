@@ -4,7 +4,8 @@ Like MPF's attract mode, a switch tagged ``start`` asks to start a game, here as
 held with both flippers opens maintenance instead, whatever order the three went down in. The
 ``request_to_start_game`` boolean event lets anything refuse (for example, when not every ball is
 home), then ``game_start`` starts the game. While maintenance is open, attract waits: it starts
-again as maintenance closes.
+again as maintenance closes. After a game, it starts once the final scores have been up
+(``final_scores_ended``: see ``vukery.modes.final_scores``).
 """
 
 from typing import Any
@@ -18,7 +19,7 @@ class Attract(BuiltInMode, built_in=True):
     """Core: a game can't replace it, only change it with a subclass."""
 
     priority = 10
-    start_on = ("reset_complete", "game_ended", "service_mode_exited")
+    start_on = ("reset_complete", "final_scores_ended", "service_mode_exited")
     stop_on = ("game_start", "service_mode_entered")
     is_game = False
 

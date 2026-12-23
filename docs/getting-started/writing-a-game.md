@@ -196,6 +196,7 @@ game_will_start → game_starting (queue) → game_started
   ball_will_end → ball_ending (queue) → ball_ended
   player_turn_will_end → player_turn_ending (queue) → player_turn_ended
 game_will_end → game_ending (queue) → game_ended
+… its final scores, 10 s … final_scores_ended → attract
 ```
 
 After every ball's `ball_started` comes `single_player_ball_started` or

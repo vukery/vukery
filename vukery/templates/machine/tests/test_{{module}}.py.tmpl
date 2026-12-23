@@ -86,8 +86,12 @@ def describe_{{module}}():
             game.drain()
             expect(game.game).to_equal(None)
             expect(game).to_have_posted("game_ended", times=1)
-            expect(game.mode("attract")).to_be_running()
+            expect(game.mode("final_scores")).to_be_running()   # the scores stay up
             expect(game.mode("base")).to_be_stopped()
+
+            game.advance(10)
+
+            expect(game.mode("attract")).to_be_running()
 
         def it_turns_the_flippers_off_between_balls(game):
             game.start_game()

@@ -5,6 +5,7 @@ from vukery.modes.attract import Attract
 from vukery.modes.bonus import Bonus, Entry
 from vukery.modes.built_in import BuiltInMode
 from vukery.modes.credits import Coin, Credits
+from vukery.modes.final_scores import FinalScores
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
 from vukery.modes.maintenance import Maintenance, MenuItem
@@ -19,6 +20,7 @@ __all__ = [
     "Coin",
     "Credits",
     "Entry",
+    "FinalScores",
     "Game",
     "HighScore",
     "Maintenance",

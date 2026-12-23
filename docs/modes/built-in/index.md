@@ -1,7 +1,7 @@
 # Built-in modes
 
 vukery ships the modes every pinball machine needs. Today that's **[attract](attract-and-game.md)**,
-**[game](attract-and-game.md)**, **[bonus](bonus.md)**, **[credits](credits.md)**, **[high score](high-score.md)**, **[match](match.md)**,
+**[game](attract-and-game.md)**, **[final scores](attract-and-game.md#final-scores)**, **[bonus](bonus.md)**, **[credits](credits.md)**, **[high score](high-score.md)**, **[match](match.md)**,
 **[replay](replay.md)**, **[tilt](tilt.md)** and **[maintenance](maintenance.md)** (turned on
 with `maintenance: enabled`, not `modes:`). (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;
@@ -55,12 +55,13 @@ quietly replace one of vukery's. Give yours another name.
 
 **Replacing:** the *optional* built-in modes (high score, replay, match and
 the like) can be replaced outright. A mode of the game's own with the same
-name, not a subclass, runs instead. The *core* ones, attract and game, can't
+name, not a subclass, runs instead. The *core* ones, attract, game and final scores, can't
 be replaced, only changed with a subclass.
 
 | Built-in mode | Kind | Steps and decisions |
 |---|---|---|
 | [`attract`](attract-and-game.md#attract) | core | `start_pressed`, `start_released` |
+| [`final_scores`](attract-and-game.md#final-scores) | core | `shown`; `scores_for` |
 | [`game`](attract-and-game.md#game) | core | `start_pressed`, `start_released`, `flipper_pressed`, `ball_drained`, `end_ball`, `end`; `balls_per_game`, `max_players` |
 | [`bonus`](bonus.md#its-steps) | optional | `begin`, `count`, `subtotal`, `multiply`, `total`, `finish`, `hurry_up`; `worth`, `multiplier`, `rounded` |
 | [`credits`](credits.md#its-steps) | optional | `coin`, `award`, `matched`, `replayed`, `player_joins`, `clear`, `reset_earnings`, `show`, `hide`; `can_play` |

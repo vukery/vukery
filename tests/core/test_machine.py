@@ -148,7 +148,7 @@ def describe_the_machine():
             rig = GameRig(folder)
             try:
                 expect(list(rig.machine.modes.modes)).to_equal(
-                    ["attract", "game", "base", "frenzy", "jackpot", "maintenance"]
+                    ["attract", "final_scores", "game", "base", "frenzy", "jackpot", "maintenance"]
                 )
             finally:
                 rig.stop()

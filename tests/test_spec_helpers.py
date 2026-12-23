@@ -104,7 +104,7 @@ def describe_actions():
         game.play_out()
 
         expect(game.game).to_be_none()
-        expect(game.mode("attract")).to_be_running()
+        expect(game.mode("final_scores")).to_be_running()
         expect(game.machine.modes["high_score"].entries()[0].name).to_equal("AAA")
         game.stop()
 
