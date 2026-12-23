@@ -407,26 +407,12 @@ def describe_ball_device_config():
             GameRig(basic_machine(tmp_path, edit=edit))
 
 
-def _at_power_on(rig, *balls, empty=()):
-    """Where the balls were when the machine started: ``balls`` switches closed, ``empty`` ones
-    open."""
-    for switch in balls:
-        rig.machine.set_switch(switch, 1)
-    for switch in empty:
-        rig.machine.set_switch(switch, 0)
-    for switch in rig.machine.switches.switches.values():
-        switch.last_change = rig.clock.now() - 60
-    for device in rig.machine.ball_devices.values():
-        device.baseline()
-    rig.advance()
-
-
 def describe_balls_somewhere_at_power_on():
     # MPF: a mechanical eject while idle
     def it_lets_the_player_shoot_a_ball_nothing_asked_for(tmp_path):
         rig = _rig(tmp_path, _devices, _plunger_lane)
         try:
-            _at_power_on(rig, "s_shooter_lane")
+            rig.at_power_on("s_shooter_lane")
             rig.switch("s_shooter_lane", state="inactive")
             rig.advance(0.6)
             rig.switch("s_target")
@@ -438,7 +424,7 @@ def describe_balls_somewhere_at_power_on():
     def it_says_when_a_ball_disappears_from_an_idle_device(tmp_path):
         rig = _rig(tmp_path, _devices)
         try:
-            _at_power_on(rig, "s_lock1")
+            rig.at_power_on("s_lock1")
             rig.switch("s_lock1", state="inactive")
             rig.advance(0.6)
             expect(rig).to_have_posted("balldevice_bd_lock_ball_missing")
@@ -449,7 +435,7 @@ def describe_balls_somewhere_at_power_on():
     def it_sends_a_ball_left_in_a_hole_home(tmp_path):
         rig = _rig(tmp_path, _devices)
         try:
-            _at_power_on(rig, "s_lock1", empty=["s_trough3"])
+            rig.at_power_on("s_lock1", empty=["s_trough3"])
             expect(rig.machine.coils["c_lock"].pulses).to_equal(0)   # the count settles first
             rig.advance(1.1)
             expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
@@ -475,7 +461,7 @@ def describe_balls_somewhere_at_power_on():
     def it_sends_every_ball_in_a_lock_home(tmp_path):
         rig = _rig(tmp_path, _devices)
         try:
-            _at_power_on(rig, "s_lock1", "s_lock2", empty=["s_trough2", "s_trough3"])
+            rig.at_power_on("s_lock1", "s_lock2", empty=["s_trough2", "s_trough3"])
             rig.advance(6)
             expect(rig.machine.coils["c_lock"].pulses).to_equal(2)
             expect(rig.machine.playfield.balls).to_equal(2)
@@ -497,7 +483,7 @@ def describe_balls_somewhere_at_power_on():
 
         rig = _rig(tmp_path, _devices, _plunger_lane, kicker)
         try:
-            _at_power_on(rig, "s_shooter_lane", empty=["s_trough3"])
+            rig.at_power_on("s_shooter_lane", empty=["s_trough3"])
             rig.advance(3)
             expect(rig.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
         finally:
@@ -506,7 +492,7 @@ def describe_balls_somewhere_at_power_on():
     def it_leaves_a_ball_in_a_plunger_lane_without_one_to_the_player(tmp_path):
         rig = _rig(tmp_path, _devices, _plunger_lane)
         try:
-            _at_power_on(rig, "s_shooter_lane", empty=["s_trough3"])
+            rig.at_power_on("s_shooter_lane", empty=["s_trough3"])
             rig.advance(3)
             expect(rig).not_to_have_posted("balldevice_bd_shooter_lane_ejecting_ball")
         finally:
@@ -516,7 +502,7 @@ def describe_balls_somewhere_at_power_on():
         rig = _rig(tmp_path, _devices)
         try:
             # one of the three balls is in the lock
-            _at_power_on(rig, "s_lock1", empty=["s_trough3"])
+            rig.at_power_on("s_lock1", empty=["s_trough3"])
             rig.start_game()
             expect(rig.game).to_be_none()                # not every ball is home
             expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
@@ -555,7 +541,7 @@ def describe_asking_for_a_ball_when_there_is_none():
     def it_waits_until_one_comes(tmp_path):
         rig = _rig(tmp_path, _devices)
         try:
-            _at_power_on(rig, empty=["s_trough1", "s_trough2", "s_trough3"])
+            rig.at_power_on(empty=["s_trough1", "s_trough2", "s_trough3"])
             rig.machine.playfield.add_ball()
             rig.advance(1)
             expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(0)
@@ -585,7 +571,7 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_starts_a_game_with_the_balls_the_machine_has(tmp_path):   # 2 balls in a 3-ball trough
         rig = _rig(tmp_path, _counts(balls_installed=2))
         try:
-            _at_power_on(rig, empty=["s_trough3"])
+            rig.at_power_on(empty=["s_trough3"])
             rig.start_game()
             expect(rig.game).not_to_be_none()
         finally:
@@ -596,7 +582,7 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
         try:
             # a search gave up on one: the rest would do otherwise
             rig.machine.ball_search.lost_balls = 1
-            _at_power_on(rig, empty=["s_trough3"])
+            rig.at_power_on(empty=["s_trough3"])
             rig.start_game()
             expect(rig.game).to_be_none()
             expect(rig).to_have_posted("ball_search_started")
@@ -606,7 +592,7 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_looks_for_missing_balls_when_attract_starts(tmp_path):
         rig = _rig(tmp_path, _counts(balls_installed=3))
         try:
-            _at_power_on(rig, empty=["s_trough3"])
+            rig.at_power_on(empty=["s_trough3"])
             rig.mode("attract").stop()
             rig.advance()
             rig.mode("attract").start()   # as after a game
@@ -618,7 +604,7 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_looks_for_them_once_the_machine_has_started(tmp_path):   # after an update, say
         rig = _rig(tmp_path, _counts(balls_installed=3))
         try:
-            _at_power_on(rig, empty=["s_trough3"])
+            rig.at_power_on(empty=["s_trough3"])
             rig.machine.events.post("reset_complete")
             rig.advance(2)
             expect(rig).to_have_posted("ball_search_started")
@@ -628,7 +614,7 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_doesnt_look_at_startup_with_every_ball_found(tmp_path):   # one in a hole, say
         rig = _rig(tmp_path, _devices, _counts(balls_installed=3))
         try:
-            _at_power_on(rig, "s_lock1", empty=["s_trough3"])
+            rig.at_power_on("s_lock1", empty=["s_trough3"])
             rig.machine.events.post("reset_complete")
             rig.advance(2)
             expect(rig).not_to_have_posted("ball_search_started")
@@ -639,7 +625,7 @@ def describe_ball_counts():   # MPF's machine: balls_installed and min_balls
     def it_doesnt_look_without_balls_installed(tmp_path):   # the trough's capacity is only a guess
         rig = _rig(tmp_path, _counts())
         try:
-            _at_power_on(rig, empty=["s_trough3"])
+            rig.at_power_on(empty=["s_trough3"])
             rig.mode("attract").stop()
             rig.advance()
             rig.mode("attract").start()

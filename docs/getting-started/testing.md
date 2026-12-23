@@ -165,6 +165,9 @@ way makes its own, with `GameRig(game_folder, ...)`, and stops it
 | `game.settle()` | Let every ball device count the balls it holds (a switch must be still for 500ms first) |
 | `game.post("event_name", **args)` | Post an event |
 | `game.cue("frenzy")` | Get to where a mode starts, by its [cue](../modes/index.md#cues), as `vuk me`'s mode list does |
+| `game.wait_for(lambda: ...)` | Let time go by until it's true (`most=60` seconds, or the spec fails) |
+| `game.play_out()` | The rest of the game: each ball plunged and lost for good, each high score signed (start, a letter at a time), until the game is over |
+| `game.at_power_on("s_hole", empty=["s_trough3"])` | Where the balls were when the machine was turned on: first thing in a spec, as the machine sends them on a moment after it starts |
 | `game.finish_sound("jackpot")` | A sound with [events](../media/sound.md#when-a-sound-starts-and-ends) gets to its end |
 | `game.random(True, "l_lane_b")` | Fix what chance picks next ([below](#fixing-what-chance-picks)) |
 
@@ -285,7 +288,7 @@ bare `assert`.
 ## Examples
 
 Each starts the way a spec in a real game does. `plunged(game)` and the like are
-steps from the game's own `tests/playing.py`.
+steps from the game's own `tests/playing.py` (Grand Prix's has `plunged`, `racing`, `lap`).
 
 ### A shot, and what it shows and plays
 
@@ -408,50 +411,24 @@ def describe_the_score_displays():
         expect(game.segment_displays("display3")).to_show("")
 ```
 
-### A whole game
-
-Steps a whole game needs go in `tests/playing.py`, so any spec can use them:
+### A ball left in a hole
 
 ```python
-# tests/playing.py
-from vukery.testing import expect
+def describe_power_on():
+    def it_kicks_out_a_ball_left_in_the_scoop(game):
+        game.at_power_on("s_scoop", empty=["s_trough3"])
 
+        game.advance(3)
 
-def wait_for(game, is_there, most=60):
-    """Let time go by until ``is_there()``, for at most ``most`` seconds."""
-    waited = 0.0
-    while not is_there() and waited < most:
-        game.advance(0.5)
-        waited += 0.5
-    expect(is_there()).to_be_true()
-
-
-def lose(game):
-    """The ball's gone, for good: down the middle with no save left."""
-    game.drain(is_saved=False)
-
-
-def play_out(game):
-    """The rest of the game: each ball plunged and lost, each high score signed, then
-    attract."""
-    for _ in range(1200):
-        if game.mode("attract").is_running():
-            return
-        if game.scene() == "enter_initials":
-            game.switch("s_start", times=3)
-        elif game.machine.game and game.machine.switches["s_plunger_lane"].state:
-            game.plunge()
-            game.advance(1)
-            lose(game)
-        game.advance(0.5)
-    expect(game.mode("attract")).to_be_running()
+        expect(game.coils("c_scoop")).to_have_pulsed(times=1)
 ```
+
+### A whole game
 
 ```python
 # tests/test_a_whole_game.py
 """Whole games, start to game over, played only with switches, the way a player would."""
 
-from playing import lose, play_out, wait_for
 from vukery.testing import expect
 
 SEED = 1986
@@ -461,20 +438,20 @@ def describe_a_whole_game():
     def it_goes_from_start_to_game_over_through_multiball(game):
         game.random(seed=SEED)
         game.switch("s_start")
-        wait_for(game, lambda: game.machine.switches["s_plunger_lane"].state == 1)
+        game.wait_for(lambda: game.switches("s_plunger_lane").state == 1)
         game.plunge()
 
         game.switch("s_lock", times=3)                    # three locks: multiball
         expect(game.mode("multiball")).to_be_running()
-        lose(game)
-        wait_for(game, lambda: not game.mode("multiball").is_running())
+        game.drain(is_saved=False)
+        game.wait_for(lambda: not game.mode("multiball").is_running())
         expect(game.game.balls_in_play).to_equal(1)
 
-        lose(game)
+        game.drain(is_saved=False)
         expect(game.mode("bonus")).to_be_running()
-        play_out(game)
+        game.play_out()
 
-        expect(game.game).to_be_none()
+        expect(game.mode("attract")).to_be_running()
         game.switch("s_start")                            # and another one starts
         expect(game.game).not_to_be_none()
 ```

@@ -26,13 +26,14 @@ import asyncio
 import re
 import shutil
 import tempfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
 from vukery.core.clock import VirtualClock, settle
 from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
-from vukery.core.machine import Machine
+from vukery.core.machine import POWERED_ON_SECONDS, Machine
 from vukery.core.modes import Mode
 from vukery.core.player import Player
 from vukery.core.serial_ports import GameSerialPort
@@ -44,6 +45,9 @@ from vukery.devices.segment_display import SegmentDisplay
 from vukery.mc.state import MediaState
 
 __all__ = ["GameRig", "expect"]
+
+STEP_SECONDS = 0.1          # how often wait_for looks
+PLAYING_OUT_SECONDS = 0.5   # between a player's moves, as play_out plays
 
 
 class GameRig:
@@ -251,6 +255,50 @@ class GameRig:
             waited += 0.1
         if cue.is_running:
             raise AssertionError(f"Cueing {mode} took more than {most} seconds")
+
+    def wait_for(self, is_there: Callable[[], Any], most: float = 60.0) -> None:
+        """Let time go by until ``is_there()`` is true, for at most ``most`` seconds of the game's
+        time: ``game.wait_for(lambda: not game.mode("frenzy").is_running())``."""
+        until = self.clock.now() + most
+        while not is_there():
+            if self.clock.now() >= until:
+                raise AssertionError(f"It didn't happen in {most} seconds")
+            self.advance(STEP_SECONDS)
+
+    def play_out(self, most: float = 1800.0) -> None:
+        """The rest of the game, as a player who's done would play it: each ball is plunged and
+        lost for good, and each high score is signed (start, a letter at a time), until the game
+        is over. For at most ``most`` seconds of the game's time."""
+        start = self.machine.switches.tagged("start")
+        high_score = self.machine.modes.modes.get("high_score")
+        until = self.clock.now() + most
+        while self.machine.game is not None:
+            if self.clock.now() >= until:
+                raise AssertionError(f"The game wasn't over after {most} seconds")
+            if high_score is not None and high_score.is_running() and start:
+                self.switch(start[0].name)
+            elif self._waiting_to_plunge():
+                self.plunge()
+                self.advance(1)
+                self.drain(is_saved=False)
+            elif self.machine.playfield.balls > 0:
+                self.drain(is_saved=False)
+            self.advance(PLAYING_OUT_SECONDS)
+
+    def at_power_on(self, *balls: str, empty: Iterable[str] = ()) -> None:
+        """Where the balls were when the machine was turned on: each of ``balls`` (a ball
+        device's switches) closed, each of ``empty`` open (``"s_trough3"``, for the ball that's
+        in a hole instead), all still since power-on. Do it first: the machine sends a ball it
+        finds away from home on its way a moment after it starts."""
+        for name in balls:
+            self.machine.set_switch(name, 1)
+        for name in empty:
+            self.machine.set_switch(name, 0)
+        for switch in self.machine.switches.switches.values():
+            switch.last_change = self.clock.now() - POWERED_ON_SECONDS
+        for device in self.machine.ball_devices.values():
+            device.baseline()
+        self.advance()
 
     def stop(self) -> None:
         if self.loop.is_closed():

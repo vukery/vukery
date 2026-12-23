@@ -84,6 +84,39 @@ def describe_actions():
     def it_says_when_theres_no_ball_to_plunge(game):
         _fails(game.plunge, "no ball in a plunger lane")
 
+    def it_waits_for_something_to_happen(game):
+        clock = game.machine.clock
+        began = clock.now()
+        clock.call_later(3, game.post, "frenzy")
+
+        game.wait_for(lambda: game.times_posted("frenzy") > 0)
+
+        expect(clock.now() - began).to_be_close_to(3, within=0.1)
+
+    def it_says_when_it_never_happens(game):
+        _fails(lambda: game.wait_for(lambda: False, most=2), "didn't happen in 2 seconds")
+
+    def it_plays_out_the_rest_of_a_game_signing_a_high_score():
+        game = GameRig(EXAMPLES / "reference")
+        game.start_game()
+        game.player.score = 99_000_000
+
+        game.play_out()
+
+        expect(game.game).to_be_none()
+        expect(game.mode("attract")).to_be_running()
+        expect(game.machine.modes["high_score"].entries()[0].name).to_equal("AAA")
+        game.stop()
+
+    def it_sends_a_ball_left_in_a_device_at_power_on_on_its_way():
+        game = GameRig(EXAMPLES / "reference")
+        game.at_power_on("s_lock1", empty=("s_trough3",))
+
+        game.advance(3)
+
+        expect(game.coils("c_lock")).to_have_pulsed(times=1)
+        game.stop()
+
 
 def describe_matchers():
     def it_tells_a_flashing_light_from_a_steady_one(tmp_path):
