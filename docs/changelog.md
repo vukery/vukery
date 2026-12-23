@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.4<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.5<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.5 (2026-12-22)
+
+- **UPDATE puts what it installed on the disk before it says it's done** (`sync`). Grand Prix,
+  switched off at the wall soon after an UPDATE, came back with vukery's files empty, and
+  `uv run` wouldn't start it. vukery-os 0.0.9 also writes within a second or so, not 30.
 
 ## 0.2.4 (2026-12-22)
 
