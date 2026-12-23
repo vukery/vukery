@@ -78,6 +78,63 @@ Base mode:
     ✓ It starts ball two
 ```
 
+
+## How specs are written
+
+These are the conventions vukery's own specs, [COMBAT](https://github.com/deathsave/combat)'s
+and [Grand Prix](https://github.com/deathsave/grand-prix)'s follow.
+
+- **Every rule has a spec**: what a player would see the game do, as you'd tell them.
+  A rule that's written down (a mode's docstring, the game's rules) and has no spec
+  isn't done.
+- **A file for each feature**, `tests/test_<feature>.py`, with a docstring that says
+  what it covers: `test_multiballs.py`, `test_bonus.py`, `test_shaker.py`.
+- **`describe_` names what's being specced, `context_` the situation, `it_` what
+  happens**, so the tree reads as sentences: *The jackpot, in multiball: it pays
+  double.* Name a spec for what a player notices (`it_pays_double`), never for how
+  the code does it (`it_sets_the_multiplier_var`).
+- **Each spec gets there, does one thing, and checks what happened,** with a blank
+  line between the three. It starts its own game (`game` is a new one each time) and
+  never counts on another spec having run.
+- **Check what a player would notice**: the score, the lights, the sounds and
+  callouts, the screen, the coils, the next mode. Reach into `game.machine` only for
+  what has no matcher, and add the matcher to `vukery.testing` when it's needed twice.
+- **`expect(...)` only,** never a bare `assert`.
+- **Fix what chance picks** with `game.random(...)`, or `game.random(seed=...)` for a
+  spec that plays many picks.
+- **Where a spec starts is a step of its own**, shared in `tests/playing.py`
+  (`plunged(game)`, `in_multiball(game)`), with a docstring that says where the game
+  is once it's done. Fixtures in `conftest.py` are for what every spec in a folder
+  needs.
+- **Timing is checked on both sides of its edge**: not yet at 0.9 seconds, done at
+  1.1, so a spec fails if the time changes either way.
+- **Name the numbers** a spec checks when the game names them too: import the
+  constant (`from modes.bonus.mode import PER_LANE`), or write it as the rule says
+  (`50_000`).
+
+### In isolation, and whole games
+
+Most specs are about one thing: a mode, a shot, a device, each started where its
+rule starts (by its [cue](../modes/index.md#cues), or a step in `playing.py`). They
+should cover everything a mode does on its own: each shot, each light and sound,
+what it does as it starts and as it ends, and what ends it (a drain, a tilt, its
+time running out).
+
+A few specs play **whole games**, from start to game over, with switches only, the
+way a player would. They catch what the others can't: a mode that leaves something
+behind for the next one, a ball that goes missing between modes, a second game that
+won't start. Put them in `tests/test_a_whole_game.py`, seed chance, and keep them
+few: one through the main multiball, one with two players, one through the game's
+deepest mode is plenty.
+
+### Finding what isn't specced
+
+Coverage (`vuk you` prints it) says what code the specs ran, not what they checked.
+To find a rule with no spec, break it: put a `return` at the top of a function in
+`modes/` and run its file's specs. If none fails, nothing checks what that function
+does. Either it needs a spec, or the function does nothing a player could notice
+and can go.
+
 ## The rig
 
 `game` is a `GameRig`: it runs the game in the `test` environment. Nothing
@@ -184,11 +241,11 @@ a whole game, so it's for before a release, not every run.
 |---|---|
 | `game.player` | The current player (`.score`, `.ball`, `.number`, your variables) |
 | `game.game` | The running game, or `None` |
-| `game.mode("base")` | A mode |
+| `game.mode("base")` | A mode (`.is_running()`, for a step that waits on one) |
 | `game.switches("s_target")` | A switch |
 | `game.lights("l_lane_a")` | A light |
 | `game.segment_displays("display1")` | A segment display |
-| `game.coils("c_knocker")` | A coil |
+| `game.coils("c_knocker")` | A coil (`.hw_driver.pulses`: each pulse's `power` and `duration`, in ms) |
 | `game.scene()`, `game.overlays()`, `game.screen()`, `game.images()` | The scene on a display, the overlays over it, its texts and its images ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
 | `game.last_posted("event")`, `game.times_posted("event")` | An event's last arguments, and how many times it was posted |
@@ -223,6 +280,208 @@ a whole game, so it's for before a release, not every run.
 
 A matcher that's missing is added to `vukery.testing`, never written as a
 bare `assert`.
+
+
+## Examples
+
+Each starts the way a spec in a real game does. `plunged(game)` and the like are
+steps from the game's own `tests/playing.py`.
+
+### A shot, and what it shows and plays
+
+```python
+def describe_the_scoop():
+    def it_pays_and_calls_it_out(game):
+        plunged(game)
+        before = game.player.score
+
+        game.switch("s_scoop")
+
+        expect(game.player.score - before).to_equal(5_000)
+        expect(game).to_have_played("scoop_callout", times=1)
+        expect(game.scene()).to_equal("scoop_award")
+        expect(game.screen()).to_contain("5,000")
+```
+
+### Lights
+
+```python
+def describe_the_lanes():
+    def it_lights_a_lane_as_its_rolled_over(game):
+        plunged(game)
+
+        game.switch("s_lane_a")
+
+        expect(game.lights("l_lane_a")).to_have_color("white")
+
+    def it_flashes_them_all_once_theyre_all_lit(game):
+        plunged(game)
+
+        game.switch("s_lane_a", "s_lane_b", "s_lane_c")
+
+        expect(game).to_be_flashing("l_lane_a")
+```
+
+### A mode, from its cue to its end
+
+```python
+def describe_frenzy():
+    def it_starts_on_its_cue(game):
+        game.cue("frenzy")
+
+        expect(game.mode("frenzy")).to_be_running()
+
+    def it_ends_after_30_seconds(game):
+        game.cue("frenzy")
+
+        game.advance(29.9)
+        expect(game.mode("frenzy")).to_be_running()
+        game.advance(0.2)
+        expect(game.mode("frenzy")).to_be_stopped()
+
+    def it_ends_with_the_ball(game):
+        game.cue("frenzy")
+
+        game.drain(is_saved=False)
+
+        expect(game.mode("frenzy")).to_be_stopped()
+
+    def context_in_multiball():
+        def it_pays_double(game):
+            game.cue("multiball")
+            game.cue("frenzy")
+            before = game.player.score
+
+            game.switch("s_spinner")
+
+            expect(game.player.score - before).to_equal(2 * 100)
+```
+
+### Coils, and how hard they fire
+
+`to_have_pulsed` counts pulses. A coil's `hw_driver.pulses` has each one's power
+and milliseconds, for a game that fires a coil harder as it goes:
+
+```python
+def describe_the_kickback():
+    def it_kicks_the_ball_back_after_a_second(game):
+        plunged(game)
+
+        game.switch("s_kickback", state="active")
+
+        game.advance(0.9)
+        expect(game.coils("c_kickback")).not_to_have_pulsed()
+        game.advance(0.2)
+        expect(game.coils("c_kickback")).to_have_pulsed(times=1)
+
+def describe_the_shaker():
+    def it_shakes_harder_as_they_climb(game):
+        game.cue("pops_frenzy")
+
+        game.switch("s_pop", times=10, every=1)
+
+        durations = [pulse.duration for pulse in game.coils("c_shaker").hw_driver.pulses]
+        expect(durations).to_equal([80] * 3 + [160] * 4 + [255] * 3)
+```
+
+### Events
+
+```python
+def describe_the_jackpot():
+    def it_tells_the_other_modes(game):
+        game.cue("multiball")
+
+        game.switch("s_ramp")
+
+        expect(game).to_have_posted("jackpot", times=1)
+        expect(game.last_posted("jackpot")["points"]).to_equal(1_000_000)
+```
+
+### Segment displays
+
+```python
+def describe_the_score_displays():
+    def it_shows_each_players_score(game):
+        game.start_game(players=2)
+
+        expect(game.segment_displays("display1")).to_show("0")
+        expect(game.segment_displays("display3")).to_show("")
+```
+
+### A whole game
+
+Steps a whole game needs go in `tests/playing.py`, so any spec can use them:
+
+```python
+# tests/playing.py
+from vukery.testing import expect
+
+
+def wait_for(game, is_there, most=60):
+    """Let time go by until ``is_there()``, for at most ``most`` seconds."""
+    waited = 0.0
+    while not is_there() and waited < most:
+        game.advance(0.5)
+        waited += 0.5
+    expect(is_there()).to_be_true()
+
+
+def lose(game):
+    """The ball's gone, for good: down the middle with no save left."""
+    game.drain(is_saved=False)
+
+
+def play_out(game):
+    """The rest of the game: each ball plunged and lost, each high score signed, then
+    attract."""
+    for _ in range(1200):
+        if game.mode("attract").is_running():
+            return
+        if game.scene() == "enter_initials":
+            game.switch("s_start", times=3)
+        elif game.machine.game and game.machine.switches["s_plunger_lane"].state:
+            game.plunge()
+            game.advance(1)
+            lose(game)
+        game.advance(0.5)
+    expect(game.mode("attract")).to_be_running()
+```
+
+```python
+# tests/test_a_whole_game.py
+"""Whole games, start to game over, played only with switches, the way a player would."""
+
+from playing import lose, play_out, wait_for
+from vukery.testing import expect
+
+SEED = 1986
+
+
+def describe_a_whole_game():
+    def it_goes_from_start_to_game_over_through_multiball(game):
+        game.random(seed=SEED)
+        game.switch("s_start")
+        wait_for(game, lambda: game.machine.switches["s_plunger_lane"].state == 1)
+        game.plunge()
+
+        game.switch("s_lock", times=3)                    # three locks: multiball
+        expect(game.mode("multiball")).to_be_running()
+        lose(game)
+        wait_for(game, lambda: not game.mode("multiball").is_running())
+        expect(game.game.balls_in_play).to_equal(1)
+
+        lose(game)
+        expect(game.mode("bonus")).to_be_running()
+        play_out(game)
+
+        expect(game.game).to_be_none()
+        game.switch("s_start")                            # and another one starts
+        expect(game.game).not_to_be_none()
+```
+
+[COMBAT](https://github.com/deathsave/combat)'s and
+[Grand Prix](https://github.com/deathsave/grand-prix)'s `tests/test_a_whole_game.py` are whole
+games played this way.
 
 ## Coming from MPF
 
