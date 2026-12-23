@@ -4,7 +4,8 @@ import pytest
 
 from tests.helpers import basic_machine
 from vukery.cli import main
-from vukery.smells import BIG_MODE, report, smells
+from vukery.sizes import CLASS_LINES, FUNCTION_STEPS
+from vukery.smells import report, smells
 from vukery.testing import expect
 
 MODE = """
@@ -174,26 +175,6 @@ def mode_start(self):
         expect(len(found)).to_equal(1)
         expect(found[0]).to_contain("mode_start does the same as modes/war/mode.py:7")
 
-    def it_finds_a_mode_thats_grown_big(sniff):
-        lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
-        found = sniff(_hunt(f"def mode_start(self):\n{lines}"))
-        expect(len(_about(found, "a mode of its own"))).to_equal(1)
-
-    def it_points_at_the_class_so_it_can_be_left_alone(sniff):
-        lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
-        files = _hunt(f"def mode_start(self):\n{lines}")
-        code = files["modes/hunt/mode.py"]
-        expect(_about(sniff(files), "a mode of its own")[0]).to_contain(
-            f"modes/hunt/mode.py:{code.splitlines().index(_class(code)) + 1}"
-        )
-
-    def it_leaves_a_big_mode_alone_that_says_so_on_its_class(sniff):
-        lines = "\n".join(f'    self.post("step_{n}")' for n in range(BIG_MODE))
-        files = _hunt(f"def mode_start(self):\n{lines}")
-        code = files["modes/hunt/mode.py"]
-        files["modes/hunt/mode.py"] = code.replace(_class(code), f"{_class(code)}   # smells fine")
-        expect(_about(sniff(files), "a mode of its own")).to_equal([])
-
     def it_finds_a_mode_that_imports_from_another(sniff):
         code = _hunt("def mode_start(self):\n    self.log(LIMIT)")["modes/hunt/mode.py"]
         files = {"modes/hunt/mode.py": "from ..base.mode import LIMIT\n" + code}
@@ -220,6 +201,53 @@ def mode_start(self):
         files = _hunt("def mode_start(self):\n    self.log(random())")
         files["modes/hunt/mode.py"] = "from random import random\n" + files["modes/hunt/mode.py"]
         expect(len(_about(sniff(files), "game.random"))).to_equal(1)
+
+
+def _steps(count):
+    return "\n".join(f'    self.post("step_{n}")' for n in range(count))
+
+
+def describe_sandi_metzs_rules():
+    def it_finds_a_class_past_100_lines(sniff):
+        methods = "\n\n".join(
+            f"def step_{n}(self):\n    self.post('step_{n}')" for n in range(CLASS_LINES // 2)
+        )
+        found = _about(sniff(_hunt(methods)), "lines of code")
+        expect(len(found)).to_equal(1)
+        expect(found[0]).to_contain("Hunt: 1")
+
+    def it_points_at_the_class_so_it_can_be_left_alone(sniff):
+        methods = "\n\n".join(
+            f"def step_{n}(self):\n    self.post('step_{n}')" for n in range(CLASS_LINES // 2)
+        )
+        files = _hunt(methods)
+        code = files["modes/hunt/mode.py"]
+        expect(_about(sniff(files), "lines of code")[0]).to_contain(
+            f"modes/hunt/mode.py:{code.splitlines().index(_class(code)) + 1}"
+        )
+
+    def it_leaves_a_big_class_alone_that_says_so(sniff):
+        methods = "\n\n".join(
+            f"def step_{n}(self):\n    self.post('step_{n}')" for n in range(CLASS_LINES // 2)
+        )
+        files = _hunt(methods)
+        code = files["modes/hunt/mode.py"]
+        files["modes/hunt/mode.py"] = code.replace(_class(code), f"{_class(code)}   # smells fine")
+        expect(_about(sniff(files), "lines of code")).to_equal([])
+
+    def it_finds_a_function_past_10_steps(sniff):
+        found = sniff(_hunt(f"def mode_start(self):\n{_steps(FUNCTION_STEPS + 1)}"))
+        says = "mode_start: 11 steps (10 at most): name some of them, as functions of their own"
+        expect(_about(found, "steps")).to_equal([f"modes/hunt/mode.py:7: {says}"])
+
+    def it_leaves_10_alone(sniff):
+        found = sniff(_hunt(f"def mode_start(self):\n{_steps(FUNCTION_STEPS)}"))
+        expect(_about(found, "steps")).to_equal([])
+
+    def it_finds_more_than_4_parameters(sniff):
+        found = sniff(_hunt("def mode_start(self, a, b, c, d, e, **kwargs):\n    self.post(a)"))
+        says = "mode_start takes 5 (4 at most): some may belong together, as an object"
+        expect(_about(found, "takes")).to_equal([f"modes/hunt/mode.py:7: {says}"])
 
 
 def describe_modes_vuk_me_cant_cue():

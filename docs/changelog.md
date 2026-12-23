@@ -7,6 +7,13 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.2.10<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`vuk what smells` holds a game to [Sandi Metz's rules](tools/smells.md#sandi-metzs-rules):**
+  a class of 100 lines of code at most, a function of 10 steps (statements, so a call laid out
+  one argument a line is one), and 4 parameters. They replace the 300-line mode. vukery holds
+  itself to them too: what's past them today is listed, to be fixed, and nothing new can be.
+
 ## 0.2.10 (2026-12-23)
 
 - **A game ends once its modes have stopped:** `game_ended` comes after every game mode's
