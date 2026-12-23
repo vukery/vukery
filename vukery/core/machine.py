@@ -18,6 +18,7 @@ Startup, in order:
 import asyncio
 import hashlib
 import importlib
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -319,7 +320,11 @@ class Machine(Logs):
         self.begin()
 
     def begin(self) -> None:
-        """Everything's loaded: attract, and whatever else runs between games, starts."""
+        """Everything's loaded: attract, and whatever else runs between games, starts. On a
+        machine, only once what's been written is on the disk (an update, the kept sounds): attract
+        says it can be switched off at the wall."""
+        if self.production:
+            os.sync()
         self.events.post("reset_complete")
 
     def set_coil_strength(self, name: str, strength: str) -> None:

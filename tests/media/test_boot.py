@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.helpers import basic_machine
+from vukery.core import machine as machine_module
 from vukery.core.clock import VirtualClock
 from vukery.core.machine import Machine
 from vukery.mc.app import (
@@ -190,6 +191,17 @@ def describe_the_machine():
         expect(_attract(machine)).to_be_true()
         expect([message["type"] for message in heard[:2]]).to_equal(["welcome", "started"])
         expect(machine.media.welcome()["started"]).to_be_true()
+
+    def it_puts_whats_been_written_on_the_disk_before_attract_on_a_machine(start, monkeypatch):
+        machine, clock = start()
+        machine.production = True
+        synced = []
+        monkeypatch.setattr(machine_module.os, "sync", lambda: synced.append(_attract(machine)))
+
+        _loaded(machine, clock, "main")
+
+        expect(synced).to_equal([False])              # once, and attract hadn't started yet
+        expect(_attract(machine)).to_be_true()
 
     def it_waits_for_every_display(start):
         machine, clock = start(displays=("main", "apron"))
