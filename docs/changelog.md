@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.1<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.2<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.2 (2026-12-22)
+
+- **`vuk what survives`:** each function in `modes/` broken in turn (a `return` at its top), in
+  a copy of the game, and the ones no spec notices or runs. See
+  [Testing a game](getting-started/testing.md#finding-what-isnt-specced).
 
 ## 0.2.1 (2026-12-22)
 
