@@ -5,7 +5,14 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.2<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.3<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.3 (2026-12-22)
+
+- **CobraPin:** when the kernel's `cytherm` driver (a USB thermometer's, with the same USB ID) has
+  the legacy OPP boards, so they have no serial port, the error says so and how to free them,
+  instead of asking whether they're connected. vukery-os 0.0.8 keeps it away from them from the
+  start of boot ([CobraPin hardware](hardware/cobrapin.md)).
 
 ## 0.2.2 (2026-12-22)
 
