@@ -5,7 +5,12 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.8<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.9<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.9 (2026-12-23)
+
+- **The loading screen ("brace for vukery…") stays up for a second at least,** not 3: a machine
+  is ready 2 seconds sooner. vukery-os boots to the same screen, so it's been up a while already.
 
 ## 0.2.8 (2026-12-22)
 
