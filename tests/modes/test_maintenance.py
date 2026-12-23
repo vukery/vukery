@@ -137,6 +137,20 @@ def describe_getting_in():
             expect(game).to_have_posted("game_ended", times=1)
             expect(game).not_to_have_posted("ball_ending")       # no bonus, high scores or match
 
+        def it_keeps_the_game_until_its_modes_have_stopped(game):
+            game.start_game()
+            had_game = []
+            game.machine.events.add_handler(
+                "mode_base_stopped",
+                lambda **_: had_game.append(game.machine.game is not None),
+            )
+
+            _enter(game)
+
+            expect(had_game).to_equal([True])           # what hears it stop still has the game
+            expect(game.game).to_be_none()
+            expect(game).to_have_posted("game_ended", times=1)
+
         def it_starts_no_attract_under_it(game):
             game.start_game()
 

@@ -979,6 +979,19 @@ class ModeController:
         if not stopping:
             return
         queue.wait()
+        self._stop(stopping, then=queue.clear)
+
+    def stop_game_modes(self, then: Callable[[], None] = lambda: None) -> None:
+        """Stop the game's modes, and call ``then`` once they all have: until then, what they do
+        as they stop (and what others do as they hear it) still has its game."""
+        self._stop([m for m in self.modes.values() if m.is_active and m.is_game], then)
+
+    def _stop(self, stopping: list[Mode], then: Callable[[], None]) -> None:
+        """Stop each of ``stopping``, and call ``then`` as the last one's ``mode_<name>_stopped`` is
+        posted: what it posts comes after they've all stopped."""
+        if not stopping:
+            then()
+            return
         waiting = {m.name for m in stopping}
         handlers: list[Any] = []
 
@@ -986,7 +999,7 @@ class ModeController:
             waiting.discard(name)
             if not waiting:
                 self.machine.events.remove_handlers(handlers)
-                queue.clear()
+                then()
 
         def stopped_handler(name: str) -> Callable[..., None]:
             def handler(**_: Any) -> None:
@@ -1003,8 +1016,3 @@ class ModeController:
             )
         for mode in stopping:
             mode.stop()
-
-    def stop_game_modes(self) -> None:
-        for mode in self.modes.values():
-            if mode.is_active and mode.is_game:
-                mode.stop()

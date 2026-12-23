@@ -142,7 +142,9 @@ class Game(BuiltInMode, built_in=True):
         self._log_scores()
         await events.post_async("game_will_end")
         await events.post_queue_async("game_ending")
-        self.machine.modes.stop_game_modes()
+        stopped = asyncio.get_running_loop().create_future()
+        self.machine.modes.stop_game_modes(then=lambda: stopped.set_result(None))
+        await stopped
         await events.post_async("game_ended")
 
     def _log_scores(self) -> None:
@@ -230,8 +232,7 @@ class Game(BuiltInMode, built_in=True):
 
         events = self.machine.events
         events.post("ball_will_end")
-        self.machine.modes.stop_game_modes()
-        events.post("game_ended")
+        self.machine.modes.stop_game_modes(then=lambda: events.post("game_ended"))
 
     def end_ball(self) -> None:
         """Step: end the current ball now (e.g. after a tilt)."""

@@ -92,6 +92,20 @@ def describe_the_game():
             expect(game.game.is_ball_ending).to_be_false()     # ball 2 is under way
             expect(game.game.is_ball_in_play).to_be_true()
 
+        def it_keeps_the_game_until_its_modes_have_stopped(game):
+            game.machine.modes["base"].will_stop_on_ball_end = False    # it lasts the game
+            game.start_game()
+            had_game = []
+            game.machine.events.add_handler(
+                "mode_base_stopped",
+                lambda **_: had_game.append(game.machine.game is not None),
+            )
+
+            game.play_out()
+
+            expect(had_game).to_equal([True])           # what hears it stop still has the game
+            expect(game.game).to_be_none()
+
         def it_is_ending_once_the_game_is_abandoned(game):
             game.start_game()
             game.game.abandon()
