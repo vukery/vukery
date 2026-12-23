@@ -5,7 +5,14 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.0<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.1<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.1 (2026-12-22)
+
+- **Specs can wait, play a game out and place balls at power-on:** `game.wait_for(lambda: ...)`,
+  `game.play_out()` (each ball plunged and lost, each high score signed, until the game is over)
+  and `game.at_power_on("s_hole", empty=["s_trough3"])`. See
+  [Testing a game](getting-started/testing.md#actions).
 
 ## 0.2.0 (2026-12-22)
 
