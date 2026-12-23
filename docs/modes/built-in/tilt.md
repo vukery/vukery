@@ -1,6 +1,6 @@
 # Tilt
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Built: warnings, tilt, slam tilt, settling, the look. As MPF's `tilt`
     mode, and specced with MPF's tilt scenarios.
 
@@ -81,8 +81,8 @@ moments, such as blinking the backbox tilt light, override
 |---|---|
 | `tilt_warning` | `warnings`, `warnings_remaining` |
 | `tilt_warning_1`, `tilt_warning_2`… | |
-| `tilt` | the ball is tilted (`game.tilted` is true until it clears) |
-| `slam_tilt` | (`game.slam_tilted` is true) |
+| `tilt` | the ball is tilted (`game.is_tilted` is true until it clears) |
+| `slam_tilt` | (`game.is_slam_tilted` is true) |
 | `tilt_clear` | the balls are in and the bob has settled |
 
 ## Its steps

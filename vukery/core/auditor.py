@@ -117,7 +117,7 @@ class Auditor:
         self.autosave_events = bool(data.get("autosave_events", True))
         self.missing_switch_min_games = int(data.get("missing_switch_min_games", 10))
         self.top_records = int(data.get("num_player_top_records", 10))
-        self.enabled = False
+        self.is_enabled = False
         self.audits: dict[str, dict[str, Any]] = {}
         self._game_started: float | None = None   # when the game being played started
         self._balls = 0                           # balls the game being played has started
@@ -192,9 +192,9 @@ class Auditor:
     # --- counting
 
     def enable(self, **_: Any) -> None:
-        if self.enabled:
+        if self.is_enabled:
             return
-        self.enabled = True
+        self.is_enabled = True
         events = self.machine.events
         if "events" in self.audit_kinds:
             for event in self.events:
@@ -213,9 +213,9 @@ class Auditor:
         self._changed()
 
     def disable(self, **_: Any) -> None:
-        if not self.enabled:
+        if not self.is_enabled:
             return
-        self.enabled = False
+        self.is_enabled = False
         self.machine.events.remove_handlers(self._handlers)
         self._handlers = []
         if self._switch in self.machine.switches.monitors:
@@ -225,7 +225,7 @@ class Auditor:
     def audit(self, category: str, name: str, value: Any = None) -> None:
         """Count ``name`` in ``category`` once more (or set it to ``value``), while the auditor
         is on."""
-        if not (self.on and self.enabled):
+        if not (self.on and self.is_enabled):
             return
         entries = self.audits.setdefault(category, {})
         entries[name] = int(entries.get(name, 0)) + 1 if value is None else value

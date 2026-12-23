@@ -631,7 +631,7 @@ class MediaServer(Logs):
             self.warning_log("Ignoring a cue for %s: switches come from the hardware", name)
         elif name not in self.machine.modes.modes:
             self.warning_log("Ignoring a cue for %s: no such mode", name)
-        elif self._cueing is not None and self._cueing.running:
+        elif self._cueing is not None and self._cueing.is_running:
             self.warning_log("Ignoring a cue for %s: still cueing %s", name, self._cueing.target)
         else:
             self._cueing = Cue(self.machine)

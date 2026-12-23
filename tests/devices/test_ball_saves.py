@@ -61,7 +61,7 @@ def describe_a_ball_save():
         expect(game.machine.playfield.will_ball_return()).to_be_false()
 
     def it_is_enabled_by_its_events(game):
-        expect(_save(game).enabled).to_be_true()
+        expect(_save(game).is_enabled).to_be_true()
         expect(game).to_have_posted("ball_save_default_enabled", times=1)
 
     def it_saves_a_drained_ball_and_serves_another(game):  # MPF: test_ball_save
@@ -75,13 +75,13 @@ def describe_a_ball_save():
     def it_saves_only_as_many_balls_as_it_has(game):
         game.switch("s_target")
         game.drain()
-        expect(_save(game).enabled).to_be_false()              # one save, used
+        expect(_save(game).is_enabled).to_be_false()           # one save, used
         game.drain()
         expect(game.player.ball).to_equal(2)
 
     def it_waits_for_the_ball_to_be_in_play_before_the_clock_starts(game):
         game.advance(30)
-        expect(_save(game).enabled).to_be_true()               # no playfield switch yet: no clock
+        expect(_save(game).is_enabled).to_be_true()            # no playfield switch yet: no clock
         expect(game).not_to_have_posted("ball_save_default_timer_start")
 
     def describe_its_clock():  # MPF: test_ball_save_timer
@@ -94,9 +94,9 @@ def describe_a_ball_save():
             expect(_save(game).state).to_equal("hurry_up")        # 2 s before the end
             game.advance(2)
             expect(_save(game).state).to_equal("grace_period")    # still saving, lights off
-            expect(_save(game).enabled).to_be_true()
+            expect(_save(game).is_enabled).to_be_true()
             game.advance(2)
-            expect(_save(game).enabled).to_be_false()
+            expect(_save(game).is_enabled).to_be_false()
             game.drain()
             expect(game.player.ball).to_equal(2)
 
@@ -145,14 +145,14 @@ def describe_other_ball_saves():
         rig.drain()
         rig.drain()
         expect(rig.player.ball).to_equal(1)
-        expect(_save(rig, "pazuzu").enabled).to_be_false()
+        expect(_save(rig, "pazuzu").is_enabled).to_be_false()
 
     def it_saves_any_number_with_balls_to_save_minus_one(rig):  # MPF: test_unlimited
         rig.post("start_unlimited")
         for _ in range(4):
             rig.drain()
         expect(rig.player.ball).to_equal(1)
-        expect(_save(rig, "unlimited").enabled).to_be_true()
+        expect(_save(rig, "unlimited").is_enabled).to_be_true()
 
     def it_saves_only_the_last_ball_in_play(rig):  # MPF: test_only_last (Grand Prix's ball_start)
         rig.post("start_last_ball")

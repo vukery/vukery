@@ -248,7 +248,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def __init__(self, machine: Any):
         super().__init__(machine)
         self.door: MaintenanceDoor | None = None   # set by the machine
-        self.inside = False
+        self.is_inside = False
         # menu, tests, switches, coils, lights, adjustments, strength or audits
         self.page = "menu"
         pages: tuple[str, ...] = ("menu", "tests", *TESTS, *LISTS)
@@ -256,7 +256,7 @@ class Maintenance(BuiltInMode, built_in=True):
         # the value being chosen for a setting, or a coil's strength (None: not editing)
         self.editing: Any = None
         self._confirming = False           # start pressed once on a RESET line
-        self.all_on = False                # the light test: every light on
+        self.is_all_on = False             # the light test: every light on
         self._blink_on = False
         self._handlers: list[Any] = []
         self._pressed: set[str] = set()    # flippers down since the last chord ended
@@ -391,11 +391,11 @@ class Maintenance(BuiltInMode, built_in=True):
     @property
     def is_in_use(self) -> bool:
         """Open, or opening: no game, and no attract, until it's closed."""
-        return (self.active or self.starting) and not self.stopping
+        return (self.is_active or self.is_starting) and not self.is_stopping
 
     def mode_start(self, **_: Any) -> None:
         self.info_log("Entering maintenance")
-        self.inside = True
+        self.is_inside = True
         self._reboot_ready = False         # a prompt left last time doesn't wait for start now
         # no searching (and pulsing coils) while someone works on it
         self.machine.ball_search.block()
@@ -426,7 +426,7 @@ class Maintenance(BuiltInMode, built_in=True):
         self.page = "menu"
         self.machine.events.remove_handlers(self._handlers)
         self._handlers = []
-        self.inside = False
+        self.is_inside = False
         self.machine.ball_search.unblock()
         self.post("service_mode_exited")
 
@@ -489,7 +489,7 @@ class Maintenance(BuiltInMode, built_in=True):
                 pages = self._pages("switches")
                 self.index["switches"] = (self.index["switches"] + by) % pages
             case "coils" | "lights" as page if self._things(page):
-                self.all_on = False
+                self.is_all_on = False
                 self.index[page] = (self.index[page] + by) % len(self._things(page))
             case _:
                 return
@@ -534,7 +534,7 @@ class Maintenance(BuiltInMode, built_in=True):
                 self._pick_strength(self._coil())
                 self._refresh()
             case "lights" if self._things("lights"):
-                self.all_on = not self.all_on
+                self.is_all_on = not self.is_all_on
                 self._refresh()
             case "coils" if coils := self._things("coils"):
                 self._fire(coils[self.index["coils"]])
@@ -641,7 +641,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def _leave_page(self) -> None:
         self.editing, self._confirming = None, False
         self._try_volume()
-        self.all_on = False
+        self.is_all_on = False
         self.cancel_delay("blink")
         if self.page == "lights":
             for light in self.machine.lights.values():
@@ -886,7 +886,7 @@ class Maintenance(BuiltInMode, built_in=True):
                 return CLOSED
             case "switches":
                 return MISSING if name in missing else OPEN
-            case "lights" if self.all_on:
+            case "lights" if self.is_all_on:
                 return OPEN
             case _:
                 return PICKED if picked else PLAIN
@@ -932,7 +932,7 @@ class Maintenance(BuiltInMode, built_in=True):
                 return "BOTH FLIPPERS: BACK"
             case "coils":
                 return f"{things[self.index['coils']]}   START PULSES   BOTH FLIPPERS: BACK"
-            case _ if self.all_on:
+            case _ if self.is_all_on:
                 return "ALL ON   START: ONE AT A TIME   BOTH FLIPPERS: BACK"
             case _:
                 return f"{things[self.index['lights']]}   START: ALL ON   BOTH FLIPPERS: BACK"
@@ -942,7 +942,7 @@ class Maintenance(BuiltInMode, built_in=True):
         lights = self._things("lights")
         picked = lights[self.index["lights"]] if lights else None
         for name, light in self.machine.lights.items():
-            on = self.all_on or (name == picked and self._blink_on)
+            on = self.is_all_on or (name == picked and self._blink_on)
             light.color(WHITE if on else BLACK, priority=self.priority, key=LIGHTS_KEY)
 
     def _blink(self) -> None:
@@ -953,7 +953,7 @@ class Maintenance(BuiltInMode, built_in=True):
     def switch_changed(self, name: str, state: int) -> None:
         """The door saw a switch change: the switch test shows it (and plays ``switch_sound`` as
         one closes)."""
-        if not (self.inside and self.page == "switches"):
+        if not (self.is_inside and self.page == "switches"):
             return
 
         self._publish_grid("switches")

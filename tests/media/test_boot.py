@@ -177,7 +177,7 @@ def describe_the_machine():
         clock.advance(0)
 
     def _attract(machine):
-        return machine.modes["attract"].active
+        return machine.modes["attract"].is_active
 
     def it_starts_attract_once_its_display_has_loaded(start):
         machine, clock = start()

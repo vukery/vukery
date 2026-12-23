@@ -1,6 +1,6 @@
 # Drop targets
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     MPF's `drop_targets:` and `drop_target_banks:` devices work: down and
     up from the switch, reset and knockdown coils, keep up, ignoring the
     switches while a coil fires, reset and knockdown retries, reset on
@@ -84,7 +84,7 @@ class PureEvil(Mode):
 
     @on.switch("s_disqualifier")
     def target_hit(self):
-        if self.machine.drop_targets["disqualifier"].complete:
+        if self.machine.drop_targets["disqualifier"].is_complete:
             return BLOCK                   # still down, as far as it's read: a bounce
         self.post("pure_evil_exits")
         return None

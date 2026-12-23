@@ -108,20 +108,20 @@ class QueuedEvent:
     """
 
     def __init__(self) -> None:
-        self.waiting = False
+        self.is_waiting = False
         self._released: asyncio.Event | None = None
 
     def wait(self) -> None:
-        self.waiting = True
+        self.is_waiting = True
 
     def clear(self) -> None:
-        self.waiting = False
+        self.is_waiting = False
         if self._released:
             self._released.set()
 
     async def until_cleared(self) -> None:
         """Wait until ``clear()`` if ``wait()`` was called; otherwise return right away."""
-        if self.waiting:
+        if self.is_waiting:
             self._released = asyncio.Event()
             await self._released.wait()
 
@@ -145,7 +145,7 @@ class EventManager:
         self._callbacks: list[tuple[Callable[..., Any], dict[str, Any]]] = []
         self._queue_tasks: set[asyncio.Task[None]] = set()
         self.monitors: list[Callable[[str, dict[str, Any]], None]] = []
-        self.stopped = False
+        self.is_stopped = False
 
     # --- handlers
 
@@ -228,7 +228,7 @@ class EventManager:
         return await future
 
     def _post(self, posted: _Posted) -> None:
-        if self.stopped:
+        if self.is_stopped:
             log.warning("Event posted after stop: %s", posted.event)
             return
         log.debug("Event: %s %s", posted.event, posted.kwargs or "")
@@ -241,7 +241,7 @@ class EventManager:
         self._queue.append(posted)
 
     def stop(self) -> None:
-        self.stopped = True
+        self.is_stopped = True
         for task in self._queue_tasks:
             task.cancel()
 

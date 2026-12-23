@@ -241,7 +241,7 @@ def describe_what_the_dashboard_can_send():
         expect({name: list(c.hw_driver.pulses) for name, c in rig.machine.coils.items()}).to_equal(
             drivers
         )
-        expect(rig.machine.coils["c_left_flipper"].enabled).to_equal(False)
+        expect(rig.machine.coils["c_left_flipper"].is_enabled).to_equal(False)
 
 
 def describe_the_dashboard_config():

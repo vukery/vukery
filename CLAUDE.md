@@ -104,8 +104,8 @@ think one is wrong, say so instead of working around it.
   with `is_`, `will_`, `can_` or `has_`, never `does_` (`will_ball_return()`,
   `is_complete`, `will_block=True`, `is_auto_launch: false`, `can_enable`).
   Actions that also report how they went (`eject()`, `reset()`) keep their
-  verb. Device and mode state MPF names (`enabled`, `active`, a drop target's
-  `complete`) keeps MPF's names for now: ask before renaming it.
+  verb. So does state: `is_enabled`, a mode's `is_active`, a drop target's
+  `is_complete`.
 - **Keep MPF's names wherever there's an equivalent,** except where they
   repeat their place or a yes or no isn't a question: events (`ball_started`,
   `mode_<name>_started`, `<switch>_active`), sections, config keys and device

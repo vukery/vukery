@@ -13,9 +13,9 @@ past the coil's limit.
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
-from vukery.core.errors import CoilLimitError, unknown_settings
+from vukery.core.errors import CoilLimitError, RenamedState, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.platforms.interfaces import DriverConfig, HoldSettings, PulseSettings
@@ -79,9 +79,11 @@ def _at_strength(pulse_ms: int, strength: str) -> int:
     return pulse_ms + change if steps > 0 else max(1, pulse_ms - change)
 
 
-class Coil(Logs):
+class Coil(RenamedState, Logs):
     """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware.
     Each one is logged (debug), as ``devices.coil.<name>``."""
+
+    renamed_state: ClassVar[dict[str, str]] = {"enabled": "is_enabled"}
 
     def __init__(self, config: CoilConfig, platform: Any, max_pulse_ms: int):
         self.config = config
@@ -90,7 +92,7 @@ class Coil(Logs):
         self.name = config.name
         self.platform_max_pulse_ms = max_pulse_ms
         self.pulses = 0        # how many times the engine has pulsed it (for vuk me)
-        self.enabled = False   # held on by the engine
+        self.is_enabled = False   # held on by the engine
         self.hw_driver = platform.configure_driver(
             self.driver_config(),
             config.number,
@@ -225,7 +227,7 @@ class Coil(Logs):
             )
         self.debug_log("On: %s ms at %s, then holding at %s", ms, power, hold)
         self.hw_driver.enable(PulseSettings(power=power, duration=ms), HoldSettings(power=hold))
-        self.enabled = True
+        self.is_enabled = True
 
     def timed_enable(
         self,
@@ -253,4 +255,4 @@ class Coil(Logs):
     def disable(self) -> None:
         self.debug_log("Off")
         self.hw_driver.disable()
-        self.enabled = False
+        self.is_enabled = False

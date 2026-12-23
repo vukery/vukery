@@ -123,8 +123,8 @@ class Cue(Logs):
         self.machine = machine
         self.steps: list[_Step] = []
         self.target: str | None = None          # the mode it's for
-        self.running = False
-        self.finished = False
+        self.is_running = False
+        self.is_finished = False
         self._waited = 0.0
         self.configure_logging("cue")
 
@@ -207,7 +207,7 @@ class Cue(Logs):
         """Cue the mode ``name``: its cue's steps, one after another."""
         self.target = name
         self.mode(name)
-        self.running = True
+        self.is_running = True
         self.info_log("Cueing %s", name)
         self._next()
 
@@ -244,7 +244,7 @@ class Cue(Logs):
     def _finish(self) -> None:
         self._stop()
         mode = self.machine.modes.modes.get(self.target or "")
-        if mode is not None and not (mode.active or mode.starting):
+        if mode is not None and not (mode.is_active or mode.is_starting):
             self.warning_log(
                 "Cued %s, but it didn't start: its cue (def cue) may need more",
                 self.target,
@@ -254,14 +254,14 @@ class Cue(Logs):
 
     def _stop(self) -> None:
         self.steps.clear()
-        self.running = False
-        self.finished = True
+        self.is_running = False
+        self.is_finished = True
 
     # --- what the steps do, as the running cue: steps they add go next
 
     def cue_now(self, name: str) -> None:
         mode = self.machine.modes[name]
-        if mode.active or mode.starting:
+        if mode.is_active or mode.is_starting:
             return
         if not mode.has_own_cue() and self.machine.modes.is_elevated(name):
             events = ", ".join(_start_events(mode)) or "what its code says"

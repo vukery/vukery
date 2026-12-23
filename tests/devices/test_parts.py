@@ -45,14 +45,14 @@ def describe_a_multiball():
         _start(game)
         expect(game).to_have_posted("multiball_frenzy_started")
         expect(game.game.balls_in_play).to_equal(2)
-        expect(game.mode("frenzy").multiball.shoot_again).to_be_true()
+        expect(game.mode("frenzy").multiball.is_shooting_again).to_be_true()
         game.stop()
 
     def it_stops_giving_balls_back_with_its_mode(tmp_path):
         game = _rig(tmp_path, "multiball = Multiball(balls=2, shoot_again=10)")
         _start(game)
         game.post("frenzy_over")
-        expect(game.machine.multiballs["frenzy"].shoot_again).to_be_false()
+        expect(game.machine.multiballs["frenzy"].is_shooting_again).to_be_false()
         game.stop()
 
     def it_can_wait_for_the_mode_to_start_it(tmp_path):
@@ -68,11 +68,11 @@ def describe_a_ball_save():
     def it_is_on_while_its_mode_runs(tmp_path):
         game = _rig(tmp_path, "save = BallSave(balls=-1)")
         _start(game)
-        expect(game.machine.ball_saves["frenzy"].enabled).to_be_true()
+        expect(game.machine.ball_saves["frenzy"].is_enabled).to_be_true()
         game.drain()
         expect(game.game.balls_in_play).to_equal(1)
         game.post("frenzy_over")
-        expect(game.machine.ball_saves["frenzy"].enabled).to_be_false()
+        expect(game.machine.ball_saves["frenzy"].is_enabled).to_be_false()
         game.stop()
 
     def it_flashes_its_light_while_its_clock_runs(tmp_path):
@@ -98,7 +98,7 @@ def describe_a_ball_save():
     def it_can_wait_for_the_mode(tmp_path):
         game = _rig(tmp_path, "save = BallSave(active_time=5, will_start_with_mode=False)")
         _start(game)
-        expect(game.mode("frenzy").save.enabled).to_be_false()
+        expect(game.mode("frenzy").save.is_enabled).to_be_false()
         game.stop()
 
 
@@ -137,7 +137,7 @@ def describe_a_ball_hold():
     def it_can_wait_for_the_mode(tmp_path):
         game = _rig(tmp_path, 'hold = BallHold("bd_lock", will_start_with_mode=False)')
         _start(game)
-        expect(game.mode("frenzy").hold.enabled).to_be_false()
+        expect(game.mode("frenzy").hold.is_enabled).to_be_false()
         game.stop()
 
 

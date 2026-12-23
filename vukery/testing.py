@@ -246,10 +246,10 @@ class GameRig:
         cue = Cue(self.machine)
         cue.run(mode)
         waited = 0.0
-        while cue.running and waited < most:
+        while cue.is_running and waited < most:
             self.advance(0.1)
             waited += 0.1
-        if cue.running:
+        if cue.is_running:
             raise AssertionError(f"Cueing {mode} took more than {most} seconds")
 
     def stop(self) -> None:
@@ -445,11 +445,11 @@ class Expectation:
 
     def to_be_running(self) -> None:
         mode = self._mode()
-        assert mode.active, f"expected mode {mode.name} to be running, but it's stopped"
+        assert mode.is_active, f"expected mode {mode.name} to be running, but it's stopped"
 
     def to_be_stopped(self) -> None:
         mode = self._mode()
-        assert not mode.active, f"expected mode {mode.name} to be stopped, but it's running"
+        assert not mode.is_active, f"expected mode {mode.name} to be stopped, but it's running"
 
     def to_be_active(self) -> None:
         switch = self._switch()

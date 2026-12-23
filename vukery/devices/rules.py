@@ -14,9 +14,9 @@ never say when a rule fires a coil, so that's what there is to go on when a flip
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.log import Logs
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import names
@@ -60,14 +60,16 @@ class RuleConfig:
     disable_events: tuple[str, ...] = DEFAULT_DISABLE
 
 
-class _Rule(Logs):
+class _Rule(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {"enabled": "is_enabled"}
     kind = "rule"
 
     def __init__(self, config: RuleConfig, machine: Machine):
         self.config = config
         self.name = config.name
         self.machine = machine
-        self.enabled = False
+        self.is_enabled = False
         self.configure_logging(f"devices.{self.kind}.{self.name}")
         self.coil = machine.coils[config.coil]
         self.switch = machine.switches[config.switch]
@@ -98,9 +100,9 @@ class _Rule(Logs):
         raise NotImplementedError
 
     def disable(self) -> None:
-        if self.enabled:
+        if self.is_enabled:
             self.platform.clear_hw_rule(*self._settings())
-            self.enabled = False
+            self.is_enabled = False
 
 
 class AutofireCoil(_Rule):
@@ -166,9 +168,9 @@ class AutofireCoil(_Rule):
         )
 
     def enable(self) -> None:
-        if not self.enabled:
+        if not self.is_enabled:
             self.platform.set_pulse_on_hit_rule(*self._settings())
-            self.enabled = True
+            self.is_enabled = True
 
 
 class Flipper(_Rule):
@@ -286,7 +288,7 @@ class Flipper(_Rule):
         return SwitchSettings(hw_switch=switch.hw, invert=switch.invert, debounce=False)
 
     def enable(self) -> None:
-        if self.enabled:
+        if self.is_enabled:
             return
         platform = self.platform
         button = self._switch(self.switch)
@@ -320,13 +322,13 @@ class Flipper(_Rule):
                 button,
                 self._driver(self.hold_coil, hold=True),
             )
-        self.enabled = True
+        self.is_enabled = True
         self.info_log("On")
 
     def disable(self) -> None:
         """Clear every rule it set, as MPF's does: the button's and EOS's on the main coil, the
         button's on the hold coil."""
-        if not self.enabled:
+        if not self.is_enabled:
             return
         platform = self.platform
         main = self._driver(self.coil, hold=not self.is_dual_wound)
@@ -338,7 +340,7 @@ class Flipper(_Rule):
                 self._switch(self.switch),
                 self._driver(self.hold_coil, hold=True),
             )
-        self.enabled = False
+        self.is_enabled = False
         self.info_log("Off")
 
     # --- its log
@@ -348,7 +350,7 @@ class Flipper(_Rule):
         boards were told to do."""
         pressed_at = self.switch.last_change
         self._pressed_at = pressed_at
-        if not self.enabled:
+        if not self.is_enabled:
             self.debug_log("Pressed while it's off: nothing fires it")
             return
 
@@ -381,7 +383,7 @@ class Flipper(_Rule):
     def driven(self) -> set[str]:
         """The coils its rules hold on right now (for vuk me): the hold coil while the button is
         down, and the main coil until EOS closes."""
-        if not (self.enabled and self.switch.state):
+        if not (self.is_enabled and self.switch.state):
             return set()
         on: set[str] = {self.hold_coil.name} if self.hold_coil is not None else set()
         if not (

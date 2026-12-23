@@ -13,7 +13,8 @@ The tables below list every one: in game code, and in the config. Each page's
 **Coming from MPF** section maps the rest of what it covers. An old name is
 refused, with its new one: a mode setting `game_mode = False`, or a config with
 `auto_launch: false`, stops the machine and says what it's called now. An old
-argument or method name fails as any unknown one does.
+argument or method name fails as any unknown one does, and state read by its old name
+(`mode.active`) is an error that says the new one.
 
 ## In game code
 
@@ -93,6 +94,22 @@ argument or method name fails as any unknown one does.
 
 ## Kept as MPF has them
 
+## State, as a question
+
+What a mode, the game or a device is doing right now (vukery 0.2):
+
+| What | MPF | vukery |
+|---|---|---|
+| a mode | `active`, `starting`, `stopping` | `is_active`, `is_starting`, `is_stopping`; in a mode, `self.is_running("name")` |
+| the game | `tilted`, `slam_tilted`, `ending` | `is_tilted`, `is_slam_tilted`, `is_ending` |
+| a coil, flipper, autofire coil, ball save, ball hold, multiball, ball search | `enabled` | `is_enabled` |
+| a ball save | `timer_started` | `has_timer_started` |
+| a multiball | `shoot_again` | `is_shooting_again` (its `shoot_again` setting keeps its name) |
+| ball search | `started`, `blocked` | `is_searching`, `is_blocked` |
+| a drop target or bank | `complete` | `is_complete` |
+| a running show | `stopped`, `paused` | `is_stopped`, `is_paused` |
+| a queue event's `queue` | `waiting` | `is_waiting` |
+
 Though they repeat a word or aren't questions, these keep MPF's names: events
 (`ball_hold_<name>_held_ball`, `max_credits_reached`), saved machine variables
 (`replay_score`, `free_play`), the tilt's `warnings_to_tilt` (the operator
@@ -101,4 +118,4 @@ setting's name too), and `mode_start` and `mode_stop`.
 ## From vukery 0.0.x
 
 0.1.0 made these names shorter, and every yes or no a question (the tables'
-vukery column). Before it, vukery used MPF's.
+vukery column). Before it, vukery used MPF's. 0.2.0 made state a question too (the last table).

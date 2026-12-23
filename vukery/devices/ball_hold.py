@@ -33,9 +33,9 @@ Events (MPF's): ``ball_hold_<name>_held_ball`` (``balls_held``,
 
 from collections import deque
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from vukery.core.errors import ConfigError, unknown_settings
+from vukery.core.errors import ConfigError, RenamedState, unknown_settings
 from vukery.core.events import Handler
 from vukery.core.log import Logs
 from vukery.core.yaml_values import names, timed_events
@@ -120,14 +120,16 @@ class BallHoldConfig:
         )
 
 
-class BallHold(Logs):
+class BallHold(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {"enabled": "is_enabled"}
     def __init__(self, config: BallHoldConfig, machine: Machine):
         self.config = config
         self.name = config.name
         self.machine = machine
         self.configure_logging(f"devices.ball_hold.{self.name}")
         self.devices = [machine.ball_devices[name] for name in config.hold_devices]
-        self.enabled = False
+        self.is_enabled = False
         self.balls_held = 0
         self._queue: deque[tuple[BallDevice, int]] = deque()   # (device, balls) as they were held
         self._handlers: list[Handler] = []
@@ -147,9 +149,9 @@ class BallHold(Logs):
     # --- on and off
 
     def enable(self) -> None:
-        if self.enabled:
+        if self.is_enabled:
             return
-        self.enabled = True
+        self.is_enabled = True
         self.debug_log("Enabled")
         events = self.machine.events
         for device in self.devices:
@@ -169,9 +171,9 @@ class BallHold(Logs):
 
     def disable(self) -> None:
         """Hold no more balls (the ones it has stay held)."""
-        if not self.enabled:
+        if not self.is_enabled:
             return
-        self.enabled = False
+        self.is_enabled = False
         self.debug_log("Disabled")
         self.machine.events.remove_handlers(self._handlers)
         self._handlers = []

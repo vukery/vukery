@@ -31,9 +31,9 @@ Events (MPF's): ``multiball_<name>_started`` (``balls``), ``_shoot_again``
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from vukery.core.errors import ConfigError, unknown_settings
+from vukery.core.errors import ConfigError, RenamedState, unknown_settings
 from vukery.core.events import Handler
 from vukery.core.log import Logs
 from vukery.core.yaml_values import ms_time, names, timed_events, yes_or_no
@@ -132,14 +132,19 @@ class MultiballConfig:
         )
 
 
-class Multiball(Logs):
+class Multiball(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {
+        "enabled": "is_enabled",
+        "shoot_again": "is_shooting_again",
+    }
     def __init__(self, config: MultiballConfig, machine: Machine):
         self.config = config
         self.name = config.name
         self.machine = machine
         self.configure_logging(f"devices.multiball.{self.name}")
-        self.enabled = False
-        self.shoot_again = False
+        self.is_enabled = False
+        self.is_shooting_again = False
         self.balls_added_live = 0
         self.balls_live_target = 0     # >0: running
         self._timers: dict[str, Any] = {}
@@ -155,15 +160,15 @@ class Multiball(Logs):
         return f"<Multiball {self.name}>"
 
     def enable(self) -> None:
-        self.enabled = True
+        self.is_enabled = True
 
     def disable(self) -> None:
-        self.enabled = False
+        self.is_enabled = False
 
     def reset(self) -> None:
         """Start the ball afresh: one that was still running when the last ball ended is over."""
         self.disable()
-        self.shoot_again = False
+        self.is_shooting_again = False
         self.balls_added_live = 0
         self.balls_live_target = 0
         for timer in self._timers.values():
@@ -178,12 +183,12 @@ class Multiball(Logs):
 
     def start(self) -> None:
         game = self.machine.game
-        if not self.enabled or game is None:
+        if not self.is_enabled or game is None:
             return
         if self.balls_live_target > 0:
             self.debug_log("Can't start: it's still running (%s balls)", self.balls_live_target)
             return
-        self.shoot_again = True
+        self.is_shooting_again = True
         count = self.config.balls
         if not self.config.will_add:
             self.balls_added_live = max(count - game.balls_in_play, 0)
@@ -269,7 +274,7 @@ class Multiball(Logs):
     def stop(self) -> None:
         """Stop giving balls back (the balls stay in play)."""
         self.debug_log("Shoot again is over")
-        self.shoot_again = False
+        self.is_shooting_again = False
         if self._shoot_again_handler is not None:
             self.machine.events.remove_handler(self._shoot_again_handler)
             self._shoot_again_handler = None

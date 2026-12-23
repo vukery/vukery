@@ -1,5 +1,7 @@
 """Errors raised by vukery."""
 
+from typing import TYPE_CHECKING, ClassVar
+
 
 class VukeryError(Exception):
     """Base class for vukery errors."""
@@ -62,3 +64,19 @@ def unknown_settings(where: str, unknown: list[str]) -> ConfigError:
     if renamed:
         parts.append(f"renamed in vukery 0.1: {', '.join(renamed)}")
     return ConfigError(f"{where}: {'; '.join(parts)}")
+
+
+class RenamedState:
+    """State vukery 0.2 named as a question (``mode.active`` is ``is_active``): reading it by its
+    old name is an error that says the new one."""
+
+    renamed_state: ClassVar[dict[str, str]] = {}
+
+    if not TYPE_CHECKING:   # pyright still sees the old names as missing
+
+        def __getattr__(self, name):
+            kind = type(self).__name__
+            new = type(self).renamed_state.get(name)
+            if new is None:
+                raise AttributeError(f"{kind!r} object has no attribute {name!r}", name=name)
+            raise AttributeError(f"{kind}.{name} is {new} since vukery 0.2", name=name)

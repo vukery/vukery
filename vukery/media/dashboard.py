@@ -160,7 +160,8 @@ def _hex(color: tuple[int, ...]) -> str:
 def snapshot(machine: Machine) -> dict[str, Any]:
     """The machine's state right now. The server sends it when it differs from the last one."""
     rules = [*machine.flippers.values(), *machine.autofire_coils.values()]
-    driven = {r.coil.name for r in machine.autofire_coils.values() if r.enabled and r.switch.state}
+    autofires = machine.autofire_coils.values()
+    driven = {r.coil.name for r in autofires if r.is_enabled and r.switch.state}
     # held on by a hardware rule
     driven |= {name for f in machine.flippers.values() for name in f.driven()}
     return {
@@ -171,10 +172,10 @@ def snapshot(machine: Machine) -> dict[str, Any]:
             name: [d.digits, d.is_flashing] for name, d in machine.segment_displays.items()
         },
         "coils": {
-            name: {"pulses": c.pulses, "on": c.enabled or name in driven}
+            name: {"pulses": c.pulses, "on": c.is_enabled or name in driven}
             for name, c in machine.coils.items()
         },
-        "rules": {r.name: r.enabled for r in rules},
+        "rules": {r.name: r.is_enabled for r in rules},
         "ball_devices": {name: [d.balls, d.capacity] for name, d in machine.ball_devices.items()},
         "modes": [[m.name, m.priority] for m in machine.modes.running()],
     }

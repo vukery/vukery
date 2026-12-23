@@ -150,7 +150,7 @@ def describe_getting_in():
 
             _enter(game)
 
-            expect(game.machine.flippers["left_flipper"].enabled).to_be_false()
+            expect(game.machine.flippers["left_flipper"].is_enabled).to_be_false()
 
         def it_adds_no_player_on_the_way_in(game):
             game.start_game()

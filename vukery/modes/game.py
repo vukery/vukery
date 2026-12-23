@@ -27,7 +27,7 @@ find in it.
 
 import asyncio
 from datetime import datetime
-from typing import Any
+from typing import Any, ClassVar
 
 from vukery.core.modes import on
 from vukery.core.player import Player
@@ -37,6 +37,12 @@ from vukery.modes.built_in import BuiltInMode
 class Game(BuiltInMode, built_in=True):
     """Core: a game can't replace it, only change it with a subclass (balls and players are in the
     game: section)."""
+
+    renamed_state: ClassVar[dict[str, str]] = BuiltInMode.renamed_state | {
+        "tilted": "is_tilted",
+        "slam_tilted": "is_slam_tilted",
+        "ending": "is_ending",
+    }
 
     priority = 20
     start_on = "game_start"
@@ -48,10 +54,11 @@ class Game(BuiltInMode, built_in=True):
         self.players: list[Player] = []
         self._player: Player | None = None
         self.balls_in_play = 0
-        self.ending = False
+        self.is_ending = False
         # this ball is tilted (the tilt mode sets and clears it), as MPF's
-        self.tilted = False
-        self.slam_tilted = False   # slam tilted: no extra balls, and the game ends after this ball
+        self.is_tilted = False
+        # slam tilted: no extra balls, and the game ends after this ball
+        self.is_slam_tilted = False
         self.is_ball_ending = False   # from ball_will_end until the next ball starts
         self._ball_over: asyncio.Event | None = None
         self._task: asyncio.Task[None] | None = None
@@ -70,7 +77,7 @@ class Game(BuiltInMode, built_in=True):
     @property
     def is_ball_in_play(self) -> bool:
         """A ball is out and still counts: it isn't ending, and the ball isn't tilted."""
-        return self.balls_in_play > 0 and not self.is_ball_ending and not self.tilted
+        return self.balls_in_play > 0 and not self.is_ball_ending and not self.is_tilted
 
     @property
     def balls_per_game(self) -> int:
@@ -83,8 +90,8 @@ class Game(BuiltInMode, built_in=True):
         return int(self.machine.config.section("game").get("max_players", 4))
 
     def mode_start(self, **_: Any) -> None:
-        self.players, self.player, self.balls_in_play, self.ending = [], None, 0, False
-        self.tilted = self.slam_tilted = self.is_ball_ending = False
+        self.players, self.player, self.balls_in_play, self.is_ending = [], None, 0, False
+        self.is_tilted = self.is_slam_tilted = self.is_ball_ending = False
         self._is_start_down = False   # the press that started it isn't one that adds a player
         self.machine.game = self
         self.id = f"{datetime.now():%Y-%m-%d-%H%M%S}"
@@ -115,20 +122,20 @@ class Game(BuiltInMode, built_in=True):
         await self._add_player()
         await events.post_async("game_started")
 
-        while not self.ending:
+        while not self.is_ending:
             await self._start_turn()
             await self._run_ball()
-            while self._current().extra_balls and not self.ending and not self.slam_tilted:
+            while self._current().extra_balls and not self.is_ending and not self.is_slam_tilted:
                 self._current().extra_balls -= 1
                 await self._run_ball(extra_ball=True)
             await self._end_turn()
             player = self._current()
             if (
-                self.slam_tilted
+                self.is_slam_tilted
                 or player.ball >= self.balls_per_game
                 and player.number == len(self.players)
             ):
-                self.ending = True
+                self.is_ending = True
             else:
                 self._player = self.players[player.number % len(self.players)]
 
@@ -206,7 +213,7 @@ class Game(BuiltInMode, built_in=True):
     def end(self) -> None:
         """Step: end the game after this ball, ending the ball now (e.g. when ball search gives up
         on the last ball)."""
-        self.ending = True
+        self.is_ending = True
         self.end_ball()
 
     def abandon(self) -> None:
@@ -216,7 +223,7 @@ class Game(BuiltInMode, built_in=True):
         if self._task is not None:
             self._task.cancel()
             self._task = None
-        self.ending = self.is_ball_ending = True
+        self.is_ending = self.is_ball_ending = True
         self.balls_in_play = 0
         self.info_log("Game %s abandoned", self.id)
         self._log_scores()

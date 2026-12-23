@@ -54,9 +54,9 @@ def describe_tilt():
             expect(_player(game).score).to_equal(1000)
             game.switch("s_tilt")
             expect(game).to_have_posted("tilt", times=1)
-            expect(game.game.tilted).to_be_true()
+            expect(game.game.is_tilted).to_be_true()
             expect(game.game.is_ball_in_play).to_be_false()     # its balls are still out
-            expect(game.machine.flippers["left_flipper"].enabled).to_be_false()
+            expect(game.machine.flippers["left_flipper"].is_enabled).to_be_false()
             game.switch("s_target")
             expect(_player(game).score).to_equal(1000)              # no scoring while tilted
 
@@ -66,7 +66,7 @@ def describe_tilt():
             expect(game.game.player.number).to_equal(1)              # held until the ball is back
             game.drain()
             expect(game).to_have_posted("tilt_clear", times=1)
-            expect(game.game.tilted).to_be_false()
+            expect(game.game.is_tilted).to_be_false()
             expect(game.game.player.number).to_equal(2)
 
         def it_still_plays_an_extra_ball(game):  # MPF: test_tilt_with_extra_ball

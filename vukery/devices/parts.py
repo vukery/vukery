@@ -93,7 +93,7 @@ class Multiball(Part[MultiballDevice]):
     def mode_stopped(self, mode: Mode) -> None:
         device = self.__get__(mode, type(mode))
         device.disable()
-        if device.shoot_again:
+        if device.is_shooting_again:
             device.stop()
 
 

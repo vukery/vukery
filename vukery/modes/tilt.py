@@ -134,7 +134,7 @@ class Tilt(BuiltInMode, built_in=True):
     def is_playing(self) -> bool:
         """Decision: whether a warning counts now (a ball in play, not tilted)."""
         game = self.machine.game
-        return bool(game and game.player and not game.ending and not game.tilted)
+        return bool(game and game.player and not game.is_ending and not game.is_tilted)
 
     def bob(self, **_: Any) -> None:
         """Step: the tilt bob hit: a warning, unless one came just now."""
@@ -170,7 +170,7 @@ class Tilt(BuiltInMode, built_in=True):
     def reset_warnings(self, **_: Any) -> None:
         """Step: the player's warnings go back to 0."""
         game = self.machine.game
-        if game and game.player and not game.ending:
+        if game and game.player and not game.is_ending:
             game.player.put(self.warnings_player_var, 0)
 
     # --- tilting
@@ -179,9 +179,9 @@ class Tilt(BuiltInMode, built_in=True):
         """Step: tilt the ball: it ends, and the next one waits until the balls are in and the bob
         is still."""
         game = self.machine.game
-        if not game or game.tilted or game.ending:
+        if not game or game.is_tilted or game.is_ending:
             return
-        game.tilted = True
+        game.is_tilted = True
         self._balls_to_collect = game.balls_in_play
         self.info_log("Tilt. Balls to collect: %s", self._balls_to_collect)
         self.post("tilt")
@@ -203,7 +203,7 @@ class Tilt(BuiltInMode, built_in=True):
         game = self.machine.game
         if not game:
             return
-        game.slam_tilted = True
+        game.is_slam_tilted = True
         self.tilt()
 
     def _drained(self, unclaimed_balls: int = 1, **_: Any) -> None:
@@ -225,7 +225,7 @@ class Tilt(BuiltInMode, built_in=True):
             return
         game = self.machine.game
         if game:
-            game.tilted = False
+            game.is_tilted = False
         self.post("tilt_clear")
         self.hide()
         self.machine.events.remove_handlers(self._while_tilted)

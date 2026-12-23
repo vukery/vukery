@@ -50,11 +50,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import yaml
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping, names
 from vukery.devices.light import SHOW_KEY
@@ -368,8 +368,10 @@ BUILT_IN: dict[str, list[dict[str, Any]]] = {
 # --- playing
 
 
-class RunningShow:
+class RunningShow(RenamedState):
     """A show that's playing (MPF: RunningShow)."""
+
+    renamed_state: ClassVar[dict[str, str]] = {"stopped": "is_stopped", "paused": "is_paused"}
 
     def __init__(
         self,
@@ -391,8 +393,8 @@ class RunningShow:
         self.on_stop = on_stop
         # the key its lights use on the stack
         self.context = f"{SHOW_KEY}{show.name}:{next(shows.ids)}"
-        self.stopped = False
-        self.paused = False
+        self.is_stopped = False
+        self.is_paused = False
         self.will_outlast_mode = False   # it plays to its end, whenever its mode stops
         self._timer: Any = None
         self._lit: set[str] = set()
@@ -406,9 +408,9 @@ class RunningShow:
         )
 
     def stop(self) -> None:
-        if self.stopped:
+        if self.is_stopped:
             return
-        self.stopped = True
+        self.is_stopped = True
         self.shows.debug_log("Stopped %s (%s)", self.show.name, self.key)
         self._cancel()
         for light in self._lit:
@@ -418,17 +420,17 @@ class RunningShow:
         self._post(self.events.get("stopped", ()))
 
     def pause(self) -> None:
-        self.paused = True
+        self.is_paused = True
         self._cancel()
 
     def resume(self) -> None:
-        if self.paused and not self.stopped:
-            self.paused = False
+        if self.is_paused and not self.is_stopped:
+            self.is_paused = False
             self._run_next()
 
     def advance(self, steps: int = 1) -> None:
         """Go to the next step now (MPF: advance); with ``steps``, skip ahead."""
-        if self.stopped:
+        if self.is_stopped:
             return
         self._cancel()
         self.next_index += steps - 1
@@ -459,7 +461,7 @@ class RunningShow:
         self._apply(step)
         self._post(tuple(pending))
         self.next_index += 1
-        if step.duration >= 0 and not self.paused and not self.stopped:
+        if step.duration >= 0 and not self.is_paused and not self.is_stopped:
             self._timer = self.machine.clock.call_later(step.duration / self.speed, self._run_next)
 
     def _apply(self, step: Step) -> None:
@@ -607,7 +609,7 @@ class Shows(Logs):
             on_stop=lambda r: self._forget(mode.name, r),
         )
         running.will_outlast_mode = will_outlast_mode
-        if not running.stopped:
+        if not running.is_stopped:
             self.playing[(mode.name, key)] = running
         return running
 

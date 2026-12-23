@@ -182,7 +182,7 @@ def describe_shows():
         def it_replaces_a_show_playing_under_the_same_key(game):
             first = _base(game).play_show("chase")
             _base(game).play_show("chase")
-            expect(first.stopped).to_be_true()
+            expect(first.is_stopped).to_be_true()
             expect(len(game.machine.shows.playing)).to_equal(1)
 
         def it_stops_a_show_by_name(game):
@@ -231,7 +231,7 @@ def describe_shows():
             running.stop()
             running.stop()
             running.advance()
-            expect(running.stopped).to_be_true()
+            expect(running.is_stopped).to_be_true()
             expect(repr(running)).to_contain("<RunningShow base.chase step")
 
         def it_refuses_no_speed(game):

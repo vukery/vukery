@@ -94,10 +94,10 @@ def _resting(game):
 def describe_a_drop_target():
     def it_is_down_while_its_switch_is_active(game):
         _drop(game, "s_dt1")
-        expect(_target(game, "dt1").complete).to_be_true()
+        expect(_target(game, "dt1").is_complete).to_be_true()
         expect(game).to_have_posted("drop_target_dt1_down", times=1)
         game.switch("s_dt1", state="inactive")
-        expect(_target(game, "dt1").complete).to_be_false()
+        expect(_target(game, "dt1").is_complete).to_be_false()
         expect(game).to_have_posted("drop_target_dt1_up", times=1)
 
     def it_counts_as_playfield_activity(game, monkeypatch):  # MPF: test_reset_and_playfield_active
@@ -148,7 +148,7 @@ def describe_a_drop_target():
             game.switch("s_dt5", state="inactive")
             game.advance(0.5)
             expect(_pulses(game, "c_dt5_reset")).to_equal(1)
-            expect(_target(game, "dt5").complete).to_be_false()
+            expect(_target(game, "dt5").is_complete).to_be_false()
 
     def describe_knocking_down():
         def it_pulses_its_knockdown_coil_when_its_up(game):  # MPF: test_knockdown_and_reset
@@ -180,7 +180,7 @@ def describe_a_drop_target():
             game.advance(0.5)
 
             expect(fired("c_dt6_knockdown")).to_equal(1)
-            expect(_target(game, "dt6").complete).to_be_true()
+            expect(_target(game, "dt6").is_complete).to_be_true()
 
         def it_ignores_the_switch_while_the_coil_fires(game):  # MPF: test_drop_target_ignore_ms
             game.post("knock_knock")
@@ -200,9 +200,9 @@ def describe_a_drop_target():
 
     def it_holds_its_reset_coil_on_to_keep_it_up(game):
         game.post("keep_up")
-        expect(game.machine.coils["c_dt5_reset"].enabled).to_be_true()
+        expect(game.machine.coils["c_dt5_reset"].is_enabled).to_be_true()
         game.post("no_more_keep_up")
-        expect(game.machine.coils["c_dt5_reset"].enabled).to_be_false()
+        expect(game.machine.coils["c_dt5_reset"].is_enabled).to_be_false()
 
 
 def describe_a_self_dropping_target():   # dt6: down until the game raises it
@@ -240,12 +240,12 @@ def describe_a_self_dropping_target():   # dt6: down until the game raises it
 def describe_a_drop_target_bank():
     def it_is_down_once_all_its_targets_are(game):  # MPF: test_drop_target_bank
         _drop(game, "s_dt1", "s_dt2")
-        expect(_bank(game).complete).to_be_false()
+        expect(_bank(game).is_complete).to_be_false()
         expect(_bank(game).down).to_equal(2)
         expect(game).to_have_posted("drop_target_bank_bank_mixed", times=2)
         expect(game.last_posted("drop_target_bank_bank_mixed")["down"]).to_equal(2)
         _drop(game, "s_dt3")
-        expect(_bank(game).complete).to_be_true()
+        expect(_bank(game).is_complete).to_be_true()
         expect(game).to_have_posted("drop_target_bank_bank_down", times=1)
 
     def it_resets_on_its_events_with_a_delay(game):

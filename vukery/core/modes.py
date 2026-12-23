@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
 from vukery.core.counting import Count
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.events import BLOCK, Block, Handler, parameters, told
 from vukery.core.groups import Part, lights_named
 from vukery.core.log import Logs
@@ -149,8 +149,14 @@ RENAMED = {
 }
 STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
 
-class Mode(Logs):
+class Mode(RenamedState, Logs):
     """Base class for modes. Subclass it and set the class attributes."""
+
+    renamed_state: ClassVar[dict[str, str]] = {
+        "active": "is_active",
+        "starting": "is_starting",
+        "stopping": "is_stopping",
+    }
 
     name: ClassVar[str] = ""
     priority: ClassVar[int] = 100
@@ -187,9 +193,9 @@ class Mode(Logs):
     def __init__(self, machine: Machine):
         self.machine = machine
         self._wait_queue: Any = None
-        self.active = False
-        self.starting = False
-        self.stopping = False
+        self.is_active = False
+        self.is_starting = False
+        self.is_stopping = False
         self._event_handlers: list[Handler] = []
         self._switch_handlers: list[Handler] = []
         self._timed: list[Any] = []
@@ -205,7 +211,7 @@ class Mode(Logs):
             getattr(self, part)
 
     def __repr__(self) -> str:
-        state = "running" if self.active else "stopped"
+        state = "running" if self.is_active else "stopped"
         return f"<Mode {self.name} ({state}, priority {self.priority})>"
 
     @property
@@ -291,7 +297,7 @@ class Mode(Logs):
         """Is this mode running, or any of these (modes, or a tag they share)? A mode that's
         stopping already isn't."""
         asked = [mode for name in names for mode in self.machine.modes.named(name)]
-        return any(mode.active and not mode.stopping for mode in asked or [self])
+        return any(mode.is_active and not mode.is_stopping for mode in asked or [self])
 
     def light(
         self,
@@ -656,12 +662,12 @@ class Mode(Logs):
     # --- lifecycle
 
     def start(self, **kwargs: Any) -> None:
-        if self.active or self.starting:
+        if self.is_active or self.is_starting:
             return
         if self.is_game and not self.machine.game:
             self.warning_log("Not starting: it's a game mode and no game is running")
             return
-        self.starting = True
+        self.is_starting = True
         if self.will_use_wait_queue and (queue := kwargs.get("queue")) is not None:
             queue.wait()   # MPF's use_wait_queue: what posted it waits for this mode to finish
             self._wait_queue = queue
@@ -669,10 +675,10 @@ class Mode(Logs):
         self.events.post_queue(f"mode_{self.name}_starting", callback=lambda: self._started(kwargs))
 
     def _started(self, kwargs: dict[str, Any]) -> None:
-        if not self.starting:
+        if not self.is_starting:
             return
-        self.starting = False
-        self.active = True
+        self.is_starting = False
+        self.is_active = True
         self._add_hooks()
         if self.sounds:
             soundboard(self.machine).join(self)
@@ -698,10 +704,10 @@ class Mode(Logs):
         if after is not None:
             self.delay(STOP_AFTER, after, self.stop)
             return
-        if not (self.active or self.starting) or self.stopping:
+        if not (self.is_active or self.is_starting) or self.is_stopping:
             return
-        self.starting = False
-        self.stopping = True
+        self.is_starting = False
+        self.is_stopping = True
         self.events.post(f"mode_{self.name}_will_stop")
         self.events.remove_handlers(self._switch_handlers)
         self._switch_handlers = []
@@ -732,8 +738,8 @@ class Mode(Logs):
                 self.machine.media.stop_sounds(self)
             self.events.remove_handlers(self._event_handlers)
             self._event_handlers = []
-            self.active = False
-            self.stopping = False
+            self.is_active = False
+            self.is_stopping = False
             self.info_log("Stopped")
 
         self.events.post(f"mode_{self.name}_stopped", callback=finish)
@@ -956,20 +962,20 @@ class ModeController:
 
     def running(self) -> list[Mode]:
         return sorted(
-            (m for m in self.modes.values() if m.active),
+            (m for m in self.modes.values() if m.is_active),
             key=lambda m: m.priority,
             reverse=True,
         )
 
     def stop_for_ball_end(self) -> None:
         for mode in self.modes.values():
-            if mode.active and mode.will_end_with_ball:
+            if mode.is_active and mode.will_end_with_ball:
                 mode.stop()
 
     def _ball_ending(self, queue: Any, **_: Any) -> None:
         """Stop the modes that end with the ball, and hold ``ball_ending`` until they have (MPF's
         order)."""
-        stopping = [m for m in self.modes.values() if m.active and m.will_end_with_ball]
+        stopping = [m for m in self.modes.values() if m.is_active and m.will_end_with_ball]
         if not stopping:
             return
         queue.wait()
@@ -1000,5 +1006,5 @@ class ModeController:
 
     def stop_game_modes(self) -> None:
         for mode in self.modes.values():
-            if mode.active and mode.is_game:
+            if mode.is_active and mode.is_game:
                 mode.stop()

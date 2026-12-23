@@ -21,7 +21,7 @@ which raise every target at once::
           drop_target_bank_dt_bank_down: 1s   # a second after the last one drops
 
 From code: ``machine.drop_targets["dt_left"].knockdown()``,
-``machine.drop_target_banks["dt_bank"].reset()``; ``.complete`` is whether
+``machine.drop_target_banks["dt_bank"].reset()``; ``.is_complete`` is whether
 it's down (a bank: all of them). A bank's ``down`` and ``up`` count its
 targets.
 
@@ -45,10 +45,10 @@ Events (MPF's): ``drop_target_<name>_down`` and ``_up`` (``device``);
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
-from vukery.core.errors import ConfigError, unknown_settings
+from vukery.core.errors import ConfigError, RenamedState, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.yaml_values import ms_time, names, timed_events
 from vukery.devices.device_events import on_events
@@ -204,7 +204,9 @@ class DropTargetBankConfig:
         )
 
 
-class DropTarget(Logs):
+class DropTarget(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {"complete": "is_complete"}
     def __init__(self, config: DropTargetConfig, machine: Machine):
         self.config = config
         self.name = config.name
@@ -220,7 +222,7 @@ class DropTarget(Logs):
         self.reset_coil = _coil(machine, config.reset_coil, f"{where}: reset_coil")
         self.knockdown_coil = _coil(machine, config.knockdown_coil, f"{where}: knockdown_coil")
         self.banks: list[DropTargetBank] = []
-        self.complete = bool(self.switch.state)
+        self.is_complete = bool(self.switch.state)
         # who's ignoring the switch: this target, or a bank resetting it
         self._muted: set[object] = set()
         self._ignoring: Timer | None = None
@@ -235,7 +237,7 @@ class DropTarget(Logs):
             machine.ball_search.register(config.ball_search_order, self.ball_search, self.name)
 
     def __repr__(self) -> str:
-        return f"<DropTarget {self.name}: {'down' if self.complete else 'up'}>"
+        return f"<DropTarget {self.name}: {'down' if self.is_complete else 'up'}>"
 
     # --- the switch
 
@@ -255,9 +257,9 @@ class DropTarget(Logs):
         down = bool(self.switch.state)
         if not reconcile:
             self.machine.playfield.switch_hit()
-        if down == self.complete:
+        if down == self.is_complete:
             return
-        self.complete = down
+        self.is_complete = down
         self.debug_log("Down" if down else "Up")
         self.machine.events.post(f"drop_target_{self.name}_{'down' if down else 'up'}", device=self)
         for bank in self.banks:
@@ -283,14 +285,14 @@ class DropTarget(Logs):
 
         match action:
             case "reset":
-                is_stuck, most, again = self.complete, self.config.max_reset_attempts, self.reset
+                is_stuck, most, again = self.is_complete, self.config.max_reset_attempts, self.reset
             case _:
-                is_stuck, most = not self.complete, self.config.max_knockdown_attempts
+                is_stuck, most = not self.is_complete, self.config.max_knockdown_attempts
                 again = self.knockdown
         if not (is_stuck and attempt):
             return
 
-        state = "down" if self.complete else "up"
+        state = "down" if self.is_complete else "up"
         if attempt < (most or 0):
             self.debug_log("Still %s after %s attempt %s: trying again", state, action, attempt)
             again(attempt + 1)
@@ -302,7 +304,7 @@ class DropTarget(Logs):
 
     def reset(self, attempt: int | None = None) -> None:
         """Raise it, if it's down and has a reset coil (a bank's coil raises it otherwise)."""
-        if self.reset_coil is None or not self.complete:
+        if self.reset_coil is None or not self.is_complete:
             return
         if self.config.max_reset_attempts and attempt is None:
             attempt = 1
@@ -336,12 +338,12 @@ class DropTarget(Logs):
             case 1:
                 return self._ball_search_as_it_is()
             case 2 if both:
-                self._then(*((reset, knockdown) if self.complete else (knockdown, reset)))
+                self._then(*((reset, knockdown) if self.is_complete else (knockdown, reset)))
                 return True
-            case 3 if self.complete and self.reset_coil is not None:
+            case 3 if self.is_complete and self.reset_coil is not None:
                 self._then(reset, knockdown if self.knockdown_coil is not None else None)
                 return True
-            case 3 if not self.complete and self.knockdown_coil is not None:
+            case 3 if not self.is_complete and self.knockdown_coil is not None:
                 self._then(knockdown, reset if self.reset_coil is not None else None)
                 return True
             case _:
@@ -349,10 +351,10 @@ class DropTarget(Logs):
 
     def _ball_search_as_it_is(self) -> bool:
         """Phase 1: fire the coil that leaves it as it is (up: reset; down: knockdown)."""
-        if not self.complete and self.reset_coil is not None:
+        if not self.is_complete and self.reset_coil is not None:
             self._ball_search_reset()
             return True
-        if self.complete and self.knockdown_coil is not None:
+        if self.is_complete and self.knockdown_coil is not None:
             self._ball_search_knockdown()
             return True
         return False
@@ -380,7 +382,9 @@ class BankState(Enum):
     MIXED = "mixed"
 
 
-class DropTargetBank(Logs):
+class DropTargetBank(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {"complete": "is_complete"}
     def __init__(self, config: DropTargetBankConfig, machine: Machine):
         self.config = config
         self.name = config.name
@@ -394,7 +398,7 @@ class DropTargetBank(Logs):
             coil for name in config.reset_coils if (coil := _coil(machine, name, where))
         ]
         self.state = BankState.UNKNOWN
-        self.complete = False
+        self.is_complete = False
         self.down = 0
         self.up = 0
         self._restoring: Timer | None = None
@@ -407,7 +411,7 @@ class DropTargetBank(Logs):
             if self.down == len(self.drop_targets)
             else (BankState.UP if not self.down else BankState.MIXED)
         )
-        self.complete = self.state is BankState.DOWN
+        self.is_complete = self.state is BankState.DOWN
         on_events(machine, config.reset_events, self.reset)
         if config.ball_search_order and self.reset_coils:
             machine.ball_search.register(config.ball_search_order, self.ball_search, self.name)
@@ -416,7 +420,7 @@ class DropTargetBank(Logs):
         return f"<DropTargetBank {self.name}: {self.down}/{len(self.drop_targets)} down>"
 
     def _count(self) -> None:
-        self.down = sum(1 for target in self.drop_targets if target.complete)
+        self.down = sum(1 for target in self.drop_targets if target.is_complete)
         self.up = len(self.drop_targets) - self.down
 
     def member_target_change(self, reconcile: bool = False) -> None:
@@ -440,7 +444,7 @@ class DropTargetBank(Logs):
     def _bank_down(self) -> None:
         if self.state is BankState.DOWN:
             return
-        self.state, self.complete = BankState.DOWN, True
+        self.state, self.is_complete = BankState.DOWN, True
         self.debug_log("All down")
         if self.config.reset_on_complete is not None:
             self._resetting_on_complete = self.machine.clock.call_later(
@@ -452,12 +456,12 @@ class DropTargetBank(Logs):
     def _bank_up(self) -> None:
         if self.state is BankState.UP:
             return
-        self.state, self.complete = BankState.UP, False
+        self.state, self.is_complete = BankState.UP, False
         self.debug_log("All up")
         self.machine.events.post(f"drop_target_bank_{self.name}_up")
 
     def _bank_mixed(self) -> None:
-        previous, self.state, self.complete = self.state, BankState.MIXED, False
+        previous, self.state, self.is_complete = self.state, BankState.MIXED, False
         self.machine.events.post(
             f"drop_target_bank_{self.name}_mixed",
             prev_value=previous,
@@ -475,7 +479,7 @@ class DropTargetBank(Logs):
         self.info_log("Resetting %s target(s)", self.down)
         coils: list[Coil] = []
         for target in self.drop_targets:
-            if target.reset_coil is not None and target.complete:
+            if target.reset_coil is not None and target.is_complete:
                 coils.append(target.reset_coil)
             if self.config.ignore_switch_ms:
                 target.mute(self)

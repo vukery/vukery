@@ -180,7 +180,7 @@ def describe_the_bonus():
 
     def it_gives_nothing_after_a_tilt_but_still_resets(game):   # MPF: testBonusTilted
         _scored(game)
-        game.game.tilted = True
+        game.game.is_tilted = True
         game.drain()
         game.advance(1)
         expect(game.player.score).to_equal(0)

@@ -115,7 +115,7 @@ class Match(BuiltInMode, built_in=True):
 
     def mode_start(self, **_: Any) -> None:
         game = self.machine.game
-        if game is None or not game.players or game.slam_tilted:
+        if game is None or not game.players or game.is_slam_tilted:
             self.stop()
             return
         numbers = self.numbers()
@@ -152,5 +152,5 @@ class Match(BuiltInMode, built_in=True):
 
     def _done(self, what: str) -> None:
         self._waiting.discard(what)
-        if not self._waiting and self.active:
+        if not self._waiting and self.is_active:
             self.stop()

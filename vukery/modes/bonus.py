@@ -130,7 +130,7 @@ class Bonus(BuiltInMode, built_in=True):
         if game is None:
             self.stop()
             return
-        if game.tilted:
+        if game.is_tilted:
             self.debug_log("Tilted: no bonus")
             self._reset_variables()
             self.stop()

@@ -222,7 +222,7 @@ def describe_flippers():
             game.drain()
             game.advance()
             # the next ball has started
-            expect(game.machine.flippers["f_test"].enabled).to_be_true()
+            expect(game.machine.flippers["f_test"].is_enabled).to_be_true()
         finally:
             game.stop()
 

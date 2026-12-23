@@ -119,7 +119,7 @@ def describe_match():
         rig = _rig(tmp_path, "match")
         try:
             rig.start_game()
-            rig.game.slam_tilted = True
+            rig.game.is_slam_tilted = True
             rig.game.end()
             rig.advance(1)
             expect(rig.game).to_be_none()

@@ -55,10 +55,10 @@ class _VirtualTimer:
         self.when = when
         self.callback = callback
         self.args = args
-        self.cancelled = False
+        self.is_cancelled = False
 
     def cancel(self) -> None:
-        self.cancelled = True
+        self.is_cancelled = True
 
 
 def settle(loop: asyncio.AbstractEventLoop, max_rounds: int = 10_000) -> None:
@@ -118,7 +118,7 @@ class VirtualClock:
         settle(self.loop)
         while self._timers and self._timers[0][0] <= target:
             when, _, timer = heapq.heappop(self._timers)
-            if timer.cancelled:
+            if timer.is_cancelled:
                 continue
             self._now = max(self._now, when)
             timer.callback(*timer.args)

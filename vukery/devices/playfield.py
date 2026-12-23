@@ -43,7 +43,7 @@ class Incoming:
         self.target = target
         self.confirmed: asyncio.Future[bool] = loop.create_future()
         self.state = "left_device"   # then arrived, or lost
-        self.caught = False          # captured as it arrived: never counted on the playfield
+        self.is_caught = False       # captured as it arrived: never counted on the playfield
 
     def arrived(self) -> None:
         if self.state != "left_device":
@@ -95,7 +95,7 @@ class Playfield(Logs):
     def eject_confirmed(self, incoming: Incoming) -> None:
         """A device's eject to the playfield was confirmed: one more ball on it, unless a device
         caught it as it got here."""
-        if not incoming.caught:
+        if not incoming.is_caught:
             self.balls += 1
 
     def captured(self) -> None:
@@ -107,7 +107,7 @@ class Playfield(Logs):
 
         if self._balls <= 0 and self.incoming:
             caught = self.incoming[0]
-            caught.caught = True
+            caught.is_caught = True
             caught.arrived()
             return
         if self._balls <= 0:
@@ -137,7 +137,9 @@ class Playfield(Logs):
         again."""
         saves = self.machine.ball_saves.values()
         multiballs = self.machine.multiballs.values()
-        return any(save.enabled for save in saves) or any(each.shoot_again for each in multiballs)
+        return any(save.is_enabled for save in saves) or any(
+            each.is_shooting_again for each in multiballs
+        )
 
     def is_ready_to_receive(self) -> bool:
         return True

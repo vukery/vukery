@@ -34,9 +34,9 @@ Events, MPF's: ``ball_search_started``, ``ball_search_phase_<n>``
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.log import Logs
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import names
@@ -164,15 +164,21 @@ class Searcher:
     restore: Callable[[], None] | None = None
 
 
-class BallSearch(Logs):
+class BallSearch(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {
+        "enabled": "is_enabled",
+        "started": "is_searching",
+        "blocked": "is_blocked",
+    }
     def __init__(self, config: PlayfieldConfig, machine: Machine):
         self.config = config
         self.machine = machine
         self.configure_logging("ball_search")
         self.searchers: list[Searcher] = []
-        self.enabled = False        # armed: the timer runs
-        self.started = False        # searching now
-        self.blocked = False
+        self.is_enabled = False     # armed: the timer runs
+        self.is_searching = False   # searching now
+        self.is_blocked = False
         self.phase = 0
         self.iteration = 0
         self.lost_balls = 0         # given up on: the machine knows that many fewer balls
@@ -206,22 +212,22 @@ class BallSearch(Logs):
     # --- arming
 
     def enable(self) -> None:
-        if self.blocked or not self.config.is_ball_search_enabled or not self.searchers:
+        if self.is_blocked or not self.config.is_ball_search_enabled or not self.searchers:
             return
-        self.enabled = True
+        self.is_enabled = True
         self.reset_timer()
 
     def disable(self) -> None:
         self.stop()
-        self.enabled = False
+        self.is_enabled = False
         self._cancel_timer()
 
     def block(self) -> None:
         self.disable()
-        self.blocked = True
+        self.is_blocked = True
 
     def unblock(self) -> None:
-        self.blocked = False
+        self.is_blocked = False
         if self._balls_out > 0:
             self.enable()
 
@@ -238,9 +244,9 @@ class BallSearch(Logs):
         self.reset_timer()
 
     def reset_timer(self) -> None:
-        if self.started:
+        if self.is_searching:
             self.stop()
-        if self.enabled:
+        if self.is_enabled:
             self._cancel_timer()
             self._timer = self.machine.clock.call_later(self.config.ball_search_timeout, self.start)
 
@@ -252,9 +258,9 @@ class BallSearch(Logs):
     # --- searching
 
     def start(self) -> None:
-        if not self.enabled or self.started or not self.searchers:
+        if not self.is_enabled or self.is_searching or not self.searchers:
             return
-        self.started = True
+        self.is_searching = True
         self.phase = self.iteration = 1
         self._iterator = iter(list(self.searchers))
         self.info_log("Starting ball search")
@@ -263,10 +269,10 @@ class BallSearch(Logs):
         self._run()
 
     def stop(self) -> None:
-        if not self.started:
+        if not self.is_searching:
             return
         self.info_log("Stopping ball search")
-        self.started = False
+        self.is_searching = False
         self._cancel_timer()
         for searcher in self.searchers:
             if searcher.restore:
@@ -314,7 +320,7 @@ class BallSearch(Logs):
 
     def cancel(self, **_: Any) -> None:
         """Give up now (MPF: ``cancel_ball_search``)."""
-        if self.started:
+        if self.is_searching:
             self.give_up()
 
     def give_up(self) -> None:
@@ -352,7 +358,7 @@ class BallSearch(Logs):
         return {"balls": balls - found}
 
     def _request_to_start_game(self, **_: Any) -> bool:
-        if self.started:
+        if self.is_searching:
             self.machine.events.post("ball_search_prevents_game_start")
             return False
         return True

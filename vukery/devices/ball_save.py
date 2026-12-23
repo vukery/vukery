@@ -14,9 +14,9 @@ Events, MPF's: ``ball_save_<name>_enabled``, ``_timer_start``, ``_hurry_up``,
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from vukery.core.errors import ConfigError, unknown_settings
+from vukery.core.errors import ConfigError, RenamedState, unknown_settings
 from vukery.core.log import Logs
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import names
@@ -98,14 +98,19 @@ class BallSaveConfig:
         return config
 
 
-class BallSave(Logs):
+class BallSave(RenamedState, Logs):
+
+    renamed_state: ClassVar[dict[str, str]] = {
+        "enabled": "is_enabled",
+        "timer_started": "has_timer_started",
+    }
     def __init__(self, config: BallSaveConfig, machine: Machine):
         self.config = config
         self.name = config.name
         self.machine = machine
         self.configure_logging(f"devices.ball_save.{self.name}")
-        self.enabled = False
-        self.timer_started = False
+        self.is_enabled = False
+        self.has_timer_started = False
         self.saves_remaining = 0
         self.state = "disabled"   # enabled, hurry_up, grace_period
         self._timers: list[Any] = []
@@ -132,9 +137,9 @@ class BallSave(Logs):
         return self.config.balls == -1
 
     def enable(self) -> None:
-        if self.enabled:
+        if self.is_enabled:
             return
-        self.enabled = True
+        self.is_enabled = True
         self.state = "enabled"
         self.saves_remaining = self.config.balls
         self.debug_log(
@@ -152,10 +157,10 @@ class BallSave(Logs):
         self.machine.events.post(f"ball_save_{self.name}_enabled")
 
     def disable(self) -> None:
-        if not self.enabled:
+        if not self.is_enabled:
             return
-        self.enabled = False
-        self.timer_started = False
+        self.is_enabled = False
+        self.has_timer_started = False
         self.state = "disabled"
         if self._drain_handler is not None:
             self.machine.events.remove_handler(self._drain_handler)
@@ -164,9 +169,9 @@ class BallSave(Logs):
         self.machine.events.post(f"ball_save_{self.name}_disabled")
 
     def timer_start(self) -> None:
-        if self.timer_started or not self.enabled:
+        if self.has_timer_started or not self.is_enabled:
             return
-        self.timer_started = True
+        self.has_timer_started = True
         self.machine.events.post(f"ball_save_{self.name}_timer_start")
         active = self.config.active_time
         if active > 0:

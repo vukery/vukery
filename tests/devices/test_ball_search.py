@@ -47,9 +47,9 @@ def describe_ball_search():
         game.advance(14)
         game.switch("s_target")                                  # the ball's moving: start over
         game.advance(14)
-        expect(_search(game).started).to_be_false()
+        expect(_search(game).is_searching).to_be_false()
         game.advance(1.1)
-        expect(_search(game).started).to_be_true()
+        expect(_search(game).is_searching).to_be_true()
         expect(game).to_have_posted("ball_search_started", times=1)
 
     def it_fires_each_device_in_order_with_a_pause_between(game):
@@ -63,17 +63,17 @@ def describe_ball_search():
     def it_stops_when_the_ball_moves(game):
         game.advance(15.1)
         game.switch("s_target")
-        expect(_search(game).started).to_be_false()
+        expect(_search(game).is_searching).to_be_false()
         expect(game).to_have_posted("ball_search_stopped", times=1)
 
     def it_ignores_the_hit_from_its_own_slingshot_pulse(game):
         game.advance(15.1)                                        # left sling pulsed just now
         game.switch("s_left_sling")
-        expect(_search(game).started).to_be_true()
+        expect(_search(game).is_searching).to_be_true()
         # (round two pulsed it again at 15.5 s)
         game.advance(1)
         game.switch("s_left_sling")                               # later: the ball
-        expect(_search(game).started).to_be_false()
+        expect(_search(game).is_searching).to_be_false()
 
     # MPF: test_ball_search_iterations...
     def it_goes_through_three_phases_then_gives_up_with_a_new_ball(game):
@@ -101,7 +101,7 @@ def describe_ball_search():
         try:
             # the trough's three are all it knows of
             rig.machine.ball_search.lost_balls = 1
-            rig.machine.ball_search.started = True                # as if searching between games
+            rig.machine.ball_search.is_searching = True             # as if searching between games
             rig.switch("s_start")
             expect(rig.game).to_be_none()
             expect(rig).to_have_posted("ball_search_prevents_game_start", times=1)
@@ -117,10 +117,10 @@ def describe_ball_search():
     def it_is_blocked_while_a_flipper_cradles_the_ball(game):
         game.post("flipper_cradle")
         game.advance(30)
-        expect(_search(game).started).to_be_false()
+        expect(_search(game).is_searching).to_be_false()
         game.post("flipper_cradle_release")
         game.advance(15.1)
-        expect(_search(game).started).to_be_true()
+        expect(_search(game).is_searching).to_be_true()
 
     def it_takes_a_games_own_device(game):  # COMBAT's kickers: plain coils, not ball devices
         fired = []
@@ -232,7 +232,7 @@ def describe_a_plunger_lane():  # MPF: test_mechanical_eject
             rig.switch("s_trough1", state="active")               # it drains
             rig.advance(1)
             expect(playfield.balls).to_equal(0)
-            expect(_search(rig).enabled).to_be_false()
+            expect(_search(rig).is_enabled).to_be_false()
         finally:
             rig.stop()
 
@@ -254,10 +254,10 @@ def describe_a_ball_counted_on_the_playfield_that_isnt_there():
         rig = _phantom(tmp_path)
         try:
             rig.advance(16)
-            expect(_search(rig).started).to_be_true()
+            expect(_search(rig).is_searching).to_be_true()
             rig.switch("s_start")
             expect(rig.game).not_to_be_none()
-            expect(_search(rig).started).to_be_false()
+            expect(_search(rig).is_searching).to_be_false()
         finally:
             rig.stop()
 
@@ -289,7 +289,7 @@ def describe_a_ball_counted_on_the_playfield_that_isnt_there():
                 rig.switch("s_target")
             expect(rig.game).to_be_none()
             expect(rig.machine.playfield.balls).to_equal(0)
-            expect(_search(rig).enabled).to_be_false()
+            expect(_search(rig).is_enabled).to_be_false()
         finally:
             rig.stop()
 
