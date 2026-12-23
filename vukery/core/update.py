@@ -59,9 +59,10 @@ class Update:
 
 
 def uv_sync() -> list[str]:
-    """``uv sync --locked`` with the uv running this game (``uv run`` names it in ``UV``)."""
+    """``uv sync --locked`` with the uv running this game (``uv run`` names it in ``UV``). It
+    compiles what it installs, so the game's next start doesn't (seconds, on a small computer)."""
     uv = os.environ.get("UV") or shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
-    return [uv, "sync", "--locked"]
+    return [uv, "sync", "--locked", "--compile-bytecode"]
 
 
 async def update(

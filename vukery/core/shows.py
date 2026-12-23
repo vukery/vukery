@@ -56,7 +56,7 @@ import yaml
 
 from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.log import Logs
-from vukery.core.yaml_values import mapping, names
+from vukery.core.yaml_values import mapping, names, parse_yaml
 from vukery.devices.light import SHOW_KEY
 
 if TYPE_CHECKING:
@@ -174,7 +174,7 @@ class Show:
     @classmethod
     def load(cls, name: str, path: Path) -> Show:
         try:
-            return cls(name, yaml.safe_load(path.read_text()))
+            return cls(name, parse_yaml(path.read_text()))
         except yaml.YAMLError as e:
             raise ConfigError(f"{path}: {e}") from e
 

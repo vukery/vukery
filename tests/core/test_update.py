@@ -262,7 +262,7 @@ def describe_installing_its_packages():
 
     def it_uses_the_uv_running_the_game(monkeypatch):
         monkeypatch.setenv("UV", "/opt/uv/bin/uv")
-        expect(uv_sync()).to_equal(["/opt/uv/bin/uv", "sync", "--locked"])
+        expect(uv_sync()).to_equal(["/opt/uv/bin/uv", "sync", "--locked", "--compile-bytecode"])
 
     def it_goes_back_without_uv(repos):
         repos.clone()

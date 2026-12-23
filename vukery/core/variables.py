@@ -29,7 +29,7 @@ import yaml
 
 from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import get_logger
-from vukery.core.yaml_values import mapping
+from vukery.core.yaml_values import mapping, parse_yaml
 
 if TYPE_CHECKING:
     from vukery.core.clock import Clock, Timer
@@ -81,7 +81,7 @@ def read_yaml(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        data: Any = yaml.safe_load(path.read_text())
+        data: Any = parse_yaml(path.read_text())
     except (OSError, yaml.YAMLError) as e:
         log.warning("Can't read %s (%s); starting it over", path, e)
         return {}

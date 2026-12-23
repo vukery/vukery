@@ -33,7 +33,7 @@ from typing import Any
 import yaml
 
 from vukery.core.errors import ConfigError
-from vukery.core.yaml_values import mapping
+from vukery.core.yaml_values import mapping, parse_yaml
 
 MIN_PERCENT = 5.0
 MAX_LIST_PERCENT = 50.0       # the list pane is at most half the window
@@ -159,7 +159,7 @@ def write_config(
 ) -> None:
     """Save the panes, and ``positions`` if given, to ``config/dashboard.yaml``, keeping its
     other settings."""
-    data = mapping(yaml.safe_load(path.read_text()) if path.is_file() else None, str(path))
+    data = mapping(parse_yaml(path.read_text()) if path.is_file() else None, str(path))
     dashboard = mapping(data.pop("dashboard", None), f"{path}: dashboard")
     is_locked = "true" if dashboard.get("is_arrangement_locked") else "false"
 

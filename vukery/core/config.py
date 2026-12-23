@@ -20,7 +20,7 @@ from typing import Any, cast
 import yaml
 
 from vukery.core.errors import ConfigError, unknown_settings
-from vukery.core.yaml_values import mapping, names
+from vukery.core.yaml_values import mapping, names, parse_yaml
 
 ENVIRONMENTS = ("development", "test", "production")
 DEFAULT_ENVIRONMENT = "development"
@@ -158,7 +158,7 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     try:
-        data: Any = yaml.safe_load(path.read_text())
+        data: Any = parse_yaml(path.read_text())
     except yaml.YAMLError as e:
         raise ConfigError(f"{path}: {e}") from e
     return mapping(data, str(path))

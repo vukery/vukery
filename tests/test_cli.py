@@ -58,6 +58,23 @@ def describe_vuk():
             main(["--version"])
         expect(capsys.readouterr().out.strip()).to_equal(f"vukery {project['version']}")
 
+    def it_reports_an_installed_vukerys_version_from_its_metadata(tmp_path):
+        import vukery
+
+        (tmp_path / "vukery").mkdir()
+        info = tmp_path / "vukery-9.8.7.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text("Metadata-Version: 2.4\nName: vukery\nVersion: 9.8.7\n\n")
+
+        expect(vukery._version(tmp_path / "vukery")).to_equal("9.8.7")
+
+    def it_says_when_it_cant_tell_its_version(tmp_path):
+        import vukery
+
+        (tmp_path / "vukery").mkdir()
+
+        expect(vukery._version(tmp_path / "vukery")).to_equal("0.0.0+unknown")
+
     def it_doesnt_run_on_windows(monkeypatch, capsys):
         monkeypatch.setattr("vukery.cli.sys.platform", "win32")
         expect(main(["what"])).to_equal(1)
@@ -692,12 +709,14 @@ def describe_vuk_what_screens():
         expect(capsys.readouterr().out).to_contain("screen: 0")
 
     def it_explains_no_screen(monkeypatch, capsys):
-        import pyglet
+        from types import SimpleNamespace
 
         def no_display():
             raise RuntimeError("no display")
 
-        monkeypatch.setattr(pyglet.display, "get_display", no_display)
+        # a pretend pyglet: the real one's display is a proxy, imported as it's first used
+        pyglet = SimpleNamespace(options={}, display=SimpleNamespace(get_display=no_display))
+        monkeypatch.setitem(sys.modules, "pyglet", pyglet)
 
         expect(main(["what", "screens"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no screens here")

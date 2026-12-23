@@ -2,7 +2,18 @@
 
 from typing import Any, cast
 
+import yaml
+
 from vukery.core.errors import ConfigError
+
+# PyYAML's C parser (libyaml) when it's there, as its wheels have it: several times faster on a
+# small computer than the pure Python one, which reads the same YAML the same way
+SafeLoader: type[yaml.SafeLoader] = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def parse_yaml(text: str) -> Any:
+    """YAML, as ``yaml.safe_load`` reads it."""
+    return yaml.load(text, Loader=SafeLoader)
 
 
 def names(value: Any, where: str = "") -> tuple[str, ...]:
