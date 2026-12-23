@@ -6,6 +6,7 @@ waits on the serial line. Linux and macOS.
 
 import asyncio
 from collections.abc import Callable
+from pathlib import Path
 
 import serial
 from serial.tools import list_ports
@@ -103,3 +104,25 @@ def list_serial_ports() -> list[SerialPortInfo]:
         SerialPortInfo(device=port.device, vid=port.vid, pid=port.pid)
         for port in list_ports.comports()
     ]
+
+
+USB_DEVICES = Path("/sys/bus/usb/devices")
+
+
+def usb_drivers(vid: int, pid: int, devices: Path = USB_DEVICES) -> set[str]:
+    """The kernel drivers that have the interfaces of each USB device with these IDs (Linux:
+    ``/sys``; nothing elsewhere). ``cdc_acm`` makes a serial port; another driver may have taken
+    the device instead."""
+    drivers: set[str] = set()
+    for device in devices.glob("*") if devices.is_dir() else ():
+        try:
+            vendor = int((device / "idVendor").read_text(), 16)
+            product = int((device / "idProduct").read_text(), 16)
+        except (OSError, ValueError):
+            continue
+        if (vendor, product) != (vid, pid):
+            continue
+        for interface in devices.glob(f"{device.name}:*"):
+            if (interface / "driver").exists():
+                drivers.add((interface / "driver").resolve().name)
+    return drivers

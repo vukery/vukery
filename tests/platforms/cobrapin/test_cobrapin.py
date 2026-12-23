@@ -135,6 +135,14 @@ def describe_connecting():
             with pytest.raises(HardwareError, match="found no CobraPin board"):
                 rigs({"ports": "auto"})
 
+        def it_says_when_the_thermometer_driver_has_the_legacy_boards(rigs):
+            chains = {"0": {"port": "auto", "is_opp": True}, "1": "cobra"}
+            rig = rigs({"chains": chains}, start=False)
+            rig.host.serial_ports = [COBRA]
+            rig.host.drivers[0x04B4, 0x0002] = {"cytherm"}
+            with pytest.raises(HardwareError, match="cytherm driver .* has it"):
+                rig.start()
+
         def it_says_when_there_are_several(rigs):
             rig = rigs({"ports": "auto"}, start=False)
             rig.host.serial_ports = [COBRA, SerialPortInfo("cobra2", 0x0483, 0x5740)]

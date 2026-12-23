@@ -109,6 +109,7 @@ class FakeHost:
         self.loop = loop
         self.boards = boards
         self.serial_ports = serial_ports or []
+        self.drivers: dict[tuple[int, int], set[str]] = {}   # USB ID → the drivers that have it
         self.production = False
         self.is_shutting_down = False
         self.stopped: str | None = None
@@ -119,6 +120,9 @@ class FakeHost:
 
     def list_serial_ports(self) -> list[SerialPortInfo]:
         return self.serial_ports
+
+    def usb_drivers(self, vid: int, pid: int) -> set[str]:
+        return self.drivers.get((vid, pid), set())
 
     async def open_serial(self, port: str, baud: int) -> MockPort:
         if port not in self.boards:

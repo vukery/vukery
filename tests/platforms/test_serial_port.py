@@ -7,7 +7,7 @@ import pty
 
 import pytest
 
-from vukery.platforms.serial_port import list_serial_ports, open_serial
+from vukery.platforms.serial_port import list_serial_ports, open_serial, usb_drivers
 from vukery.testing import expect
 
 BAUD = 115200   # a pseudo-terminal takes standard speeds; the Nano's 921600 needs a real port
@@ -91,6 +91,27 @@ def describe_listing_ports():
     def it_lists_what_the_os_sees():
         ports = list_serial_ports()
         expect(isinstance(ports, list)).to_be_true()
+
+
+def describe_usb_drivers():
+    def it_names_the_drivers_that_have_a_device(tmp_path):
+        device = tmp_path / "1-6"
+        device.mkdir()
+        (device / "idVendor").write_text("04b4\n")
+        (device / "idProduct").write_text("0002\n")
+        (tmp_path / "drivers" / "cytherm").mkdir(parents=True)
+        (tmp_path / "drivers" / "cdc_acm").mkdir()
+        for number, driver in ((0, "cytherm"), (1, "cdc_acm"), (2, None)):
+            interface = tmp_path / f"1-6:1.{number}"
+            interface.mkdir()
+            if driver:
+                (interface / "driver").symlink_to(tmp_path / "drivers" / driver)
+
+        expect(usb_drivers(0x04B4, 0x0002, tmp_path)).to_equal({"cytherm", "cdc_acm"})
+        expect(usb_drivers(0x0483, 0x5740, tmp_path)).to_equal(set())
+
+    def it_finds_none_without_sys(tmp_path):
+        expect(usb_drivers(0x04B4, 0x0002, tmp_path / "missing")).to_equal(set())
 
 
 def describe_a_serial_port_going_wrong():

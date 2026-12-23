@@ -23,6 +23,8 @@ from vukery.platforms.cobrapin import protocol
 from vukery.platforms.cobrapin.config import AUTO, ChainConfig, CobraPinConfig
 from vukery.platforms.interfaces import PlatformHost, SerialPort
 
+THERMOMETER = "cytherm"   # the driver that takes legacy OPP boards, whose USB ID it shares
+
 REPLY_SECONDS = 0.5           # to answer a question while connecting
 ATTEMPTS = 3                  # a garbled answer: ask again
 SYNC_ATTEMPTS = 20
@@ -196,6 +198,13 @@ class Chain(Logs):
             case [device]:
                 self.info_log("Found a %s on %s", kind, device)
                 return device
+            case [] if self.legacy and THERMOMETER in self.host.usb_drivers(*wanted):
+                raise HardwareError(
+                    f"CobraPin chain {self.name}: the {kind} is plugged in, but the kernel's "
+                    f"{THERMOMETER} driver (a USB thermometer's, with the same USB ID) has it, so "
+                    f"it has no serial port: sudo modprobe -r {THERMOMETER}, then plug it in "
+                    "again. vukery-os 0.0.8 and later keep it away (vuk on does elsewhere)"
+                )
             case []:
                 raise HardwareError(
                     f"CobraPin chain {self.name}: port: auto found no {kind}. Is it connected?"

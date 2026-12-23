@@ -724,6 +724,11 @@ class Machine(Logs):
 
         return list_serial_ports()
 
+    def usb_drivers(self, vid: int, pid: int) -> set[str]:
+        from vukery.platforms.serial_port import usb_drivers
+
+        return usb_drivers(vid, pid)
+
 
 BALLS_SETTLE_SECONDS = 0.5   # past the slowest count, before the balls left in holes are sent home
 POWERED_ON_SECONDS = 60.0   # simulated balls filled at start count as having been there this long

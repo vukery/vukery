@@ -112,6 +112,10 @@ class PlatformHost(Protocol):
         """The serial devices currently attached."""
         ...
 
+    def usb_drivers(self, vid: int, pid: int) -> set[str]:
+        """The kernel drivers that have a USB device with these IDs (none off Linux)."""
+        ...
+
     def schedule_interval(self, callback: Callable[[], None], seconds: float) -> Cancellable: ...
 
     def call_later(self, name: str, ms: int, callback: Callable[[], object]) -> None:

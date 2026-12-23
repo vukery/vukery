@@ -65,9 +65,12 @@ The oldest firmware vukery runs is 0.2.0.0. Every board on a chain needs the
 same version.
 
 On Linux, the kernel's `cytherm` driver (a USB thermometer) claims the same
-USB ID as the Cypress boards, and then they have no serial port.
-[`vuk on`](../running/index.md#from-boot-vuk-on) keeps it away from them (it
-counts from the next boot). Without `vuk on`:
+USB ID as the Cypress boards, and then they have no serial port: the game stops
+with "found no legacy OPP board". [vukery-os](../running/vukery-os.md) keeps it
+away from them from the first moment of boot (0.0.8 and later: before, it could
+still take them as the machine started). On another Linux,
+[`vuk on`](../running/index.md#from-boot-vuk-on) does (it counts from the next
+boot). Without either:
 
 ```console
 echo "blacklist cytherm" | sudo tee /etc/modprobe.d/blacklist-cytherm.conf
