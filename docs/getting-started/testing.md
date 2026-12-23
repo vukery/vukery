@@ -183,7 +183,7 @@ way makes its own, with `GameRig(game_folder, ...)`, and stops it
 | `game.cue("frenzy")` | Get to where a mode starts, by its [cue](../modes/index.md#cues), as `vuk me`'s mode list does |
 | `game.wait_for(lambda: ...)` | Let time go by until it's true (`most=60` seconds, or the spec fails) |
 | `game.play_out()` | The rest of the game: each ball plunged and lost for good, each high score signed (start, a letter at a time), until the game is over |
-| `game.at_power_on("s_hole", empty=["s_trough3"])` | Where the balls were when the machine was turned on: first thing in a spec, as the machine sends them on a moment after it starts |
+| `game.at_power_on("s_hole", empty=["s_trough3"])` | Where the balls were when the machine was turned on (and drop targets that were down): first thing in a spec, as the machine sends them on a moment after it starts |
 | `game.finish_sound("jackpot")` | A sound with [events](../media/sound.md#when-a-sound-starts-and-ends) gets to its end |
 | `game.random(True, "l_lane_b")` | Fix what chance picks next ([below](#fixing-what-chance-picks)) |
 

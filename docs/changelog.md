@@ -5,7 +5,16 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.6<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.7<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.7 (2026-12-22)
+
+- **A drop target that's down at power-on is down.** Drop targets and banks read their switch
+  as they were made, before the boards had said how their switches were, so one down from
+  power-on was taken for up: Grand Prix's Pure Evil target, down until Pure Evil, never came up
+  (its reset only raises a target that's down), and didn't drop as the ball ended. They read
+  them again once the boards have, as ball devices do (`machine.baseline_devices()`), and
+  `game.at_power_on("s_dt1")` starts a spec with one down.
 
 ## 0.2.6 (2026-12-22)
 
