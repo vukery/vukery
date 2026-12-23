@@ -1,6 +1,6 @@
 # Replay
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Built: replay scores with levels, the award (an extra ball on free play),
     adjusting by the share of players who earn one or by the scores that
     earn one, a floor and rounding, the screen. In credit play a replay is

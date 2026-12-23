@@ -1,6 +1,6 @@
 # Settings, machine variables and audits
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     vukery keeps machine variables, operator settings and audits, and saves
     them in `data/`. The [maintenance mode](../modes/built-in/maintenance.md)
     changes settings and shows the audits on the machine, and `vuk what

@@ -1,6 +1,6 @@
 # Ball search
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     MPF's ball search: the quiet timer, three phases of rounds, ball devices,
     autofire coils and a game's own devices taking part, giving up. Specced
     with MPF's ball search scenarios. [Drop targets](drop-targets.md) take

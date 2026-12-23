@@ -1,7 +1,7 @@
 # Configuration reference
 
-!!! note "0.1.x"
-    Complete for vukery <!--version-->0.1.2<!--/version-->: every setting it takes is on this page. Its specs
+!!! note "0.2.x"
+    Complete for vukery <!--version-->0.2.0<!--/version-->: every setting it takes is on this page. Its specs
     fail when vukery gains a setting this page doesn't show.
 
 Every config setting vukery supports, with its default and its choices, in

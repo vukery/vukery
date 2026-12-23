@@ -1,6 +1,6 @@
 # CobraPin hardware
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Tested against mock boards, and playing games on a real machine:
     [Grand Prix](https://github.com/deathsave/grand-prix), with four legacy
     boards and a CobraPin. Not every coil and lamp there has been checked

@@ -1,6 +1,6 @@
 # Running a machine
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     `vuk us` runs a game on real hardware, and `vuk on` sets a Linux machine
     up to run it from boot.
     [COMBAT](https://github.com/deathsave/combat) (a FAST Nano) and

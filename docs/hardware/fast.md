@@ -1,6 +1,6 @@
 # FAST hardware
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     The **FAST Nano** is supported: its NET port (I/O boards, switches,
     coils) and its RGB port (LEDs). It's tested against MPF's mock FAST
     boards, and runs a real machine

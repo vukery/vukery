@@ -1,6 +1,6 @@
 # Multiballs
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     MPF's `multiballs:` device: ball counts (total or add), balls from ball
     locks first, shoot again with hurry-up and grace period, and the end.
     Specced with MPF's multiball scenarios. Add-a-ball, the restart grace

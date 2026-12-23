@@ -1,6 +1,6 @@
 # Displays
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Any number of displays, each full screen on its own monitor, drawn by the
     pyglet media controller over vukery's own protocol.
 

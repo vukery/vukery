@@ -1,6 +1,6 @@
 # High score
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Built: categories, initials with the flippers and start, the award
     screens, saved tables. With the [match](match.md) mode too, the
     high scores come first, then the match.

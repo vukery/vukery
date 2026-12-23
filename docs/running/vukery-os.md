@@ -1,6 +1,6 @@
 # vukery-os
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     [vukery-os](https://github.com/vukery/vukery-os) is a USB installer
     image, built with [mkosi](https://github.com/systemd/mkosi). Its
     [releases](https://github.com/vukery/vukery-os/releases) install and run

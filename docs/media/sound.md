@@ -1,6 +1,6 @@
 # Sound
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Sounds, sound pools and tracks, played by modes, mixed with MPF's rules
     (priorities, queueing, loops, fades, ducking) and played by the pyglet
     media controller. Sounds in shows, markers and the other MPF sound

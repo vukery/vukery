@@ -1,6 +1,6 @@
 # Lights
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Lights are built and tested on the FAST Nano's RGB port: channel
     numbering, colors (hex, or MPF's color names), fades, RGBW, and MPF's
     priority stack (shows and modes restoring the color underneath).

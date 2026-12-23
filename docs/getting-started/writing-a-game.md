@@ -1,6 +1,6 @@
 # Writing a game
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     The game engine runs on the simulated `development` and `test`
     platforms: switches, coils, lights, a simple trough, single- and dual-wound
     flippers, autofire coils, [multiballs](../devices/multiballs.md), the attract and game modes, and your own

@@ -1,6 +1,6 @@
 # Maintenance
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Built: getting in with the buttons or service buttons, the switch, coil
     and light tests (grids, with where each is wired), the adjustments, coil
     strength and audits pages, items a game adds to the menu, and UPDATE and

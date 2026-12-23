@@ -1,6 +1,6 @@
 # Serial ports
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     A game can **write** to its own serial ports. Reading what a board sends
     back isn't built: vukery reads it and logs it at `debug` level, then
     drops it.

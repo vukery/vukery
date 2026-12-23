@@ -1,6 +1,6 @@
 # Shows
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Shows drive lights, coils and events over time. Sounds, scenes and other
     shows inside a show come later.
 

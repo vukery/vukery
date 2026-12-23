@@ -1,6 +1,6 @@
 # Flippers and autofire coils
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Single- and dual-wound flippers, with or without an EOS switch, as MPF's,
     and autofire coils (slingshots, pop bumpers). Specced against MPF's
     flipper tests and FAST's commands, and played on

@@ -1,6 +1,6 @@
 # Bonus
 
-!!! note "0.1.x"
+!!! note "0.2.x"
     Built: entries (points, or a function of the mode, times a player
     variable), skipping, resetting, rounding, the multiplier, hurry-up, an
     end event, the look. As MPF's `bonus` mode, and specced with MPF's bonus

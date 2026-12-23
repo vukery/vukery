@@ -3,9 +3,25 @@
 Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 (`v0.1.1`). A change that breaks games bumps the middle one: **0.1.0** shortened
 names that repeated their place, and made every yes or no a question (see
-[Coming from MPF](getting-started/coming-from-mpf.md)).
+[Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.1.2<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.0<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.0 (2026-12-22)
+
+Games need the new names: the last table in
+[Coming from MPF](getting-started/coming-from-mpf.md) has each old and new one.
+
+- **State reads like a question:** a mode's `is_active`, `is_starting` and `is_stopping`; the
+  game's `is_tilted`, `is_slam_tilted` and `is_ending`; `is_enabled` on coils, flippers,
+  autofire coils, ball saves, ball holds, multiballs and ball search; a drop target's or bank's
+  `is_complete`; a ball save's `has_timer_started`; a multiball's `is_shooting_again`; ball
+  search's `is_searching` and `is_blocked`; a running show's `is_stopped` and `is_paused`; a
+  queue's `is_waiting`.
+- **Old names say the new one:** reading `mode.active` is an error that says it's `is_active`.
+- **[Testing a game](getting-started/testing.md) says how specs are written:** a file for each
+  feature, each mode on its own, a few whole games, and how to find what isn't specced; with an
+  example of each kind of spec.
 
 ## 0.1.2 (2026-12-21)
 
