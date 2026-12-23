@@ -9,6 +9,8 @@ displays:                         # one media controller per display
     width: 800                    # default: 800
     height: 480                   # default: 480
     screen: 1                     # the monitor vuk us puts it on, full screen (default: the next one)
+    is_hidpi: false               # twice the pixels along each side (Apple's Retina): pictures
+                                  # twice its size are as sharp (vuk what weighs). Default: false
 
 media:
   port: 5051                      # where media controllers connect (default: 5051)

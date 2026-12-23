@@ -37,7 +37,9 @@ displays:
 ```
 
 `width` and `height` give the display's shape; full screen, the scene fills
-the monitor.
+the monitor. A HiDPI monitor, with twice the pixels along each side (Apple's Retina), is
+`is_hidpi: true`: its pictures can be twice the display's size, and
+[`vuk what weighs`](../tools/weighs.md) won't ask for them smaller.
 
 ### As the machine starts
 
@@ -98,5 +100,5 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 
 | MPF | vukery |
 |---|---|
-| `displays:` | `displays:` (`width`, `height`, `screen`) |
+| `displays:` | `displays:` (`width`, `height`, `screen`, `is_hidpi`) |
 | MPF-MC (Kivy) or GMC (Godot) | the pyglet media controller, over vukery's own protocol (no BCP) |

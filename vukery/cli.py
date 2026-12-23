@@ -176,18 +176,24 @@ def _parser() -> argparse.ArgumentParser:
     what.add_argument(
         "topic",
         nargs="?",
-        choices=("fonts", "screens", "audits", "smells", "survives"),
+        choices=("fonts", "screens", "audits", "smells", "survives", "weighs"),
         help="fonts: every font a text can use, to copy into a config or scene; "
         "screens: the monitors, for a display's screen:; "
         "audits: what the auditor counted (data/audits.yaml), and switches that seem broken; "
         "smells: what's drifting in the game's code (unused, misspelled, copied, too big); "
-        "survives: each function in modes/ broken in turn, and the ones no spec notices",
+        "survives: each function in modes/ broken in turn, and the ones no spec notices; "
+        "weighs: about how much memory the game takes on vukery-os, and what would lighten it",
     )
     what.add_argument(
         "under",
         nargs="?",
         default="",
         help="survives: only what's in files under this path (modes/pit)",
+    )
+    what.add_argument(
+        "--trim",
+        action="store_true",
+        help="weighs: make each picture and video no bigger than it's drawn, in its place",
     )
     commands.add_parser(
         "knows",
@@ -323,6 +329,21 @@ def _what_survives(game_dir: Path, under: str) -> int:
         print("vuk what survives: it needs pytest-cov (uv add --dev pytest-cov)", file=sys.stderr)
         return 1
     print(report(survives(game_dir, under.rstrip("/"))))
+    return 0
+
+
+def _what_weighs(game_dir: Path, is_trimming: bool) -> int:
+    """vuk what weighs: the game's memory on vukery-os. With --trim, what's too big is made the
+    size it's drawn at, then weighed again."""
+    from vukery.core.errors import ConfigError
+    from vukery.weighs import report, weigh
+
+    try:
+        weight = weigh(game_dir, is_trimming)
+    except ConfigError as error:
+        print(f"vuk what weighs: {error}", file=sys.stderr)
+        return 1
+    print(report(weight, game_dir.resolve().name))
     return 0
 
 
@@ -911,6 +932,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     return _what_smells(Path(args.game_dir))
                 case "survives":
                     return _what_survives(Path(args.game_dir), args.under)
+                case "weighs":
+                    return _what_weighs(Path(args.game_dir), args.trim)
                 case _:
                     return _what(Path(args.game_dir))
         case "it":

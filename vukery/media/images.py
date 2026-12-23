@@ -12,7 +12,7 @@ import struct
 from collections.abc import Iterable
 from pathlib import Path
 
-from vukery.core.assets import IMAGE_FILES
+from vukery.core.assets import ARTWORK, IMAGE_FILES
 from vukery.core.errors import ConfigError
 
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -74,11 +74,17 @@ def machine_images(game_dir: Path) -> dict[str, Path]:
 
 
 def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
-    """What a media controller needs for each image it can read: its file, width and height."""
+    """What a media controller needs for each image it can read: its file, width and height, and
+    whether it's ``vuk me``'s artwork (loaded only if a scene shows it)."""
     found: dict[str, dict[str, object]] = {}
     for name, path in machine_images(game_dir).items():
         if (pixels := size(path)) is not None:
-            found[name] = {"file": str(path), "width": pixels[0], "height": pixels[1]}
+            found[name] = {
+                "file": str(path),
+                "width": pixels[0],
+                "height": pixels[1],
+                "is_artwork": name in ARTWORK,
+            }
     return found
 
 

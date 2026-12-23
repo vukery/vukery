@@ -93,6 +93,7 @@ nav:
       - The dashboard (vuk me): tools/dashboard.md
       - Replaying a game (vuk over): tools/over.md
       - What smells: tools/smells.md
+      - What it weighs: tools/weighs.md
   - Reference:
       - Configuration reference: machine/config-reference.md
       - Status: status.md

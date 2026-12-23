@@ -129,8 +129,16 @@ class ImageBook:
         return self._loaded[name]
 
     def load_next(self, state: MediaState) -> bool:
-        """Load one more of the machine's pictures. False once they all are."""
-        name = next((name for name in state.images if name not in self._loaded), None)
+        """Load one more of the machine's pictures (not ``vuk me``'s artwork, unless it's shown).
+        False once they all are."""
+        name = next(
+            (
+                name
+                for name, known in state.images.items()
+                if name not in self._loaded and not known.get("is_artwork")
+            ),
+            None,
+        )
         if name is None:
             return False
         picture = self.image(state, name)

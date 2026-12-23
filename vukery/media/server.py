@@ -36,8 +36,11 @@ class DisplayConfig:
     height: int = 480
     # which monitor vuk us puts it on, full screen (default: the next one)
     screen: int | None = None
+    # twice as many pixels along each side as its size says (Apple's Retina): its pictures want
+    # to be that big too (vuk what weighs)
+    is_hidpi: bool = False
 
-    SETTINGS: ClassVar[frozenset[str]] = frozenset({"width", "height", "screen"})
+    SETTINGS: ClassVar[frozenset[str]] = frozenset({"width", "height", "screen", "is_hidpi"})
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> DisplayConfig:
@@ -50,6 +53,7 @@ class DisplayConfig:
             width=int(data.get("width", 800)),
             height=int(data.get("height", 480)),
             screen=None if screen is None else int(screen),
+            is_hidpi=bool(data.get("is_hidpi", False)),
         )
 
 

@@ -69,8 +69,21 @@ def describe_a_machines_images():
         (folder / "attract.png").write_bytes(png(16, 9))
         (folder / "notes.txt").write_text("not an image")
         expect(images.to_data(tmp_path)).to_equal(
-            {"attract": {"file": str(folder / "attract.png"), "width": 16, "height": 9}}
+            {
+                "attract": {
+                    "file": str(folder / "attract.png"),
+                    "width": 16,
+                    "height": 9,
+                    "is_artwork": False,
+                },
+            }
         )
+
+    def it_marks_vuk_mes_artwork(tmp_path):     # the displays load it only if a scene shows it
+        folder = tmp_path / "assets" / "images"
+        folder.mkdir(parents=True)
+        (folder / "playfield.png").write_bytes(png(10, 20))
+        expect(images.to_data(tmp_path)["playfield"]["is_artwork"]).to_be_true()
 
     def it_leaves_out_one_it_cant_read(tmp_path):   # unless a scene shows it (below)
         folder = tmp_path / "assets" / "images"
@@ -254,6 +267,20 @@ def describe_the_media_controllers_images():
         expect(book.image(_state(), "logo")).to_be(picture)
         expect(loaded).to_equal(["/m/logo.png"])
         expect((picture.anchor_x, picture.anchor_y)).to_equal((10, 5))
+
+    def it_loads_vuk_mes_artwork_only_once_its_shown():
+        loaded = []
+
+        def load(path):
+            loaded.append(path)
+            return SimpleNamespace(width=20, height=10, anchor_x=0, anchor_y=0)
+
+        state = _state()
+        state.images["playfield"] = {"file": "/m/playfield.png", "is_artwork": True}
+        book = ImageBook(load=load)
+        while book.load_next(state):
+            pass
+        expect(loaded).to_equal(["/m/logo.png"])
 
     def it_needs_no_screen_until_theres_a_picture(monkeypatch):
         # on Linux, importing this without a screen fails (as on GitHub, where specs run)
