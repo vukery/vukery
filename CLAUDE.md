@@ -94,6 +94,11 @@ think one is wrong, say so instead of working around it.
     in the examples): no `ruff format`.
   - Code copied from MPF keeps MPF's style until it's actually reworked
     (it's left out of ruff already).
+- **Sandi Metz's rules** (`vukery/sizes.py`): a class of 100 lines of code at
+  most, a function of 10 steps (statements), 4 parameters (`self`, `*args` and
+  `**kwargs` aside). `tests/test_its_own_size.py` fails on anything new past
+  them; what was past them already is in `tests/still_too_big.txt`, to cross
+  off as it's fixed, never to add to. `_mpf` and the templates are left out.
 - **Prefer `match` / `case` over chains of `if` / `elif` / `else`** wherever
   it fits: dispatching on values, types, config shapes or message headers.
   Plain `if` is fine for a single condition or guard. Code copied from MPF

@@ -9,7 +9,8 @@ It finds:
 - switches, coils, lights, player variables, scenes, shows, sounds and pictures nothing uses;
 - display text kept in player variables;
 - a color typed in file after file, and the same function written twice;
-- modes that have grown big, name many others, or import from one;
+- classes, functions and lists of parameters past Sandi Metz's rules (``vukery.sizes``);
+- modes that name many others, or import from one;
 - elevated modes with no cue, which ``vuk me`` can't get to;
 - chance that specs can't fix (``import random``).
 """
@@ -29,13 +30,13 @@ from vukery.core.machine import BUILT_IN_MODES, NOT_MODES, OPTIONAL_MODES, game_
 from vukery.core.yaml_values import mapping, names
 from vukery.devices.color_names import NAMED_RGB_COLORS
 from vukery.modes.maintenance import Maintenance
+from vukery.sizes import too_big
 
 FINE = re.compile(r"#.*\bsmells fine\b")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 COLOR = re.compile(r"#?[0-9a-fA-F]{6}")
 MODE_EVENT = re.compile(r"mode_(\w+?)_(?:will_start|starting|started|will_stop|stopping|stopped)")
 
-BIG_MODE = 300          # lines of code in a mode.py
 MANY_MODES = 5          # other modes one names
 COLOR_FILES = 3         # files that type the same color
 COPIED_STEPS = 3        # statements in a function worth sharing
@@ -500,14 +501,34 @@ def _class_line(source: Any) -> int:
     return classes[0] if classes else 1
 
 
-def big_modes(game: Game) -> Iterator[Smell]:
+TOO_BIG = {
+    "class": (
+        "Classes doing too much",
+        (
+            "{name}: {size} lines of code ({most} at most): a part of it may be a class, or a "
+            "mode, of its own"
+        ),
+    ),
+    "function": (
+        "Functions doing too much",
+        "{name}: {size} steps ({most} at most): name some of them, as functions of their own",
+    ),
+    "parameters": (
+        "Too many parameters",
+        "{name} takes {size} ({most} at most): some may belong together, as an object",
+    ),
+}
+
+
+def too_big_code(game: Game) -> Iterator[Smell]:
+    """Sandi Metz's rules: classes, functions and lists of parameters past them."""
     for source in game.sources:
-        code = [line for line in source.lines if line.strip() and not line.strip().startswith("#")]
-        if source.path.name == "mode.py" and len(code) > BIG_MODE:
+        for found in too_big(source.tree, source.lines):
+            kind, says = TOO_BIG[found.kind]
             yield Smell(
-                "Modes doing too much",
-                game.where(source.path, _class_line(source)),
-                f"{len(code)} lines: a part of it may be a mode of its own",
+                kind,
+                game.where(source.path, found.line),
+                says.format(name=found.name, size=found.size, most=found.most),
             )
 
 
@@ -639,7 +660,7 @@ CHECKS = (
     unused_assets,
     typed_colors,
     copies,
-    big_modes,
+    too_big_code,
     tangled_modes,
     cueless,
     own_chance,

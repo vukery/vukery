@@ -38,12 +38,32 @@ Run it before you commit. An LLM working on your machine should too: the
 | **Display text in player variables** | text a scene could get from [`self.publish`](../media/scenes.md#values-from-modes) |
 | **Colors without a name** | the same color typed in three files or more |
 | **Written twice** | two functions with the same steps, whatever names and numbers are in them |
-| **Modes doing too much** | a `mode.py` over 300 lines, one that names five other modes or more, and one that imports from another mode |
+| **Classes doing too much**, **Functions doing too much**, **Too many parameters** | [Sandi Metz's rules](https://thoughtbot.com/blog/sandi-metz-rules-for-developers), for Python: a class over 100 lines of code, a function over 10 steps, and more than 4 parameters. See below |
+| **Modes doing too much** | a mode that names five other modes or more, and one that imports from another mode |
 | **Modes vuk me can't cue** | an [elevated](../modes/index.md#elevated-modes) mode with no `cue`, so `vuk me` and `game.cue` can't get to it |
 | **Chance specs can't fix** | `import random`, where `self.machine.random` can be [fixed in a spec](../getting-started/testing.md#fixing-what-chance-picks) |
 
 A name the code builds counts as used: `f"l_lane_{n}"` is every `l_lane_`
 light.
+
+## Sandi Metz's rules
+
+Small classes and functions are easier to read, to test and to change, so the
+smells hold a game to [Sandi Metz's rules](https://thoughtbot.com/blog/sandi-metz-rules-for-developers),
+as vukery holds itself:
+
+- **A class: 100 lines of code at most.** Blank lines, comments and docstrings
+  don't count. A mode past it is often two: a part of it can be a mode of its
+  own, or a class in `modes/shared/`.
+- **A function: 10 steps at most.** Her rule is five lines of Ruby. Here a step
+  is a statement, so a call laid out one argument a line is one step; what's
+  inside an `if`, a `for` or a `case` counts too. A function past it reads better
+  as a few with names that say what they do.
+- **4 parameters at most.** `self`, `cls`, `*args` and `**kwargs` aren't counted.
+  More often means some of them belong together, as an object.
+
+Her rule for breaking them: you may, if you can talk your pair into it. Here,
+that's `# smells fine` on the class or `def` line, and why.
 
 ## On purpose
 
