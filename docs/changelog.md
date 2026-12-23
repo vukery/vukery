@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.5<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.6<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.6 (2026-12-22)
+
+- **Attract starts only once what's been written is on the disk** (`sync`, on a machine): attract
+  says it can be switched off at the wall. Grand Prix, switched off in attract after an UPDATE,
+  had lost what the update installed.
 
 ## 0.2.5 (2026-12-22)
 
