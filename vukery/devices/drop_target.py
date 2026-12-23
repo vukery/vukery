@@ -239,6 +239,11 @@ class DropTarget(RenamedState, Logs):
     def __repr__(self) -> str:
         return f"<DropTarget {self.name}: {'down' if self.is_complete else 'up'}>"
 
+    def baseline(self) -> None:
+        """Down or up as its switch is now (the machine's starting state): no events. The boards
+        say how their switches are only after the devices are made."""
+        self.is_complete = bool(self.switch.state)
+
     # --- the switch
 
     def mute(self, source: object) -> None:
@@ -405,6 +410,16 @@ class DropTargetBank(RenamedState, Logs):
         self._resetting_on_complete: Timer | None = None
         for target in self.drop_targets:
             target.banks.append(self)
+        self.baseline()
+        on_events(machine, config.reset_events, self.reset)
+        if config.ball_search_order and self.reset_coils:
+            machine.ball_search.register(config.ball_search_order, self.ball_search, self.name)
+
+    def __repr__(self) -> str:
+        return f"<DropTargetBank {self.name}: {self.down}/{len(self.drop_targets)} down>"
+
+    def baseline(self) -> None:
+        """Down, up or mixed as its targets are now (after theirs): no events."""
         self._count()
         self.state = (
             BankState.DOWN
@@ -412,12 +427,6 @@ class DropTargetBank(RenamedState, Logs):
             else (BankState.UP if not self.down else BankState.MIXED)
         )
         self.is_complete = self.state is BankState.DOWN
-        on_events(machine, config.reset_events, self.reset)
-        if config.ball_search_order and self.reset_coils:
-            machine.ball_search.register(config.ball_search_order, self.ball_search, self.name)
-
-    def __repr__(self) -> str:
-        return f"<DropTargetBank {self.name}: {self.down}/{len(self.drop_targets)} down>"
 
     def _count(self) -> None:
         self.down = sum(1 for target in self.drop_targets if target.is_complete)

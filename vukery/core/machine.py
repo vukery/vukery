@@ -295,6 +295,7 @@ class Machine(Logs):
         dashboard.config(self)  # checks dashboard: playfield: names, whether or not vuk me runs
         await self.platform.soft_reset()
         self.platform.start()
+        self.baseline_devices()
         for device in self.ball_devices.values():
             device.start()
         if self.config.platform == "development":
@@ -318,6 +319,17 @@ class Machine(Logs):
         if wait_for_media and self.media is not None and self.media.wait_until_loaded(self.begin):
             return
         self.begin()
+
+    def baseline_devices(self) -> None:
+        """The devices read their switches as the boards found them (``soft_reset`` reads them,
+        after the devices are made): a drop target that's down at power-on is down, not the up
+        of a switch not read yet. No events: it's where the machine started."""
+        for device in self.ball_devices.values():
+            device.baseline()
+        for target in self.drop_targets.values():
+            target.baseline()
+        for bank in self.drop_target_banks.values():
+            bank.baseline()
 
     def begin(self) -> None:
         """Everything's loaded: attract, and whatever else runs between games, starts. On a

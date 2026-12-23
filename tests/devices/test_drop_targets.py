@@ -209,6 +209,15 @@ def describe_a_self_dropping_target():   # dt6: down until the game raises it
     def it_goes_down_at_power_on(game):
         expect(_pulses(game, "c_dt6_knockdown")).to_equal(1)
 
+    def it_comes_up_when_the_game_says_after_being_down_at_power_on(game):
+        game.at_power_on("s_dt6")                    # down as the boards first read it
+
+        game.post("raise_dt6")
+        game.advance(0.05)
+
+        expect(_target(game, "dt6").is_complete).to_be_true()
+        expect(_pulses(game, "c_dt6_reset")).to_equal(1)
+
     def it_stays_down_as_a_ball_starts(game):
         fired = _resting(game)
 
@@ -247,6 +256,12 @@ def describe_a_drop_target_bank():
         _drop(game, "s_dt3")
         expect(_bank(game).is_complete).to_be_true()
         expect(game).to_have_posted("drop_target_bank_bank_down", times=1)
+
+    def it_is_down_when_its_targets_are_at_power_on(game):
+        game.at_power_on("s_dt1", "s_dt2", "s_dt3")
+
+        expect(_bank(game).is_complete).to_be_true()
+        expect(_bank(game).down).to_equal(3)
 
     def it_resets_on_its_events_with_a_delay(game):
         _drop(game, "s_dt1", "s_dt2", "s_dt3")

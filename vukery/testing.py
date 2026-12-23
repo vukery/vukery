@@ -287,17 +287,17 @@ class GameRig:
 
     def at_power_on(self, *balls: str, empty: Iterable[str] = ()) -> None:
         """Where the balls were when the machine was turned on: each of ``balls`` (a ball
-        device's switches) closed, each of ``empty`` open (``"s_trough3"``, for the ball that's
-        in a hole instead), all still since power-on. Do it first: the machine sends a ball it
-        finds away from home on its way a moment after it starts."""
+        device's switches, or a drop target's that's down) closed, each of ``empty`` open
+        (``"s_trough3"``, for the ball that's in a hole instead), all still since power-on. Do
+        it first: the machine sends a ball it finds away from home on its way a moment after it
+        starts."""
         for name in balls:
             self.machine.set_switch(name, 1)
         for name in empty:
             self.machine.set_switch(name, 0)
         for switch in self.machine.switches.switches.values():
             switch.last_change = self.clock.now() - POWERED_ON_SECONDS
-        for device in self.machine.ball_devices.values():
-            device.baseline()
+        self.machine.baseline_devices()
         self.advance()
 
     def stop(self) -> None:
