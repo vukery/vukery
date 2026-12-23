@@ -13,11 +13,20 @@ vukery runs it and hands pyglet plain 16-bit stereo PCM:
   that loops is a single stream that never ends: the next time around has its
   own ``ffmpeg``, open and waiting before this one's done, so there's no gap.
   It can go back to partway in (``loop_start_at``).
+
+Starting an ``ffmpeg`` takes about half a second on a small computer, so a
+machine with hundreds of sounds would take minutes to decode them all. What's
+decoded, and a long sound's length, is kept (``kept_folder``) for the next
+time, until the file changes.
 """
 
+import hashlib
+import os
 import shutil
 import subprocess
+import time
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 from vukery.core.errors import VukeryError
@@ -25,6 +34,8 @@ from vukery.core.errors import VukeryError
 CHANNELS, SAMPLE_BITS, SAMPLE_RATE = 2, 16, 44100
 BYTES_PER_SECOND = CHANNELS * SAMPLE_BITS // 8 * SAMPLE_RATE
 FRAME_RATE = 30.0      # a video's, when ffprobe can't tell
+KEPT_FOR_DAYS = 30     # what's kept but hasn't been used for this long is forgotten
+KEPT_VERSION = 1       # what's kept is decoded again when how vukery decodes changes
 
 
 class SoundDecodeError(VukeryError):
@@ -109,18 +120,32 @@ def frame_rate(file: str) -> float:
 
 
 def decoded(file: str) -> bytes:
-    """The whole file as 16-bit stereo PCM at 44.1 kHz."""
+    """The whole file as 16-bit stereo PCM at 44.1 kHz: kept from before, if it hasn't changed."""
+    kept = _kept(file, "pcm")
+    if kept is not None and (data := _read_kept(kept)) is not None:
+        return data
+
     try:
         result = subprocess.run(_arguments(file), capture_output=True, check=True)
     except subprocess.CalledProcessError as e:
         raise SoundDecodeError(
             f"ffmpeg couldn't decode {file}: {e.stderr.decode(errors='replace').strip()}"
         ) from e
+
+    _keep(kept, result.stdout)
     return result.stdout
 
 
 def duration(file: str) -> float | None:
-    """The file's length in seconds, from ffprobe (it comes with ffmpeg), if it can tell."""
+    """The file's length in seconds, from ffprobe (it comes with ffmpeg), if it can tell: kept
+    from before, if it hasn't changed."""
+    kept = _kept(file, "seconds")
+    if kept is not None and (known := _read_kept(kept)) is not None:
+        try:
+            return float(known)
+        except ValueError:
+            pass
+
     probe = shutil.which("ffprobe")
     if probe is None:
         return None
@@ -131,9 +156,70 @@ def duration(file: str) -> float | None:
         check=False,
     )
     try:
-        return float(result.stdout.strip())
+        seconds = float(result.stdout.strip())
     except ValueError:
         return None
+
+    _keep(kept, str(seconds).encode())
+    return seconds
+
+
+def kept_folder() -> Path:
+    """Where decoded sounds are kept: the user's cache (``$XDG_CACHE_HOME``, or ``~/.cache``),
+    outside the game, so it's never copied or committed with it."""
+    cache = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(cache) / "vukery" / "sounds"
+
+
+def forget_unused(days: float = KEPT_FOR_DAYS) -> None:
+    """Forget what's kept but hasn't been used for ``days``: a sound since changed or gone."""
+    folder = kept_folder()
+    if not folder.is_dir():
+        return
+
+    before = time.time() - days * 86_400
+    for kept in folder.iterdir():
+        try:
+            if kept.stat().st_mtime < before:
+                kept.unlink()
+        except OSError:
+            pass                          # another vukery got there first
+
+
+def _kept(file: str, kind: str) -> Path | None:
+    """Where what's decoded from this version of ``file`` is kept (None: it can't be found)."""
+    try:
+        path = Path(file).resolve()
+        known = path.stat()
+    except OSError:
+        return None
+    key = f"{KEPT_VERSION}|{path}|{known.st_size}|{known.st_mtime_ns}"
+    return kept_folder() / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.{kind}"
+
+
+def _read_kept(kept: Path) -> bytes | None:
+    try:
+        data = kept.read_bytes()
+        os.utime(kept)                    # used: not forgotten for a while
+    except OSError:
+        return None
+    return data
+
+
+def _keep(kept: Path | None, data: bytes) -> None:
+    """Keep ``data`` for the next time, whole or not at all: if it can't be, it's decoded again."""
+    if kept is None:
+        return
+    partial = kept.with_name(f"{kept.name}.{os.getpid()}.partial")
+    try:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        partial.write_bytes(data)
+        partial.replace(kept)
+    except OSError:
+        try:
+            partial.unlink(missing_ok=True)
+        except OSError:
+            pass                          # there's no folder to write it in
 
 
 def audio_format() -> Any:

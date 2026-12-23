@@ -10,7 +10,8 @@ once and it stays quiet: the displays keep going.
 Short sounds are decoded as soon as the engine says which there are, a few
 at a time on threads, and long ones have their length read: decoding a
 sound as it's played makes it late, and holds up the displays. ``loading``
-is true until they're done.
+is true until they're done. What's decoded is kept for the next start (see
+``vukery.mc.decode``).
 """
 
 from collections.abc import Callable
@@ -117,7 +118,9 @@ class Audio:
 
     def _preload(self) -> None:
         """Start loading the sounds (but for tracks with ``is_preloaded: false``)."""
-        self._decoders = self._decoders or ThreadPoolExecutor(DECODERS, "decode")
+        if self._decoders is None:
+            self._decoders = ThreadPoolExecutor(DECODERS, "decode")
+            self._decoders.submit(decode.forget_unused)
         for sound, entry in self.state.sound_files.items():
             track = self.state.tracks.get(str(entry.get("track")), {})
             known = sound in self._static or sound in self._lengths or sound in self._loading

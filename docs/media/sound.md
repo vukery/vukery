@@ -17,6 +17,12 @@ sound that loops (`loops: -1`), short or long, goes around without a gap. `vuk w
 whether `ffmpeg` is there; without it, only `.wav` sounds play (but for a long one that
 loops).
 
+**What's decoded is kept,** in `~/.cache/vukery/sounds/` (or `$XDG_CACHE_HOME`), so the
+machine's next start doesn't decode it again: that takes about half a second a sound on a
+small computer, minutes for a whole machine's. A sound that changes is decoded again, and what
+hasn't been used for 30 days is forgotten. It's outside the game, so it's never copied or
+committed with it; deleting it only makes the next start slow.
+
 **A folder names the track:** `assets/sounds/music/theme.ogg` plays on the
 `music` track. Files directly in `assets/sounds/` play on `effects`. A machine
 that configures no tracks has those two, `music` and `effects`.

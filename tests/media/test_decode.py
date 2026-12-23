@@ -2,9 +2,11 @@
 
 import array
 import math
+import os
 import shutil
 import struct
 import subprocess
+import time
 import wave
 
 import pytest
@@ -182,3 +184,72 @@ def describe_decoding():
         with pytest.raises(decode.SoundDecodeError, match="need the ffmpeg command"):
             decode.ffmpeg_command()
         expect(decode.duration("x.ogg")).to_be_none()
+
+
+def describe_keeping_whats_decoded():
+    @pytest.fixture
+    def ffmpeg(monkeypatch):
+        """A pretend ffmpeg and ffprobe: what they were run on, and what they say."""
+        runs = []
+
+        def run(arguments, **_options):
+            runs.append(arguments)
+            said = "81.5\n" if "ffprobe" in arguments[0] else b"pcm" * 4
+            return subprocess.CompletedProcess(arguments, 0, stdout=said)
+
+        monkeypatch.setattr(decode.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(decode.subprocess, "run", run)
+        return runs
+
+    @pytest.fixture
+    def sound(tmp_path):
+        file = tmp_path / "jackpot.ogg"
+        file.write_bytes(b"ogg")
+        return file
+
+    def it_keeps_what_it_decodes_for_the_next_time(ffmpeg, sound):
+        first = decode.decoded(str(sound))
+
+        expect(decode.decoded(str(sound))).to_equal(first)
+        expect(len(ffmpeg)).to_equal(1)
+
+    def it_decodes_it_again_once_the_file_changes(ffmpeg, sound):
+        decode.decoded(str(sound))
+        sound.write_bytes(b"a new ogg")
+
+        decode.decoded(str(sound))
+
+        expect(len(ffmpeg)).to_equal(2)
+
+    def it_keeps_a_long_files_length(ffmpeg, sound):
+        expect(decode.duration(str(sound))).to_equal(81.5)
+        expect(decode.duration(str(sound))).to_equal(81.5)
+        expect(len(ffmpeg)).to_equal(1)
+
+    def it_keeps_it_outside_the_game_in_the_users_cache(ffmpeg, sound, monkeypatch, tmp_path):
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+        decode.decoded(str(sound))
+
+        expect(decode.kept_folder()).to_equal(tmp_path / "cache" / "vukery" / "sounds")
+        expect([kept.suffix for kept in decode.kept_folder().iterdir()]).to_equal([".pcm"])
+
+    def it_decodes_every_time_when_it_cant_keep_it(ffmpeg, sound, monkeypatch, tmp_path):
+        (tmp_path / "not a folder").write_text("")
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "not a folder"))
+
+        expect(decode.decoded(str(sound))).to_equal(b"pcm" * 4)
+        expect(decode.decoded(str(sound))).to_equal(b"pcm" * 4)
+        expect(len(ffmpeg)).to_equal(2)
+
+    def it_forgets_what_hasnt_been_used_for_a_while(ffmpeg, sound):
+        decode.decoded(str(sound))
+        old = decode.kept_folder() / "old.pcm"
+        old.write_bytes(b"pcm")
+        long_ago = time.time() - (decode.KEPT_FOR_DAYS + 1) * 86_400
+        os.utime(old, (long_ago, long_ago))
+
+        decode.forget_unused()
+
+        expect(old.exists()).to_be_false()
+        expect(len(list(decode.kept_folder().iterdir()))).to_equal(1)    # the jackpot's
