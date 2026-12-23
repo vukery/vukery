@@ -260,6 +260,26 @@ def describe_installing_its_packages():
 
         expect((repos.machine / "synced").exists()).to_be_true()
 
+    def it_puts_them_on_the_disk_before_it_says_its_done(repos, monkeypatch):
+        synced = []
+        monkeypatch.setattr(updating.os, "sync", lambda: synced.append(True))
+        repos.clone()
+        repos.release("v0.1.0")
+
+        repos.update(sync=SYNCED)
+
+        expect(synced).to_equal([True])
+
+    def it_puts_them_back_on_the_disk_when_they_dont_install(repos, monkeypatch):
+        synced = []
+        monkeypatch.setattr(updating.os, "sync", lambda: synced.append(True))
+        repos.clone()
+        repos.release("v0.1.0")
+
+        repos.update(sync=SYNC_FAILS)
+
+        expect(synced).to_equal([True])
+
     def it_uses_the_uv_running_the_game(monkeypatch):
         monkeypatch.setenv("UV", "/opt/uv/bin/uv")
         expect(uv_sync()).to_equal(["/opt/uv/bin/uv", "sync", "--locked", "--compile-bytecode"])

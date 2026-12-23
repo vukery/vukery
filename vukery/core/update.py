@@ -4,7 +4,9 @@ A game folder that's a git checkout moves forward to its newest release (the hig
 ``v0.3.17``), or, in a repo with no releases yet, to the tip of ``main``. Only forward: a
 checkout with changes of its own, or already past that commit, stays as it is. Then
 ``uv sync --locked`` installs what the new version locks (a newer vukery, say); if that fails,
-the checkout goes back to the commit it was on, and its packages with it.
+the checkout goes back to the commit it was on, and its packages with it. Either way, what it
+wrote goes to the disk before it says it's done: a machine is often switched off at the wall
+right after, and a game half written won't start.
 
 It fetches from ``origin`` as the checkout has it. A GitHub, GitLab or Bitbucket SSH address
 (``git@github.com:you/game.git``) that fails is tried again over https: a game sent from a
@@ -112,8 +114,10 @@ async def update(
         log.error("%s failed, going back to %s:\n%s", " ".join(command), head[:7], output)
         await _git(game_dir, "reset", "--hard", "--quiet", head)
         await _run(command, SYNC_SECONDS, cwd=game_dir)
+        await _to_disk()
         return Update("UPDATE FAILED")
 
+    await _to_disk()
     log.info("Updated %s to %s (%s)", game_dir.name, name, goal[:7])
     return Update(name, changed=True)
 
@@ -158,6 +162,11 @@ async def reboot(sudo: Sequence[str] = SUDO, systemctl: str = SYSTEMCTL) -> bool
 
 def _quiet(_step: str) -> None:
     pass
+
+
+async def _to_disk() -> None:
+    """What's been written, on the disk now: not seconds later, after the power's gone."""
+    await asyncio.to_thread(os.sync)
 
 
 async def _target(game_dir: Path) -> tuple[str, str] | None:
