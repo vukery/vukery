@@ -5,7 +5,16 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.3<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.4<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.4 (2026-12-22)
+
+- **The machine starts sooner.** Its decoded sounds are kept, in `~/.cache/vukery/sounds/`, for
+  the next start ([Sound](media/sound.md)): Grand Prix's 243 took 85 s to decode on its Celeron,
+  so the displays gave up waiting after 30 s, and 0.3 s once they're kept. Its config is read
+  with PyYAML's C parser (0.23 s to 0.03 s there), and vukery's version from its metadata file
+  (a third of a second less for each process).
+- **UPDATE compiles what it installs** (`uv sync --compile-bytecode`), so the next start doesn't.
 
 ## 0.2.3 (2026-12-22)
 
