@@ -5,7 +5,15 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.9<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.10<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.10 (2026-12-23)
+
+- **A game ends once its modes have stopped:** `game_ended` comes after every game mode's
+  `mode_<name>_stopped`, so what a mode does as it stops, and what others do as they hear it, still
+  has `machine.game`. Before, maintenance entered mid-game (`Game.abandon`) cleared the game first,
+  and a mode that looked at it as another stopped (Grand Prix's locks, as Green Flag stopped) failed
+  and took the game down. A game's normal end waits the same way, for modes that last the game.
 
 ## 0.2.9 (2026-12-23)
 
