@@ -176,11 +176,18 @@ def _parser() -> argparse.ArgumentParser:
     what.add_argument(
         "topic",
         nargs="?",
-        choices=("fonts", "screens", "audits", "smells"),
+        choices=("fonts", "screens", "audits", "smells", "survives"),
         help="fonts: every font a text can use, to copy into a config or scene; "
         "screens: the monitors, for a display's screen:; "
         "audits: what the auditor counted (data/audits.yaml), and switches that seem broken; "
-        "smells: what's drifting in the game's code (unused, misspelled, copied, too big)",
+        "smells: what's drifting in the game's code (unused, misspelled, copied, too big); "
+        "survives: each function in modes/ broken in turn, and the ones no spec notices",
+    )
+    what.add_argument(
+        "under",
+        nargs="?",
+        default="",
+        help="survives: only what's in files under this path (modes/pit)",
     )
     commands.add_parser(
         "knows",
@@ -299,6 +306,23 @@ def _what_smells(game_dir: Path) -> int:
     except (ConfigError, SyntaxError) as error:
         print(f"vuk what smells: {error}", file=sys.stderr)
         return 1
+    return 0
+
+
+def _what_survives(game_dir: Path, under: str) -> int:
+    """vuk what survives: each function in modes/ broken in turn, and the ones no spec notices.
+    Advice, so it never fails for what it finds."""
+    import importlib.util
+
+    from vukery.survives import report, survives
+
+    if not (game_dir / "modes").is_dir():
+        print(f"vuk what survives: {game_dir.resolve()} has no modes/", file=sys.stderr)
+        return 1
+    if importlib.util.find_spec("pytest_cov") is None:
+        print("vuk what survives: it needs pytest-cov (uv add --dev pytest-cov)", file=sys.stderr)
+        return 1
+    print(report(survives(game_dir, under.rstrip("/"))))
     return 0
 
 
@@ -885,6 +909,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     return _what_audits(Path(args.game_dir))
                 case "smells":
                     return _what_smells(Path(args.game_dir))
+                case "survives":
+                    return _what_survives(Path(args.game_dir), args.under)
                 case _:
                     return _what(Path(args.game_dir))
         case "it":
