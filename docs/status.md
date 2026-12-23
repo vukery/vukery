@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.11<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.12<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works.
 
 | Piece | Status | Docs |

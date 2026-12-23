@@ -5,7 +5,19 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.11<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.12<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.12 (2026-12-23)
+
+- **[`vuk what weighs`](tools/weighs.md):** about how much memory a game takes on vukery-os,
+  from its assets as the displays hold them (pictures decoded and on the graphics card, sounds
+  decoded, each video's `ffmpeg`) and what every game takes besides, measured on Grand Prix. It
+  says what computer that wants, and lists pictures and videos bigger than the largest display
+  draws them. `--trim` makes them that size.
+- **`displays:` `is_hidpi`** (default `false`): twice the pixels along each side, as Apple's
+  Retina screens have. Its pictures can be twice the display's size.
+- **The displays don't load `vuk me`'s artwork** (`assets/images/playfield` and `backbox`)
+  unless a scene shows it: about 17 MB less on Grand Prix.
 
 ## 0.2.11 (2026-12-23)
 
