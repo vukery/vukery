@@ -1,11 +1,13 @@
-# Runs every spec on macOS, where games are worked on. On its own, not in platforms.yml: GitHub's
-# Macs are often too busy to take a job, and a job no Mac took says nothing about vukery. It has a
-# screen for the specs that draw the windows. No coverage here: specs.yml measures it, once.
+# Runs every spec on macOS, where games are worked on: once a week, and from the Actions tab
+# (Run workflow) whenever you want it. Not on every push: GitHub's Macs are often too busy to take
+# a job at all, and a job no Mac took fails without saying anything about vukery. Linux runs on
+# every push (platforms.yml). No coverage here: specs.yml measures it, once.
 name: macOS
 
 on:
-  push:
-  pull_request:
+  schedule:
+    - cron: "17 9 * * 1"       # Mondays, 09:17 UTC
+  workflow_dispatch:
 
 permissions:
   contents: read
