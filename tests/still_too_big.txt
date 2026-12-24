@@ -82,10 +82,6 @@ vukery/core/shows.py play function
 vukery/core/shows.py play parameters
 vukery/core/shows.py seconds function
 vukery/core/switches.py set_state function
-vukery/core/update.py _did_fetch function
-vukery/core/update.py _run function
-vukery/core/update.py update function
-vukery/core/update.py update_os function
 vukery/core/variables.py _setting function
 vukery/core/variables.py set function
 vukery/dashboard/app.py DashboardView class

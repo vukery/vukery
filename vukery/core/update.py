@@ -76,7 +76,29 @@ async def update(
     ``sync`` is the command that installs its packages (``uv sync --locked``); ``progress`` hears
     each step, for the display."""
     tell = progress or _quiet
+    found = await _found(game_dir, tell)
+    if isinstance(found, Update):
+        return found
 
+    ref, name, head, goal = found
+    if (stopped := await _merge(game_dir, ref, name)) is not None:
+        return stopped
+    tell("INSTALLING")
+    return await _install(game_dir, list(sync or uv_sync()), head, (name, goal))
+
+
+async def _found(game_dir: Path, tell: Callable[[str], None]) -> Update | tuple[str, ...]:
+    """Where the game goes (its ref, name, commit now and commit then), or why it doesn't."""
+    if (stopped := await _unchanged(game_dir)) is not None:
+        return stopped
+    tell("FETCHING")
+    if not await _did_fetch(game_dir):
+        return Update("CAN'T REACH GIT")
+    return await _where_to(game_dir)
+
+
+async def _unchanged(game_dir: Path) -> Update | None:
+    """Why the game can't be updated as it is (not from git, changed by hand), if it can't."""
     if not (game_dir / ".git").exists():
         return Update("NOT FROM GIT")
     code, changes = await _git(game_dir, "status", "--porcelain", "--untracked-files=no")
@@ -85,11 +107,10 @@ async def update(
     if changes:
         log.warning("Not updating: the game has changes of its own:\n%s", changes)
         return Update("LOCAL CHANGES")
+    return None
 
-    tell("FETCHING")
-    if not await _did_fetch(game_dir):
-        return Update("CAN'T REACH GIT")
 
+async def _where_to(game_dir: Path) -> Update | tuple[str, ...]:
     target = await _target(game_dir)
     if target is None:
         return Update("NO RELEASES")
@@ -98,17 +119,28 @@ async def update(
     goal = await _commit(game_dir, ref)
     if head == goal:
         return Update(f"UP TO DATE: {name}")
+    return ref, name, head, goal
+
+
+async def _merge(game_dir: Path, ref: str, name: str) -> Update | None:
+    """Forward to ``ref``, if it's ahead (None), or why not."""
     code, _ = await _git(game_dir, "merge-base", "--is-ancestor", "HEAD", ref)
     if code:
         log.warning("Not updating: the game is past %s, or apart from it", name)
         return Update(f"AHEAD OF {name}")
-
     code, output = await _git(game_dir, "merge", "--ff-only", "--quiet", ref)
     if code:
         return _failed("git merge", output)
+    return None
 
-    tell("INSTALLING")
-    command = list(sync or uv_sync())
+
+async def _install(
+    game_dir: Path,
+    command: list[str],
+    head: str,
+    goal: tuple[str, str],
+) -> Update:
+    """Its packages, or, if they won't install, back to ``head`` as it was."""
     code, output = await _run(command, SYNC_SECONDS, cwd=game_dir)
     if code:
         log.error("%s failed, going back to %s:\n%s", " ".join(command), head[:7], output)
@@ -118,8 +150,8 @@ async def update(
         return Update("UPDATE FAILED")
 
     await _to_disk()
-    log.info("Updated %s to %s (%s)", game_dir.name, name, goal[:7])
-    return Update(name, changed=True)
+    log.info("Updated %s to %s (%s)", game_dir.name, goal[0], goal[1][:7])
+    return Update(goal[0], changed=True)
 
 
 async def update_os(
@@ -134,22 +166,28 @@ async def update_os(
 
     (progress or _quiet)("UPDATING VUKERY-OS")
     code, output = await _run([*sudo, str(program), "update"], OS_SECONDS)
-    ready = OS_READY.search(output)
-    match code:
-        case 0 if ready:
-            log.info("vukery-os %s is ready: the next power-on runs it", ready[1])
-            return Update(f"OS {ready[1]} AT POWER-ON", changed=True)
-        case 0:
-            return Update("OS UP TO DATE")
-        case _ if "password is required" in output:
-            log.warning(
-                "Can't update vukery-os: this one doesn't let the game run vukery-os update "
-                "(a newer one does). Update it once over SSH: sudo vukery-os update"
-            )
-            return Update("OS NEEDS SSH")
-        case _:
-            log.error("vukery-os update failed:\n%s", output)
-            return Update("OS UPDATE FAILED")
+    return _os_updated(code, output)
+
+
+def _os_ready(ready: re.Match[str] | None) -> Update:
+    if ready:
+        log.info("vukery-os %s is ready: the next power-on runs it", ready[1])
+        return Update(f"OS {ready[1]} AT POWER-ON", changed=True)
+    return Update("OS UP TO DATE")
+
+
+def _os_updated(code: int, output: str) -> Update:
+    """What ``vukery-os update`` said: a new version ready, up to date, or why not."""
+    if code == 0:
+        return _os_ready(OS_READY.search(output))
+    if "password is required" in output:
+        log.warning(
+            "Can't update vukery-os: this one doesn't let the game run vukery-os update "
+            "(a newer one does). Update it once over SSH: sudo vukery-os update"
+        )
+        return Update("OS NEEDS SSH")
+    log.error("vukery-os update failed:\n%s", output)
+    return Update("OS UPDATE FAILED")
 
 
 async def reboot(sudo: Sequence[str] = SUDO, systemctl: str = SYSTEMCTL) -> bool:
@@ -210,13 +248,15 @@ async def _did_fetch(game_dir: Path) -> bool:
     if not code:
         return True
 
-    _, address = await _git(game_dir, "remote", "get-url", "origin")
-    https = https_address(address)
+    https = https_address((await _git(game_dir, "remote", "get-url", "origin"))[1])
     if https is None:
         log.warning("Can't fetch: %s", output)
         return False
-
     log.info("Can't fetch over SSH (%s): trying %s", output.strip(), https)
+    return await _did_fetch_over(game_dir, https, fetch)
+
+
+async def _did_fetch_over(game_dir: Path, https: str, fetch: tuple[str, ...]) -> bool:
     branches = "+refs/heads/*:refs/remotes/origin/*"
     code, output = await _git(game_dir, *fetch, https, branches, seconds=FETCH_SECONDS)
     if code:
@@ -230,29 +270,42 @@ async def _git(game_dir: Path, *args: str, seconds: float = GIT_SECONDS) -> tupl
 
 async def _run(command: Sequence[str], seconds: float, cwd: Path | None = None) -> tuple[int, str]:
     """Run ``command`` with nobody to answer a prompt: its exit code and its output."""
-    environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    # no prompts, but a host it hasn't seen yet (GitHub, on a machine set up by hand) is trusted
-    environment.setdefault(
-        "GIT_SSH_COMMAND",
-        "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new",
-    )
-
     try:
         process = await asyncio.create_subprocess_exec(
             *command,
             cwd=cwd,
-            env=environment,
+            env=_unprompted(),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
         )
     except OSError as e:
         return 127, f"{command[0]}: {e}"
+    return await _output(process, command[0], seconds)
+
+
+async def _output(
+    process: asyncio.subprocess.Process,
+    name: str,
+    seconds: float,
+) -> tuple[int, str]:
+    """Its exit code and output, or 124 if it doesn't finish in time (it's stopped)."""
     try:
         output, _ = await asyncio.wait_for(process.communicate(), seconds)
     except TimeoutError:
         process.kill()
         await process.wait()
-        return 124, f"{command[0]}: no answer in {seconds:.0f}s"
+        return 124, f"{name}: no answer in {seconds:.0f}s"
     code = process.returncode if process.returncode is not None else 1
     return code, output.decode(errors="replace").strip()
+
+
+def _unprompted() -> dict[str, str]:
+    """The environment, with no prompts: but a host it hasn't seen yet (GitHub, on a machine
+    set up by hand) is trusted."""
+    environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    environment.setdefault(
+        "GIT_SSH_COMMAND",
+        "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new",
+    )
+    return environment
