@@ -1,6 +1,7 @@
-# Runs every spec on each computer vukery supports: Linux on Intel and AMD (most cabinet PCs),
-# Linux on ARM (a Raspberry Pi's), and macOS (working on games). No coverage here: specs.yml
-# measures it, once. Windows isn't supported.
+# Runs every spec on each Linux computer vukery supports: Intel and AMD (most cabinet PCs), and
+# ARM (a Raspberry Pi's). macOS, for working on games, is macos.yml: GitHub's Macs are often too
+# busy to run a job at all, and that's no news about vukery. No coverage here: specs.yml measures
+# it, once. Windows isn't supported.
 name: Platforms
 
 on:
@@ -15,20 +16,15 @@ jobs:
     strategy:
       fail-fast: false      # one platform failing says nothing about the others
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Install (uv installs Python 3.15 too)
         run: uv sync
-      # Linux: a screen for the specs that draw the windows. macOS's runners have one.
+      # a screen for the specs that draw the windows
       - name: Install a virtual screen
-        if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends xvfb libgl1 libglu1-mesa
       - name: Specs
-        if: runner.os == 'Linux'
         run: xvfb-run -a uv run vuk you --no-cov
-      - name: Specs
-        if: runner.os == 'macOS'
-        run: uv run vuk you --no-cov
