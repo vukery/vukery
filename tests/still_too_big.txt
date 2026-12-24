@@ -15,12 +15,6 @@ vukery/cli.py hardware_lock_or_explain function
 vukery/cli.py installed_from function
 vukery/cli.py main function
 vukery/cli.py type_switches function
-vukery/core/machine.py Machine class
-vukery/core/machine.py __init__ function
-vukery/core/machine.py _create_platform function
-vukery/core/machine.py from_folder parameters
-vukery/core/machine.py start function
-vukery/core/machine.py stop function
 vukery/core/modes.py Mode class
 vukery/core/modes.py __init__ function
 vukery/core/modes.py __light function

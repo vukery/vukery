@@ -3,6 +3,7 @@
 import pytest
 
 from tests.helpers import basic_machine
+from vukery.core import machine as machine_module
 from vukery.core.errors import ConfigError
 from vukery.core.machine import Machine
 from vukery.platforms.simulated import SimulatedPlatform
@@ -33,7 +34,7 @@ def boards(tmp_path, monkeypatch):
     def set_switch(machine, name, state):
         machine.switches.set_state(name, state)
 
-    monkeypatch.setattr(Machine, "_create_platform", lambda self, hardware: Boards(self))
+    monkeypatch.setattr(machine_module, "create_platform", lambda machine, _: Boards(machine))
     monkeypatch.setattr(Machine, "set_switch", set_switch)
     rig = GameRig(basic_machine(tmp_path, edit=_config))
     yield rig

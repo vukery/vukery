@@ -447,7 +447,7 @@ ON_BOARDS = """
 import sys
 
 from vukery import cli
-from vukery.core.machine import Machine
+from vukery.core import machine
 from vukery.platforms.simulated import SimulatedPlatform
 
 
@@ -460,7 +460,7 @@ class Boards:
         return getattr(self.inside, name)
 
 
-Machine._create_platform = lambda self, hardware: Boards(self)
+machine.create_platform = lambda machine, hardware: Boards(machine)
 cli.hardware_lock_or_explain = lambda name: None
 sys.exit(cli.main(["-C", sys.argv[1], "us"]))
 """
