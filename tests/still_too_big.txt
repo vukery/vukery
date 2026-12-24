@@ -1,19 +1,5 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
-vukery/platforms/cobrapin/chain.py Chain class
-vukery/platforms/cobrapin/chain.py __init__ function
-vukery/platforms/cobrapin/chain.py __init__ parameters
-vukery/platforms/cobrapin/chain.py _answers function
-vukery/platforms/cobrapin/chain.py _find_port function
-vukery/platforms/cobrapin/chain.py _get_in_step function
-vukery/platforms/cobrapin/chain.py _inputs_read function
-vukery/platforms/cobrapin/chain.py _inventory function
-vukery/platforms/cobrapin/chain.py _listen function
-vukery/platforms/cobrapin/chain.py _poll function
-vukery/platforms/cobrapin/chain.py _take_messages function
-vukery/platforms/cobrapin/chain.py connect function
-vukery/platforms/cobrapin/chain.py read_wings function
-vukery/platforms/cobrapin/chain.py stop function
 vukery/platforms/cobrapin/cobrapin.py CobraPinPlatform class
 vukery/platforms/cobrapin/cobrapin.py _find function
 vukery/platforms/cobrapin/cobrapin.py configure_driver function

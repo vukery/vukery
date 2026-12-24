@@ -60,7 +60,7 @@ class CobraPinPlatform(Logs):
         self.config = config
         self.configure_logging("cobrapin", config.is_debugging)
         self.chains: dict[str, Chain] = {
-            chain.name: Chain(host, self, config, chain, index)
+            chain.name: Chain(host, self, config, index)
             for index, chain in enumerate(config.chains)
         }
         self.coils: dict[str, CobraPinCoil] = {}
