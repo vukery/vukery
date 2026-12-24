@@ -21,8 +21,6 @@ vukery/core/auditor.py _defaults function
 vukery/core/auditor.py _players function
 vukery/core/auditor.py enable function
 vukery/core/auditor.py start function
-vukery/core/chance.py _left function
-vukery/core/chance.py take function
 vukery/core/cue.py Cue class
 vukery/core/cue.py _next function
 vukery/core/cue.py cue_now function
@@ -34,8 +32,6 @@ vukery/core/events.py _post function
 vukery/core/events.py _process function
 vukery/core/events.py _run_handlers function
 vukery/core/events.py parameters function
-vukery/core/log.py setup_logging function
-vukery/core/log.py setup_logging parameters
 vukery/core/machine.py Machine class
 vukery/core/machine.py __init__ function
 vukery/core/machine.py _balls_home_check function
@@ -68,9 +64,6 @@ vukery/core/modes.py start function
 vukery/core/modes.py stop function
 vukery/core/modes.py switch function
 vukery/core/scoring.py entries function
-vukery/core/serial_ports.py _device function
-vukery/core/serial_ports.py from_yaml function
-vukery/core/serial_ports.py write function
 vukery/core/shows.py Show class
 vukery/core/shows.py Shows class
 vukery/core/shows.py __init__ function
@@ -88,13 +81,11 @@ vukery/core/shows.py _tokens_in function
 vukery/core/shows.py play function
 vukery/core/shows.py play parameters
 vukery/core/shows.py seconds function
-vukery/core/switches.py from_yaml function
 vukery/core/switches.py set_state function
 vukery/core/update.py _did_fetch function
 vukery/core/update.py _run function
 vukery/core/update.py update function
 vukery/core/update.py update_os function
-vukery/core/variables.py __init__ function
 vukery/core/variables.py _setting function
 vukery/core/variables.py set function
 vukery/dashboard/app.py DashboardView class

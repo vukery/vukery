@@ -59,17 +59,10 @@ class SwitchConfig:
         unknown = sorted(set(data) - SETTINGS)
         if unknown:
             raise unknown_settings(f"switches: {name}", unknown)
-        match data.get("type", "NO"):
-            case False:   # YAML reads a bare NO as false
-                switch_type = "NO"
-            case str() as text if text.upper() in ("NO", "NC"):
-                switch_type = text.upper()
-            case other:
-                raise ConfigError(f"switches: {name}: type must be NO or NC, got {other!r}")
         return cls(
             name=name,
             number=number_of(name, data),
-            type=switch_type,
+            type=_switch_type(name, data.get("type", "NO")),
             debounce=str(data.get("debounce", "auto")),
             tags=names(data.get("tags"), f"switches: {name}: tags"),
             events_when_activated=names(data.get("events_when_activated"), f"switches: {name}"),
@@ -170,29 +163,34 @@ class SwitchController:
         if switch.state == state:
             log.debug("Ignoring duplicate state %s for switch %s", state, name)
             return
-        switch.state = state
-        switch.last_change = self.clock.now()
+        switch.state, switch.last_change = state, self.clock.now()
         log.info("<<<<<<< %s %s >>>>>>>", name, "active" if state else "inactive")
-
-        for timed in self._timed:
-            if timed.switch == name:
-                if timed.timer:
-                    timed.timer.cancel()
-                    timed.timer = None
-                if timed.state == state:
-                    timed.timer = self.clock.call_later(timed.seconds, timed.callback)
-
+        self._time(name, state)
         for monitor in list(self.monitors):
             monitor(name, state)
+        self._post(switch, state)
+
+    def _time(self, name: str, state: int) -> None:
+        """Each timed handler on the switch starts over, if it's waiting for this state."""
+        for timed in self._timed:
+            if timed.switch != name:
+                continue
+            if timed.timer:
+                timed.timer.cancel()
+                timed.timer = None
+            if timed.state == state:
+                timed.timer = self.clock.call_later(timed.seconds, timed.callback)
+
+    def _post(self, switch: Switch, state: int) -> None:
+        """The switch's events, its tags' (``sw_start``), and those its config lists."""
+        config = switch.config
         suffix = "active" if state else "inactive"
-        self.events.post(f"{name}_{suffix}")
-        for tag in switch.config.tags:
+        self.events.post(f"{config.name}_{suffix}")
+        for tag in config.tags:
             if state:
                 self.events.post(f"sw_{tag}")
             self.events.post(f"sw_{tag}_{suffix}")
-        for event in (
-            switch.config.events_when_activated if state else switch.config.events_when_deactivated
-        ):
+        for event in config.events_when_activated if state else config.events_when_deactivated:
             self.events.post(event)
 
     def add_timed_handler(
@@ -216,3 +214,13 @@ class SwitchController:
             timed.timer.cancel()
         if timed in self._timed:
             self._timed.remove(timed)
+
+
+def _switch_type(name: str, value: Any) -> str:
+    match value:
+        case False:   # YAML reads a bare NO as false
+            return "NO"
+        case str() as text if text.upper() in ("NO", "NC"):
+            return text.upper()
+        case other:
+            raise ConfigError(f"switches: {name}: type must be NO or NC, got {other!r}")

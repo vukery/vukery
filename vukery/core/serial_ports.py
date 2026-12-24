@@ -53,20 +53,7 @@ class SerialPortConfig:
             raise ConfigError(f"serial_ports: {name}: needs a port, e.g. port: /dev/ttyUSB0")
 
         usb_id = _usb_id(name, data.get("usb_id"))
-        match str(port), usb_id:
-            case "auto", None:
-                raise ConfigError(
-                    f"serial_ports: {name}: port: auto needs the board's usb_id, "
-                    "e.g. usb_id: 2341:0043 (lsusb shows it)"
-                )
-            case "auto", _:
-                pass
-            case _, None:
-                pass
-            case _:
-                raise ConfigError(
-                    f"serial_ports: {name}: usb_id is for port: auto, and port names the device"
-                )
+        _check_port(name, str(port), usb_id)
 
         return cls(
             name=name,
@@ -142,40 +129,40 @@ class GameSerialPort(Logs):
             for port in host.list_serial_ports()
             if (port.vid, port.pid) == self.config.usb_id
         ]
-        match found:
-            case [device]:
-                self.info_log("Found %s on %s", self.config.shown, device)
-                return device
-            case []:
-                raise ConfigError(
-                    f"serial_ports: {self.name}: port: auto found no {self.config.shown}. "
-                    "Is it connected?"
-                )
-            case _:
-                raise ConfigError(
-                    f"serial_ports: {self.name}: port: auto found several "
-                    f"{self.config.shown} ({', '.join(found)}): name its port, from "
-                    "/dev/serial/by-id/"
-                )
+        if len(found) != 1:
+            raise ConfigError(self._not_one(found))
+        self.info_log("Found %s on %s", self.config.shown, found[0])
+        return found[0]
+
+    def _not_one(self, found: list[str]) -> str:
+        where = f"serial_ports: {self.name}: port: auto found"
+        if not found:
+            return f"{where} no {self.config.shown}. Is it connected?"
+        return (
+            f"{where} several {self.config.shown} ({', '.join(found)}): name its port, from "
+            "/dev/serial/by-id/"
+        )
 
     def write(self, data: bytes) -> None:
         """Send ``data`` to the board, or keep it when the port isn't open."""
-        if self._port is None:
-            self.written.append(bytes(data))
-            self.debug_log("Not open, keeping %r", data)
-            return
-
-        if not self.is_open:
-            self.debug_log("Failed, dropping %r", data)
+        if self._port is None or not self.is_open:
+            self._not_written(data)
             return
 
         try:
             self._port.write(data)
         except OSError as e:
             self._fail(e)
-            return
+        else:
+            self.debug_log("Wrote %r", data)
 
-        self.debug_log("Wrote %r", data)
+    def _not_written(self, data: bytes) -> None:
+        """Kept for when the port opens, or dropped if it failed."""
+        if self._port is None:
+            self.written.append(bytes(data))
+            self.debug_log("Not open, keeping %r", data)
+        else:
+            self.debug_log("Failed, dropping %r", data)
 
     def close(self) -> None:
         if self._closed:
@@ -211,3 +198,16 @@ def serial_ports(section: dict[str, Any]) -> dict[str, GameSerialPort]:
         name: GameSerialPort(SerialPortConfig.from_yaml(name, entry or {}))
         for name, entry in section.items()
     }
+
+
+def _check_port(name: str, port: str, usb_id: tuple[int, int] | None) -> None:
+    """``port: auto`` finds the board by its ``usb_id``; a named port has none."""
+    if port == "auto" and usb_id is None:
+        raise ConfigError(
+            f"serial_ports: {name}: port: auto needs the board's usb_id, "
+            "e.g. usb_id: 2341:0043 (lsusb shows it)"
+        )
+    if port != "auto" and usb_id is not None:
+        raise ConfigError(
+            f"serial_ports: {name}: usb_id is for port: auto, and port names the device"
+        )

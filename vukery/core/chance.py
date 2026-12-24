@@ -89,26 +89,22 @@ class ReplayedPicks:
         """The recorded pick for this one: (True, what it got), or (False, None) if there's
         none, or it can't be made here (a choice of fewer things)."""
         kind = _kind(call)
-        queue = self._at.get(where)
-        if not queue or _kind(queue[0]["pick"]) != kind:
-            queue = self._moved(where, kind)
+        queue = self._queue(where, kind)
         if queue is None:
             self.unrecorded.append(where)
             return False, None
 
-        recorded = queue.popleft()
-        match kind, recorded:
-            case "choice", {"index": int() as index} if index < len(outcomes):
-                return True, outcomes[index]
-            case "chance", {"got": bool() as got}:
-                return True, got
-            case "randint", {"got": int() as got} if min(outcomes) <= got <= max(outcomes):
-                return True, got
-            case "random", {"got": float() as got}:
-                return True, got
-            case _:
-                self.unrecorded.append(where)
-                return False, None
+        made = _made(kind, queue.popleft(), outcomes)
+        if not made[0]:
+            self.unrecorded.append(where)
+        return made
+
+    def _queue(self, where: str, kind: str) -> deque[dict[str, Any]] | None:
+        """The picks recorded here, of this kind: or where the code that made them has moved."""
+        queue = self._at.get(where)
+        if not queue or _kind(queue[0]["pick"]) != kind:
+            return self._moved(where, kind)
+        return queue
 
     @property
     def left(self) -> list[str]:
@@ -195,29 +191,41 @@ class MachineRandom(random.Random):
 
     def _left(self, call: str, outcomes: tuple[Any, ...], pick: Callable[[], Any]) -> Any:
         """A pick nothing fixed: recorded for the specs, and made as ``vuk you``'s hunt says."""
-        watched = self.recorder is not None or self.replaying is not None
-        if self._picking or (LEFT_TO_CHANCE is None and not OUTCOMES and not watched):
+        if self._picking or not self._is_watched():
             return pick()
 
         where = _caller()
-        if LEFT_TO_CHANCE is not None and len(outcomes) > 1:     # a choice of one isn't chance
-            LEFT_TO_CHANCE.append(Pick(where, call, outcomes))
-        if where in OUTCOMES:
-            return OUTCOMES[where]
+        if (hunted := _hunted(where, call, outcomes)) is not None:
+            return hunted[0]
 
         here = place(where, self.home)
-        replayed, got = (False, None)
-        if self.replaying is not None:
-            replayed, got = self.replaying.take(here, call, outcomes)
-        if not replayed:
-            self._picking = True
-            try:
-                got = pick()
-            finally:
-                self._picking = False
+        got = self._replayed_or_picked(here, call, outcomes, pick)
         if self.recorder is not None:
             self.recorder(here, call, outcomes, got)
         return got
+
+    def _is_watched(self) -> bool:
+        """Whether anything wants to know where picks are made: a hunt, a recording, a replay."""
+        is_hunted = LEFT_TO_CHANCE is not None or bool(OUTCOMES)
+        return is_hunted or self.recorder is not None or self.replaying is not None
+
+    def _replayed_or_picked(
+        self,
+        here: str,
+        call: str,
+        outcomes: tuple[Any, ...],
+        pick: Callable[[], Any],
+    ) -> Any:
+        """What the replay recorded here, or a pick made now."""
+        if self.replaying is not None:
+            replayed, got = self.replaying.take(here, call, outcomes)
+            if replayed:
+                return got
+        self._picking = True
+        try:
+            return pick()
+        finally:
+            self._picking = False
 
     def _take(self, call: str, fits: Callable[[Any], bool]) -> Any:
         value = self._forced.popleft()
@@ -228,3 +236,25 @@ class MachineRandom(random.Random):
                 "which can't return it"
             )
         return value
+
+
+def _made(kind: str, recorded: dict[str, Any], outcomes: tuple[Any, ...]) -> tuple[bool, Any]:
+    """A recorded pick, made again: (True, what it got), or (False, None) if it can't be here."""
+    match kind, recorded:
+        case "choice", {"index": int() as index} if index < len(outcomes):
+            return True, outcomes[index]
+        case ("chance", {"got": bool() as got}) | ("random", {"got": float() as got}):
+            return True, got
+        case "randint", {"got": int() as got} if min(outcomes) <= got <= max(outcomes):
+            return True, got
+        case _:
+            return False, None
+
+
+def _hunted(where: str, call: str, outcomes: tuple[Any, ...]) -> tuple[Any] | None:
+    """For ``vuk you``'s hunt: the pick noted, and (in a tuple) the outcome it says, if any."""
+    if LEFT_TO_CHANCE is not None and len(outcomes) > 1:     # a choice of one isn't chance
+        LEFT_TO_CHANCE.append(Pick(where, call, outcomes))
+    if where in OUTCOMES:
+        return (OUTCOMES[where],)
+    return None

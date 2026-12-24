@@ -122,6 +122,53 @@ class _Var:
     is_persistent: bool
 
 
+def _value_type(data: dict[str, Any], key: str, default: str, where: str) -> str:
+    """A ``value_type`` or ``key_type``: int, float or str."""
+    kind = str(data.get(key, default))
+    if kind not in VALUE_TYPES:
+        raise ConfigError(f"{where}: {key} is int, float or str, not {kind!r}")
+    return kind
+
+
+def _typed(kind: str, value: Any, what: str) -> Any:
+    """``value`` as a ``kind`` (int, float or str); ``what`` names it if it can't be."""
+    try:
+        return VALUE_TYPES[kind](value)
+    except TypeError, ValueError:
+        raise ConfigError(f"{what} isn't a {kind}") from None
+
+
+def _declared(name: str, spec: Any) -> _Var:
+    """A variable listed in ``machine_vars:``, at its ``initial_value``."""
+    where = f"machine_vars: {name}"
+    entry = mapping(spec, where)
+    if unknown := sorted(set(entry) - MACHINE_VAR_SETTINGS):
+        raise unknown_settings(where, unknown)
+    kind = _value_type(entry, "value_type", "int", where)
+    value = entry.get("initial_value", 0 if kind != "str" else "")
+    return _Var(
+        _typed(kind, value, f"{where}: initial_value {value!r}"),
+        bool(entry.get("is_persistent", True)),
+    )
+
+
+def _saved_value(saved: Any) -> Any:
+    """A saved value, or MPF's ``{value: 0.9, expire: null, expire_secs: null}``'s."""
+    match saved:
+        case {"value": value}:
+            return value
+        case _:
+            return saved
+
+
+def _change(previous: Any, value: Any) -> Any:
+    """How much it changed by, or whether it did, for what isn't a number."""
+    try:
+        return value - previous
+    except TypeError:
+        return previous != value
+
+
 class MachineVariables:
     """``machine.variables``: the machine's own values, some kept across restarts."""
 
@@ -142,22 +189,7 @@ class MachineVariables:
             self._persisted,
         )
         for name, spec in config.items():
-            entry = mapping(spec, f"machine_vars: {name}")
-            if unknown := sorted(set(entry) - MACHINE_VAR_SETTINGS):
-                raise unknown_settings(f"machine_vars: {name}", unknown)
-            kind = str(entry.get("value_type", "int"))
-            if kind not in VALUE_TYPES:
-                raise ConfigError(
-                    f"machine_vars: {name}: value_type is int, float or str, not {kind!r}"
-                )
-            value = entry.get("initial_value", 0 if kind != "str" else "")
-            try:
-                value = VALUE_TYPES[kind](value)
-            except TypeError, ValueError:
-                raise ConfigError(
-                    f"machine_vars: {name}: initial_value {value!r} isn't a {kind}"
-                ) from None
-            self._vars[str(name)] = _Var(value, bool(entry.get("is_persistent", True)))
+            self._vars[str(name)] = _declared(str(name), spec)
 
     @property
     def file(self) -> Path:
@@ -167,13 +199,8 @@ class MachineVariables:
         """The values kept from before (MPF: every one saved is kept again). A value saved by MPF
         (``{value: 0.9, expire: null, expire_secs: null}``) is read as its value."""
         for name, saved in read_yaml(self.file).items():
-            match saved:
-                case {"value": value}:
-                    pass
-                case value:
-                    pass
             var = self._vars.setdefault(name, _Var(None, True))
-            var.value, var.is_persistent = value, True
+            var.value, var.is_persistent = _saved_value(saved), True
 
     def get(self, name: str, default: Any = None) -> Any:
         var = self._vars.get(name)
@@ -196,11 +223,7 @@ class MachineVariables:
             var = self._vars[name] = _Var(None, bool(is_persistent))
             prev, change = None, True
         else:
-            prev = var.value
-            try:
-                change = value - prev
-            except TypeError:
-                change = prev != value
+            prev, change = var.value, _change(var.value, value)
             if is_persistent is not None:
                 var.is_persistent = is_persistent
         var.value = value
@@ -335,23 +358,14 @@ def _setting(name: str, data: dict[str, Any]) -> Setting:
         raise unknown_settings(f"{where}", unknown)
     if missing := [key for key in ("label", "sort", "values", "default") if key not in data]:
         raise ConfigError(f"{where}: needs {', '.join(missing)}")
-    kind = str(data.get("key_type", "str"))
-    if kind not in VALUE_TYPES:
-        raise ConfigError(f"{where}: key_type is int, float or str, not {kind!r}")
-
-    def key(value: Any) -> Any:
-        try:
-            return VALUE_TYPES[kind](value)
-        except TypeError, ValueError:
-            raise ConfigError(f"{where}: {value!r} isn't a {kind} (key_type: {kind})") from None
-
+    kind = _value_type(data, "key_type", "str", where)
     values = {
-        key(value): str(label)
+        _typed(kind, value, f"{where}: {value!r}"): str(label)
         for value, label in mapping(data["values"], f"{where}: values").items()
     }
     if not values:
         raise ConfigError(f"{where}: values: list its choices, value: label")
-    default = key(data["default"])
+    default = _typed(kind, data["default"], f"{where}: {data['default']!r}")
     if default not in values:
         raise ConfigError(f"{where}: default {default!r} isn't one of its values")
     return Setting(

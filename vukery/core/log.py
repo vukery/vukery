@@ -202,7 +202,7 @@ def _gzip(source: str, dest: str) -> None:
     os.remove(source)
 
 
-def setup_logging(
+def setup_logging(  # smells fine: where it logs, each by name for the command and the specs
     config: LoggingConfig,
     environment: str,
     log_dir: Path | None = None,
@@ -212,52 +212,70 @@ def setup_logging(
     """Configure vukery's loggers. ``log_dir=None`` means no file (the test environment).
     ``game`` names the game on the run's first line (``describe_game``)."""
     root = logging.getLogger(ROOT)
+    _reset(root, config)
+    path = None if log_dir is None else log_dir / f"{environment}.log"
+    handlers = [_console(config, environment)] if console else []
+    if path is not None:
+        handlers.append(_file(config, path))
+    _add(root, handlers)
+    if path is not None:
+        _first_line(path, environment, game)
+
+
+def _add(root: logging.Logger, handlers: list[logging.Handler]) -> None:
+    formatter = logging.Formatter(FORMAT)
+    short_names = ShortNames()
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        handler.addFilter(short_names)
+        root.addHandler(handler)
+
+
+def _reset(root: logging.Logger, config: LoggingConfig) -> None:
+    """No handlers, and each component's level from config. Every vukery logger is reset
+    first, so removing a component from config turns it back to the default."""
     for handler in list(root.handlers):
         root.removeHandler(handler)
         handler.close()
     root.propagate = False
     root.setLevel(config.level)
-
-    # Reset every vukery logger first, so removing a component from config turns it back to the
-    # default
     for name, logger in logging.root.manager.loggerDict.items():
         if name.startswith(ROOT + ".") and isinstance(logger, logging.Logger):
             logger.setLevel(logging.NOTSET)
     for name, level in config.components.items():
         get_logger(name).setLevel(level)
 
-    formatter = logging.Formatter(FORMAT)
-    short_names = ShortNames()
 
-    if console:
-        stream = logging.StreamHandler()
-        default = PRODUCTION_CONSOLE if environment == "production" else logging.INFO
-        stream.setLevel(default if config.console is None else config.console)
-        stream.setFormatter(formatter)
-        stream.addFilter(short_names)
-        root.addHandler(stream)
+def _console(config: LoggingConfig, environment: str) -> logging.Handler:
+    stream = logging.StreamHandler()
+    default = PRODUCTION_CONSOLE if environment == "production" else logging.INFO
+    stream.setLevel(default if config.console is None else config.console)
+    return stream
 
-    if log_dir is not None:
-        log_dir.mkdir(parents=True, exist_ok=True)
-        path = log_dir / f"{environment}.log"
-        file = logging.handlers.RotatingFileHandler(
-            path,
-            maxBytes=config.max_file_mb * 1024 * 1024,
-            backupCount=config.backups,
-            encoding="utf-8",
-        )
-        file.namer = _gzipped
-        file.rotator = _gzip
-        file.setLevel(config.file)
-        file.setFormatter(formatter)
-        file.addFilter(short_names)
-        root.addHandler(file)
-        from vukery import __version__  # vukery imports this module as it starts
 
-        started = f"vukery {__version__} started {datetime.now():%Y-%m-%d %H:%M:%S} ({environment})"
-        running = f": {game}" if game else ""
-        with path.open("a", encoding="utf-8") as f:
-            f.write(f"\n===== {started}{running} =====\n")
+def _file(config: LoggingConfig, path: Path) -> logging.Handler:
+    """The environment's log file, rotated and compressed as it fills."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    file = logging.handlers.RotatingFileHandler(
+        path,
+        maxBytes=config.max_file_mb * 1024 * 1024,
+        backupCount=config.backups,
+        encoding="utf-8",
+    )
+    file.namer = _gzipped
+    file.rotator = _gzip
+    file.setLevel(config.file)
+    return file
+
+
+def _first_line(path: Path, environment: str, game: str | None) -> None:
+    """A run's first line in the file: vukery's version, when, and the game."""
+    from vukery import __version__  # vukery imports this module as it starts
+
+    started = f"vukery {__version__} started {datetime.now():%Y-%m-%d %H:%M:%S} ({environment})"
+    running = f": {game}" if game else ""
+    with path.open("a", encoding="utf-8") as f:
+        f.write(f"\n===== {started}{running} =====\n")
 
 
 class Logs:
