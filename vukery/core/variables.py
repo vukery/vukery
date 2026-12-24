@@ -219,13 +219,8 @@ class MachineVariables:
         keeps it across restarts; a variable in ``machine_vars:`` keeps its own setting unless this
         says otherwise."""
         var = self._vars.get(name)
-        if var is None:
-            var = self._vars[name] = _Var(None, bool(is_persistent))
-            prev, change = None, True
-        else:
-            prev, change = var.value, _change(var.value, value)
-            if is_persistent is not None:
-                var.is_persistent = is_persistent
+        prev, change = (None, True) if var is None else (var.value, _change(var.value, value))
+        var = self._var(name, is_persistent)
         var.value = value
         if not change:
             return
@@ -233,6 +228,15 @@ class MachineVariables:
             self._saver.soon()
         log.debug("machine_var %s = %r (was %r)", name, value, prev)
         self._events.post(f"machine_var_{name}", value=value, prev_value=prev, change=change)
+
+    def _var(self, name: str, is_persistent: bool | None) -> _Var:
+        """The variable, new if it isn't yet, kept across restarts if ``is_persistent`` says."""
+        var = self._vars.get(name)
+        if var is None:
+            var = self._vars[name] = _Var(None, bool(is_persistent))
+        elif is_persistent is not None:
+            var.is_persistent = is_persistent
+        return var
 
     def save(self) -> None:
         """Write what's waiting to be written (when the machine stops)."""
@@ -354,17 +358,9 @@ class Settings:
 
 def _setting(name: str, data: dict[str, Any]) -> Setting:
     where = f"settings: {name}"
-    if unknown := sorted(set(data) - SETTING_SETTINGS):
-        raise unknown_settings(f"{where}", unknown)
-    if missing := [key for key in ("label", "sort", "values", "default") if key not in data]:
-        raise ConfigError(f"{where}: needs {', '.join(missing)}")
+    _check_setting(data, where)
     kind = _value_type(data, "key_type", "str", where)
-    values = {
-        _typed(kind, value, f"{where}: {value!r}"): str(label)
-        for value, label in mapping(data["values"], f"{where}: values").items()
-    }
-    if not values:
-        raise ConfigError(f"{where}: values: list its choices, value: label")
+    values = _setting_values(data["values"], kind, where)
     default = _typed(kind, data["default"], f"{where}: {data['default']!r}")
     if default not in values:
         raise ConfigError(f"{where}: default {default!r} isn't one of its values")
@@ -377,3 +373,21 @@ def _setting(name: str, data: dict[str, Any]) -> Setting:
         str(data.get("machine_var") or name),
         str(data.get("settingType", "standard")),
     )
+
+
+def _setting_values(listed: Any, kind: str, where: str) -> dict[Any, str]:
+    """A setting's choices: each value (as its ``key_type``) and its label."""
+    values = {
+        _typed(kind, value, f"{where}: {value!r}"): str(label)
+        for value, label in mapping(listed, f"{where}: values").items()
+    }
+    if not values:
+        raise ConfigError(f"{where}: values: list its choices, value: label")
+    return values
+
+
+def _check_setting(data: dict[str, Any], where: str) -> None:
+    if unknown := sorted(set(data) - SETTING_SETTINGS):
+        raise unknown_settings(where, unknown)
+    if missing := [key for key in ("label", "sort", "values", "default") if key not in data]:
+        raise ConfigError(f"{where}: needs {', '.join(missing)}")

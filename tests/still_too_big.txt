@@ -46,10 +46,6 @@ vukery/core/modes.py show_scene parameters
 vukery/core/modes.py start function
 vukery/core/modes.py stop function
 vukery/core/modes.py switch function
-vukery/core/scoring.py entries function
-vukery/core/switches.py set_state function
-vukery/core/variables.py _setting function
-vukery/core/variables.py set function
 vukery/dashboard/app.py DashboardView class
 vukery/dashboard/app.py __init__ function
 vukery/dashboard/app.py _build_list function

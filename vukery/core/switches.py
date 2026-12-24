@@ -158,8 +158,7 @@ class SwitchController:
 
     def set_state(self, name: str, state: int) -> None:
         """Change a switch's logical state and post its events."""
-        switch = self[name]
-        state = 1 if state else 0
+        switch, state = self[name], 1 if state else 0
         if switch.state == state:
             log.debug("Ignoring duplicate state %s for switch %s", state, name)
             return

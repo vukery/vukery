@@ -78,15 +78,23 @@ def resolve(value: Any, mode: Mode) -> Any:
 def entries(value: Entry) -> list[tuple[str, Amount, Condition]]:
     """(variable, amount, block) for each variable an entry changes."""
     match value:
+        case tuple():
+            return [entry for single in value for entry in entries(single)]
+        case _:
+            return _single(value)
+
+
+def _is_points(value: object) -> bool:
+    return callable(value) or (isinstance(value, int) and not isinstance(value, bool))
+
+
+def _single(value: Single) -> list[tuple[str, Amount, Condition]]:
+    match value:
         case Score(points=points, will_block=block):
             return [("score", points, block)]
         case Award():
             return [(name, amount, value.will_block) for name, amount in value.variables.items()]
-        case tuple():
-            return [entry for single in value for entry in entries(single)]
-        case int() if not isinstance(value, bool):
-            return [("score", value, False)]
-        case _ if callable(value):
+        case _ if _is_points(value):
             return [("score", value, False)]
         case _:
             raise TypeError(
