@@ -5,7 +5,15 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.13<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.14<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.14 (2026-12-24)
+
+- **vukery keeps to Sandi Metz's rules itself,** as it holds games to them: every class of 100
+  lines of code at most, function of 10 steps and 4 parameters, CobraPin's and FAST's platforms
+  included, each doing the same as before (FAST's, checked against the old code on thousands of
+  random runs). Only FAST's expansion boards, which vukery doesn't run yet, are as MPF had them.
+- **macOS's specs run on their own** in CI, so a busy GitHub Mac doesn't fail Platforms.
 
 ## 0.2.13 (2026-12-24)
 
