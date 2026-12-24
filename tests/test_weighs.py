@@ -1,7 +1,12 @@
 """vuk what weighs: a game's memory on vukery-os, from its assets, and what would lighten it."""
 
+import wave
+from pathlib import Path
+
 from tests.media.test_images import png
+from tests.media.test_videos import mp4
 from vukery import weighs
+from vukery.mc import decode
 from vukery.testing import expect
 
 MB = weighs.MB
@@ -18,6 +23,30 @@ def picture(game, name, width, height):
     path = game / "assets" / "images" / f"{name}.png"
     path.write_bytes(png(width, height))
     return path
+
+
+def video(game, name, width, height):
+    folder = game / "assets" / "videos"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.mp4"
+    path.write_bytes(mp4(width, height))
+    return path
+
+
+def sound(game, name, seconds):
+    folder = game / "assets" / "sounds"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.wav"
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(8000)
+        file.writeframes(bytes(2 * 8000 * seconds))
+    return path
+
+
+def part(weight, name):
+    return next(part for part in weight.parts if part.name.startswith(name))
 
 
 def describe_vuk_what_weighs():
@@ -63,6 +92,66 @@ def describe_vuk_what_weighs():
         with Image.open(path) as trimmed:
             expect(trimmed.size).to_equal((80, 40))
         expect(weight.lighter).to_equal([])
+
+
+def describe_its_videos():
+    def it_counts_each_videos_ffmpeg_and_the_pictures_it_holds_ahead(tmp_path):
+        game = a_game(tmp_path)
+        video(game, "intro", 80, 40)
+        pixels = 80 * 40
+        expected = weighs.FFMPEG + pixels * weighs.FFMPEG_PIXEL
+        expected += weighs.AHEAD * pixels * weighs.VIDEO_PIXEL
+        expect(part(weighs.weigh(game), "videos").size).to_equal(expected)
+
+    def it_names_a_video_bigger_than_the_largest_display(tmp_path):
+        game = a_game(tmp_path)
+        path = video(game, "intro", 160, 80)
+        (lighter,) = weighs.weigh(game).lighter
+        expect((lighter.path, lighter.is_video, lighter.to)).to_equal((path, True, (80, 40)))
+
+    def it_trims_a_video_with_ffmpeg_in_its_place(tmp_path, monkeypatch):
+        game = a_game(tmp_path)
+        path = video(game, "intro", 160, 80)
+        ran = []
+
+        def ffmpeg(command, check):
+            ran.append(command)
+            Path(command[-1]).write_bytes(mp4(80, 40))      # what ffmpeg would write
+
+        monkeypatch.setattr(weighs.subprocess, "run", ffmpeg)
+        weighs.weigh(game, is_trimming=True)
+        expect(ran[0]).to_contain("scale=80:40")
+        expect(weighs.videos.size(path)).to_equal((80, 40))
+        expect(list(path.parent.iterdir())).to_equal([path])
+
+
+def describe_its_sounds():
+    def it_counts_a_sound_decoded(tmp_path):
+        game = a_game(tmp_path)
+        path = sound(game, "chime", 2)
+        weight = weighs.weigh(game)
+        held = round(2 * decode.BYTES_PER_SECOND)
+        expect(part(weight, "sounds").size).to_equal(held)
+        expect(weight.sounds).to_equal([(held, str(path))])
+
+
+def describe_its_report():
+    def it_says_what_it_takes_and_the_computer_it_wants(tmp_path):
+        said = weighs.report(weighs.weigh(a_game(tmp_path)), "Grand Prix")
+        expect(said).to_contain("On vukery-os, Grand Prix takes about")
+        expect(said).to_contain("A computer with 1 GB holds it comfortably")
+        expect(said).to_contain("Every picture and video is the size it's drawn at")
+
+    def it_lists_what_would_make_it_lighter(tmp_path):
+        game = a_game(tmp_path)
+        picture(game, "flag", 160, 80)
+        said = weighs.report(weighs.weigh(game), "Grand Prix")
+        expect(said).to_contain("flag.png 160x80 → 80x40")
+        expect(said).to_contain("vuk what weighs --trim makes them so")
+
+    def it_says_when_no_computer_holds_it(tmp_path):
+        heavy = weighs.Weight([weighs.Part("pictures", 9 * weighs.GB, "")], [], [])
+        expect(weighs.report(heavy, "it")).to_contain("More than 8 GB")
 
 
 def describe_fitting():
