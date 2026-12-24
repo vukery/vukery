@@ -38,26 +38,28 @@ class SegmentDisplayConfig:
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> SegmentDisplayConfig:
-        unknown = sorted(set(data) - SETTINGS)
-        if unknown:
+        if unknown := sorted(set(data) - SETTINGS):
             raise ConfigError(f"segment_displays: {name}: not supported: {', '.join(unknown)}")
-
-        size = data.get("size", DEFAULT_SIZE)
-        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
-            raise ConfigError(f"segment_displays: {name}: size: a number of digits, got {size!r}")
-
-        try:
-            color = parse_color(data.get("default_color", DEFAULT_COLOR))
-        except ConfigError as e:
-            raise ConfigError(f"segment_displays: {name}: default_color: {e}") from None
-
         number = data.get("number")
         return cls(
             name=name,
             number=None if number is None else str(number),
-            size=size,
-            default_color=color,
+            size=_size(name, data.get("size", DEFAULT_SIZE)),
+            default_color=_default_color(name, data.get("default_color", DEFAULT_COLOR)),
         )
+
+
+def _size(name: str, size: Any) -> int:
+    if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+        raise ConfigError(f"segment_displays: {name}: size: a number of digits, got {size!r}")
+    return size
+
+
+def _default_color(name: str, color: Any) -> Color:
+    try:
+        return parse_color(color)
+    except ConfigError as e:
+        raise ConfigError(f"segment_displays: {name}: default_color: {e}") from None
 
 
 @dataclass(frozen=True)

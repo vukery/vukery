@@ -167,27 +167,6 @@ class Playfield(Logs):
 
     # --- serving balls
 
-    def source_device(self) -> BallDevice:
-        """``default_source_device``, or the device that ejects here on the trough's way."""
-        devices = self.machine.ball_devices
-        if self._default_source_name is not None:
-            if self._default_source_name not in devices:
-                raise ConfigError(
-                    f"playfields: playfield: default_source_device: no ball device named "
-                    f"{self._default_source_name!r}"
-                )
-            return devices[self._default_source_name]
-        trough = self.machine.trough()
-        path = trough.path_to(self) if trough is not None else None
-        if not path:
-            raise ConfigError(
-                "No way to serve a ball to the playfield: give a trough (tags: trough) "
-                "eject_targets that lead there, or set playfields: playfield: default_source_device"
-            )
-        source = path[-2]
-        assert not isinstance(source, Playfield)
-        return source
-
     def forget_requests(self) -> None:
         """Nobody's waiting for a ball any more: what was asked for and never came."""
         for device in self.machine.ball_devices.values():
@@ -203,7 +182,7 @@ class Playfield(Logs):
         plunger lane (``is_mechanical_eject``) for the player to shoot it."""
         if balls <= 0:
             return False
-        source = source_device or self.source_device()
+        source = source_device or _source_device(self, self._default_source_name)
         self.debug_log(
             "Adding %s ball(s) from %s%s",
             balls,
@@ -216,3 +195,22 @@ class Playfield(Logs):
                 player_controlled=player_controlled and source.config.is_mechanical_eject,
             )
         return True
+
+
+def _source_device(playfield: Playfield, name: str | None) -> BallDevice:
+    """``default_source_device`` (``name``), or the device that ejects here on the trough's way."""
+    devices = playfield.machine.ball_devices
+    if name is not None and name not in devices:
+        raise ConfigError(
+            f"playfields: playfield: default_source_device: no ball device named {name!r}"
+        )
+    if name is not None:
+        return devices[name]
+    trough = playfield.machine.trough()
+    if not (path := trough.path_to(playfield) if trough is not None else None):
+        raise ConfigError(
+            "No way to serve a ball to the playfield: give a trough (tags: trough) "
+            "eject_targets that lead there, or set playfields: playfield: default_source_device"
+        )
+    assert not isinstance(path[-2], Playfield)
+    return path[-2]

@@ -99,14 +99,10 @@ def _restore_strength(machine: Machine, coil: Coil) -> None:
 
 def _lights(machine: Machine) -> None:
     for name, entry in _entries(machine, "lights"):
-        light = LightConfig.from_yaml(name, entry)
-        machine.lights[name] = Light(
-            light,
-            _platform_of(machine, light),
-            machine.lights,
-            machine.now,
-            in_game=lambda: machine.game is not None,
-        )
+        config = LightConfig.from_yaml(name, entry)
+        light = Light(config, _platform_of(machine, config), machine.lights, machine.now)
+        light.in_game = lambda: machine.game is not None
+        machine.lights[name] = light
     if not machine.is_platform_simulated() and (names := machine.not_wired()):
         machine.warning_log("Not wired yet, so left out: %s", ", ".join(names))
     for name, members in machine.config.section("light_groups").items():

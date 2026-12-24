@@ -23,6 +23,7 @@ Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``bal
 ``ball_hold`` in this package.
 """
 
+import functools
 from typing import TYPE_CHECKING, Any
 
 from vukery.core.errors import ConfigError
@@ -54,7 +55,7 @@ class Multiball(Part[MultiballDevice]):
     """``balls`` in play (or that many more, with ``will_add=True``). A drained one comes
     back for ``shoot_again`` seconds, and it ends with one ball left."""
 
-    def __init__(
+    def __init__(  # smells fine: a game's words for a multiball, each by name
         self,
         balls: int,
         shoot_again: float = 10.0,
@@ -106,7 +107,7 @@ class BallSave(Part[BallSaveDevice]):
     step over the mode's own lights: a shoot again light the mode keeps on for an extra ball comes
     back once the save is over."""
 
-    def __init__(
+    def __init__(  # smells fine: a game's words for a ball save, each by name
         self,
         active_time: float = 0.0,
         hurry_up_time: float = 0.0,
@@ -152,28 +153,24 @@ class BallSave(Part[BallSaveDevice]):
 
     def _light_up(self, mode: Mode, name: str) -> None:
         key = f"ball_save_{name}"
-        events = mode.machine.events
         lights = [light.name for light in lights_named(mode, self.light, f"BallSave {name}")]
 
-        def flash(every: float) -> None:
+        def flash(every: float, **_: Any) -> None:
             for light in lights:
                 show = flashing(light, self.light_color, every=every)
                 mode.play_show(show, priority=1, key=f"{key} {light}")
-
-        def started(**_: Any) -> None:
-            flash(self.light_flash)
-
-        def hurrying(**_: Any) -> None:
-            flash(self.light_flash / 2)
 
         def dark(**_: Any) -> None:
             for light in lights:
                 mode.stop_show(f"{key} {light}")
 
-        events.add_handler(f"{key}_timer_start", started)
-        events.add_handler(f"{key}_hurry_up", hurrying)
-        events.add_handler(f"{key}_grace_period", dark)
-        events.add_handler(f"{key}_disabled", dark)
+        for event, handler in (
+            ("timer_start", functools.partial(flash, self.light_flash)),
+            ("hurry_up", functools.partial(flash, self.light_flash / 2)),
+            ("grace_period", dark),
+            ("disabled", dark),
+        ):
+            mode.machine.events.add_handler(f"{key}_{event}", handler)
 
     def mode_started(self, mode: Mode) -> None:
         if self.will_start_with_mode:
@@ -189,7 +186,7 @@ class BallHold(Part[BallHoldDevice]):
     after it was held (a saucer that keeps the ball for a moment), as MPF's
     ``release_one_events: ball_hold_<name>_held_ball: 1s``."""
 
-    def __init__(
+    def __init__(  # smells fine: a game's words for a ball hold, each by name
         self,
         hold_devices: str | tuple[str, ...],
         balls: int | None = None,

@@ -24,6 +24,8 @@ from vukery.core.yaml_values import number_of, yes_or_no
 from vukery.devices.color_names import NAMED_RGB_COLORS
 
 COLOR_NAMES = {"r": "red", "g": "green", "b": "blue", "w": "white"}
+DEFAULT_ORDERS = {1: "w", 3: "rgb"}   # the order of channels of a light without a type
+CHANNELS = {"red": 0, "green": 1, "blue": 2}   # where each is in a color
 
 Color = tuple[int, int, int]
 
@@ -36,20 +38,28 @@ def parse_color(value: Any) -> Color:
             red, green, blue = NAMED_RGB_COLORS[text.lower()]
             return red, green, blue
         case str() as text if len(text) == 6:
-            try:
-                return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
-            except ValueError:
-                raise ConfigError(f"Not a color: {value!r}") from None
+            return _from_hex(text)
         case (int() as red, int() as green, int() as blue) | [
             int() as red,
             int() as green,
             int() as blue,
         ]:
-            if not all(0 <= c <= 255 for c in (red, green, blue)):
-                raise ConfigError(f"Color components must be 0-255: {value!r}")
-            return red, green, blue
+            return _checked((red, green, blue), value)
         case _:
             raise ConfigError(f"Not a color: {value!r}")
+
+
+def _from_hex(text: str) -> Color:
+    try:
+        return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
+    except ValueError:
+        raise ConfigError(f"Not a color: {text!r}") from None
+
+
+def _checked(color: Color, value: Any) -> Color:
+    if not all(0 <= c <= 255 for c in color):
+        raise ConfigError(f"Color components must be 0-255: {value!r}")
+    return color
 
 
 # the settings that say where a light is connected
@@ -102,96 +112,85 @@ class StackEntry:
 SHOW_KEY = "show:"   # the start of a running show's key: its frames aren't logged, the show is
 
 
-class Light(Logs):
-    """A light made of one or more hardware channels. Logged (debug) as ``devices.light.<name>``:
-    a color a mode puts on it or takes off (a show's frames aren't: the show is), and every change
-    in what it shows during a game."""
+class _Channels(Logs):
+    """Its hardware channels, a color each (MPF's _load_hw_drivers /
+    _load_hw_driver_sequentially)."""
 
-    def __init__(
-        self,
-        config: LightConfig,
-        platform: Any,
-        lights: Mapping[str, Light],
-        now: Callable[[], float],
-        in_game: Callable[[], bool] = lambda: True,
-    ):
-        self.config = config
-        # what it shows is logged only in a game: attract's light shows change hundreds a second
-        self.in_game = in_game
-        self.name = config.name
-        self.configure_logging(f"devices.light.{config.name}")
-        self.platform = platform
-        self.now = now
-        self.hw_drivers: dict[str, list[Any]] = {}
-        # (start color, start time, target color, target time); target time < 0 means "no fade"
-        self._fade: tuple[Color, float, Color, float] = ((0, 0, 0), 0.0, (0, 0, 0), -1.0)
-        self.stack: list[StackEntry] = []   # highest priority first; the first one shows
-        self._order = count()
-        self._load_channels(lights)
-
-    # --- channel mapping (MPF's _load_hw_drivers / _load_hw_driver_sequentially)
+    config: LightConfig
+    name: str
+    platform: Any
+    hw_drivers: dict[str, list[Any]]
 
     def _load_channels(self, lights: Mapping[str, Light]) -> None:
+        self.hw_drivers = {}
         match self.config:
-            case LightConfig(previous=str() as previous):
-                if previous == self.name:
-                    raise ConfigError(f"Light {self.name}: 'previous' can't refer to itself")
-                if previous not in lights:
-                    raise ConfigError(
-                        f"Light {self.name}: previous light {previous!r} must be defined first"
-                    )
-                if self.config.is_wired and not lights[previous].config.is_wired:
-                    raise ConfigError(
-                        f"Light {self.name}: previous light {previous!r} isn't wired yet, so "
-                        "there's no telling where this one is: give it a number"
-                    )
-                self._load_sequentially(lights[previous].successor_number())
-            case LightConfig(start_channel=str() as start):
-                self._load_sequentially(start)
+            case LightConfig(previous=str()) | LightConfig(start_channel=str()):
+                self._load_sequentially(self._first_channel(lights))
             case LightConfig(channels=dict() as channels):
-                if self.config.number:
-                    raise ConfigError(f"Light {self.name} can't have both number and channels")
-                for color, entries in channels.items():
-                    listed: list[Any] = (
-                        cast(list[Any], entries) if isinstance(entries, list) else [entries]
-                    )
-                    for entry in listed:
-                        self._add(color, str(entry["number"]))
+                self._load_given(channels)
             case LightConfig(number=str() as number):
-                channel_list = [
-                    c["number"]
-                    for c in self.platform.parse_light_number_to_channels(
-                        number,
-                        self.config.subtype,
-                    )
-                ]
-                for color, channel in zip(
-                    self._color_order(len(channel_list)),
-                    channel_list,
-                    strict=True,
-                ):
-                    self._add(color, channel)
+                self._load_number(number)
             case _:
                 raise ConfigError(
                     f"Light {self.name} needs a number, channels, start_channel or previous"
                 )
 
+    def _first_channel(self, lights: Mapping[str, Light]) -> str:
+        """The channel after its ``previous:`` light's last, or its ``start_channel``."""
+        if self.config.previous is not None:
+            return self._previous(self.config.previous, lights).successor_number()
+        assert self.config.start_channel is not None
+        return self.config.start_channel
+
+    def _previous(self, previous: str, lights: Mapping[str, Light]) -> Light:
+        """The light this one's channels follow on from."""
+        if previous == self.name:
+            raise ConfigError(f"Light {self.name}: 'previous' can't refer to itself")
+        if previous not in lights:
+            raise ConfigError(
+                f"Light {self.name}: previous light {previous!r} must be defined first"
+            )
+        if self.config.is_wired and not lights[previous].config.is_wired:
+            raise ConfigError(
+                f"Light {self.name}: previous light {previous!r} isn't wired yet, so "
+                "there's no telling where this one is: give it a number"
+            )
+        return lights[previous]
+
+    def _load_given(self, channels: dict[str, Any]) -> None:
+        """``channels:``, each color's numbers."""
+        if self.config.number:
+            raise ConfigError(f"Light {self.name} can't have both number and channels")
+        for color, entries in channels.items():
+            listed: list[Any] = cast(list[Any], entries) if isinstance(entries, list) else [entries]
+            for entry in listed:
+                self._add(color, str(entry["number"]))
+
+    def _load_number(self, number: str) -> None:
+        """A ``number:`` its platform turns into channels, in the order its ``type`` says."""
+        channel_list = [
+            c["number"]
+            for c in self.platform.parse_light_number_to_channels(number, self.config.subtype)
+        ]
+        for color, channel in zip(
+            self._color_order(len(channel_list)),
+            channel_list,
+            strict=True,
+        ):
+            self._add(color, channel)
+
     def _color_order(self, channel_count: int) -> list[str]:
-        match self.config.type, channel_count:
-            case str() as order, count if len(order) == count:
-                pass
-            case str() as order, count:
-                raise ConfigError(
-                    f"Light {self.name}: type {order!r} doesn't match its {count} channels"
-                )
-            case None, 1:
-                order = "w"
-            case None, 3:
-                order = "rgb"
-            case None, count:
-                raise ConfigError(
-                    f"Light {self.name}: give it a type; there's no default for {count} channels"
-                )
+        order = self.config.type
+        if order is None and channel_count not in DEFAULT_ORDERS:
+            raise ConfigError(
+                f"Light {self.name}: give it a type; there's no default for {channel_count} "
+                "channels"
+            )
+        order = DEFAULT_ORDERS[channel_count] if order is None else order
+        if len(order) != channel_count:
+            raise ConfigError(
+                f"Light {self.name}: type {order!r} doesn't match its {channel_count} channels"
+            )
         return [self._color_name(letter) for letter in order]
 
     def _color_name(self, letter: str) -> str:
@@ -230,6 +229,31 @@ class Light(Logs):
         last = max(driver for drivers in self.hw_drivers.values() for driver in drivers)
         return last.get_successor_number()
 
+
+class Light(_Channels):
+    """A light made of one or more hardware channels. Logged (debug) as ``devices.light.<name>``:
+    a color a mode puts on it or takes off (a show's frames aren't: the show is), and every change
+    in what it shows during a game."""
+
+    def __init__(
+        self,
+        config: LightConfig,
+        platform: Any,
+        lights: Mapping[str, Light],
+        now: Callable[[], float],
+    ):
+        self.config = config
+        # what it shows is logged only in a game: attract's light shows change hundreds a second
+        self.in_game: Callable[[], bool] = lambda: True
+        self.name = config.name
+        self.configure_logging(f"devices.light.{config.name}")
+        self.platform, self.now = platform, now
+        # (start color, start time, target color, target time); target time < 0 means "no fade"
+        self._fade: tuple[Color, float, Color, float] = ((0, 0, 0), 0.0, (0, 0, 0), -1.0)
+        self.stack: list[StackEntry] = []   # highest priority first; the first one shows
+        self._order = count()
+        self._load_channels(lights)
+
     # --- color
 
     def on(self, fade_ms: int | None = None, priority: int = 0, key: str | None = None) -> None:
@@ -253,17 +277,19 @@ class Light(Logs):
         self.stack = [e for e in self.stack if e.key != key]
         self.stack.append(entry)
         self.stack.sort(key=lambda e: (e.priority, e.order), reverse=True)
-
-        if not _is_from_show(key):
-            self.debug_log(
-                "%s from %s, priority %s%s",
-                _hex(target),
-                key,
-                priority,
-                "" if self.stack[0] is entry else ", under another",
-            )
+        self._log_put(entry)
         if self.stack[0] is entry:
             self._fade_to(target, now, fade_ms)
+
+    def _log_put(self, entry: StackEntry) -> None:
+        if not _is_from_show(entry.key):
+            self.debug_log(
+                "%s from %s, priority %s%s",
+                _hex(entry.color),
+                entry.key,
+                entry.priority,
+                "" if self.stack[0] is entry else ", under another",
+            )
 
     def remove(self, key: str | None, fade_ms: int | None = None) -> None:
         """Take ``key``'s color off the stack, showing what's under it (MPF:
@@ -311,19 +337,12 @@ class Light(Logs):
     def _brightness(channel: str, color: Color, rgbw: bool) -> float:
         """One channel's brightness. RGBW lights use MPF's default ``duck_rgb``:
         white gets the minimum of R, G and B, and the color channels get the rest."""
-        red, green, blue = color
+        if channel == "white":
+            return min(color) / 255
+        if channel not in CHANNELS:
+            raise ConfigError(f"Invalid light channel {channel!r}")
         white = min(color) if rgbw else 0
-        match channel:
-            case "red":
-                return (red - white) / 255
-            case "green":
-                return (green - white) / 255
-            case "blue":
-                return (blue - white) / 255
-            case "white":
-                return min(color) / 255
-            case _:
-                raise ConfigError(f"Invalid light channel {channel!r}")
+        return (color[CHANNELS[channel]] - white) / 255
 
 
 def _is_from_show(key: str | None) -> bool:
