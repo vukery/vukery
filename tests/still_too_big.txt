@@ -1,20 +1,6 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
 vukery/__init__.py _version function
-vukery/cli.py _create function
-vukery/cli.py _hunt function
-vukery/cli.py _parser function
-vukery/cli.py _run function
-vukery/cli.py _specs function
-vukery/cli.py _update function
-vukery/cli.py _what function
-vukery/cli.py _what_audits function
-vukery/cli.py _what_fonts function
-vukery/cli.py _what_screens function
-vukery/cli.py hardware_lock_or_explain function
-vukery/cli.py installed_from function
-vukery/cli.py main function
-vukery/cli.py type_switches function
 vukery/generator.py _with_font function
 vukery/generator.py create_machine function
 vukery/generator.py set_font function
@@ -106,17 +92,6 @@ vukery/service.py off function
 vukery/service.py on function
 vukery/service.py on parameters
 vukery/shows.py step parameters
-vukery/smells.py __init__ function
-vukery/smells.py _engine_events function
-vukery/smells.py _is_a_letter_off function
-vukery/smells.py _notice function
-vukery/smells.py _words function
-vukery/smells.py copies function
-vukery/smells.py cueless function
-vukery/smells.py misspelled function
-vukery/smells.py named_modes function
-vukery/smells.py tangled_modes function
-vukery/smells.py uses function
 vukery/survives.py _covering function
 vukery/survives.py _try function
 vukery/survives.py functions function

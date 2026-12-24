@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import cache
+from itertools import chain
 from pathlib import Path
 from typing import Any, cast
 
@@ -83,34 +84,51 @@ class Text:
 class Source:
     """One of the game's Python files."""
 
+    declared: list[tuple[ast.Constant, ast.expr]]     # player_vars: name, start
+    listed_scenes: set[int]                           # nodes in scenes = (...)
+    picks_scenes = False            # self.scenes[1]: being listed is being used
+    _listens: set[int]
+    _docstrings: set[int]
+
     def __init__(self, path: Path):
         self.path = path
         self.text = path.read_text()
         self.lines = self.text.splitlines()
         self.tree = ast.parse(self.text, str(path))
         self.mode = path.parent.name          # the folder in modes/ it's in
-
-        self.declared: list[tuple[ast.Constant, ast.expr]] = []   # player_vars: name, start
-        self.listed_scenes: set[int] = set()                      # nodes in scenes = (...)
-        self.picks_scenes = False           # self.scenes[1]: being listed is being used
-        self._listens: set[int] = set()
-        self._docstrings: set[int] = set()
+        self.declared, self.listed_scenes = [], set()
+        self._listens, self._docstrings = set(), set()
         for node in ast.walk(self.tree):
             self._notice(node)
 
     def _notice(self, node: ast.AST) -> None:
         """Remember the parts that mean something by where they are."""
+        if isinstance(node, ast.Assign):
+            self._notice_assign(node)
+        else:
+            self._notice_other(node)
+
+    def _notice_assign(self, node: ast.Assign) -> None:
         match node:
             case ast.Assign(targets=[ast.Name(id="player_vars")], value=ast.Dict(keys, values)):
-                for key, value in zip(keys, values, strict=True):
-                    if isinstance(key, ast.Constant):
-                        self.declared.append((key, value))
+                self._declare(keys, values)
             case ast.Assign(targets=[ast.Name(id="scenes")], value=value):
                 self.listed_scenes |= {id(part) for part in ast.walk(value)}
-            case ast.Subscript(value=ast.Attribute(attr="scenes")):
-                self.picks_scenes = True
             case ast.Assign(targets=[ast.Name(id="start_on" | "stop_on")], value=value):
                 self._listens |= {id(part) for part in ast.walk(value)}
+            case _:
+                pass
+
+    def _declare(self, keys: list[ast.expr | None], values: list[ast.expr]) -> None:
+        """``player_vars``: each name, and what it starts at."""
+        for key, value in zip(keys, values, strict=True):
+            if isinstance(key, ast.Constant):
+                self.declared.append((key, value))
+
+    def _notice_other(self, node: ast.AST) -> None:
+        match node:
+            case ast.Subscript(value=ast.Attribute(attr="scenes")):
+                self.picks_scenes = True
             case ast.Call(func=ast.Attribute(value=ast.Name(id="on"), attr="event"), args=args):
                 self._listens |= {id(arg) for arg in args}
             case ast.Expr(value=ast.Constant(value=str()) as docstring):
@@ -130,18 +148,22 @@ class Source:
 
     def uses(self) -> Iterator[Use]:
         for node in ast.walk(self.tree):
-            match node:
-                case ast.Name(id=name) if id(node) not in self.listed_scenes:
-                    yield Use(name, self.path, node.lineno)
-                case ast.Attribute(attr=name, ctx=ctx):
-                    yield Use(name, self.path, node.lineno, isinstance(ctx, ast.Load))
-                case ast.keyword(arg=str() as name):      # Award(multiball_score=…)
-                    yield Use(name, self.path, node.value.lineno)
-                case _:
-                    pass
+            if use := self._use(node):
+                yield use
         for text in self.texts():
             for word in WORD.findall(text.value):
                 yield Use(word, self.path, text.line)
+
+    def _use(self, node: ast.AST) -> Use | None:
+        match node:
+            case ast.Name(id=name) if id(node) not in self.listed_scenes:
+                return Use(name, self.path, node.lineno)
+            case ast.Attribute(attr=name, ctx=ctx):
+                return Use(name, self.path, node.lineno, isinstance(ctx, ast.Load))
+            case ast.keyword(arg=str() as name):      # Award(multiball_score=…)
+                return Use(name, self.path, node.value.lineno)
+            case _:
+                return None
 
     def scene_names(self) -> Iterator[str]:
         """The scenes in a mode's ``scenes = (...)``."""
@@ -152,14 +174,7 @@ class Source:
     def named_modes(self) -> Iterator[str]:
         """The modes it asks about, calls or waits for, by name."""
         for node in ast.walk(self.tree):
-            match node:
-                case ast.Call(func=ast.Attribute(attr="is_running"), args=args):
-                    asked = args
-                case ast.Subscript(value=ast.Attribute(attr="modes"), slice=name):
-                    asked = [name]
-                case _:
-                    continue
-            for arg in asked:
+            for arg in _asked(node):
                 if isinstance(arg, ast.Constant):
                     yield str(arg.value)
         for text in self.texts():
@@ -175,6 +190,17 @@ class Source:
         for node in ast.walk(self.tree):
             if isinstance(node, ast.FunctionDef):
                 yield node
+
+
+def _asked(node: ast.AST) -> list[ast.expr]:
+    """The modes a node names: ``is_running(...)``'s, or ``modes[...]``'s."""
+    match node:
+        case ast.Call(func=ast.Attribute(attr="is_running"), args=args):
+            return args
+        case ast.Subscript(value=ast.Attribute(attr="modes"), slice=name):
+            return [name]
+        case _:
+            return []
 
 
 def _pattern(node: ast.JoinedStr) -> str | None:
@@ -198,12 +224,17 @@ class Game:
         self.uses = [use for source in self.sources for use in source.uses()]
         self.texts = [text for source in self.sources for text in source.texts()]
         self.patterns = {pattern for source in self.sources for pattern in source.patterns()}
-        self.read = {use.name for use in self.uses if use.reads}
-        if any(source.picks_scenes for source in self.sources):
-            self.read |= {name for source in self.sources for name in source.scene_names()}
+        self.read = self._read()
         self.words = {
             section: set(_words(value)) for section, value in self.config.data.items()
         }
+
+    def _read(self) -> set[str]:
+        """The names the code reads, and the scenes it lists, when it picks among them."""
+        read = {use.name for use in self.uses if use.reads}
+        if any(source.picks_scenes for source in self.sources):
+            read |= {name for source in self.sources for name in source.scene_names()}
+        return read
 
     def where(self, path: Path, line: int) -> str:
         return f"{path.relative_to(self.folder)}:{line}"
@@ -234,15 +265,12 @@ class Game:
 def _words(value: Any) -> Iterator[str]:
     match value:
         case dict():
-            for key, item in cast(dict[Any, Any], value).items():
-                yield from _words(key)
-                yield from _words(item)
+            pairs = cast(dict[Any, Any], value).items()
+            yield from chain.from_iterable(_words(part) for pair in pairs for part in pair)
         case list() | tuple():
-            for item in cast(list[Any], value):
-                yield from _words(item)
+            yield from chain.from_iterable(map(_words, cast(list[Any], value)))
         case str():
-            yield value
-            yield from WORD.findall(value)
+            yield from (value, *WORD.findall(value))   # the whole, and each word in it
         case _:
             pass
 
@@ -252,24 +280,12 @@ def _words(value: Any) -> Iterator[str]:
 
 def misspelled(game: Game) -> Iterator[Smell]:
     """A word used once in the config's names, a letter off one that's used more."""
-    standard, _ = _engine_events()
-    named: dict[str, list[tuple[str, str]]] = defaultdict(list)     # word -> (what, device)
-    for section in (*DEVICES, "switch_groups", "light_groups", "ball_devices"):
-        for device, entry in game.config.section(section).items():
-            for word in _parts(device):
-                named[word].append((device, device))
-            for tag in _tags(entry):
-                if tag in standard:
-                    continue      # vukery's own: home, trough, start…
-                for word in _parts(tag):
-                    named[word].append((f"the tag {tag}", device))
-
+    named = _named_words(game)
+    shared = [other for other in named if len(named[other]) > 1]
     for word, found in named.items():
         if len(found) > 1 or len(word) < SHORTEST_WORD:
             continue
-        shared = [other for other in named if len(named[other]) > 1]
-        meant = [other for other in shared if _is_a_letter_off(word, other)]
-        if meant:
+        if meant := [other for other in shared if _is_a_letter_off(word, other)]:
             what, device = found[0]
             likely = max(meant, key=lambda other: len(named[other]))
             yield Smell(
@@ -277,6 +293,29 @@ def misspelled(game: Game) -> Iterator[Smell]:
                 game.where(*game.in_config(device)),
                 f"{what}: is {word!r} meant to be {likely!r}?",
             )
+
+
+Named = dict[str, list[tuple[str, str]]]      # word -> (what, device)
+
+
+def _named_words(game: Game) -> Named:
+    """Each word in the config's device names and tags, and where."""
+    standard, _ = _engine_events()
+    named: Named = defaultdict(list)
+    for section in (*DEVICES, "switch_groups", "light_groups", "ball_devices"):
+        for device, entry in game.config.section(section).items():
+            _name_device(named, device, entry, standard)
+    return named
+
+
+def _name_device(named: Named, device: str, entry: Any, standard: frozenset[str]) -> None:
+    for word in _parts(device):
+        named[word].append((device, device))
+    for tag in _tags(entry):
+        if tag in standard:
+            continue      # vukery's own: home, trough, start…
+        for word in _parts(tag):
+            named[word].append((f"the tag {tag}", device))
 
 
 def _tags(entry: Any) -> tuple[str, ...]:
@@ -293,19 +332,25 @@ def _is_a_letter_off(word: str, other: str) -> bool:
         return False
     if word.startswith(other) or other.startswith(word):
         return False
-    match len(word) - len(other):
-        case 0:
-            off = [i for i in range(len(word)) if word[i] != other[i]]
-            swapped = len(off) == 2 and off[1] == off[0] + 1
-            return len(off) == 1 or (
-                swapped and word[off[0]] == other[off[1]] and word[off[1]] == other[off[0]]
-            )
-        case 1:
-            return any(word[:i] + word[i + 1 :] == other for i in range(len(word)))
-        case -1:
-            return any(other[:i] + other[i + 1 :] == word for i in range(len(other)))
-        case _:
-            return False
+    if len(word) == len(other):
+        return _is_one_wrong(word, other)
+    return _is_one_extra(word, other) or _is_one_extra(other, word)
+
+
+def _is_one_wrong(word: str, other: str) -> bool:
+    """The same length: one letter wrong, or two swapped."""
+    off = [i for i in range(len(word)) if word[i] != other[i]]
+    swapped = len(off) == 2 and off[1] == off[0] + 1
+    return len(off) == 1 or (
+        swapped and word[off[0]] == other[off[1]] and word[off[1]] == other[off[0]]
+    )
+
+
+def _is_one_extra(longer: str, shorter: str) -> bool:
+    """``longer`` is ``shorter`` with one letter more."""
+    return len(longer) == len(shorter) + 1 and any(
+        longer[:i] + longer[i + 1 :] == shorter for i in range(len(longer))
+    )
 
 
 @cache
@@ -316,14 +361,18 @@ def _engine_events() -> tuple[frozenset[str], tuple[str, ...]]:
     patterns: set[str] = set()
     for path in Path(__file__).parent.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
-            match node:
-                case ast.Constant(value=str() as value) if WORD.fullmatch(value):
-                    exact.add(value)
-                case ast.JoinedStr(values=[ast.Constant(), *_]) if pattern := _pattern(node):
-                    patterns.add(pattern)
-                case _:
-                    pass
+            _gather_event(node, exact, patterns)
     return frozenset(exact), tuple(patterns)
+
+
+def _gather_event(node: ast.AST, exact: set[str], patterns: set[str]) -> None:
+    match node:
+        case ast.Constant(value=str() as value) if WORD.fullmatch(value):
+            exact.add(value)
+        case ast.JoinedStr(values=[ast.Constant(), *_]) if pattern := _pattern(node):
+            patterns.add(pattern)
+        case _:
+            pass
 
 
 def unposted(game: Game) -> Iterator[Smell]:
@@ -466,6 +515,19 @@ def typed_colors(game: Game) -> Iterator[Smell]:
 
 def copies(game: Game) -> Iterator[Smell]:
     """The same steps in two functions, whatever text and numbers they're about."""
+    for same in _by_shape(game).values():
+        (first, function), *others = same
+        if others:
+            places = ", ".join(game.where(s.path, f.lineno) for s, f in others)
+            yield Smell(
+                "Written twice",
+                game.where(first.path, function.lineno),
+                f"{function.name} does the same as {places}: share it from modes/shared/",
+            )
+
+
+def _by_shape(game: Game) -> dict[str, list[tuple[Source, ast.FunctionDef]]]:
+    """The game's functions of a few steps or more, by what their steps are."""
     found: dict[str, list[tuple[Source, ast.FunctionDef]]] = defaultdict(list)
     for source in game.sources:
         for function in source.functions():
@@ -476,16 +538,7 @@ def copies(game: Game) -> Iterator[Smell]:
             ]
             if len(steps) >= COPIED_STEPS:
                 found[_shape(steps)].append((source, function))
-
-    for same in found.values():
-        (first, function), *others = same
-        if others:
-            places = ", ".join(game.where(s.path, f.lineno) for s, f in others)
-            yield Smell(
-                "Written twice",
-                game.where(first.path, function.lineno),
-                f"{function.name} does the same as {places}: share it from modes/shared/",
-            )
+    return found
 
 
 def _shape(steps: list[ast.stmt]) -> str:
@@ -544,18 +597,23 @@ def tangled_modes(game: Game) -> Iterator[Smell]:
                 f"it names {len(others)} other modes ({', '.join(sorted(others))}): "
                 "tags on those may say what it's after",
             )
-        for node in ast.walk(source.tree):
-            match node:
-                case ast.ImportFrom(module=str() as module, level=level) if level > 1:
-                    other = module.partition(".")[0]
-                    if other in game.modes and other not in NOT_MODES:
-                        yield Smell(
-                            "Modes doing too much",
-                            game.where(source.path, node.lineno),
-                            f"imports from the {other} mode: what both use goes in modes/shared/",
-                        )
-                case _:
-                    pass
+        yield from _mode_imports(game, source)
+
+
+def _mode_imports(game: Game, source: Source) -> Iterator[Smell]:
+    """A mode importing from another mode."""
+    for node in ast.walk(source.tree):
+        match node:
+            case ast.ImportFrom(module=str() as module, level=level) if level > 1:
+                other = module.partition(".")[0]
+                if other in game.modes and other not in NOT_MODES:
+                    yield Smell(
+                        "Modes doing too much",
+                        game.where(source.path, node.lineno),
+                        f"imports from the {other} mode: what both use goes in modes/shared/",
+                    )
+            case _:
+                pass
 
 
 def _strings(node: ast.expr | None) -> tuple[str, ...]:
@@ -594,37 +652,13 @@ def _does_define(cls: ast.ClassDef, method: str) -> bool:
 
 def cueless(game: Game) -> Iterator[Smell]:
     """The game's elevated modes with no cue: ``vuk me`` can't start them, nor ``game.cue``."""
-    built_ins = {mode.name: mode for mode in (*BUILT_IN_MODES, Maintenance)}
-    listed = [name for name in game.config.modes if name in OPTIONAL_MODES]
-    built_ins |= {name: OPTIONAL_MODES[name] for name in listed}
-    starts: dict[str, tuple[str, ...]] = {}
-    tags: dict[str, tuple[str, ...]] = {}
-    for name, built_in in built_ins.items():
-        start_on = built_in.start_on
-        starts[name] = (start_on,) if isinstance(start_on, str) else tuple(start_on)
-        tags[name] = (built_in.tags,) if isinstance(built_in.tags, str) else tuple(built_in.tags)
-
-    # a cue can come from a class in the game the mode is built on (modes/shared/)
-    cued_bases = {
-        node.name
-        for source in game.sources
-        for node in ast.walk(source.tree)
-        if isinstance(node, ast.ClassDef) and _does_define(node, "cue")
-    }
-    own: dict[str, tuple[Source, ast.ClassDef]] = {}
-    for source in game.sources:
-        if source.path.name != "mode.py" or source.mode not in game.modes:
-            continue
-        if source.mode in built_ins or (cls := _mode_class(source)) is None:
-            continue
-        own[source.mode] = (source, cls)
-        starts[source.mode] = _strings(_assigned(cls, "start_on"))
-        tags[source.mode] = _strings(_assigned(cls, "tags"))
-
+    built_ins = _built_ins(game)
+    own = _own_modes(game, built_ins)
+    starts, tags = _starts_and_tags(built_ins, own)
+    cued_bases = _cued_bases(game)
     for name in sorted(elevated(starts, tags) & set(own)):
         source, cls = own[name]
-        bases = {base.id for base in cls.bases if isinstance(base, ast.Name)}
-        if _does_define(cls, "cue") or bases & cued_bases:
+        if _is_cued(cls, cued_bases):
             continue
         events = ", ".join(starts[name]) or "what its code says"
         yield Smell(
@@ -632,6 +666,58 @@ def cueless(game: Game) -> Iterator[Smell]:
             game.where(source.path, cls.lineno),
             f"{name} starts on {events}: a cue (def cue) says how a player gets there",
         )
+
+
+def _built_ins(game: Game) -> dict[str, Any]:
+    """vukery's modes this game runs, by name."""
+    built_ins: dict[str, Any] = {mode.name: mode for mode in (*BUILT_IN_MODES, Maintenance)}
+    listed = [name for name in game.config.modes if name in OPTIONAL_MODES]
+    return built_ins | {name: OPTIONAL_MODES[name] for name in listed}
+
+
+def _own_modes(game: Game, built_ins: dict[str, Any]) -> dict[str, tuple[Source, ast.ClassDef]]:
+    """The game's own modes, each with its mode.py and the class in it."""
+    own: dict[str, tuple[Source, ast.ClassDef]] = {}
+    for source in game.sources:
+        if source.path.name != "mode.py" or source.mode not in game.modes:
+            continue
+        if source.mode not in built_ins and (cls := _mode_class(source)) is not None:
+            own[source.mode] = (source, cls)
+    return own
+
+
+Names = dict[str, tuple[str, ...]]
+
+
+def _starts_and_tags(
+    built_ins: dict[str, Any],
+    own: dict[str, tuple[Source, ast.ClassDef]],
+) -> tuple[Names, Names]:
+    """What each mode starts on, and its tags."""
+    starts = {name: _strings_of(mode.start_on) for name, mode in built_ins.items()}
+    tags = {name: _strings_of(mode.tags) for name, mode in built_ins.items()}
+    starts |= {name: _strings(_assigned(cls, "start_on")) for name, (_, cls) in own.items()}
+    tags |= {name: _strings(_assigned(cls, "tags")) for name, (_, cls) in own.items()}
+    return starts, tags
+
+
+def _strings_of(value: str | Iterable[str]) -> tuple[str, ...]:
+    return (value,) if isinstance(value, str) else tuple(value)
+
+
+def _cued_bases(game: Game) -> set[str]:
+    """The game's classes that say how to cue: a mode built on one is cued too."""
+    return {
+        node.name
+        for source in game.sources
+        for node in ast.walk(source.tree)
+        if isinstance(node, ast.ClassDef) and _does_define(node, "cue")
+    }
+
+
+def _is_cued(cls: ast.ClassDef, cued_bases: set[str]) -> bool:
+    bases = {base.id for base in cls.bases if isinstance(base, ast.Name)}
+    return _does_define(cls, "cue") or bool(bases & cued_bases)
 
 
 def own_chance(game: Game) -> Iterator[Smell]:
