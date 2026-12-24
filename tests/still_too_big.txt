@@ -7,6 +7,7 @@ vukery/platforms/fast/communicators/base.py parse_incoming_raw_bytes function
 vukery/platforms/fast/communicators/base.py read function
 vukery/platforms/fast/communicators/base.py send_and_wait_for_response_processed function
 vukery/platforms/fast/communicators/base.py send_and_wait_for_response_processed parameters
+vukery/platforms/fast/communicators/exp.py query_exp_boards function
 vukery/platforms/fast/communicators/net_neuron.py FastNetNeuronCommunicator class
 vukery/platforms/fast/communicators/net_neuron.py __init__ function
 vukery/platforms/fast/communicators/net_neuron.py _process_nn function
