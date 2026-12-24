@@ -45,7 +45,6 @@ nav:
       - Writing a game: getting-started/writing-a-game.md
       - Conventions: getting-started/conventions.md
       - Examples: getting-started/examples.md
-      - Testing a game: getting-started/testing.md
       - Coming from MPF: getting-started/coming-from-mpf.md
   - Game code:
       - Modes: modes/index.md
@@ -61,44 +60,49 @@ nav:
       - Replay: modes/built-in/replay.md
       - Tilt: modes/built-in/tilt.md
       - Maintenance: modes/built-in/maintenance.md
-  - Shows, displays and sound:
+  - Shows, scenes and sound:
       - Shows: media/shows.md
       - Scenes: media/scenes.md
       - Displays: media/displays.md
       - Sound: media/sound.md
-  - The machine:
-      - Switches, lights and coils:
-          - Switches: devices/switches.md
-          - Lights: devices/lights.md
-          - Segment displays: devices/segment-displays.md
-          - Coils: devices/coils.md
-          - Flippers and autofire coils: devices/flippers.md
-          - Drop targets: devices/drop-targets.md
+  - Devices:
+      - Switches: devices/switches.md
+      - Lights: devices/lights.md
+      - Segment displays: devices/segment-displays.md
+      - Coils: devices/coils.md
+      - Flippers and autofire coils: devices/flippers.md
+      - Drop targets: devices/drop-targets.md
       - Balls:
           - Ball devices: devices/ball-devices.md
           - Ball holds: devices/ball-holds.md
           - Multiballs: devices/multiballs.md
           - Ball saves: devices/ball-saves.md
           - Ball search: devices/ball-search.md
+  - Testing:
+      - testing/index.md
+      - Writing specs: testing/writing-specs.md
+      - Examples: testing/examples.md
+  - Hardware:
+      - FAST: hardware/fast.md
+      - CobraPin: hardware/cobrapin.md
+      - Serial ports: hardware/serial-ports.md
   - Running a machine:
       - running/index.md
-      - Machines: machines.md
       - vukery-os: running/vukery-os.md
-      - FAST hardware: hardware/fast.md
-      - CobraPin hardware: hardware/cobrapin.md
-      - Serial ports: hardware/serial-ports.md
-      - Settings and audits: machine/settings-and-audits.md
-      - Logging: tools/logging.md
+      - Settings and audits: running/settings-and-audits.md
+      - Logging: running/logging.md
   - Tools:
       - The vuk command: tools/cli.md
       - The dashboard (vuk me): tools/dashboard.md
       - Replaying a game (vuk over): tools/over.md
       - What smells: tools/smells.md
+      - What survives: tools/survives.md
       - What it weighs: tools/weighs.md
   - Reference:
-      - Configuration reference: machine/config-reference.md
-      - Status: status.md
-      - Versions and upgrades: versions.md
+      - Configuration reference: reference/config.md
+      - Status: reference/status.md
+      - Versions and upgrades: reference/versions.md
+      - Machines: reference/machines.md
       - Changelog: changelog.md
       - Contributing: contributing.md
 
@@ -111,7 +115,6 @@ plugins:
       redirect_maps:
         writing-a-game.md: getting-started/writing-a-game.md
         examples.md: getting-started/examples.md
-        testing.md: getting-started/testing.md
         high-score.md: modes/built-in/high-score.md
         tilt.md: modes/built-in/tilt.md
         shows.md: media/shows.md
@@ -120,9 +123,17 @@ plugins:
         sound.md: media/sound.md
         cli.md: tools/cli.md
         dashboard.md: tools/dashboard.md
-        logging.md: tools/logging.md
+        logging.md: running/logging.md
         # 0.0.54: groups became game code
         devices/groups.md: modes/groups.md
+        # 0.2.16: testing, running a machine and the reference got sections of their own
+        getting-started/testing.md: testing/index.md
+        machine/settings-and-audits.md: running/settings-and-audits.md
+        machine/config-reference.md: reference/config.md
+        tools/logging.md: running/logging.md
+        status.md: reference/status.md
+        versions.md: reference/versions.md
+        machines.md: reference/machines.md
 
 extra:
   analytics:                 # Material's own Google Analytics (GA4) support

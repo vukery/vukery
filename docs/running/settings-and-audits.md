@@ -143,18 +143,24 @@ auditor:
   num_player_top_records: 3
 ```
 
+**When it counts, and when it writes:** MPF's audits count during games, from its
+`enable_events` to its `disable_events` (`game_starting` and `game_ended`), and
+`audit:` picks which of the three it keeps (all of them when it's left out). The
+file is written soon after each change (`will_autosave`) and each audited event
+(`autosave_events`), and at each `save_events` (`ball_ended`) anyway; the
+`reset_audit_events` (`auditor_reset`, `factory_reset`) start the audits over.
+
 `is_enabled: false` turns MPF's audits off; the totals are still kept. A game
 migrated from MPF keeps its `data/audits.yaml`: vukery reads it as it is
 (its `shots` are kept, though vukery doesn't count shots yet).
 
 Every setting, with its default, is in the
-[configuration reference](config-reference.md). Two switch tags leave a
+[configuration reference](../reference/config.md). Two switch tags leave a
 switch out: `no_audit` always, and `no_audit_free` on free play (the
 `free_play` setting; a machine without it counts as free play), for coin
 switches. A mode can count its own things with
 `self.machine.auditor.audit("events", "jackpot")`; `auditor.get(category,
-name)` reads one. Posting `auditor_reset` (or `factory_reset`) starts the
-audits over.
+name)` reads one.
 
 **Reading them:** `vuk what audits`, in the machine folder, prints the
 counts, the best and average scores, and the switches that haven't closed in

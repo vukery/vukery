@@ -156,7 +156,7 @@ A bank (`drop_target_banks:`):
 | `playfield` | `playfield` | |
 
 Every event setting takes delays (`event: 1s`). Every setting, with a
-comment, is in the [configuration reference](../machine/config-reference.md).
+comment, is in the [configuration reference](../reference/config.md).
 
 ## Events
 

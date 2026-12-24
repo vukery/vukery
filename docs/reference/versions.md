@@ -6,14 +6,14 @@ what an upgrade can change, and how you find out before a machine does.
 ## How versions are numbered
 
 Every push to `main` is a version, tagged (`v0.2.13`), with its own entry in the
-[changelog](changelog.md).
+[changelog](../changelog.md).
 
 - **The last digit** (0.2.12 to 0.2.13): new things, and fixes. A game's code
   keeps working, but what it does can change where vukery's own rules change, and
   a game's specs can notice. When they can, the changelog entry says what to change.
 - **The middle digit** (0.1 to 0.2): a change that breaks games, such as names
   that changed. The changelog lists each one, and
-  [Coming from MPF](getting-started/coming-from-mpf.md) keeps the names in one table.
+  [Coming from MPF](../getting-started/coming-from-mpf.md) keeps the names in one table.
 
 There's no 1.0 yet. It waits until vukery is mature.
 
@@ -41,6 +41,6 @@ vuk you                            # its specs, before anything else
 
 Read the changelog's entries between the two versions first, and run the specs
 after. They play the game on virtual time, so they catch a changed rule before
-the machine does. On a machine running [vukery-os](running/vukery-os.md), **UPDATE** in the
-[maintenance menu](modes/built-in/maintenance.md#update) brings the game's newest
+the machine does. On a machine running [vukery-os](../running/vukery-os.md), **UPDATE** in the
+[maintenance menu](../modes/built-in/maintenance.md#update) brings the game's newest
 release, and the vukery its `uv.lock` names.

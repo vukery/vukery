@@ -41,7 +41,7 @@ The `match_number` machine variable holds the number drawn.
 
 ## The match percentage
 
-An operator [setting](../../machine/settings-and-audits.md) the mode adds, as
+An operator [setting](../../running/settings-and-audits.md) the mode adds, as
 in MPF: `match_percentage`, with the values 0 (Never), 2, 5, 10 (the default),
 15, 30 and 50 percent. A game's own `settings: match_percentage:` takes its
 place.
@@ -69,7 +69,7 @@ class CombatMatch(Match):
 Scenes read `{match.number}` (two digits), `{match.numbers}` (every
 player's, two digits each, spaced) and `{match.winners}`.
 
-**In specs,** [`game.random(...)`](../../getting-started/testing.md#fixing-what-chance-picks)
+**In specs,** [`game.random(...)`](../../testing/writing-specs.md#fixing-what-chance-picks)
 fixes the draw: `game.random(True, 37)` is a match on 37, and
 `game.random(False, 50)` is no match, with 50 drawn.
 

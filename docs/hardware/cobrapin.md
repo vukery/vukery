@@ -39,7 +39,7 @@ cobrapin:
 | `baud` | `115200` | |
 | `poll_hz` | `100` | How many times a second the switches are read, at most |
 | `incand_update_hz` | `25` | How many times a second legacy boards' lamps are updated |
-| `debug` | `false` | Log every serial message but the light changes (see [below](#light-changes-in-the-log)). The same as `cobrapin: debug` in [logging](../tools/logging.md) |
+| `debug` | `false` | Log every serial message but the light changes (see [below](#light-changes-in-the-log)). The same as `cobrapin: debug` in [logging](../running/logging.md) |
 
 **`auto` finds the board by its USB ID:** legacy boards on a chain with
 `is_opp: true`, a CobraPin on one without. There's no need for udev rules that

@@ -10,9 +10,9 @@ specs, and with its own notes on what moved over from MPF and what didn't.
 Williams' 1976 electromechanical [Grand Prix](http://www.ipdb.org/machine.cgi?id=1072),
 converted to solid state by [Death Save Pinball Cult](https://github.com/deathsave).
 
-- **Hardware:** four legacy OPP boards and a [CobraPin](hardware/cobrapin.md),
+- **Hardware:** four legacy OPP boards and a [CobraPin](../hardware/cobrapin.md),
   with a board of its own for the score displays.
-- **Runs on:** [vukery-os](running/vukery-os.md).
+- **Runs on:** [vukery-os](../running/vukery-os.md).
 - **From MPF:** it ran on MPF before vukery. Its
   [MIGRATION.md](https://github.com/deathsave/grand-prix/blob/main/MIGRATION.md)
   says what moved over and what was left out.
@@ -27,8 +27,8 @@ Zaccaria's [COMBAT](https://github.com/deathsave/combat) (1977), brought back fr
 [Watch the story](https://www.youtube.com/watch?v=88huQ837KaY): from a $50 find
 full of mold and rust to a game you can play again.
 
-- **Hardware:** a [FAST Nano](hardware/fast.md) with three I/O boards.
-- **Runs on:** [vukery-os](running/vukery-os.md).
+- **Hardware:** a [FAST Nano](../hardware/fast.md) with three I/O boards.
+- **Runs on:** [vukery-os](../running/vukery-os.md).
 - **From MPF:** it ran on MPF before vukery. Its
   [MIGRATION.md](https://github.com/deathsave/combat/blob/main/MIGRATION.md)
   says what moved over and what hasn't yet.

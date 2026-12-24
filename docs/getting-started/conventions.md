@@ -318,7 +318,7 @@ def describe_hunt():
         expect(game.scene()).to_equal("jackpot")
 ```
 
-See [Testing a game](testing.md).
+See [Testing a game](../testing/index.md).
 
 ## Before you commit
 

@@ -1,17 +1,18 @@
 # Running a machine
 
 !!! note "0.2.x"
-    `vuk us` runs a game on real hardware, and `vuk on` sets a Linux machine
-    up to run it from boot.
     [COMBAT](https://github.com/deathsave/combat) (a FAST Nano) and
     [Grand Prix](https://github.com/deathsave/grand-prix) (legacy OPP boards
-    and a CobraPin) run this way, on [vukery-os](vukery-os.md).
+    and a CobraPin) run on [vukery-os](vukery-os.md).
 
-This section is about the machine itself: its environments, running it from
-boot, its hardware ([FAST](../hardware/fast.md) or
-[CobraPin](../hardware/cobrapin.md)), the
-[settings and audits](../machine/settings-and-audits.md) it keeps, and its
-[logs](../tools/logging.md). Working on it from its own buttons is the
+**A machine runs [vukery-os](vukery-os.md):** flash it to a USB stick, boot the
+cabinet PC from it, and it installs itself and boots straight into the game. A
+desktop Linux can run a game from boot too, with [`vuk on`](#from-boot-vuk-on).
+
+This section is about the machine itself: its environments, getting it ready for
+people who aren't you, the [settings and audits](settings-and-audits.md) it keeps,
+and its [logs](logging.md). Its boards are [Hardware](../hardware/fast.md), and
+working on it from its own buttons is the
 [maintenance mode](../modes/built-in/maintenance.md).
 
 ## Environments
@@ -32,10 +33,33 @@ file in a `config/environments/<env>/` folder) over it. A new machine's
 `production.yaml` is where its hardware goes: the `fast:` or `cobrapin:`
 section, ports and boards. Game code never asks which environment it's in.
 
+## Putting a machine on route
+
+A machine on location, played by people who aren't you, runs the same game.
+A few things are worth changing before it goes out:
+
+- **Log less.** The log keeps everything by default (`debug`), so a problem
+  seen at home can be read about afterwards. On route, what happened is enough,
+  not how: set `info`, or `warning` for only what went wrong, in the
+  production config (`config/environments/production.yaml`):
+
+  ```yaml
+  logging:
+    level: info
+  ```
+
+  The log still has every game, ball and final score, and every switch hit.
+  See [Logging](logging.md).
+- **Free play off:** **Adjustments** in the
+  [maintenance menu](../modes/built-in/maintenance.md#adjustments).
+- **Nothing to do for the coils:** their pulse and hold limits are enforced
+  in the engine everywhere, and FAST's watchdog turns them off if the computer
+  stops ([CobraPin](../hardware/cobrapin.md) boards have none).
+
 ## From boot: `vuk on`
 
-On a desktop Linux (Xubuntu, Ubuntu), `vuk on` sets the machine up. For a
-machine with no desktop at all, see [vukery-os](vukery-os.md) (planned).
+On a desktop Linux (Xubuntu, Ubuntu), `vuk on` sets the machine up. A machine
+that runs [vukery-os](vukery-os.md) needs none of this: it's built in.
 
 On the machine (Linux), once, in the game's folder:
 
@@ -97,26 +121,3 @@ restarts the service. **RESTART**, in the machine's own
 terminal, and **UPDATE** brings a game from git up to its newest release and restarts into it. `vuk us` stops cleanly on SIGTERM, which is how systemd
 stops it. Only one `vuk us` can run the hardware at a time: a second one says
 which process has it.
-
-## Putting a machine on route
-
-A machine on location, played by people who aren't you, runs the same game.
-A few things are worth changing before it goes out:
-
-- **Log less.** The log keeps everything by default (`debug`), so a problem
-  seen at home can be read about afterwards. On route, what happened is enough,
-  not how: set `info`, or `warning` for only what went wrong, in the
-  production config (`config/environments/production.yaml`):
-
-  ```yaml
-  logging:
-    level: info
-  ```
-
-  The log still has every game, ball and final score, and every switch hit.
-  See [Logging](../tools/logging.md).
-- **Free play off:** **Adjustments** in the
-  [maintenance menu](../modes/built-in/maintenance.md#adjustments).
-- **Nothing to do for the coils:** their pulse and hold limits are enforced
-  in the engine everywhere, and FAST's watchdog turns them off if the computer
-  stops ([CobraPin](../hardware/cobrapin.md) boards have none).

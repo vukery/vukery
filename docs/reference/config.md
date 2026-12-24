@@ -1,7 +1,7 @@
 # Configuration reference
 
 !!! note "0.2.x"
-    Complete for vukery <!--version-->0.2.15<!--/version-->: every setting it takes is on this page. Its specs
+    Complete for vukery <!--version-->0.2.16<!--/version-->: every setting it takes is on this page. Its specs
     fail when vukery gains a setting this page doesn't show.
 
 Every config setting vukery supports, with its default and its choices, in
@@ -18,7 +18,7 @@ vukery really accepts:
 
 The pages for each part (the [devices](../devices/coils.md),
 [FAST](../hardware/fast.md), [CobraPin](../hardware/cobrapin.md), [sound](../media/sound.md),
-[logging](../tools/logging.md)…) explain how the settings work. Names are
+[logging](../running/logging.md)…) explain how the settings work. Names are
 MPF's, so an MPF machine config mostly carries over; sections that hold
 game logic in MPF (`variable_player`, `slide_player`…) are Python in vukery,
 in a [mode](../modes/index.md).
@@ -77,7 +77,7 @@ The game: balls, players, ball saves, ball holds and multiballs.
 
 ## `config/media.yaml`
 
-What draws and plays: the media controller, displays and the sound system.
+What draws and plays: the media controller, displays, segment displays and the sound system.
 
 ```yaml
 --8<-- "examples/reference/config/media.yaml"

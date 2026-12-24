@@ -66,7 +66,7 @@ not command-line flags.
 | Variable | What it sets | Values | Default |
 |---|---|---|---|
 | `VUK_ENV` | The [environment](../running/index.md#environments) | `development`, `test`, `production` | `development` |
-| `VUK_LOG` | One log level for everything (see [Logging](logging.md)) | `debug`, `info`, `warning`, `error` | from the `logging:` config |
+| `VUK_LOG` | One log level for everything (see [Logging](../running/logging.md)) | `debug`, `info`, `warning`, `error` | from the `logging:` config |
 
 ```console
 VUK_ENV=production vuk us
@@ -80,16 +80,16 @@ VUK_LOG=debug vuk us
 | `vuk what` | **works** | Shows versions, where vukery was installed from, pyglet, FFmpeg and how many fonts there are | `mpf diagnosis` |
 | `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
-| `vuk what audits` | **works** | Prints the [audits](../machine/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
+| `vuk what audits` | **works** | Prints the [audits](../running/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
 | `vuk what smells` | **works** | Lists [what's drifting](smells.md) in the game's code: unused, misspelled, copied, too big. `--strict` fails on [Sandi Metz's rules](smells.md#in-ci) broken, for CI | |
 | `vuk what weighs` | **works** | Estimates the game's [memory on vukery-os](weighs.md), says what computer it wants, and lists pictures and videos bigger than they're drawn. `--trim` makes them the size they're drawn at | |
-| `vuk what survives` | **works** | Breaks each function in `modes/` in turn, in a copy of the game, and lists the ones [no spec notices](../getting-started/testing.md#finding-what-isnt-specced) and the ones no spec runs. A path (`vuk what survives modes/pit`) breaks only what's under it | |
+| `vuk what survives` | **works** | Breaks each function in `modes/` in turn, in a copy of the game, and lists the ones [no spec notices](../testing/index.md#finding-what-isnt-specced) and the ones no spec runs. A path (`vuk what survives modes/pit`) breaks only what's under it | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk it --organize` | **works** | In a machine folder: puts each config section in its file, by convention | |
 | `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk me --from [ADDRESS]` | **works** | The dashboard [watching a machine](dashboard.md#watching-a-machine) that's running, over ssh: its switches, coils, lights, modes and displays, live. It changes nothing on the machine. | `mpf monitor` on a machine |
-| `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). The whole suite fails under [a coverage floor](../getting-started/testing.md#a-coverage-floor) (`fail_under`), if you give one. The whole suite [runs on every core](../getting-started/testing.md#every-core). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). It keeps each spec's history in `tests/log/`, and finds the pick a [flaky spec](../getting-started/testing.md#flaky-specs) fails on; `--entirely` looks for every spec that can fail by chance. | `mpf test` |
+| `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). The whole suite fails under [a coverage floor](../testing/index.md#a-coverage-floor) (`fail_under`), if you give one. The whole suite [runs on every core](../testing/index.md#every-core). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). It keeps each spec's history in `tests/log/`, and finds the pick a [flaky spec](../testing/index.md#flaky-specs) fails on; `--entirely` looks for every spec that can fail by chance. | `mpf test` |
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
 | `vuk on` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](../running/index.md#from-boot-vuk-on)). `--status` says whether it's running; `--print` shows the files it would install. | |
 | `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk on`). `--remove` takes it away. | |
@@ -163,7 +163,7 @@ print(machine.game.player.score)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.2.15<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.2.16<!--/version-->`) |
 
 ## Coming from MPF
 

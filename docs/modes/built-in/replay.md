@@ -21,7 +21,7 @@ It runs during games:
   level 3 at three times, and so on. Each level is earned once per player
   per game, and passing two at once earns both.
 - **What it awards:** on free play (the `free_play`
-  [setting](../../machine/settings-and-audits.md)), an extra ball. In credit
+  [setting](../../running/settings-and-audits.md)), an extra ball. In credit
   play, a credit, which the [credits](credits.md) mode adds.
 - **The screen** shows `REPLAY` and the player for `award_seconds`, over the
   game's scene.

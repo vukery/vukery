@@ -103,7 +103,7 @@ and `s_rollover_top_6` hasn't closed in 223 games (red).*
 
 - **Switches:** a cell is white while its switch is open, **green** while
   it's closed, and **red** when it hasn't closed in
-  [`missing_switch_min_games`](../../machine/settings-and-audits.md#the-auditor)
+  [`missing_switch_min_games`](../../running/settings-and-audits.md#the-auditor)
   games: check it. Close any switch on the
   playfield and its cell turns green. With more than 36 switches, a flipper
   turns the page. With a [`switch_sound`](#its-settings), each switch that
@@ -136,7 +136,7 @@ take four pages.*
 
 ## Adjustments
 
-Each operator [setting](../../machine/settings-and-audits.md), in its `sort`
+Each operator [setting](../../running/settings-and-audits.md), in its `sort`
 order, with its value: the volume, balls per game and free play (every
 machine has them), the ones the built-in modes add ([tilt](tilt.md)'s
 `warnings_to_tilt`, [match](match.md)'s `match_percentage`,
@@ -192,7 +192,7 @@ One line each, as `vuk what audits` prints them:
 - **the high scores,** each table's entries (with the
   [high score](high-score.md) mode).
 
-Then the [auditor](../../machine/settings-and-audits.md#the-auditor)'s (on
+Then the [auditor](../../running/settings-and-audits.md#the-auditor)'s (on
 for every machine, unless `auditor: enabled: false`):
 
 - each audited event and its count;

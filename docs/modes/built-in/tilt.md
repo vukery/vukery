@@ -64,7 +64,7 @@ class GrandPrixTilt(Tilt):
 | `warnings_player_var` | `tilt_warnings` | `tilt_warnings_player_var` |
 
 **An operator setting:** the mode adds `warnings_to_tilt` (1 to 5) to the
-[settings](../../machine/settings-and-audits.md), so an operator changes it
+[settings](../../running/settings-and-audits.md), so an operator changes it
 in [maintenance](maintenance.md#adjustments). The class's `warnings_to_tilt`
 is its default.
 | `look` | vukery's screens | `slide_player`, `sound_player` |

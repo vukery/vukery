@@ -18,7 +18,7 @@ cp -r vukery/examples/basic my_game
 | [`display`](https://github.com/vukery/vukery/tree/main/examples/display) | one | scenes with live values, an image, an entrance and a blink; a sound; a hurry-up counting down; a switch group's scoring |
 | [`dual_display`](https://github.com/vukery/vukery/tree/main/examples/dual_display) | two | a media controller per display, scenes per display, a move and a fade |
 | [`lanes`](https://github.com/vukery/vukery/tree/main/examples/lanes) | none | switch and light groups, a bank with lane change, a ladder, each kept per player |
-| [`reference`](https://github.com/vukery/vukery/tree/main/examples/reference) | one | every config setting vukery supports, with its default and choices: the [configuration reference](../machine/config-reference.md) |
+| [`reference`](https://github.com/vukery/vukery/tree/main/examples/reference) | one | every config setting vukery supports, with its default and choices: the [configuration reference](../reference/config.md) |
 
 ## `examples/basic`
 
@@ -156,7 +156,7 @@ uv run vuk you
 
 A machine whose config uses every setting vukery supports, each with its
 default and choices in a comment. It's what the
-[configuration reference](../machine/config-reference.md) shows. Its specs
+[configuration reference](../reference/config.md) shows. Its specs
 check that every setting vukery lists is in it, that every fixed choice is
 named, and that the machine starts and plays a game with it. Its game side
 is a single scoring mode; learn that from the examples above.

@@ -25,4 +25,4 @@ What counts:
 ## Versions
 
 vukery is before 1.0: fixes go into the newest version only. See
-[Versions and upgrades](https://vukery.com/versions/) for moving a game to it.
+[Versions and upgrades](https://vukery.com/reference/versions/) for moving a game to it.

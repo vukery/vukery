@@ -34,13 +34,13 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.2.15<!--/version-->.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.2.16<!--/version-->.** A game engine, scoring, displays, sound and the
 > FAST Nano, CobraPin and legacy OPP boards are in, with four example games.
 > Two real machines play on it: [COMBAT](https://github.com/deathsave/combat)
 > and [Grand Prix](https://github.com/deathsave/grand-prix) (see
-> [Machines](https://github.com/vukery/vukery/blob/main/docs/machines.md)). See the
-> [status page](https://github.com/vukery/vukery/blob/main/docs/status.md), and
-> [Versions and upgrades](https://github.com/vukery/vukery/blob/main/docs/versions.md) for what an upgrade can change.
+> [Machines](https://github.com/vukery/vukery/blob/main/docs/reference/machines.md)). See the
+> [status page](https://github.com/vukery/vukery/blob/main/docs/reference/status.md), and
+> [Versions and upgrades](https://github.com/vukery/vukery/blob/main/docs/reference/versions.md) for what an upgrade can change.
 
 ## The opinions
 

@@ -98,7 +98,7 @@ def it_shows_the_score(game):
 
 Each port logs under `serial_ports.<name>` (`serial_ports.score_displays`):
 the port opening at `info`, and each write, and what the board sends, at
-`debug`. See [Logging](../tools/logging.md).
+`debug`. See [Logging](../running/logging.md).
 
 ## Coming from MPF
 

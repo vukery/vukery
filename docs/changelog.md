@@ -5,7 +5,22 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.15<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.16<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.16 (2026-12-24)
+
+- **The docs are in the sidebar's order, and every old address still lands.**
+  [Testing](testing/index.md) is a section of its own (running specs,
+  [writing them](testing/writing-specs.md), [examples](testing/examples.md)),
+  [Hardware](hardware/fast.md) is apart from [Running a machine](running/index.md),
+  which starts with vukery-os and now holds settings, audits and logging, and the
+  [configuration reference](reference/config.md), [status](reference/status.md),
+  versions and machines are under Reference. [`vuk what survives`](tools/survives.md)
+  has a page with the other tools, and the status page follows the sidebar.
+- **Pages that were missing a part:** how a mode [logs](running/logging.md#from-a-mode),
+  `game.is_flashing` in specs, and when the auditor counts and writes its file.
+- **macOS's specs run weekly, and by hand,** not on every push: a Mac GitHub doesn't find
+  can't fail a commit.
 
 ## 0.2.15 (2026-12-24)
 
@@ -110,14 +125,14 @@ The latest is **<!--version-->0.2.15<!--/version-->**. Check yours with `vuk --v
 
 - **`vuk what survives`:** each function in `modes/` broken in turn (a `return` at its top), in
   a copy of the game, and the ones no spec notices or runs. See
-  [Testing a game](getting-started/testing.md#finding-what-isnt-specced).
+  [Testing a game](testing/index.md#finding-what-isnt-specced).
 
 ## 0.2.1 (2026-12-22)
 
 - **Specs can wait, play a game out and place balls at power-on:** `game.wait_for(lambda: ...)`,
   `game.play_out()` (each ball plunged and lost, each high score signed, until the game is over)
   and `game.at_power_on("s_hole", empty=["s_trough3"])`. See
-  [Testing a game](getting-started/testing.md#actions).
+  [Testing a game](testing/writing-specs.md#actions).
 
 ## 0.2.0 (2026-12-22)
 
@@ -131,7 +146,7 @@ Games need the new names: the last table in
   search's `is_searching` and `is_blocked`; a running show's `is_stopped` and `is_paused`; a
   queue's `is_waiting`.
 - **Old names say the new one:** reading `mode.active` is an error that says it's `is_active`.
-- **[Testing a game](getting-started/testing.md) says how specs are written:** a file for each
+- **[Testing a game](testing/index.md) says how specs are written:** a file for each
   feature, each mode on its own, a few whole games, and how to find what isn't specced; with an
   example of each kind of spec.
 
@@ -210,7 +225,7 @@ Games written for 0.0.x need the new names: the tables in
 
 - **A coverage floor:** `fail_under` in `[tool.coverage.report]` makes `vuk you` fail the whole
   suite under it; a run of some of the specs never does. vukery holds its own to 95%. See
-  [A coverage floor](getting-started/testing.md#a-coverage-floor).
+  [A coverage floor](testing/index.md#a-coverage-floor).
 - **FAST:** a switch's `debounce_open` or `debounce_close` given as `2ms` works (it crashed). A
   Neuron I/O board missing from the loop says which position, and stops the machine.
 - **Shows:** a step whose next `time` comes earlier is a config error (it held the step).
@@ -297,7 +312,7 @@ Getting at a machine that's running:
   doesn't add a player. See [Maintenance](modes/built-in/maintenance.md).
 - **A game's name** in logs, recordings and `vuk over` is `machine: name:`, else its git repo's,
   else its folder's: on vukery-os, the repo's rather than `game`. See
-  [Logging](tools/logging.md#where-logs-go).
+  [Logging](running/logging.md#where-logs-go).
 - **Media protocol:** the welcome names the game's folder (`game_dir`); a dashboard's hello can
   say `"watch": true`.
 
@@ -366,7 +381,7 @@ What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand,
   20. A machine on route can log less: see [Putting a machine on route](running/index.md#putting-a-machine-on-route).
 - **CobraPin's light changes stay out of the log, even at `debug`,** unless the config names them
   (`cobrapin.0.lights: debug`). A run logging at `debug` says so once for each chain, and the
-  [CobraPin](hardware/cobrapin.md#light-changes-in-the-log) and [Logging](tools/logging.md) pages
+  [CobraPin](hardware/cobrapin.md#light-changes-in-the-log) and [Logging](running/logging.md) pages
   call it out.
 - **Each run's first line names vukery's version and the game's** (its release and commit), so
   any log can be matched to the code that wrote it.
@@ -418,7 +433,7 @@ What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand,
   history in `tests/log/specs.json`. A spec that has passed and failed with the same code is flaky:
   `vuk you` runs it once for each outcome of its picks, and says which one it fails on and the
   `game.random(...)` that fixes it. `vuk you --entirely` looks at every spec that leaves picks to
-  chance. [Flaky specs](getting-started/testing.md#flaky-specs)
+  chance. [Flaky specs](testing/index.md#flaky-specs)
 
 ## 0.0.112 (2026-12-17)
 
@@ -481,11 +496,11 @@ What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand,
 - **Debug logs light enough to leave on for days:** at `debug`, each coil pulse, on and off; each
   color a mode puts on a light or takes off; each show played and stopped; each scene shown and
   sound played. A CobraPin chain no longer logs its polls and regular repeats, and logs its lamp
-  and LED changes apart (`cobrapin.0.lights`). [Logging](tools/logging.md#component-names)
+  and LED changes apart (`cobrapin.0.lights`). [Logging](running/logging.md#component-names)
 - **During a game, every change in what a light shows is logged at `debug`,** whatever changed it,
   with the color it had (`now ffffff (was 000000)`): right after a switch's line, it says what the
   hit lit. Not between games, where attract's light shows change hundreds a second.
-  [Logging](tools/logging.md#component-names)
+  [Logging](running/logging.md#component-names)
 - **The maintenance light test lists lights by name.** [Maintenance](modes/built-in/maintenance.md)
 
 ## 0.0.105 (2026-12-15)
@@ -585,7 +600,7 @@ What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand,
   is now put on the disk (fsync) before it replaces the old one, and its folder after.
   High scores are saved the same way (they were written in place, so a cut could leave half a
   file), and a high score file that can't be read means the default tables, logged.
-  [Settings and audits](machine/settings-and-audits.md)
+  [Settings and audits](running/settings-and-audits.md)
 - **vukery-os:** a USB installer image that puts Debian with no desktop on a machine's disk and
   boots straight into the game, from its
   [releases](https://github.com/vukery/vukery-os/releases). It runs Grand Prix; other machines
@@ -667,7 +682,7 @@ For games that keep growing: what keeps the code of a big one clean.
   [Not wired yet](devices/switches.md#not-wired-yet).
 - **`vuk you` uses every core** for the whole suite, with pytest-xdist
   (`uv add --dev pytest-xdist` in a machine you have already). See
-  [Every core](getting-started/testing.md#every-core).
+  [Every core](testing/index.md#every-core).
 - **[Conventions](getting-started/conventions.md):** where progress toward a mode
   lives, what's published, numbers written once, the second copy.
 - **Fixed:** a show played while its mode was stopping kept playing after it.
@@ -697,7 +712,7 @@ player variables.
 - **`modes/shared/`** is for what several modes use, and isn't a mode.
 - **Specs:** every spec that names `game` gets it, with no fixture to write. New: `game.plunge()`,
   `game.drain(saves=False)`, `to_be_flashing`, `to_be_playing` and
-  `to_have_pulsed`. See [Testing a game](getting-started/testing.md).
+  `to_have_pulsed`. See [Testing a game](testing/index.md).
 - **[Conventions](getting-started/conventions.md):** how vukery games are laid
   out and written. `vuk it` puts the short version in a machine's `CLAUDE.md`.
 
@@ -1151,7 +1166,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   - `machine.settings.get()`, `.set()`, `.label()` and `.entries()`;
   - the auditor counts switches, events and players' scores during games,
     and how many games each switch has gone without closing.
-  See [Settings, machine variables and audits](machine/settings-and-audits.md).
+  See [Settings, machine variables and audits](running/settings-and-audits.md).
 - **`vuk what audits`** prints the audits and the switches that seem broken.
 
 ## 0.0.45 (2026-11-29)
@@ -1304,7 +1319,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
 
 - **Configuration reference:** `examples/reference` uses every config
   setting vukery supports, each with its default and choices, and the
-  docs' new [Configuration reference](machine/config-reference.md) page
+  docs' new [Configuration reference](reference/config.md) page
   shows its files. Its specs fail when vukery gains a setting it doesn't show.
 - **Unknown settings are refused everywhere:** `hardware:`, `game:`,
   `media:`, `player_vars:` and `fast:` (and its `net:`, `io_loop:` and

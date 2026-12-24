@@ -36,7 +36,7 @@ ball_devices:
 ```
 
 Every setting, with its default, is in the
-[configuration reference](../machine/config-reference.md).
+[configuration reference](../reference/config.md).
 
 ## Counting balls
 
@@ -176,7 +176,7 @@ machine:
   missing balls from starting games it can't play.
 
 The same section takes vukery's `name:`, the game's name in the logs and
-recordings: see [Logging](../tools/logging.md#where-logs-go).
+recordings: see [Logging](../running/logging.md#where-logs-go).
 
 ## Simulated balls
 

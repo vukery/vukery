@@ -120,7 +120,7 @@ octal number.
 [`flippers`](../devices/flippers.md) (single- and dual-wound, with EOS),
 `autofire_coils`, `game`, `modes` (the optional built-in modes that run),
 [`machine`](../devices/ball-devices.md) (`balls_installed`, `min_balls`), `player_vars`,
-[`machine_vars`, `settings` and `auditor`](../machine/settings-and-audits.md),
+[`machine_vars`, `settings` and `auditor`](../running/settings-and-audits.md),
 `displays`, `media`, `dashboard` ([the dashboard](../tools/dashboard.md)),
 `sound_system`, `sounds`, `sound_pools` ([Sound](../media/sound.md)),
 `keyboard` ([the dashboard](../tools/dashboard.md#keys)),

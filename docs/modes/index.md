@@ -270,7 +270,7 @@ see [A mode's music](../media/sound.md#a-modes-music).
 | `self.play_sound(name, ...)` / `self.stop_sound(name)` / `self.set_sound_volume(name, volume)` | see [Sound](../media/sound.md) |
 | `self.pulse("c_knocker", pulse_ms=None, pulse_power=None)` | pulse a coil: its own pulse unless this one says, within its [limits](../devices/coils.md#limits-are-enforced) |
 | `self.stop()` / `self.stop(after=15)` | stop the mode; with `after`, in that many seconds from now instead, replacing a stop already on its way (each hit of a hurry-up starts its clock over) |
-| `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `segment_displays`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../getting-started/testing.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../machine/settings-and-audits.md)) |
+| `self.machine` | everything else: `switches`, `coils`, `lights`, `light_groups`, `segment_displays`, `switch_groups`, `ball_devices`, `ball_saves`, `ball_holds`, `multiballs`, `drop_targets`, `ball_search`, `playfield`, `events`, `game`, `modes`, `random` ([chance](../testing/writing-specs.md#fixing-what-chance-picks)), `settings`, `variables` and `auditor` ([settings and audits](../running/settings-and-audits.md)) |
 | `mode_start()` / `mode_stop()` | override to run code as the mode starts or stops (in a subclass, call `super()`). A mode's lights, segment display texts, shows, scenes and delays end with it, so `mode_stop` is for the rest |
 
 Another mode's methods are on `self.machine.modes["score_displays"]`, for a

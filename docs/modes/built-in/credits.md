@@ -25,7 +25,7 @@ class GrandPrixCredits(Credits):
 ```
 
 **It starts on free play.** The operator changes that with the `free_play`
-[setting](../../machine/settings-and-audits.md), in
+[setting](../../running/settings-and-audits.md), in
 [maintenance](maintenance.md)'s adjustments. A machine that should start on credit
 play sets the default:
 

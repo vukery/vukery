@@ -13,7 +13,7 @@ of opinions and decisions that keep it small and consistent.
   [SECURITY.md](https://github.com/vukery/vukery/blob/main/SECURITY.md).
 - **Machines.** Running vukery on a machine of your own? Open an issue with
   its name, its hardware and a link, and it goes on the
-  [Machines](https://vukery.com/machines/) page.
+  [Machines](https://vukery.com/reference/machines/) page.
 - **Example games and configs.** Seeing how vukery is used, or where it falls
   short, shapes what gets built next.
 

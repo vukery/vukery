@@ -10,7 +10,7 @@ off.
 **The file keeps everything (`debug`) by default,** so when something odd
 happens on a machine, it's in the log afterwards, without having turned
 anything on first. It's light: about 1 KB a second in a game. A machine
-[on route](../running/index.md#putting-a-machine-on-route) can log less.
+[on route](index.md#putting-a-machine-on-route) can log less.
 
 ## Where logs go
 
@@ -32,8 +32,8 @@ not committed). Any log can be matched to the code that wrote it:
 
 The game's name is `machine: name:` if the config gives one, else the git
 repo's (the end of `origin`'s address), else the folder's. On
-[vukery-os](../running/vukery-os.md) the folder is `game/`, so a game in git is
-named by its repo there too. Recordings and [`vuk over`](over.md) use the same
+[vukery-os](vukery-os.md) the folder is `game/`, so a game in git is
+named by its repo there too. Recordings and [`vuk over`](../tools/over.md) use the same
 name.
 
 ```yaml
@@ -60,7 +60,7 @@ of the size), and the last 20 are kept: months of play. Read one with `zless` or
 `zgrep`. The `test` environment writes no file.
 
 Each game is also recorded in `log/recordings/`: what went into it, so
-[`vuk over`](over.md) can play it again on your computer and pull this log's
+[`vuk over`](../tools/over.md) can play it again on your computer and pull this log's
 lines for the same minutes.
 
 The console shows `info`, so `vuk me` in a terminal says what's happening
@@ -104,6 +104,7 @@ to everything under it, so `fast: debug` covers `fast.net`, `fast.rgb`,
 | `devices.light` | One name each (`devices.light.l_ball1`): at `debug`, every color a mode puts on it or takes off, and which mode (a show's frames aren't: the show is); and, during a game, every change in what it shows, whatever changed it (`now ffffff (was 000000)`). Right after a switch's line, these say what the hit lit |
 | `shows` | At `debug`, every show played (its mode, priority, how many times) and stopped |
 | `media` | The media server: at `debug`, what each display shows, and every sound played |
+| `modes` | One name each (`modes.base`): when it starts (with its priority) and stops, and what it [logs itself](#from-a-mode) |
 | `events` | At `debug`, every event, with its arguments: a player variable's change is one (`player_score`) |
 | `serial_ports` | The game's own [serial ports](../hardware/serial-ports.md), one name each (`serial_ports.score_displays`): what's written, and at `debug` what the board sends back |
 
@@ -135,6 +136,21 @@ More names are added as more of vukery is built.
 
 On FAST, the boards' traffic is logged with `is_debugging: true` on the port
 (`fast: net: is_debugging: true`).
+
+## From a mode
+
+A mode logs under its own name (`modes.base`), at four levels, with `%s` for each
+value as Python's logging does:
+
+```python
+self.info_log("Jackpot lit for %s seconds", LASTS)
+self.debug_log("Lane %s lit", lane)
+self.warning_log("No ball in the lock")
+self.error_log("Lap %s is past the last", lap)
+```
+
+`info` and up are in the log by default; `debug` too, as the file keeps
+everything. To log less for one mode, give its name in `logging: components:`.
 
 ## Changing the level on the fly
 

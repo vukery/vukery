@@ -74,7 +74,7 @@ now: active, and for at least that long.
 | `service_enter`, `service_up`, `service_down`, `service_esc` | service buttons, for the [maintenance mode](../modes/built-in/maintenance.md) |
 | `playfield_active` | a ball hit it: [ball search](ball-search.md) starts its timer over |
 | `tilt_warning`, `tilt`, `slam_tilt` | the [tilt](../modes/built-in/tilt.md) mode's plumb bob, tilt and slam switches |
-| `no_audit`, `no_audit_free` | the [auditor](../machine/settings-and-audits.md#the-auditor) leaves it out (always, or on free play) |
+| `no_audit`, `no_audit_free` | the [auditor](../running/settings-and-audits.md#the-auditor) leaves it out (always, or on free play) |
 
 Ball devices have tags of their own (`trough`, `home`, `drain`): see
 [Ball devices](ball-devices.md).
@@ -88,7 +88,7 @@ Ball devices have tags of their own (`trough`, `home`, `drain`): see
 ## In specs
 
 `game.switch("s_target")` taps a switch, and `game.switch("s_hole",
-state="active")` sets one. See [Testing a game](../getting-started/testing.md).
+state="active")` sets one. See [Testing a game](../testing/index.md).
 
 ## Coming from MPF
 
