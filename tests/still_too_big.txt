@@ -1,15 +1,6 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
 vukery/platforms/fast/communicators/exp.py query_exp_boards function
-vukery/platforms/fast/fast.py FastHardwarePlatform class
-vukery/platforms/fast/fast.py __init__ function
-vukery/platforms/fast/fast.py _connect_to_hardware function
-vukery/platforms/fast/fast.py _parse_driver_number function
-vukery/platforms/fast/fast.py _parse_switch_number function
-vukery/platforms/fast/fast.py _resolve_auto_ports function
-vukery/platforms/fast/fast.py configure_light function
-vukery/platforms/fast/fast.py configure_switch function
-vukery/platforms/fast/fast.py port_idx_to_hex function
 vukery/platforms/fast/fast_exp_board.py FastExpansionBoard class
 vukery/platforms/fast/fast_exp_board.py __init__ function
 vukery/platforms/fast/fast_exp_board.py update_leds function
