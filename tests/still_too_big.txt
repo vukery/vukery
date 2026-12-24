@@ -78,15 +78,5 @@ vukery/prompt.py run function
 vukery/prompt.py send function
 vukery/prompt.py serve function
 vukery/pytest_plugin.py pytest_sessionfinish function
-vukery/service.py Service class
-vukery/service.py gdm_autologin function
-vukery/service.py off function
-vukery/service.py on function
-vukery/service.py on parameters
 vukery/shows.py step parameters
-vukery/survives.py _covering function
-vukery/survives.py _try function
-vukery/survives.py functions function
-vukery/survives.py report function
-vukery/survives.py survives function
 vukery/watching.py main function

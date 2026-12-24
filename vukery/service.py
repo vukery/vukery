@@ -32,8 +32,9 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from vukery.core.config import load_game_config
 from vukery.core.errors import VukeryError
@@ -141,40 +142,7 @@ class Service:
         return tuple(autostart / f"{name}.desktop" for name in PASSWORD_PROMPTS)
 
     def unit(self) -> str:
-        return f"""# Made by `vuk on` (vukery). `vuk off` stops it; `vuk off --remove` removes it.
-[Unit]
-Description={self.game_dir.name} (vukery)
-After=graphical.target sound.target
-
-[Service]
-Type=simple
-User={self.user}
-WorkingDirectory={self.game_dir}
-Environment=VUK_ENV=production
-Environment=HOME={self.home}
-Environment=DISPLAY=:0
-Environment=XAUTHORITY={self.xauthority}
-Environment=XDG_RUNTIME_DIR=/run/user/{self.uid}
-Environment=PULSE_SERVER=unix:/run/user/{self.uid}/pulse/native
-Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{self.uid}/bus
-# as root: if the sign-in screen is up, auto-login didn't work, so try it again
-ExecStartPre=-+/bin/sh {LOGIN}
-# wait for the display, then keep the screen from blanking and locking (X's, GNOME's and Xfce's)
-ExecStartPre=/bin/sh -c 'until [ -S /tmp/.X11-unix/X0 ]; do sleep 1; done'
-ExecStartPre=-/usr/bin/xset s off -dpms s noblank
-ExecStartPre=-/usr/bin/gsettings set org.gnome.desktop.session idle-delay 0
-ExecStartPre=-/usr/bin/gsettings set org.gnome.desktop.screensaver lock-enabled false
-ExecStartPre=-/usr/bin/xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false
-ExecStartPre=-/usr/bin/xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false
-ExecStart={self.uv} run vuk us
-Restart=always
-RestartSec=3
-# vuk us stops cleanly on SIGTERM
-TimeoutStopSec=10
-
-[Install]
-WantedBy=graphical.target
-"""
+        return _unit_file(self)
 
     def session(self) -> str | None:
         """The desktop to log in to: Xubuntu's if it's there, the only one if there's one."""
@@ -199,40 +167,91 @@ xserver-command=X -nocursor -s 0 -dpms
         Each setting replaces its line (Ubuntu's file has them commented out as examples) or is
         added to ``[daemon]``. GDM's format has no comments after a value, so the note goes on a
         line of its own."""
-        settings = GDM_DAEMON | {"AutomaticLogin": self.user}
         lines = (self.gdm_conf or "").splitlines()
         if "[daemon]" not in (line.strip() for line in lines):
             lines = ["[daemon]", *lines]
-        out: list[str] = []
-        written: set[str] = set()
+        return _GdmConf(GDM_DAEMON | {"AutomaticLogin": self.user}).rewritten(lines)
 
-        def setting(key: str) -> list[str]:
-            written.add(key)
-            return ["# set by `vuk on` (vukery)", f"{key}={settings[key]}"]
 
-        def the_rest() -> list[str]:
-            return [line for key in settings if key not in written for line in setting(key)]
+def _unit_file(service: Service) -> str:
+    """The systemd unit that runs the game."""
+    return f"""# Made by `vuk on` (vukery). `vuk off` stops it; `vuk off --remove` removes it.
+[Unit]
+Description={service.game_dir.name} (vukery)
+After=graphical.target sound.target
 
-        section = None
-        for line in lines:
-            stripped = line.strip()
-            if stripped == "# set by `vuk on` (vukery)":     # its own, from an earlier vuk on
-                continue
-            if stripped.startswith("[") and stripped.endswith("]"):
-                if section == "[daemon]":
-                    out += the_rest()
-                section = stripped
-                out.append(line)
-                continue
-            key = stripped.lstrip("#").split("=", 1)[0].strip() if "=" in stripped else None
-            if section == "[daemon]" and key in settings:
-                if key not in written:
-                    out += setting(key)
-                continue
-            out.append(line)
-        if section == "[daemon]":
-            out += the_rest()
+[Service]
+Type=simple
+User={service.user}
+WorkingDirectory={service.game_dir}
+Environment=VUK_ENV=production
+Environment=HOME={service.home}
+Environment=DISPLAY=:0
+Environment=XAUTHORITY={service.xauthority}
+Environment=XDG_RUNTIME_DIR=/run/user/{service.uid}
+Environment=PULSE_SERVER=unix:/run/user/{service.uid}/pulse/native
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{service.uid}/bus
+# as root: if the sign-in screen is up, auto-login didn't work, so try it again
+ExecStartPre=-+/bin/sh {LOGIN}
+# wait for the display, then keep the screen from blanking and locking (X's, GNOME's and Xfce's)
+ExecStartPre=/bin/sh -c 'until [ -S /tmp/.X11-unix/X0 ]; do sleep 1; done'
+ExecStartPre=-/usr/bin/xset s off -dpms s noblank
+ExecStartPre=-/usr/bin/gsettings set org.gnome.desktop.session idle-delay 0
+ExecStartPre=-/usr/bin/gsettings set org.gnome.desktop.screensaver lock-enabled false
+ExecStartPre=-/usr/bin/xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false
+ExecStartPre=-/usr/bin/xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false
+ExecStart={service.uv} run vuk us
+Restart=always
+RestartSec=3
+# vuk us stops cleanly on SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical.target
+"""
+
+
+GDM_NOTE = "# set by `vuk on` (vukery)"
+
+
+@dataclass
+class _GdmConf:
+    """GDM's custom.conf, rewritten a line at a time with ``settings`` in its ``[daemon]``."""
+
+    settings: dict[str, str]
+    written: set[str] = field(default_factory=set[str])
+    section: str | None = None
+
+    def rewritten(self, lines: list[str]) -> str:
+        out = [part for line in lines for part in self._line(line)]
+        if self.section == "[daemon]":
+            out += self._the_rest()
         return "\n".join(out) + "\n"
+
+    def _line(self, line: str) -> list[str]:
+        stripped = line.strip()
+        if stripped == GDM_NOTE:     # its own, from an earlier vuk on
+            return []
+        if stripped.startswith("[") and stripped.endswith("]"):
+            return self._section(line, stripped)
+        key = stripped.lstrip("#").split("=", 1)[0].strip() if "=" in stripped else None
+        if self.section == "[daemon]" and key is not None and key in self.settings:
+            return [] if key in self.written else self._setting(key)
+        return [line]
+
+    def _section(self, line: str, stripped: str) -> list[str]:
+        """A section starts: what's left of ``[daemon]``'s settings go at the end of it."""
+        before = self._the_rest() if self.section == "[daemon]" else []
+        self.section = stripped
+        return [*before, line]
+
+    def _setting(self, key: str) -> list[str]:
+        self.written.add(key)
+        return [GDM_NOTE, f"{key}={self.settings[key]}"]
+
+    def _the_rest(self) -> list[str]:
+        missing = [key for key in self.settings if key not in self.written]
+        return [line for key in missing for line in self._setting(key)]
 
 
 def login(tries: Path = LOGIN_TRIES) -> str:
@@ -369,61 +388,111 @@ def _linux_only(command: str) -> int | None:
     return 1
 
 
+Doing = Literal["start", "status", "show"]
+
+
 def on(
     game_dir: Path,
-    status: bool = False,
-    show: bool = False,
+    doing: Doing = "start",
     run: Run = _run,
     machine: Service | None = None,
 ) -> int:
     """Set the machine up and start the game (or show its status, or print the files)."""
     service = machine or for_this_user(game_dir)
-    if show:
-        print(f"# {service.unit_path}\n{service.unit()}\n# {UDEV / UDEV_RULES}\n{udev_rules()}")
-        if service.lightdm:
-            print(f"# {AUTOLOGIN}\n{service.autologin()}")
-            for path in service.password_prompts:
-                print(f"# {path}\n{not_started()}")
-        elif service.uses_gdm:
-            print(f"# {GDM_CONF}\n{service.gdm_autologin()}")
-        print(f"# {LOGIN}\n{login()}")
-        if service.legacy_boards:
-            print(f"# {BLACKLIST}\n{blacklist()}")
-        return 0
+    if doing == "show":
+        return _show(service)
     if (refused := _linux_only("on")) is not None:
         return refused
-    if status:
+    if doing == "status":
         return run(["systemctl", "status", "--no-pager", service.name], None)
     if not (game_dir / "config").is_dir():
-        print(f"vuk on: {game_dir} has no config/ folder. Is this a vukery game?", file=sys.stderr)
-        return 1
-    steps: list[Callable[[], int]] = []
+        return _not_a_game(game_dir)
+    return _set_up(service, run)
+
+
+def _show(service: Service) -> int:
+    """Print the files vuk on would install, each under its path."""
+    files = [
+        (service.unit_path, service.unit()),
+        (UDEV / UDEV_RULES, udev_rules()),
+        *_login_files(service),
+        (LOGIN, login()),
+    ]
+    if service.legacy_boards:
+        files.append((BLACKLIST, blacklist()))
+    print("\n".join(f"# {path}\n{text}" for path, text in files))
+    return 0
+
+
+def _login_files(service: Service) -> list[tuple[Path, str]]:
+    """What logs the machine in at boot: lightdm's, or GDM's."""
+    if service.lightdm:
+        prompts = [(path, not_started()) for path in service.password_prompts]
+        return [(AUTOLOGIN, service.autologin()), *prompts]
+    if service.uses_gdm:
+        return [(GDM_CONF, service.gdm_autologin())]
+    return []
+
+
+def _not_a_game(game_dir: Path) -> int:
+    print(f"vuk on: {game_dir} has no config/ folder. Is this a vukery game?", file=sys.stderr)
+    return 1
+
+
+def _set_up(service: Service, run: Run) -> int:
+    """Each step in turn, stopping at one that fails."""
+    for step in [*_joining(service, run), *_desktop(service, run), *_starting(service, run)]:
+        if (code := step()) != 0:
+            return code
+    _tell_started(service)
+    return 0
+
+
+Step = Callable[[], int]
+
+
+def _joining(service: Service, run: Run) -> list[Step]:
+    steps: list[Step] = []
     if "dialout" not in service.groups:                     # the serial ports (from the next login)
         steps.append(lambda: run(["sudo", "usermod", "-aG", "dialout", service.user], None))
     # e.g. a game's old setup files, since removed
     if service.broken_lightdm_conf:
         steps.append(lambda: run(["sudo", "rm", str(LIGHTDM / "lightdm.conf")], None))
-    if service.lightdm:                                     # the desktop, so the game has a display
-        steps += [
-            lambda: run(["sudo", "groupadd", "-f", "-r", "autologin"], None),
-            lambda: run(["sudo", "gpasswd", "-a", service.user, "autologin"], None),
-            lambda: run(["sudo", "mkdir", "-p", str(AUTOLOGIN.parent)], None),
-            lambda: _install(AUTOLOGIN, service.autologin(), run),
-            lambda: run(["mkdir", "-p", str(service.password_prompts[0].parent)], None),
-        ]
-        steps += [
-            lambda path=path: run(["tee", str(path)], not_started())     # yours, not root's
-            for path in service.password_prompts
-        ]
-    elif service.uses_gdm:                                       # Ubuntu's: auto-login, on Xorg
-        steps += [
+    return steps
+
+
+def _desktop(service: Service, run: Run) -> list[Step]:
+    """Logging in at boot, so the game has a display."""
+    if service.lightdm:
+        return _lightdm(service, run)
+    if service.uses_gdm:                                       # Ubuntu's: auto-login, on Xorg
+        return [
             # yours, kept once
             lambda: run(["sudo", "cp", "-n", str(GDM_CONF), str(GDM_BACKUP)], None),
             lambda: _install(GDM_CONF, service.gdm_autologin(), run),
         ]
-    if service.legacy_boards:
-        steps.append(lambda: _install(BLACKLIST, blacklist(), run))
-    steps += [
+    return []
+
+
+def _lightdm(service: Service, run: Run) -> list[Step]:
+    return [
+        lambda: run(["sudo", "groupadd", "-f", "-r", "autologin"], None),
+        lambda: run(["sudo", "gpasswd", "-a", service.user, "autologin"], None),
+        lambda: run(["sudo", "mkdir", "-p", str(AUTOLOGIN.parent)], None),
+        lambda: _install(AUTOLOGIN, service.autologin(), run),
+        lambda: run(["mkdir", "-p", str(service.password_prompts[0].parent)], None),
+        *(
+            lambda path=path: run(["tee", str(path)], not_started())     # yours, not root's
+            for path in service.password_prompts
+        ),
+    ]
+
+
+def _starting(service: Service, run: Run) -> list[Step]:
+    """The boards' setup, the login script, the unit, and the service started."""
+    boards = [lambda: _install(BLACKLIST, blacklist(), run)] if service.legacy_boards else []
+    return [
+        *boards,
         lambda: _install(LOGIN, login(), run),
         lambda: _install(service.unit_path, service.unit(), run),
         lambda: _install(UDEV / UDEV_RULES, udev_rules(), run),
@@ -433,9 +502,9 @@ def on(
         # a changed game starts afresh
         lambda: run(["sudo", "systemctl", "restart", service.name], None),
     ]
-    for step in steps:
-        if (code := step()) != 0:
-            return code
+
+
+def _tell_started(service: Service) -> None:
     print(
         f"{service.name} is running, and starts with the machine. `vuk on --status` shows it; "
         f"`journalctl -u {service.name} -f` follows it; `vuk off` stops it."
@@ -450,7 +519,6 @@ def on(
             "You've joined the dialout group for the serial ports: "
             "reboot (or log in again) for it to count."
         )
-    return 0
 
 
 def off(
@@ -463,15 +531,30 @@ def off(
     if (refused := _linux_only("off")) is not None:
         return refused
     service = machine or for_this_user(game_dir)
-    if not remove:
-        code = run(["sudo", "systemctl", "stop", service.name], None)
-        if code == 0:
-            print(
-                f"{service.name} is stopped. It starts again at the next boot (or `vuk on`); "
-                "`vuk off --remove` takes it away."
-            )
-        return code
-    for command in (
+    return _remove(service, run) if remove else _stop(service, run)
+
+
+def _stop(service: Service, run: Run) -> int:
+    code = run(["sudo", "systemctl", "stop", service.name], None)
+    if code == 0:
+        print(
+            f"{service.name} is stopped. It starts again at the next boot (or `vuk on`); "
+            "`vuk off --remove` takes it away."
+        )
+    return code
+
+
+def _remove(service: Service, run: Run) -> int:
+    for command in _removing(service):
+        if (code := run(command, None)) != 0:
+            return code
+    print(f"{service.name} is gone. `vuk on` puts it back.")
+    return 0
+
+
+def _removing(service: Service) -> list[list[str]]:
+    """The commands that take the service, and what vuk on installed with it, away."""
+    return [
         ["sudo", "systemctl", "disable", "--now", service.name],
         [
             "sudo",
@@ -487,8 +570,4 @@ def off(
         ["sudo", "sh", "-c", f"[ ! -f {GDM_BACKUP} ] || mv {GDM_BACKUP} {GDM_CONF}"],
         ["sudo", "systemctl", "daemon-reload"],
         ["sudo", "udevadm", "control", "--reload-rules"],
-    ):
-        if (code := run(command, None)) != 0:
-            return code
-    print(f"{service.name} is gone. `vuk on` puts it back.")
-    return 0
+    ]

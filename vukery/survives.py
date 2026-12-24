@@ -24,10 +24,14 @@ import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from coverage import CoverageData
 
 COPIED = ("modes", "tests", "config")   # what a broken function's run can write to
 LEFT_OUT = (".git", ".venv", "data", "log", "__pycache__", ".coverage", ".pytest_cache")
@@ -71,33 +75,35 @@ class Result:
 def functions(game_dir: Path, under: str = "") -> list[Function]:
     """Every function in ``modes/`` that does something (not only a docstring, ``pass`` or a bare
     ``return``), in file order. ``under``: only those in that file or folder."""
-    found: list[Function] = []
-    for file in sorted((game_dir / "modes").rglob("*.py")):
-        path = file.relative_to(game_dir).as_posix()
-        if "__pycache__" in file.parts or not _is_under(path, under):
-            continue
-        tree = ast.parse(file.read_text(), filename=path)
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            body = node.body
-            if _is_docstring(body[0]):
-                body = body[1:]
-            if not body or _does_nothing(body):
-                continue
-            found.append(
-                Function(
-                    path=path,
-                    line=node.lineno,
-                    name=node.name,
-                    body_line=body[0].lineno,
-                    indent=body[0].col_offset,
-                    is_generator=any(
-                        isinstance(each, ast.Yield | ast.YieldFrom) for each in ast.walk(node)
-                    ),
-                )
-            )
+    files = sorted((game_dir / "modes").rglob("*.py"))
+    found = [function for file in files for function in _functions_in(game_dir, file, under)]
     return sorted(found, key=lambda f: (f.path, f.line))
+
+
+def _functions_in(game_dir: Path, file: Path, under: str) -> Iterator[Function]:
+    path = file.relative_to(game_dir).as_posix()
+    if "__pycache__" in file.parts or not _is_under(path, under):
+        return
+    for node in ast.walk(ast.parse(file.read_text(), filename=path)):
+        if (function := _function(path, node)) is not None:
+            yield function
+
+
+def _function(path: str, node: ast.AST) -> Function | None:
+    """A function that does something, to break; None for anything else."""
+    if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        return None
+    body = node.body[1:] if _is_docstring(node.body[0]) else node.body
+    if not body or _does_nothing(body):
+        return None
+    return Function(
+        path=path,
+        line=node.lineno,
+        name=node.name,
+        body_line=body[0].lineno,
+        indent=body[0].col_offset,
+        is_generator=any(isinstance(each, ast.Yield | ast.YieldFrom) for each in ast.walk(node)),
+    )
 
 
 def _is_under(path: str, under: str) -> bool:
@@ -129,12 +135,13 @@ def survives(game_dir: Path, under: str = "", say: Callable[[str], None] = print
         copy = Path(folder) / game_dir.name
         _copy(game_dir, copy)
         runs = _covering(copy, say)
-        results: list[Result] = []
-        for function in functions(copy, under):
-            outcome = _try(copy, function, runs)
-            results.append(Result(function, outcome))
-            say(f"{function.where}: {outcome}")
-        return results
+        return [_tried(copy, function, runs, say) for function in functions(copy, under)]
+
+
+def _tried(copy: Path, function: Function, runs: _Runs, say: Callable[[str], None]) -> Result:
+    outcome = _try(copy, function, runs)
+    say(f"{function.where}: {outcome}")
+    return Result(function, outcome)
 
 
 def _copy(game_dir: Path, copy: Path) -> None:
@@ -165,8 +172,6 @@ class _Runs:
 
 def _covering(copy: Path, say: Callable[[str], None]) -> _Runs:
     """Run the specs once with coverage, noting which spec ran each line."""
-    from coverage import CoverageData
-
     say("Running the specs once, to see which run what...")
     subprocess.run(
         [
@@ -181,20 +186,36 @@ def _covering(copy: Path, say: Callable[[str], None]) -> _Runs:
         capture_output=True,
         check=False,
     )
+    return _runs_of(copy)
+
+
+def _runs_of(copy: Path) -> _Runs:
+    """What the coverage run noted."""
+    from coverage import CoverageData
+
     data = CoverageData(basename=str(copy / ".coverage"))
     data.read()
     by_line: dict[str, dict[int, set[str]]] = {}
     breadth: dict[str, int] = {}
     for measured in data.measured_files():
         path = Path(measured).resolve().relative_to(copy.resolve()).as_posix()
-        lines: dict[int, set[str]] = {}
-        for line, contexts in (data.contexts_by_lineno(measured) or {}).items():
-            specs = {context.split("|")[0] for context in contexts if context}
-            lines[line] = specs
-            for spec in specs:
-                breadth[spec] = breadth.get(spec, 0) + 1
-        by_line[path] = lines
+        by_line[path] = _specs_by_line(data, measured, breadth)
     return _Runs(by_line, breadth)
+
+
+def _specs_by_line(
+    data: CoverageData,
+    measured: str,
+    breadth: dict[str, int],
+) -> dict[int, set[str]]:
+    """The specs that ran each line of a file, counting into ``breadth`` how much each ran."""
+    lines: dict[int, set[str]] = {}
+    for line, contexts in (data.contexts_by_lineno(measured) or {}).items():
+        specs = {context.split("|")[0] for context in contexts if context}
+        lines[line] = specs
+        for spec in specs:
+            breadth[spec] = breadth.get(spec, 0) + 1
+    return lines
 
 
 def _try(copy: Path, function: Function, runs: _Runs) -> Outcome:
@@ -205,8 +226,26 @@ def _try(copy: Path, function: Function, runs: _Runs) -> Outcome:
     if not specs:
         return "unrun"
 
-    file.write_text(function.broken(source))
+    with _broken(file, function.broken(source), source):
+        passes = _passes_all(copy, specs)
+    return "survived" if passes else "caught"
+
+
+@contextmanager
+def _broken(file: Path, broken: str, source: str) -> Generator[None]:
+    """The file broken, while it's used; then as it was."""
+    file.write_text(broken)
     _forget_compiled(file)
+    try:
+        yield
+    finally:
+        file.write_text(source)
+        _forget_compiled(file)
+
+
+def _passes_all(copy: Path, specs: list[str]) -> bool:
+    """The specs that run most of it first, alone; then the rest, by file when there are many.
+    A run that takes too long counts as caught."""
     try:
         passes = _passes(copy, specs[:FOCUSED], parallel=False)
         rest = specs[FOCUSED:]
@@ -215,11 +254,8 @@ def _try(copy: Path, function: Function, runs: _Runs) -> Outcome:
                 rest = sorted({spec.split("::")[0] for spec in rest})
             passes = _passes(copy, rest, parallel=len(rest) > PARALLEL_FROM)
     except subprocess.TimeoutExpired:
-        passes = False
-    finally:
-        file.write_text(source)
-        _forget_compiled(file)
-    return "survived" if passes else "caught"
+        return False
+    return passes
 
 
 def _end(source: str, function: Function) -> int:
@@ -284,16 +320,22 @@ def _environment(copy: Path) -> dict[str, str]:
 
 def report(results: list[Result]) -> str:
     """What to tell the game's author."""
+    if not results:
+        return "No functions to break."
     survived = [r.function for r in results if r.outcome == "survived"]
     unrun = [r.function for r in results if r.outcome == "unrun"]
     caught = len(results) - len(survived) - len(unrun)
-    if not results:
-        return "No functions to break."
-    lines = [f"{caught} of {len(results)} functions broken, and a spec noticed."]
-    if survived:
-        lines += ["", "Broken, and every spec still passed: spec what they do, or take them out."]
-        lines += [f"  {function.where}" for function in survived]
-    if unrun:
-        lines += ["", "No spec runs these:"]
-        lines += [f"  {function.where}" for function in unrun]
-    return "\n".join(lines)
+    return "\n".join(
+        [
+            f"{caught} of {len(results)} functions broken, and a spec noticed.",
+            *_listed(
+                "Broken, and every spec still passed: spec what they do, or take them out.",
+                survived,
+            ),
+            *_listed("No spec runs these:", unrun),
+        ]
+    )
+
+
+def _listed(title: str, found: list[Function]) -> list[str]:
+    return ["", title, *(f"  {function.where}" for function in found)] if found else []

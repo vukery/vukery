@@ -119,11 +119,11 @@ def describe_vuk_on():
         expect(len(ran)).to_equal(1)
 
     def it_shows_the_status(ran):
-        service.on(GAME, status=True, run=ran.run, machine=_machine())
+        service.on(GAME, "status", run=ran.run, machine=_machine())
         expect(ran[0][0]).to_equal(["systemctl", "status", "--no-pager", "vukery-basic"])
 
     def it_prints_the_files_without_installing_anything(ran, capsys):
-        expect(service.on(GAME, show=True, run=ran.run)).to_equal(0)
+        expect(service.on(GAME, "show", run=ran.run)).to_equal(0)
         expect(ran).to_equal([])
         expect(capsys.readouterr().out).to_contain("/etc/systemd/system/vukery-basic.service")
 
@@ -180,7 +180,7 @@ def describe_setting_the_machine_up():   # a game needs no setup files of its ow
         expect(capsys.readouterr().out).to_contain("turn on auto-login")
 
     def it_prints_the_auto_login_too(ran, capsys):
-        service.on(GAME, show=True, run=ran.run, machine=XUBUNTU)
+        service.on(GAME, "show", run=ran.run, machine=XUBUNTU)
         expect(capsys.readouterr().out).to_contain("/etc/lightdm/lightdm.conf.d/50-vukery.conf")
 
 
@@ -378,7 +378,7 @@ def describe_the_command_line():
         monkeypatch.setattr(
             service,
             "on",
-            lambda game_dir, status, show: calls.append(("on", status, show)) or 0,
+            lambda game_dir, doing: calls.append(("on", doing)) or 0,
         )
         monkeypatch.setattr(
             service,
@@ -387,7 +387,7 @@ def describe_the_command_line():
         )
         cli.main(["on", "--status"])
         cli.main(["off", "--remove"])
-        expect(calls).to_equal([("on", True, False), ("off", True)])
+        expect(calls).to_equal([("on", "status"), ("off", True)])
 
 
 def describe_who_runs_this_process():

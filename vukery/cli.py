@@ -1162,7 +1162,8 @@ def _me(args: argparse.Namespace) -> int:
 def _on(args: argparse.Namespace) -> int:
     from vukery import service
 
-    return service.on(Path(args.game_dir), status=args.status, show=args.show)
+    doing = "status" if args.status else "show" if args.show else "start"
+    return service.on(Path(args.game_dir), doing)
 
 
 def _off(args: argparse.Namespace) -> int:
