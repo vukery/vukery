@@ -216,24 +216,32 @@ def load_game_config(game_dir: Path, env: str | None = None) -> GameConfig:
     if not config_dir.is_dir():
         raise ConfigError(f"{game_dir} has no config/ folder. Is this a vukery game?")
 
-    data: dict[str, Any] = {}
-    for path in sorted(config_dir.glob("*.yaml")):
-        data = deep_merge(data, _load_yaml(path))
+    data = _merged(sorted(config_dir.glob("*.yaml")))
+    data = deep_merge(data, _merged(_environment_files(config_dir / "environments", env)))
+    _check_sections(data)
+    _check_settings(data)
+    return GameConfig(game_dir=game_dir, environment=env, data=data)
 
-    env_dir = config_dir / "environments"
+
+def _merged(paths: list[Path]) -> dict[str, Any]:
+    data: dict[str, Any] = {}
+    for path in paths:
+        data = deep_merge(data, _load_yaml(path))
+    return data
+
+
+def _environment_files(env_dir: Path, env: str) -> list[Path]:
+    """An environment's own config: ``environments/<env>.yaml``, or the files in ``<env>/``."""
     env_file = env_dir / f"{env}.yaml"
     env_folder = env_dir / env
-    match env_file.is_file(), env_folder.is_dir():
-        case True, True:
-            raise ConfigError(f"Use either {env_file} or {env_folder}/, not both")
-        case True, False:
-            data = deep_merge(data, _load_yaml(env_file))
-        case False, True:
-            for path in sorted(env_folder.glob("*.yaml")):
-                data = deep_merge(data, _load_yaml(path))
-        case _:
-            pass
+    if env_file.is_file() and env_folder.is_dir():
+        raise ConfigError(f"Use either {env_file} or {env_folder}/, not both")
+    if env_file.is_file():
+        return [env_file]
+    return sorted(env_folder.glob("*.yaml"))       # none, with no such folder
 
+
+def _check_sections(data: dict[str, Any]) -> None:
     logic = sorted(set(data) & GAME_LOGIC_SECTIONS)
     if logic:
         raise ConfigError(
@@ -243,8 +251,6 @@ def load_game_config(game_dir: Path, env: str | None = None) -> GameConfig:
     unknown = sorted(set(data) - SUPPORTED_SECTIONS)
     if unknown:
         raise ConfigError(f"Config sections vukery doesn't support (yet): {', '.join(unknown)}")
-    _check_settings(data)
-    return GameConfig(game_dir=game_dir, environment=env, data=data)
 
 
 def _check_settings(data: dict[str, Any]) -> None:

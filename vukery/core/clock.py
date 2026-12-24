@@ -117,11 +117,14 @@ class VirtualClock:
         target = self._now + max(seconds, 0.0)
         settle(self.loop)
         while self._timers and self._timers[0][0] <= target:
-            when, _, timer = heapq.heappop(self._timers)
-            if timer.is_cancelled:
-                continue
-            self._now = max(self._now, when)
-            timer.callback(*timer.args)
-            settle(self.loop)
+            self._run_next()
         self._now = target
+        settle(self.loop)
+
+    def _run_next(self) -> None:
+        when, _, timer = heapq.heappop(self._timers)
+        if timer.is_cancelled:
+            return
+        self._now = max(self._now, when)
+        timer.callback(*timer.args)
         settle(self.loop)

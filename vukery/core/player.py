@@ -52,13 +52,13 @@ class Player:
         vars_[name] = value
         if previous == value:
             return
-        match previous, value:
-            case int() | float(), int() | float() if not isinstance(value, bool):
-                change: Any = value - previous
-            case _:
-                change = True
-        self._events.post(f"player_{name}", value=value, prev_value=previous, change=change,
-                          player_num=self.number)
+        self._events.post(
+            f"player_{name}",
+            value=value,
+            prev_value=previous,
+            change=_change(previous, value),
+            player_num=self.number,
+        )
 
     def get(self, name: str, default: Any = None) -> Any:
         return self._vars.get(name, default)
@@ -70,3 +70,12 @@ class Player:
 
     def __repr__(self) -> str:
         return f"<Player {self.number} score={self._vars.get('score')}>"
+
+
+def _change(previous: Any, value: Any) -> Any:
+    """How much a number changed by, as MPF posts it; True for anything else."""
+    match previous, value:
+        case int() | float(), int() | float() if not isinstance(value, bool):
+            return value - previous
+        case _:
+            return True

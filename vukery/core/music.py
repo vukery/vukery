@@ -25,6 +25,7 @@ On the mode, it's its running music (``self.music.is_heard``).
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from vukery.core.groups import Part
@@ -36,20 +37,13 @@ if TYPE_CHECKING:
 type At = float | Callable[[Any], float]
 
 
+@dataclass(eq=False)
 class Music(Part["Playing"]):
-    def __init__(
-        self,
-        sound: str | None = None,
-        after: float = 0.0,
-        start_at: At = 0.0,
-        resume_at: At | None = None,
-        priority: int = 0,
-    ) -> None:
-        self.sound = sound
-        self.after = after
-        self.start_at = start_at
-        self.resume_at = resume_at
-        self.priority = priority
+    sound: str | None = None
+    after: float = 0.0
+    start_at: At = 0.0
+    resume_at: At | None = None
+    priority: int = 0
 
     def bind(self, mode: Mode) -> Playing:
         return Playing(self, mode)

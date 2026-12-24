@@ -66,17 +66,20 @@ def ms_time(value: Any, where: str = "") -> float:
         case int() | float():
             return float(value) / 1000
         case str() as text:
-            text = text.strip()
-            try:
-                if text.endswith("ms"):
-                    return float(text[:-2]) / 1000
-                if text.endswith("s"):
-                    return float(text[:-1])
-                return float(text) / 1000
-            except ValueError:
-                raise ConfigError(f"{where}: {value!r} isn't a time (e.g. 500ms or 1.5s)") from None
+            return _text_time(text.strip(), where)
         case _:
             raise ConfigError(f"{where}: expected a time, got {value!r}")
+
+
+def _text_time(text: str, where: str) -> float:
+    try:
+        if text.endswith("ms"):
+            return float(text[:-2]) / 1000
+        if text.endswith("s"):
+            return float(text[:-1])
+        return float(text) / 1000
+    except ValueError:
+        raise ConfigError(f"{where}: {text!r} isn't a time (e.g. 500ms or 1.5s)") from None
 
 
 def ms_times(value: Any, where: str = "") -> tuple[float, ...]:

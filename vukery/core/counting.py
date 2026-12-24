@@ -1,33 +1,36 @@
 """A number a mode publishes as it goes from one value to another: a hurry-up's worth counting down,
 a bonus counting up. ``Mode.count_from`` starts one."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from vukery.core.modes import Mode
 
 
-class Count:
-    """``value`` is what it's at now; it's published as ``{<mode>.<name>}``, with commas."""
+@dataclass(frozen=True)
+class Span:
+    """From ``start`` to ``end`` over ``seconds``, in ``step``s."""
 
-    def __init__(
-        self,
-        mode: Mode,
-        name: str,
-        start: int,
-        end: int,
-        seconds: float,
-        every: float,
-        step: int,
-    ) -> None:
+    start: int
+    end: int
+    seconds: float
+    step: int
+
+
+class Count:
+    """``value`` is what it's at now; it's published as ``{<mode>.<name>}``, with commas, every
+    ``every`` seconds."""
+
+    def __init__(self, mode: Mode, name: str, span: Span, every: float) -> None:
         self.mode, self.name = mode, name
-        self.start, self.end = start, end
-        self.seconds, self.step = seconds, step
+        self.start, self.end = span.start, span.end
+        self.seconds, self.step = span.seconds, span.step
         self.started_at = mode.machine.clock.now()
         self._timer = f"count:{name}"
 
         self._publish()
-        if seconds > 0:
+        if span.seconds > 0:
             mode.every(self._timer, every, self._tick)
 
     def __repr__(self) -> str:

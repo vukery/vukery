@@ -43,6 +43,7 @@ unlit lights show what's under them (a show, or off).
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast, overload
 
@@ -71,13 +72,12 @@ def lights_named(mode: Mode, names: str | Iterable[str], where: str) -> list[Lig
     if unknown := [name for name in listed if name not in known]:
         raise ConfigError(f"{where}: no light or light group named {', '.join(unknown)}")
 
-    found: list[Light] = []
-    for name in listed:
-        if name in machine.light_groups:
-            found.extend(machine.light_groups[name])
-        else:
-            found.append(machine.lights[name])
-    return found
+    groups = machine.light_groups
+    return [
+        light
+        for name in listed
+        for light in (groups[name] if name in groups else [machine.lights[name]])
+    ]
 
 
 def _switches(mode: Mode, names: Names, where: str) -> list[str]:
@@ -161,30 +161,23 @@ class Running:
 # --- banks
 
 
+@dataclass(eq=False)
 class Bank(Part["RunningBank"]):
-    def __init__(
-        self,
-        switches: Names,
-        lights: Names,
-        *,
-        color: Any = "white",
-        is_in_order: bool = False,
-        rotate_left_on: Names = (),
-        rotate_right_on: Names = (),
-        will_reset_on_complete: bool = True,
-        is_persistent: bool = True,
-        name: str = "",
-    ):
-        """``switches``: a switch group or names; ``lights``: a light group or names, as many, in
-        the same order. ``rotate_left_on`` / ``rotate_right_on``: switches or events that shift
-        what's lit (lane change). ``name``: its events and player variable (default: the
-        attribute's name)."""
-        self.switches, self.lights, self.color = switches, lights, color
-        self.is_in_order = is_in_order
-        self.will_reset_on_complete = will_reset_on_complete
-        self.is_persistent = is_persistent
-        self.rotate_left_on, self.rotate_right_on = rotate_left_on, rotate_right_on
-        self.name = name
+    """``switches``: a switch group or names; ``lights``: a light group or names, as many, in the
+    same order. ``rotate_left_on`` / ``rotate_right_on``: switches or events that shift what's
+    lit (lane change). ``name``: its events and player variable (default: the attribute's
+    name)."""
+
+    switches: Names
+    lights: Names
+    _: KW_ONLY
+    color: Any = "white"
+    is_in_order: bool = False
+    rotate_left_on: Names = ()
+    rotate_right_on: Names = ()
+    will_reset_on_complete: bool = True
+    is_persistent: bool = True
+    name: str = ""
 
     def bind(self, mode: Mode) -> RunningBank:
         return RunningBank(self, mode)

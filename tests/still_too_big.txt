@@ -23,9 +23,6 @@ vukery/core/auditor.py enable function
 vukery/core/auditor.py start function
 vukery/core/chance.py _left function
 vukery/core/chance.py take function
-vukery/core/clock.py advance function
-vukery/core/config.py load_game_config function
-vukery/core/counting.py __init__ parameters
 vukery/core/cue.py Cue class
 vukery/core/cue.py _next function
 vukery/core/cue.py cue_now function
@@ -37,8 +34,6 @@ vukery/core/events.py _post function
 vukery/core/events.py _process function
 vukery/core/events.py _run_handlers function
 vukery/core/events.py parameters function
-vukery/core/groups.py __init__ parameters
-vukery/core/groups.py lights_named function
 vukery/core/log.py setup_logging function
 vukery/core/log.py setup_logging parameters
 vukery/core/machine.py Machine class
@@ -61,7 +56,6 @@ vukery/core/modes.py _add_hooks function
 vukery/core/modes.py _add_scoring function
 vukery/core/modes.py _started function
 vukery/core/modes.py _stop function
-vukery/core/modes.py count_from parameters
 vukery/core/modes.py finish function
 vukery/core/modes.py light function
 vukery/core/modes.py light parameters
@@ -73,9 +67,6 @@ vukery/core/modes.py show_scene parameters
 vukery/core/modes.py start function
 vukery/core/modes.py stop function
 vukery/core/modes.py switch function
-vukery/core/music.py __init__ parameters
-vukery/core/player.py put function
-vukery/core/recording.py _game_start function
 vukery/core/scoring.py entries function
 vukery/core/serial_ports.py _device function
 vukery/core/serial_ports.py from_yaml function
@@ -97,7 +88,6 @@ vukery/core/shows.py _tokens_in function
 vukery/core/shows.py play function
 vukery/core/shows.py play parameters
 vukery/core/shows.py seconds function
-vukery/core/soundboard.py _play function
 vukery/core/switches.py from_yaml function
 vukery/core/switches.py set_state function
 vukery/core/update.py _did_fetch function
@@ -107,7 +97,6 @@ vukery/core/update.py update_os function
 vukery/core/variables.py __init__ function
 vukery/core/variables.py _setting function
 vukery/core/variables.py set function
-vukery/core/yaml_values.py ms_time function
 vukery/dashboard/app.py DashboardView class
 vukery/dashboard/app.py __init__ function
 vukery/dashboard/app.py _build_list function

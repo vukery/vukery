@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.clock import Timer
-from vukery.core.counting import Count
+from vukery.core.counting import Count, Span
 from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.events import BLOCK, Block, Handler, parameters, told
 from vukery.core.groups import Part, lights_named
@@ -489,7 +489,7 @@ class Mode(RenamedState, Logs):
         if self.machine.media is not None:
             self.machine.media.publish(self, values)
 
-    def count_from(
+    def count_from(  # smells fine: a game's words for a count, each by name
         self,
         name: str,
         start: int,
@@ -504,7 +504,7 @@ class Mode(RenamedState, Logs):
         counting up. The ``Count`` it returns has its ``value`` now; ``finish()`` jumps to the end,
         and ``stop()`` publishes no more. Counting again under the same name starts over; it stops
         with the mode."""
-        return Count(self, name, start, to, seconds, every, step)
+        return Count(self, name, Span(start, to, seconds, step), every)
 
     def play_sound(
         self,

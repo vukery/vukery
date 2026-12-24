@@ -91,14 +91,16 @@ class Soundboard:
         ranked = sorted(self.running, key=lambda mode: (mode.priority, self.running.index(mode)))
         for mode in reversed(ranked):
             key = next((key for key in keys if key in mode.sounds), None)
-            if key is None:
-                continue
+            if key is not None:
+                _play_entry(mode, mode.sounds[key])
+                return
 
-            entry = mode.sounds[key]
-            sound = entry(mode) if callable(entry) else entry
-            if sound is not None:
-                mode.play_sound(sound)
-            return
+
+def _play_entry(mode: Mode, entry: Sound) -> None:
+    """A mode's sound for a switch: a name, or a function of the mode giving one (or None)."""
+    sound = entry(mode) if callable(entry) else entry
+    if sound is not None:
+        mode.play_sound(sound)
 
 
 def soundboard(machine: Machine) -> Soundboard:

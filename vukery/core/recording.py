@@ -98,15 +98,18 @@ class Recorder(Logs):
         self.folder.mkdir(parents=True, exist_ok=True)
         started = datetime.now()
         path = self._new_path(recording_name(started))
-        seed = random.SystemRandom().randrange(2**32)
-
-        self.machine.random.seed(seed)
         self._file = path.open("w", encoding="utf-8")
         self._started = self.machine.clock.now()
-        self._header(started, seed)
-        self.machine.random.recorder = self.pick
+        self._header(started, self._seeded())
         self.info_log("Recording the game into %s", path.name)
         self._prune()
+
+    def _seeded(self) -> int:
+        """The game's chance, from a seed the recording keeps (and each pick it makes)."""
+        seed = random.SystemRandom().randrange(2**32)
+        self.machine.random.seed(seed)
+        self.machine.random.recorder = self.pick
+        return seed
 
     def _header(self, started: datetime, seed: int) -> None:
         from vukery import __version__

@@ -84,9 +84,7 @@ def entries(value: Entry) -> list[tuple[str, Amount, Condition]]:
             return [(name, amount, value.will_block) for name, amount in value.variables.items()]
         case tuple():
             return [entry for single in value for entry in entries(single)]
-        case bool():
-            raise TypeError(f"Not a scoring value: {value!r}")
-        case int():
+        case int() if not isinstance(value, bool):
             return [("score", value, False)]
         case _ if callable(value):
             return [("score", value, False)]

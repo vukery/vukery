@@ -2,13 +2,16 @@
 
 What was past them when the rules came in is listed in ``still_too_big.txt``: it can only get
 shorter. Something new past them fails, and so does something listed that isn't any more, so the
-list says how much is left. ``_mpf`` (MPF's own code) and the templates aren't held to them.
+list says how much is left. As in a game, one that's past them on purpose says why on its
+``class`` or ``def`` line: ``# smells fine: ...``. ``_mpf`` (MPF's own code) and the templates
+aren't held to them.
 """
 
 import ast
 from pathlib import Path
 
 from vukery.sizes import too_big
+from vukery.smells import FINE
 from vukery.testing import expect
 
 VUKERY = Path(__file__).parent.parent / "vukery"
@@ -23,8 +26,10 @@ def past_the_rules():
         if any(part in path.parts for part in LEFT_OUT):
             continue
         source = path.read_text()
-        for big in too_big(ast.parse(source), source.splitlines()):
-            found.add(f"{path.relative_to(VUKERY.parent)} {big.name} {big.kind}")
+        lines = source.splitlines()
+        for big in too_big(ast.parse(source), lines):
+            if not FINE.search(lines[big.line - 1]):
+                found.add(f"{path.relative_to(VUKERY.parent)} {big.name} {big.kind}")
     return found
 
 
