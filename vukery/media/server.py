@@ -106,64 +106,15 @@ class _Waiting:
     timer: Any = None
 
 
-class MediaServer(Logs):
-    """Tracks what each display shows and keeps media controllers up to date."""
+class _Loading(Logs):
+    """Waiting for the displays to load the machine's sounds and pictures, as the machine starts."""
 
-    def __init__(
-        self,
-        machine: Machine,
-        displays: dict[str, DisplayConfig],
-        port: int,
-        font: str | None = None,
-    ):
-        self.machine = machine
-        self.displays = displays
-        self.port = port
-        self.font = font   # media: font: the default for every text
-        # assets/fonts/: name -> file and family
-        self.fonts = fonts.to_data(machine.config.game_dir)
-        # assets/images/: name -> file and size
-        self.images = images.to_data(machine.config.game_dir)
-        # assets/videos/: the same
-        self.videos = videos.to_data(machine.config.game_dir)
-        self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
-        self.showing: dict[str, str | None] = {name: None for name in displays}
-        # display -> the overlays on it, lowest first
-        self.overlaying: dict[str, list[str]] = {name: [] for name in displays}
-        self._stack: list[_Shown] = []
-        self._order = count()
-        self._clients: list[Callable[[dict[str, Any]], None]] = []
-        self._dashboards: list[Callable[[dict[str, Any]], None]] = []
-        self._last_state: dict[str, Any] | None = None
-        self._cueing: Cue | None = None     # a mode's cue, from vuk me's mode list
-        self._poller: Any = None
-        self._server: asyncio.Server | None = None
-        # mode -> what it published for scenes: {mode.key}
-        self.values: dict[str, dict[str, Any]] = {}
-        self.random = random.Random()   # picks from sound pools
-        self._picked: dict[str, list[str]] = {}      # what each sound pool has played
-        self._sound_ids = count(1)
-        # mode -> what it played that may still be going
-        self._sounds: dict[str, list[_Played]] = {}
-        # the ones with events to post as they're heard, by id, even once their mode has stopped
-        self._reporting: dict[int, _Played] = {}
-        # mode -> its sounds still waiting on a delay
-        self._delayed: dict[str, list[_Waiting]] = {}
-        # a volume being tried out (maintenance), in place of the setting's
-        self._trying: float | None = None
-        self._sent_volume: float | None = None
-        # the displays still loading as the machine starts, and what to do once they have
-        self._loading: set[str] = set()
-        self._when_loaded: Callable[[], None] | None = None
-        self._given_up: Any = None
-        self.configure_logging("media")
-        machine.events.monitors.append(self._event_posted)
-
-    @property
-    def default_display(self) -> str:
-        return next(iter(self.displays))
-
-    # --- starting
+    machine: Machine
+    displays: dict[str, DisplayConfig]
+    # the displays still loading as the machine starts, and what to do once they have
+    _loading: set[str]
+    _when_loaded: Callable[[], None] | None = None
+    _given_up: Any = None
 
     def wait_until_loaded(self, then: Callable[[], None]) -> bool:
         """Call ``then`` once every display has the machine's sounds and pictures, or after
@@ -201,22 +152,31 @@ class MediaServer(Logs):
         self._send({"type": "started"})
         then()
 
-    # --- scenes
+    def _send(self, message: dict[str, Any]) -> None:
+        raise NotImplementedError     # the media server's
 
-    def define(self, name: str, scene: Scene, mode: str, font: str | None = None) -> None:
-        """Add a mode's scene. ``font``: the mode's, for its texts that don't name one."""
-        if name in self.scenes:
-            raise ConfigError(f"Scene {name!r} is defined twice (again in mode {mode})")
-        data = scene.to_data()
-        if (wanted := images_in(data)) - set(self.images):
-            images.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
-        if (wanted := videos_in(data)) - set(self.videos):
-            videos.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
-        if font and "font" not in data:
-            data["font"] = font
-        self.scenes[name] = data
 
-    def show(
+class _Showing(_Loading):
+    """Which scene each display shows, and its overlays: the highest priority's, of the modes'."""
+
+    images: dict[str, Any]
+    videos: dict[str, Any]
+
+    def _new_screens(self) -> None:
+        self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
+        self.showing: dict[str, str | None] = {name: None for name in self.displays}
+        # display -> the overlays on it, lowest first
+        self.overlaying: dict[str, list[str]] = {name: [] for name in self.displays}
+        self._stack: list[_Shown] = []
+        self._order = count()
+        # mode -> what it published for scenes: {mode.key}
+        self.values: dict[str, dict[str, Any]] = {}
+
+    @property
+    def default_display(self) -> str:
+        return next(iter(self.displays))
+
+    def show(  # smells fine: a game's words for showing a scene (show_scene's), each by name
         self,
         mode: Mode,
         scene: str,
@@ -227,17 +187,7 @@ class MediaServer(Logs):
     ) -> None:
         if not self.displays:
             return  # running for the dashboard only, with no displays to show scenes on
-        if scene not in self.scenes:
-            raise ConfigError(
-                f"Mode {mode.name} shows scene {scene!r}, which isn't defined "
-                "(list its function in the mode's scenes)"
-            )
-        display = display or self.default_display
-        if display not in self.displays:
-            raise ConfigError(
-                f"Mode {mode.name} shows scene {scene!r} on display {display!r}, "
-                f"which isn't in displays: ({', '.join(self.displays)})"
-            )
+        display = self._display_for(mode, scene, display)
         self._stack = [s for s in self._stack if not (s.scene == scene and s.display == display)]
         shown = _Shown(
             scene,
@@ -249,6 +199,21 @@ class MediaServer(Logs):
         )
         self._stack.append(shown)
         self._update(display, scene, enter)
+
+    def _display_for(self, mode: Mode, scene: str, display: str | None) -> str:
+        """The display a mode shows a scene on, once it's sure there's both."""
+        if scene not in self.scenes:
+            raise ConfigError(
+                f"Mode {mode.name} shows scene {scene!r}, which isn't defined "
+                "(list its function in the mode's scenes)"
+            )
+        display = display or self.default_display
+        if display not in self.displays:
+            raise ConfigError(
+                f"Mode {mode.name} shows scene {scene!r} on display {display!r}, "
+                f"which isn't in displays: ({', '.join(self.displays)})"
+            )
+        return display
 
     def remove(
         self,
@@ -291,10 +256,8 @@ class MediaServer(Logs):
 
         self.showing[display] = top
         self.debug_log("%s shows %s", display, top or "nothing")
-        message: dict[str, Any] = {"type": "show", "display": display, "scene": top}
-        if enter is not None and pushes:
-            message["enter"] = asdict(enter)
-        self._send(message)
+        entering = {"enter": asdict(enter)} if enter is not None and pushes else {}
+        self._send({"type": "show", "display": display, "scene": top, **entering})
 
     def _update_overlays(self, display: str) -> None:
         overlays = self._overlays(display)
@@ -305,7 +268,21 @@ class MediaServer(Logs):
         self.debug_log("%s overlays %s", display, ", ".join(overlays) or "nothing")
         self._send({"type": "overlays", "display": display, "scenes": overlays})
 
-    # --- values for scenes
+class _Publishing(_Showing):
+    """The scenes modes define, and the values they publish for them."""
+
+    def define(self, name: str, scene: Scene, mode: str, font: str | None = None) -> None:
+        """Add a mode's scene. ``font``: the mode's, for its texts that don't name one."""
+        if name in self.scenes:
+            raise ConfigError(f"Scene {name!r} is defined twice (again in mode {mode})")
+        data = scene.to_data()
+        if (wanted := images_in(data)) - set(self.images):
+            images.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
+        if (wanted := videos_in(data)) - set(self.videos):
+            videos.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
+        if font and "font" not in data:
+            data["font"] = font
+        self.scenes[name] = data
 
     def publish(self, mode: Mode, values: dict[str, Any]) -> None:
         """Values a mode publishes for scenes, as ``{<mode name>.<key>}``. They stay until
@@ -316,9 +293,23 @@ class MediaServer(Logs):
             mine.update(changed)
             self._send({"type": "values", "mode": mode.name, "values": changed})
 
-    # --- sounds
 
-    def play_sound(
+class _Playing(_Publishing):
+    """The sounds modes play: now or after a delay, remembered while they may still be going, and
+    what they post as they're heard."""
+
+    def _new_sounds(self) -> None:
+        self.random = random.Random()   # picks from sound pools
+        self._picked: dict[str, list[str]] = {}      # what each sound pool has played
+        self._sound_ids = count(1)
+        # mode -> what it played that may still be going
+        self._sounds: dict[str, list[_Played]] = {}
+        # the ones with events to post as they're heard, by id, even once their mode has stopped
+        self._reporting: dict[int, _Played] = {}
+        # mode -> its sounds still waiting on a delay
+        self._delayed: dict[str, list[_Waiting]] = {}
+
+    def play_sound(  # smells fine: a game's words for a sound (play_sound's), each by name
         self,
         mode: Mode,
         name: str,
@@ -334,49 +325,41 @@ class MediaServer(Logs):
         events_when_played: tuple[str, ...] | None = None,
         events_when_stopped: tuple[str, ...] | None = None,
     ) -> None:
-        # explains a missing name now
-        sound = self.machine.sounds.resolve(name, self.random, self._picked)
         own = {
             "fade_out": fade_out,
             "events_when_played": events_when_played,
             "events_when_stopped": events_when_stopped,
         }
+        # explains a missing name now
+        sound = self.machine.sounds.resolve(name, self.random, self._picked)
         sound = replace(sound, **{key: value for key, value in own.items() if value is not None})
-        message = {
-            "type": "sound",
-            "action": "play",
-            "sound": sound.name,
-            "name": name,
-            "track": sound.track,
-            "volume": sound.volume if volume is None else volume,
-            "loops": sound.loops if loops is None else loops,
+        asked = {
+            "volume": volume,
+            "loops": loops,
+            "fade_in": fade_in,
+            "max_queue_time": max_queue_time,
+        }
+        message = _sound_message(sound, name) | {
+            **{key: value for key, value in asked.items() if value is not None},
             "priority": sound.priority + priority,
             "start_at": start_at,
-            "loop_start_at": sound.loop_start_at,
-            "fade_in": sound.fade_in if fade_in is None else fade_in,
-            "max_queue_time": sound.max_queue_time if max_queue_time is None else max_queue_time,
-            "ducking": None if sound.ducking is None else asdict(sound.ducking),
         }
-        if sound.simultaneous_limit is not None:
-            message |= {
-                "simultaneous_limit": sound.simultaneous_limit,
-                "stealing_method": sound.stealing_method,
-            }
-        if sound.events_when_played or sound.events_when_stopped:
-            message["report"] = True
         if delay > 0:
-            waiting = _Waiting(name, sound.name)
-            waiting.timer = self.machine.clock.call_later(
-                delay,
-                self._play_delayed,
-                mode,
-                waiting,
-                sound,
-                message,
-            )
-            self._delayed.setdefault(mode.name, []).append(waiting)
+            self._play_later(mode, delay, sound, message)
         else:
             self._play(mode, name, sound, message)
+
+    def _play_later(self, mode: Mode, delay: float, sound: Sound, message: dict[str, Any]) -> None:
+        waiting = _Waiting(message["name"], sound.name)
+        waiting.timer = self.machine.clock.call_later(
+            delay,
+            self._play_delayed,
+            mode,
+            waiting,
+            sound,
+            message,
+        )
+        self._delayed.setdefault(mode.name, []).append(waiting)
 
     def _play_delayed(
         self,
@@ -397,28 +380,47 @@ class MediaServer(Logs):
         # that loop until they're stopped
         mine[:-MAX_REMEMBERED] = [p for p in mine[:-MAX_REMEMBERED] if p.message["loops"] < 0]
         if "report" in message:
-            self._reporting[played.id] = played
-            while len(self._reporting) > MAX_REMEMBERED:     # nobody's reporting: no sound
-                self._reporting.pop(next(iter(self._reporting)))
+            self._report(played)
         self._send(played.message)
+
+    def _report(self, played: _Played) -> None:
+        self._reporting[played.id] = played
+        while len(self._reporting) > MAX_REMEMBERED:     # nobody's reporting: no sound
+            self._reporting.pop(next(iter(self._reporting)))
 
     def _heard(self, sound_id: int, action: str) -> None:
         """A media controller says a sound started, or that it's over (or won't play at all)."""
         played = self._reporting.get(sound_id)
         match action, played:
             case "played", _Played(heard=False):
-                played.heard = True
-                events = played.sound.events_when_played
+                events = self._started(played)
             case "stopped", _Played(heard=heard):
-                del self._reporting[sound_id]
-                events = played.sound.events_when_stopped if heard else ()
-                recorder = self.machine.recorder
-                if recorder is not None and events:
-                    recorder.sound_finished(played.name)
+                events = self._over(played, heard)
             case _:
                 return
         for event in events:
             self.machine.events.post(event)
+
+    def _started(self, played: _Played) -> tuple[str, ...]:
+        played.heard = True
+        return played.sound.events_when_played
+
+    def _over(self, played: _Played, heard: bool) -> tuple[str, ...]:
+        """A sound's over: what it posts, if it was heard at all."""
+        del self._reporting[played.id]
+        events = played.sound.events_when_stopped if heard else ()
+        recorder = self.machine.recorder
+        if recorder is not None and events:
+            recorder.sound_finished(played.name)
+        return events
+
+
+class _Sounding(_Playing):
+    """Sounds stopped and turned up or down, and how loud everything plays."""
+
+    # a volume being tried out (maintenance), in place of the setting's
+    _trying: float | None = None
+    _sent_volume: float | None = None
 
     def stop_sound(self, mode: Mode, name: str, fade_out: float | None = None) -> None:
         """Stop what a mode played under ``name`` (a sound, or a pool), over ``fade_out`` seconds
@@ -484,7 +486,17 @@ class MediaServer(Logs):
             {**p.message, "elapsed": now - p.at} for mine in self._sounds.values() for p in mine
         ]
 
-    # --- game state for widgets
+
+class _Telling(_Sounding):
+    """What media controllers and dashboards are told: the welcome, the game's state as it
+    changes, and everything else as it happens."""
+
+    font: str | None
+    fonts: dict[str, Any]
+    _clients: list[Callable[[dict[str, Any]], None]]
+    _dashboards: list[Callable[[dict[str, Any]], None]]
+    _last_state: dict[str, Any] | None = None
+    _poller: Any = None
 
     def _event_posted(self, event: str, kwargs: dict[str, Any]) -> None:
         match event, kwargs:
@@ -495,6 +507,11 @@ class MediaServer(Logs):
             case str() as name, _ if name.startswith("machine_var_"):
                 # the volume setting may have changed
                 self._send_volume()
+            case _:
+                self._player_changed(event, kwargs)
+
+    def _player_changed(self, event: str, kwargs: dict[str, Any]) -> None:
+        match event, kwargs:
             case "player_added", {"player": player, "number": int() as number}:
                 # a new player's starting values (score 0...) never "change", so send them all
                 self._send(
@@ -504,17 +521,16 @@ class MediaServer(Logs):
                         "vars": {k: v for k, v in player.vars.items() if _is_jsonable(v)},
                     }
                 )
-            case str() as name, {"player_num": int() as number, "value": value} if name.startswith(
-                "player_"
+            case str() as name, {"player_num": int() as number, "value": value} if (
+                name.startswith("player_") and _is_jsonable(value)
             ):
-                if _is_jsonable(value):
-                    self._send(
-                        {
-                            "type": "player",
-                            "number": number,
-                            "vars": {name[len("player_") :]: value},
-                        }
-                    )
+                self._send(
+                    {
+                        "type": "player",
+                        "number": number,
+                        "vars": {name[len("player_") :]: value},
+                    }
+                )
             case _:
                 pass
 
@@ -549,8 +565,6 @@ class MediaServer(Logs):
             "game_dir": str(self.machine.config.game_dir.resolve()),
         }
 
-    # --- clients
-
     def attach(self, receive: Callable[[dict[str, Any]], None], dashboard: bool = False) -> None:
         """Connect an in-process media controller or dashboard (tests). It gets the welcome right
         away."""
@@ -583,6 +597,17 @@ class MediaServer(Logs):
             for receive in list(self._dashboards):
                 receive({"type": "state", **state})
 
+    def _send(self, message: dict[str, Any]) -> None:
+        for receive in list(self._clients):
+            receive(message)
+
+
+class _Hearing(_Telling):
+    """What media controllers and dashboards say: what's loaded, sounds heard, and (only on the
+    simulated platforms) a dashboard's switches, keys and cues."""
+
+    _cueing: Cue | None = None     # a mode's cue, from vuk me's mode list
+
     def handle(
         self,
         message: dict[str, Any],
@@ -603,31 +628,44 @@ class MediaServer(Logs):
                 self._loaded(everything if from_dashboard else set(displays or [SOUND_ONLY]))
             case {"type": "sound", "action": str() as action, "id": int() as sound_id}:
                 self._heard(sound_id, action)
-            case {"type": "event", "name": str() as name} if from_dashboard:
-                if not self.machine.is_platform_simulated():
-                    self.warning_log("Ignoring event %s from the dashboard on real hardware", name)
-                else:
-                    self.info_log("Posting %s from the dashboard's keyboard", name)
-                    params = mapping(message.get("params"))
-                    if self.machine.recorder is not None:
-                        self.machine.recorder.event(name, params)
-                    self.machine.events.post(name, **params)
-            case {"type": "switch", "name": str() as name, "state": 0 | 1 as state} if (
-                from_dashboard
-            ):
-                if not self.machine.is_platform_simulated():
-                    self.warning_log(
-                        "Ignoring switch %s from the dashboard: switches come from the hardware",
-                        name,
-                    )
-                elif name not in self.machine.switches.switches:
-                    self.warning_log("Ignoring switch %s from the dashboard: no such switch", name)
-                else:
-                    self.machine.set_switch(name, state)
-            case {"type": "cue", "mode": str() as name} if from_dashboard:
+            case _ if from_dashboard:
+                self._dashboard_says(message)
+            case _:
+                self.debug_log("Ignoring a message from a media controller: %s", message)
+
+    def _dashboard_says(self, message: dict[str, Any]) -> None:
+        match message:
+            case {"type": "event", "name": str() as name}:
+                self._post(name, message.get("params"))
+            case {"type": "switch", "name": str() as name, "state": 0 | 1 as state}:
+                self._set_switch(name, state)
+            case {"type": "cue", "mode": str() as name}:
                 self._cue(name)
             case _:
                 self.debug_log("Ignoring a message from a media controller: %s", message)
+
+    def _post(self, name: str, params: Any) -> None:
+        """A key from ``keyboard:`` posts an event."""
+        if not self.machine.is_platform_simulated():
+            self.warning_log("Ignoring event %s from the dashboard on real hardware", name)
+            return
+
+        self.info_log("Posting %s from the dashboard's keyboard", name)
+        posted = mapping(params)
+        if self.machine.recorder is not None:
+            self.machine.recorder.event(name, posted)
+        self.machine.events.post(name, **posted)
+
+    def _set_switch(self, name: str, state: int) -> None:
+        if not self.machine.is_platform_simulated():
+            self.warning_log(
+                "Ignoring switch %s from the dashboard: switches come from the hardware",
+                name,
+            )
+        elif name not in self.machine.switches.switches:
+            self.warning_log("Ignoring switch %s from the dashboard: no such switch", name)
+        else:
+            self.machine.set_switch(name, state)
 
     def _cue(self, name: str) -> None:
         """Run a mode's cue (a click in vuk me's mode list), one at a time."""
@@ -641,9 +679,31 @@ class MediaServer(Logs):
             self._cueing = Cue(self.machine)
             self._cueing.run(name)
 
-    def _send(self, message: dict[str, Any]) -> None:
-        for receive in list(self._clients):
-            receive(message)
+
+class MediaServer(_Hearing):
+    """Tracks what each display shows and keeps media controllers up to date."""
+
+    _server: asyncio.Server | None = None
+
+    def __init__(
+        self,
+        machine: Machine,
+        displays: dict[str, DisplayConfig],
+        port: int,
+        font: str | None = None,
+    ):
+        self.machine, self.displays, self.port = machine, displays, port
+        self.font = font   # media: font: the default for every text
+        # assets/fonts/: name -> file and family; assets/images/: name -> file and size;
+        # assets/videos/: the same
+        game_dir = machine.config.game_dir
+        self.fonts = fonts.to_data(game_dir)
+        self.images, self.videos = images.to_data(game_dir), videos.to_data(game_dir)
+        self._new_screens()
+        self._new_sounds()
+        self._clients, self._dashboards, self._loading = [], [], set()
+        self.configure_logging("media")
+        machine.events.monitors.append(self._event_posted)
 
     async def serve(self) -> None:
         self._server = await asyncio.start_server(
@@ -659,32 +719,8 @@ class MediaServer(Logs):
             writer.write(protocol.encode(message))
 
         try:
-            first = await reader.readline()
-            if not first:
-                writer.close()     # closed before a hello: vuk me --from seeing its tunnel's up
-                return
-            hello = protocol.decode(first)
-            if hello.get("type") != "hello" or hello.get("version") != protocol.VERSION:
-                self.warning_log("Refusing a media controller: %s", hello)
-                writer.close()
-                return
-            is_dashboard = hello.get("dashboard") is True
-            # vuk me --from: it only watches, so nothing it sends counts (sounds it heard
-            # included: the machine's own media controller says when a sound ends)
-            is_watching = is_dashboard and hello.get("watch") is True
-            names: list[Any] = hello.get("displays") or []
-            displays = [str(name) for name in names]
-            match is_watching, is_dashboard:
-                case True, _:
-                    self.info_log("A dashboard is watching")
-                case False, True:
-                    self.info_log("Dashboard connected: displays %s", hello.get("displays"))
-                case _:
-                    self.info_log("Media controller connected: displays %s", hello.get("displays"))
-            self._add_client(receive, is_dashboard)
-            while line := await reader.readline():
-                if not is_watching:
-                    self.handle(protocol.decode(line), is_dashboard, displays)
+            if (hello := await self._hello(reader, writer)) is not None:
+                await self._listen(reader, hello, receive)
         except (ConnectionError, ValueError) as e:
             self.warning_log("Media controller connection failed: %s", e)
         finally:
@@ -692,7 +728,77 @@ class MediaServer(Logs):
             writer.close()
             self.info_log("Media controller disconnected")
 
+    async def _hello(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+    ) -> dict[str, Any] | None:
+        """A media controller's hello, or None if it closed first or isn't one this speaks to."""
+        first = await reader.readline()
+        if not first:
+            writer.close()     # closed before a hello: vuk me --from seeing its tunnel's up
+            return None
+        hello = protocol.decode(first)
+        if hello.get("type") != "hello" or hello.get("version") != protocol.VERSION:
+            self.warning_log("Refusing a media controller: %s", hello)
+            writer.close()
+            return None
+        return hello
+
+    async def _listen(
+        self,
+        reader: asyncio.StreamReader,
+        hello: dict[str, Any],
+        receive: Callable[[dict[str, Any]], None],
+    ) -> None:
+        is_dashboard = hello.get("dashboard") is True
+        # vuk me --from: it only watches, so nothing it sends counts (sounds it heard
+        # included: the machine's own media controller says when a sound ends)
+        is_watching = is_dashboard and hello.get("watch") is True
+        names: list[Any] = hello.get("displays") or []
+        displays = [str(name) for name in names]
+        self.info_log(_greeting(hello, is_dashboard, is_watching))
+        self._add_client(receive, is_dashboard)
+        while line := await reader.readline():
+            if not is_watching:
+                self.handle(protocol.decode(line), is_dashboard, displays)
+
     def stop(self) -> None:
         self._send({"type": "bye"})
         if self._server:
             self._server.close()
+
+
+def _greeting(hello: dict[str, Any], is_dashboard: bool, is_watching: bool) -> str:
+    if is_watching:
+        return "A dashboard is watching"
+    who = "Dashboard" if is_dashboard else "Media controller"
+    return f"{who} connected: displays {hello.get('displays')}"
+
+
+def _sound_message(sound: Sound, name: str) -> dict[str, Any]:
+    """What a media controller is told to play: ``name`` is what the mode asked for (a sound, or a
+    pool)."""
+    message: dict[str, Any] = {
+        "type": "sound",
+        "action": "play",
+        "sound": sound.name,
+        "name": name,
+        "track": sound.track,
+        "volume": sound.volume,
+        "loops": sound.loops,
+        "priority": sound.priority,
+        "start_at": 0.0,
+        "loop_start_at": sound.loop_start_at,
+        "fade_in": sound.fade_in,
+        "max_queue_time": sound.max_queue_time,
+        "ducking": None if sound.ducking is None else asdict(sound.ducking),
+    }
+    if sound.simultaneous_limit is not None:
+        message |= {
+            "simultaneous_limit": sound.simultaneous_limit,
+            "stealing_method": sound.stealing_method,
+        }
+    if sound.events_when_played or sound.events_when_stopped:
+        message["report"] = True
+    return message

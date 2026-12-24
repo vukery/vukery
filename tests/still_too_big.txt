@@ -92,17 +92,6 @@ vukery/mc/state.py image_box function
 vukery/mc/state.py pages function
 vukery/mc/video.py _read function
 vukery/mc/video.py picture function
-vukery/media/server.py MediaServer class
-vukery/media/server.py __init__ function
-vukery/media/server.py _connection function
-vukery/media/server.py _event_posted function
-vukery/media/server.py _heard function
-vukery/media/server.py _update function
-vukery/media/server.py handle function
-vukery/media/server.py play_sound function
-vukery/media/server.py play_sound parameters
-vukery/media/server.py show function
-vukery/media/server.py show parameters
 vukery/organize.py organize function
 vukery/organize.py plan function
 vukery/organize.py segments function
