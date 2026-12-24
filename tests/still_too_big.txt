@@ -124,11 +124,6 @@ vukery/media/sounds.py _volume function
 vukery/media/sounds.py load function
 vukery/media/sounds.py resolve function
 vukery/media/videos.py _movie function
-vukery/modes/game.py Game class
-vukery/modes/game.py __init__ function
-vukery/modes/game.py _initial_player_vars function
-vukery/modes/game.py _run function
-vukery/modes/game.py _run_ball function
 vukery/modes/maintenance.py Maintenance class
 vukery/modes/maintenance.py __init__ function
 vukery/modes/maintenance.py _audits function
