@@ -4,19 +4,23 @@
 documented by its maintainer working with an AI assistant, following a set
 of opinions and decisions that keep it small and consistent.
 
-## Pull requests
-
-You're welcome to open one, but **it will probably not be merged.** That's
-not about the quality of your work: changes come in through the way the
-project is built, and outside code is hard to fold into that.
-
-What does help:
+## What helps
 
 - **Issues.** Bug reports (with steps to reproduce), questions, and ideas,
   especially from people migrating an MPF game. They're read, and good ideas
   get built.
+- **Machines.** Running vukery on a machine of your own? Open an issue with
+  its name, its hardware and a link, and it goes on the
+  [Machines](https://vukery.com/machines/) page.
 - **Example games and configs.** Seeing how vukery is used, or where it falls
   short, shapes what gets built next.
+
+## Pull requests
+
+You're welcome to open one, but it will probably not be merged as it is.
+That's not about the quality of your work: changes come in through the way
+the project is built, and outside code is hard to fold into that. A good idea
+in a pull request still gets built, the same way an issue's does.
 
 ## Want something different? vuk yourself
 

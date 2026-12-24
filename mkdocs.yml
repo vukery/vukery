@@ -82,6 +82,7 @@ nav:
           - Ball search: devices/ball-search.md
   - Running a machine:
       - running/index.md
+      - Machines: machines.md
       - vukery-os: running/vukery-os.md
       - FAST hardware: hardware/fast.md
       - CobraPin hardware: hardware/cobrapin.md
@@ -97,6 +98,7 @@ nav:
   - Reference:
       - Configuration reference: machine/config-reference.md
       - Status: status.md
+      - Versions and upgrades: versions.md
       - Changelog: changelog.md
       - Contributing: contributing.md
 

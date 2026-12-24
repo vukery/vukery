@@ -36,8 +36,10 @@ a great choice.
 > **Status: <!--version-->0.2.13<!--/version-->.** A game engine, scoring, displays, sound and the
 > FAST Nano, CobraPin and legacy OPP boards are in, with four example games.
 > Two real machines play on it: [COMBAT](https://github.com/deathsave/combat)
-> and [Grand Prix](https://github.com/deathsave/grand-prix).
-> See the [status page](https://github.com/vukery/vukery/blob/main/docs/status.md).
+> and [Grand Prix](https://github.com/deathsave/grand-prix) (see
+> [Machines](https://github.com/vukery/vukery/blob/main/docs/machines.md)). See the
+> [status page](https://github.com/vukery/vukery/blob/main/docs/status.md), and
+> [Versions and upgrades](https://github.com/vukery/vukery/blob/main/docs/versions.md) for what an upgrade can change.
 
 ## The opinions
 
@@ -72,6 +74,25 @@ then [CobraPin](https://github.com/vukery/vukery/blob/main/docs/hardware/cobrapi
 older OPP boards as legacy hardware (they run
 [Grand Prix](https://github.com/deathsave/grand-prix)).
 
+Every push tests them all, without the machines: the CobraPin and OPP specs
+talk to mock boards that answer as Grand Prix's real ones did, in the same
+pieces, and the FAST specs to MPF's mock FAST boards.
+
+## The platform
+
+vukery is one of three open projects, each MIT licensed, that together make a
+machine:
+
+- **[vukery](https://github.com/vukery/vukery)**: the framework. Write the game
+  in Python, play it on your computer with `vuk me`, and spec it on virtual time.
+- **[vukery-os](https://github.com/vukery/vukery-os)**: a USB installer for the
+  cabinet PC. Debian with only what a game needs, booting straight into the game,
+  with updates that roll back if they don't boot. It runs both machines. See
+  [Running a machine: vukery-os](https://github.com/vukery/vukery/blob/main/docs/running/vukery-os.md).
+- **[vukery-hw](https://github.com/vukery/vukery-hw)**: low-cost controller
+  boards, an ESP32-S3 node and small boards on patch cables. Designed, and not
+  built yet: nothing there should go into a machine until it's been tested.
+
 ## Docs
 
 The docs are at [vukery.com](https://vukery.com), built from the `docs/`
@@ -79,9 +100,11 @@ folder.
 
 ## Contributing
 
-vukery is an AI-driven project. You can open pull requests, but they'll
-probably not be merged. Issues (bugs, questions, ideas) are welcome. Want it
-different? **vuk yourself**: fork it, it's MIT licensed. See
+Issues are welcome, and read: bug reports, questions and ideas, especially
+from people moving an MPF game over. Good ideas get built. vukery is an
+AI-driven project, so changes come in through the way it's built, rather than
+as pull requests. Want it different? **vuk yourself**: fork it, it's MIT
+licensed. See
 [CONTRIBUTING](https://github.com/vukery/vukery/blob/main/CONTRIBUTING.md).
 
 ## Credits and license
