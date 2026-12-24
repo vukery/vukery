@@ -124,11 +124,6 @@ vukery/media/sounds.py _volume function
 vukery/media/sounds.py load function
 vukery/media/sounds.py resolve function
 vukery/media/videos.py _movie function
-vukery/modes/credits.py Credits class
-vukery/modes/credits.py __init__ function
-vukery/modes/credits.py _add function
-vukery/modes/credits.py _check function
-vukery/modes/credits.py _set_pricing function
 vukery/modes/game.py Game class
 vukery/modes/game.py __init__ function
 vukery/modes/game.py _initial_player_vars function

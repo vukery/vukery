@@ -123,42 +123,45 @@ def earnings_lines(kept: dict[str, Any]) -> list[tuple[str, str]]:
     ]
 
 
-class Credits(BuiltInMode, built_in=True):
-    is_optional = True
-    priority = 1_000_010               # as MPF's: its scenes go over the game's
-    start_on = "reset_complete"
-    is_game = False
+def _tiers_problem(tiers: Tiers) -> str | None:
+    """What's wrong with a pricing's tiers (said after its name), if anything."""
+    if not tiers or tiers[0][1] != 1:
+        return " starts with the price of 1 credit"
+    if any(cents(price) <= 0 or credit < 1 for price, credit in tiers):
+        return ": prices and credits are above 0"
+    for (price, credit), (more, credits_) in pairwise(tiers):
+        if more <= price or credits_ * cents(price) <= credit * cents(more):
+            return (
+                f": {credits_} for {more} has to cost more than {credit} for {price}, and be a "
+                "better deal"
+            )
+    return None
 
-    @dataclass(frozen=True)
-    class Look:
-        added: Moment = ADDED          # a coin went in
-        needed: Moment = NEEDED        # start, without a credit
 
-    coins: ClassVar[tuple[Coin, ...]] = ()
-    pricing: ClassVar[Mapping[str, Tiers]] = {"50c a game": ((0.50, 1),)}
-    maximum: ClassVar[int] = 0         # no more than this; 0: no limit
-    look: ClassVar[Look] = Look()
+class _Pricing(BuiltInMode, built_in=True):
+    """The credits there are, in units of the pricing in use, and what coins buy."""
 
-    def __init__(self, machine: Any):
-        super().__init__(machine)
-        self._check()
-        first = next(iter(self.pricing))
-        if len(self.pricing) > 1:
-            choices = {name: name for name in self.pricing}
-            machine.settings.add(Setting(PRICING, "Pricing", 110, choices, first, PRICING))
-
-        self.earnings = earnings(machine.data_dir)
-        self._handlers: list[Any] = []
-        self._showing: SceneFunction | None = None
-        self._paid = 0                     # units paid toward the pricing's deals
-        self._tiers: list[tuple[int, int]] = []
-        self.units_per_credit = 1
-        self._was_free = self.is_free_play
-        self._set_pricing()
+    coins: ClassVar[tuple[Coin, ...]]
+    pricing: ClassVar[Mapping[str, Tiers]]
+    units_per_credit: int
+    _tiers: list[tuple[int, int]]
+    _paid: int                         # units paid toward the pricing's deals
+    _unit: int
+    maximum: ClassVar[int]
 
     def _check(self) -> None:
         """What a game can get wrong, said as the machine starts."""
         where = type(self).__name__
+        self._check_coins(where)
+        if not self.pricing:
+            raise ConfigError(f"{where}: pricing: needs at least one")
+        for name, tiers in self.pricing.items():
+            if (problem := _tiers_problem(tiers)) is not None:
+                raise ConfigError(f"{where}: pricing: {name!r}{problem}")
+        if self.maximum < 0:
+            raise ConfigError(f"{where}: maximum is 0 (no limit) or more")
+
+    def _check_coins(self, where: str) -> None:
         if not self.coins:
             raise ConfigError(
                 f"{where}: coins: list the coin switches and what they're worth, in a subclass in "
@@ -169,27 +172,6 @@ class Credits(BuiltInMode, built_in=True):
                 raise ConfigError(f"{where}: coins: there's no switch named {coin.switch!r}")
             if cents(coin.value) <= 0:
                 raise ConfigError(f"{where}: coins: {coin.switch} has to be worth something")
-        if not self.pricing:
-            raise ConfigError(f"{where}: pricing: needs at least one")
-        for name, tiers in self.pricing.items():
-            if not tiers or tiers[0][1] != 1:
-                raise ConfigError(f"{where}: pricing: {name!r} starts with the price of 1 credit")
-            if any(cents(price) <= 0 or credit < 1 for price, credit in tiers):
-                raise ConfigError(f"{where}: pricing: {name!r}: prices and credits are above 0")
-            for (price, credit), (more, credits_) in pairwise(tiers):
-                if more <= price or credits_ * cents(price) <= credit * cents(more):
-                    raise ConfigError(
-                        f"{where}: pricing: {name!r}: {credits_} for {more} has to cost more than "
-                        f"{credit} for {price}, and be a better deal"
-                    )
-        if self.maximum < 0:
-            raise ConfigError(f"{where}: maximum is 0 (no limit) or more")
-
-    def scene_functions(self) -> tuple[SceneFunction, ...]:
-        shown = (self.look.added.scene, self.look.needed.scene)
-        return tuple(dict.fromkeys(each for each in shown if each is not None))
-
-    # --- what there is
 
     @property
     def is_free_play(self) -> bool:
@@ -231,8 +213,6 @@ class Credits(BuiltInMode, built_in=True):
             self.machine.variables.set(name, shown)
         self.publish(text=text, value=value, pricing=self.pricing_name)
 
-    # --- pricing
-
     def _set_pricing(self) -> None:
         """Work in the biggest unit that every coin and price is a whole number of. Credits there
         already are worth the same after it."""
@@ -245,12 +225,15 @@ class Credits(BuiltInMode, built_in=True):
             for price, (_, credit) in zip(prices, tiers, strict=True)
         ]
         self._paid = 0
+        self._rescale()
+        self._refresh()
 
+    def _rescale(self) -> None:
+        """The credits there are, in the new units."""
         variables = self.machine.variables
         before = int(variables.get(DENOMINATOR) or self.units_per_credit)
         variables.set(UNITS, self.units * self.units_per_credit // before, is_persistent=True)
         variables.set(DENOMINATOR, self.units_per_credit, is_persistent=True)
-        self._refresh()
 
     def _bought(self, paid: int) -> int:
         """What this much buys, with the best deals first."""
@@ -260,35 +243,53 @@ class Credits(BuiltInMode, built_in=True):
             bought += times * worth
         return bought + paid
 
-    # --- running all the time
 
-    def mode_start(self) -> None:
-        events = self.machine.events
-        settings = {FREE_PLAY.name: self._free_play_changed, PRICING: self._pricing_changed}
-        self._handlers = [
-            *(
-                events.add_handler(f"{coin.switch}_active", partial(self.coin, coin))
-                for coin in self.coins
-            ),
-            *(
-                events.add_handler(f"machine_var_{self._variable(name)}", changed)
-                for name, changed in settings.items()
-            ),
-            # last, once nothing else is in the way of a game
-            events.add_handler("request_to_start_game", self.can_play, priority=-1_000),
-            events.add_handler("player_add_request", self.can_play, priority=-1_000),
-        ]
+class _Keeping(_Pricing, built_in=True):
+    """The earnings, kept and saved at once, and the look of a coin or of a start without a
+    credit."""
 
-    def mode_stop(self) -> None:
-        self.machine.events.remove_handlers(self._handlers)
-        self._handlers = []
+    earnings: dict[str, Any]
+    _showing: SceneFunction | None
 
-    def _variable(self, setting: str) -> str:
-        """The machine variable a setting is kept in."""
-        entries = {entry.name: entry for entry in self.machine.settings.entries()}
-        return entries[setting].machine_var if setting in entries else setting
+    def _count(self, kind: str, name: str = "", by: int = 1) -> None:
+        """Count something, and save it now: a coin is too rare to wait, and too dear to lose."""
+        if name:
+            counts = self.earnings[kind] = mapping(self.earnings.get(kind), f"earnings: {kind}")
+            counts[name] = int(counts.get(name, 0)) + by
+        else:
+            self.earnings[kind] = int(self.earnings.get(kind, 0)) + by
+        self._save()
 
-    # --- coins and awards
+    def _save(self) -> None:
+        header = "vukery's earnings (vuk what audits prints them)"
+        write_yaml(self.machine.data_dir / EARNINGS_FILE, header, self.earnings)
+
+    @on.event("earnings_reset", "factory_reset")
+    def reset_earnings(self) -> None:
+        """Step: the earnings audit back to nothing (from the maintenance menu)."""
+        self.earnings = {}
+        self._save()
+
+    def show(self, moment: Moment) -> None:
+        """Step: a moment's look: its sound, and its scene."""
+        self.hide()
+        if moment.sound:
+            self.play_sound(moment.sound)
+        if moment.scene is not None:
+            self.show_scene(moment.scene, seconds=moment.seconds)
+            self._showing = moment.scene
+
+    def hide(self) -> None:
+        """Step: the scene it's showing goes."""
+        if self._showing is not None:
+            self.remove_scene(self._showing)
+            self._showing = None
+
+
+class _Buying(_Keeping, built_in=True):
+    """Coins in, credits bought or awarded, up to its ``maximum``."""
+
+    look: ClassVar[Any]
 
     def coin(self, coin: Coin) -> None:
         """Step: a coin in: counted, and credits bought with it."""
@@ -322,17 +323,22 @@ class Credits(BuiltInMode, built_in=True):
             self.award(1, "replay")
 
     def _add(self, units: int) -> None:
-        before, most = self.units, self.maximum * self.units_per_credit
-        after = before + units
-        if most and after > most:
-            after = max(before, most)
-            self.info_log("That's the most credits there can be (%s)", self.maximum)
-            self.post("max_credits_reached")
+        before = self.units
+        after = self._capped(before, before + units)
         if after == before:
             return
         self._set_units(after)
         self.info_log("Credits: %s", self._value())
         self.post("credits_added")
+
+    def _capped(self, before: int, after: int) -> int:
+        """No more than its ``maximum``: credits already over it stay."""
+        most = self.maximum * self.units_per_credit
+        if not most or after <= most:
+            return after
+        self.info_log("That's the most credits there can be (%s)", self.maximum)
+        self.post("max_credits_reached")
+        return max(before, most)
 
     def _set_units(self, units: int) -> None:
         self.machine.variables.set(UNITS, units, is_persistent=True)
@@ -343,6 +349,72 @@ class Credits(BuiltInMode, built_in=True):
         """Step: take every credit."""
         self._paid = 0
         self._set_units(0)
+
+
+class Credits(_Buying, built_in=True):
+    is_optional = True
+    priority = 1_000_010               # as MPF's: its scenes go over the game's
+    start_on = "reset_complete"
+    is_game = False
+
+    @dataclass(frozen=True)
+    class Look:
+        added: Moment = ADDED          # a coin went in
+        needed: Moment = NEEDED        # start, without a credit
+
+    coins: ClassVar[tuple[Coin, ...]] = ()
+    pricing: ClassVar[Mapping[str, Tiers]] = {"50c a game": ((0.50, 1),)}
+    maximum: ClassVar[int] = 0         # no more than this; 0: no limit
+    look: ClassVar[Look] = Look()
+
+    def __init__(self, machine: Any):
+        super().__init__(machine)
+        self._check()
+        self._offer_pricing()
+        self.earnings = earnings(machine.data_dir)
+        self._handlers: list[Any] = []
+        self._showing: SceneFunction | None = None
+        self._was_free = self.is_free_play
+        self._set_pricing()
+
+    def _offer_pricing(self) -> None:
+        """The operator's choice of pricing, when there's more than one."""
+        if len(self.pricing) > 1:
+            choices = {name: name for name in self.pricing}
+            first = next(iter(self.pricing))
+            self.machine.settings.add(Setting(PRICING, "Pricing", 110, choices, first, PRICING))
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        shown = (self.look.added.scene, self.look.needed.scene)
+        return tuple(dict.fromkeys(each for each in shown if each is not None))
+
+    # --- running all the time
+
+    def mode_start(self) -> None:
+        events = self.machine.events
+        settings = {FREE_PLAY.name: self._free_play_changed, PRICING: self._pricing_changed}
+        self._handlers = [
+            *(
+                events.add_handler(f"{coin.switch}_active", partial(self.coin, coin))
+                for coin in self.coins
+            ),
+            *(
+                events.add_handler(f"machine_var_{self._variable(name)}", changed)
+                for name, changed in settings.items()
+            ),
+            # last, once nothing else is in the way of a game
+            events.add_handler("request_to_start_game", self.can_play, priority=-1_000),
+            events.add_handler("player_add_request", self.can_play, priority=-1_000),
+        ]
+
+    def mode_stop(self) -> None:
+        self.machine.events.remove_handlers(self._handlers)
+        self._handlers = []
+
+    def _variable(self, setting: str) -> str:
+        """The machine variable a setting is kept in."""
+        entries = {entry.name: entry for entry in self.machine.settings.entries()}
+        return entries[setting].machine_var if setting in entries else setting
 
     # --- playing
 
@@ -395,40 +467,3 @@ class Credits(BuiltInMode, built_in=True):
     def _pricing_changed(self) -> None:
         self._set_pricing()
 
-    # --- the earnings
-
-    def _count(self, kind: str, name: str = "", by: int = 1) -> None:
-        """Count something, and save it now: a coin is too rare to wait, and too dear to lose."""
-        if name:
-            counts = self.earnings[kind] = mapping(self.earnings.get(kind), f"earnings: {kind}")
-            counts[name] = int(counts.get(name, 0)) + by
-        else:
-            self.earnings[kind] = int(self.earnings.get(kind, 0)) + by
-        self._save()
-
-    def _save(self) -> None:
-        header = "vukery's earnings (vuk what audits prints them)"
-        write_yaml(self.machine.data_dir / EARNINGS_FILE, header, self.earnings)
-
-    @on.event("earnings_reset", "factory_reset")
-    def reset_earnings(self) -> None:
-        """Step: the earnings audit back to nothing (from the maintenance menu)."""
-        self.earnings = {}
-        self._save()
-
-    # --- the look
-
-    def show(self, moment: Moment) -> None:
-        """Step: a moment's look: its sound, and its scene."""
-        self.hide()
-        if moment.sound:
-            self.play_sound(moment.sound)
-        if moment.scene is not None:
-            self.show_scene(moment.scene, seconds=moment.seconds)
-            self._showing = moment.scene
-
-    def hide(self) -> None:
-        """Step: the scene it's showing goes."""
-        if self._showing is not None:
-            self.remove_scene(self._showing)
-            self._showing = None
