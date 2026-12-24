@@ -23,10 +23,6 @@ vukery/platforms/fast/fast.py _resolve_auto_ports function
 vukery/platforms/fast/fast.py configure_light function
 vukery/platforms/fast/fast.py configure_switch function
 vukery/platforms/fast/fast.py port_idx_to_hex function
-vukery/platforms/fast/fast_driver.py FASTDriver class
-vukery/platforms/fast/fast_driver.py _pulse function
-vukery/platforms/fast/fast_driver.py enable function
-vukery/platforms/fast/fast_driver.py set_hardware_rule function
 vukery/platforms/fast/fast_exp_board.py FastExpansionBoard class
 vukery/platforms/fast/fast_exp_board.py __init__ function
 vukery/platforms/fast/fast_exp_board.py update_leds function

@@ -30,9 +30,9 @@ class FastDriverConfig:
     param5: str
 
 
-class FASTDriver:
+class _Configuring:
 
-    """Base class for drivers connected to a FAST Controller."""
+    """A driver connected to a FAST Controller, and its configuration from MPF's."""
 
     __slots__ = ["log", "communicator", "number", "hw_number", "autofire_config", "baseline_driver_config",
                  "config", "current_driver_config", "mode_param_mapping", "platform_settings"]
@@ -140,6 +140,13 @@ class FASTDriver:
 
         return pwm2_ms, pwm2_power, recycle_ms
 
+
+class _Sending(_Configuring):
+
+    """Its configuration, changed and sent."""
+
+    __slots__ = ()
+
     def set_bit(self, hex_string, bit):
         """Sets a bit in a hex string.
 
@@ -196,125 +203,17 @@ class FASTDriver:
         # fall back if not found
         return "FAST Unknown Board"
 
-    def disable(self):
-        """Disable (turn off) this driver."""
-        if not self._reenable_autofire_if_configured():
-            self.log.debug("Disabling driver %s", self.number)
-            self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},02')
-        else:
-            self.log.debug("Received disable command for driver %s but reenabled autofire instead", self.number)
+    def _changed(self, param, value):
+        """Set one of the current config's settings: whether that changed it."""
+        if getattr(self.current_driver_config, param) == value:
+            return False
+        setattr(self.current_driver_config, param, value)
+        return True
 
-    # pylint: disable-msg=too-many-statements
-    def set_hardware_rule(self, mode, switch, coil_settings, **kwargs):  # noqa: MC0001
-        """Write a hardware rule to the FAST controller for this driver."""
-        self.log.debug("Setting hardware rule for driver %s. Mode: %s. Switch: %s. coil_settings: %s. kwargs: %s.",
-                       self.number, mode, switch.hw_switch.hw_number, coil_settings, kwargs)
-
-        self._check_switch_coil_combination(switch, coil_settings.hw_driver)
-
-        reconfigured = False
-        trigger_needed = False
-        switch_needed = False
-
-        if not mode:
-            mode = self.current_driver_config.mode
-
-        new_settings = kwargs
-        new_settings['pwm1_ms'] = Util.int_to_hex_string(coil_settings.pulse_settings.duration)
-        new_settings['pwm1_power'] = Util.float_to_pwm8_hex_string(coil_settings.pulse_settings.power)
-
-        if coil_settings.hold_settings:
-            new_settings['pwm2_power'] = Util.float_to_pwm8_hex_string(coil_settings.hold_settings.power)
-
-            if coil_settings.hold_settings.duration and coil_settings.hold_settings.duration <= 255:
-                new_settings['pwm2_ms'] = Util.int_to_hex_string(coil_settings.hold_settings.duration,
-                                                                 allow_overflow=True)
-        else:
-            # If there are no new hold settings, we want to use the existing ones since they could have been
-            # configured via other commands which support more settings than these rules
-            new_settings['pwm2_power'] = None
-            new_settings['pwm2_ms'] = None
-
-        if coil_settings.recycle is True:
-            # MPF autofire rules will use True, so pull it from the config if specified.
-            if self.platform_settings['recycle_ms']:
-                new_settings['recycle_ms'] = Util.int_to_hex_string(self.platform_settings['recycle_ms'])
-            else:
-                new_settings['recycle_ms'] = '00'
-        elif not coil_settings.recycle:  # False or None
-            new_settings['recycle_ms'] = '00'
-        else:
-            new_settings['recycle_ms'] = Util.int_to_hex_string(coil_settings.recycle)
-
-        # Update the current_driver_config with any new settings
-        for idx, param in enumerate(self.mode_param_mapping[mode]):
-            if param is None or new_settings.get(param, None) is None:
-                continue
-            if param == 'delay_ms_x10':
-                new_settings['delay_ms'] = Util.int_to_hex_string(int(new_settings[param], 16) // 10)
-            elif param == 'pwm2_ms_x100':
-                new_settings['pwm2_ms'] = Util.int_to_hex_string(int(new_settings[param], 16) // 100)
-
-            param_name = f'param{idx + 1}'
-            if new_settings[param] != getattr(self.current_driver_config, param_name):
-                setattr(self.current_driver_config, param_name, new_settings[param])
-                reconfigured = True
-
-        if self.current_driver_config.switch_id != switch.hw_switch.hw_number:
-            self.current_driver_config.switch_id = switch.hw_switch.hw_number
-            trigger_needed = True
-            switch_needed = True
-
-        if self.current_driver_config.mode != mode:
-            self.current_driver_config.mode = mode
-            reconfigured = True
-
-        trigger = '01'
-
-        if switch.invert:
-            trigger = self.set_bit(trigger, 4)
-
-        # If this driver mode has an off switch, we need to check to see if it's inverted
-        # and then update the trigger to act on inverted too. Since the off switch object
-        # does not exist here, we need to go find it.
-        if new_settings.get('off_switch', None):
-            off_switch = self.communicator.switches[int(new_settings['off_switch'], 16)]
-            if off_switch.baseline_switch_config.mode == '02':  # inverted
-                trigger = self.set_bit(trigger, 5)
-
-        if self.is_new_config_needed(self.current_driver_config.trigger, trigger):
-            reconfigured = True
-        elif trigger != self.current_driver_config.trigger:
-            trigger_needed = True
-
-        self.current_driver_config.trigger = trigger
-        self.autofire_config = copy(self.current_driver_config)
-
-        if reconfigured:  # Send a new driver config
-            self.send_config_to_driver(one_shot=False)
-        elif trigger_needed:  # We only need to update the triggers
-            # Set the driver to automatic using the existing configuration
-            if switch_needed:
-                self.communicator.send_and_forget(
-                    f'{self.communicator.TRIGGER_CMD}:{self.hw_number},00,{switch.hw_switch.hw_number}')
-            else:
-                self.communicator.send_and_forget(
-                    f'{self.communicator.TRIGGER_CMD}:{self.hw_number},00')
-
-    def _check_switch_coil_combination(self, switch, coil):
-        # TODO move this to the communicator or something? Since it's only Nano?
-
-        # V2 hardware can write rules across node boards
-        if self.communicator.config.controller != 'nano':
-            return
-
-        # first 8 switches always work
-        if 0 <= switch.hw_switch.number <= 7:
-            return
-
-        if self.get_board_name() != switch.hw_switch.get_board_name():
-            raise ConfigError(f"Driver {coil.number} and switch {switch.hw_switch.number} "
-                              "are on different boards. Cannot apply rule!")
+    def _changes(self, settings):
+        """Set several (every one, in order): whether any changed."""
+        changed = [self._changed(param, value) for param, value in settings.items()]
+        return any(changed)
 
     def is_new_config_needed(self, current, new):
         """Determines if bits other than 6 and 7 changed.
@@ -331,19 +230,24 @@ class FASTDriver:
 
         return current_num != new_num
 
-    def clear_autofire(self):
-        """Clear autofire."""
-        self.log.debug("Clearing autofire mode for driver %s", self.number)
-        self._check_and_clear_delay()
-        if not self.autofire_config:
-            return
+    def _check_and_clear_delay(self):
+        """Check if we have a delay and clear it."""
+        self.communicator.host.cancel_call(f'fast_driver_{self.number}_delay')
 
-        # TL control code 2 sets bit 7 and clears 6
-        self.current_driver_config.trigger = self.clear_bit(self.current_driver_config.trigger, 6)
-        self.current_driver_config.trigger = self.set_bit(self.current_driver_config.trigger, 7)
 
-        self.autofire_config = None
-        self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},02')
+class _Firing(_Sending):
+
+    """Firing it from the game."""
+
+    __slots__ = ()
+
+    def disable(self):
+        """Disable (turn off) this driver."""
+        if not self._reenable_autofire_if_configured():
+            self.log.debug("Disabling driver %s", self.number)
+            self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},02')
+        else:
+            self.log.debug("Received disable command for driver %s but reenabled autofire instead", self.number)
 
     def enable(self, pulse_settings: PulseSettings, hold_settings: HoldSettings):
         """Enable (turn on) this driver."""
@@ -351,38 +255,13 @@ class FASTDriver:
                        self.number, self.hw_number, self.current_driver_config.mode, pulse_settings, hold_settings)
 
         self._check_and_clear_delay()
-
-        reconfigured = False
-        mode = self.current_driver_config.mode
-
-        pwm1_ms = Util.int_to_hex_string(pulse_settings.duration)
-        pwm1_power = Util.float_to_pwm8_hex_string(pulse_settings.power)
-        pwm2_power = Util.float_to_pwm8_hex_string(hold_settings.power)
-
-        if mode != '18':
-            mode = '18'
-            reconfigured = True
-
-        if self.current_driver_config.param1 != pwm1_ms:
-            self.current_driver_config.param1 = pwm1_ms
-            reconfigured = True
-
-        if self.current_driver_config.param2 != pwm1_power:
-            self.current_driver_config.param2 = pwm1_power
-            reconfigured = True
-
-        if self.current_driver_config.param3 != pwm2_power:
-            self.current_driver_config.param3 = pwm2_power
-            reconfigured = True
-
-        if self.current_driver_config.param4 != '00':
-            self.current_driver_config.param4 = '00'
-            reconfigured = True
-
-        if self.current_driver_config.mode != '18':
-            self.current_driver_config.mode = '18'
-            reconfigured = True
-
+        reconfigured = self._changes({
+            'param1': Util.int_to_hex_string(pulse_settings.duration),
+            'param2': Util.float_to_pwm8_hex_string(pulse_settings.power),
+            'param3': Util.float_to_pwm8_hex_string(hold_settings.power),
+            'param4': '00',
+            'mode': '18',
+        })
         if not reconfigured:
             # Trigger the driver directly using the existing configuration
             self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},03')
@@ -414,57 +293,18 @@ class FASTDriver:
         The FAST platform supports pulse and hold configuration in the same command, so
         this method can be used for both pulse() and timed_enable() behavior.
         """
-        reconfigured = False
-        mode = self.current_driver_config.mode
-
         # This method current hardcodes the params but some modes use different orders
-        # The workaround for now is to just set the mode to 10.
+        # The workaround for now is to just set the mode to 10 (so it's reconfigured).
         # No real downside, it will just send a full DL command instead of a TL
         # TODO elegant future implementation would be to use the mode_param_mapping to use the current configured mode
-
-        if mode not in ['10', '12', '18', '70']:
-            mode = '10'
-            reconfigured = True
-
-        pwm1_ms = Util.int_to_hex_string(pulse_settings.duration)
-        pwm1_power = Util.float_to_pwm8_hex_string(pulse_settings.power)
-
-        if self.current_driver_config.param1 != pwm1_ms:
-            self.current_driver_config.param1 = pwm1_ms
-            reconfigured = True
-
-        if self.current_driver_config.param2 != pwm1_power:
-            self.current_driver_config.param2 = pwm1_power
-            reconfigured = True
-
-        if hold_settings is not None:
-            hold_power = Util.float_to_pwm8_hex_string(hold_settings.power)
-            hold_ms = "00"
-
-            if hold_settings.duration > 25500:
-                raise HardwareError("FAST platform does not support hold durations > 25500ms")
-            if 25500 >= hold_settings.duration > 255:
-                hold_ms = Util.int_to_hex_string(hold_settings.duration // 100)
-                mode = '70'
-            elif 255 >= hold_settings.duration >= 0:
-                hold_ms = Util.int_to_hex_string(hold_settings.duration)
-                mode = '10'
-
-        else:
-            hold_ms = self.current_driver_config.param3
-            hold_power = self.current_driver_config.param4
-
-        if self.current_driver_config.mode != mode:
-            self.current_driver_config.mode = mode
-            reconfigured = True
-
-        if self.current_driver_config.param3 != hold_ms:
-            self.current_driver_config.param3 = hold_ms
-            reconfigured = True
-
-        if self.current_driver_config.param4 != hold_power:
-            self.current_driver_config.param4 = hold_power
-            reconfigured = True
+        mode = self.current_driver_config.mode
+        mode = mode if mode in ['10', '12', '18', '70'] else '10'
+        reconfigured = self._changes({
+            'param1': Util.int_to_hex_string(pulse_settings.duration),
+            'param2': Util.float_to_pwm8_hex_string(pulse_settings.power),
+        })
+        hold_ms, hold_power, mode = self._hold_params(hold_settings, mode)
+        reconfigured = self._changes({'mode': mode, 'param3': hold_ms, 'param4': hold_power}) or reconfigured
 
         if not reconfigured:
             # Trigger the driver directly using the existing configuration
@@ -475,6 +315,19 @@ class FASTDriver:
         # reset not add so we keep on kicking this delay down the road if we keep getting pulses
         self.communicator.host.call_later(f'fast_driver_{self.number}_delay', pulse_settings.duration + 1,
                                           self._reenable_autofire_if_configured)
+
+    def _hold_params(self, hold_settings, mode):
+        """The hold's ms and power, and the mode for them: the current ones, without a hold."""
+        if hold_settings is None:
+            return self.current_driver_config.param3, self.current_driver_config.param4, mode
+        hold_power = Util.float_to_pwm8_hex_string(hold_settings.power)
+        if hold_settings.duration > 25500:
+            raise HardwareError("FAST platform does not support hold durations > 25500ms")
+        if 25500 >= hold_settings.duration > 255:
+            return Util.int_to_hex_string(hold_settings.duration // 100), hold_power, '70'
+        if 255 >= hold_settings.duration >= 0:
+            return Util.int_to_hex_string(hold_settings.duration), hold_power, '10'
+        return "00", hold_power, mode
 
     def _reenable_autofire_if_configured(self):
         """Reenable autofire if configured.
@@ -489,6 +342,125 @@ class FASTDriver:
             return True
         return False
 
-    def _check_and_clear_delay(self):
-        """Check if we have a delay and clear it."""
-        self.communicator.host.cancel_call(f'fast_driver_{self.number}_delay')
+    def clear_autofire(self):
+        """Clear autofire."""
+        self.log.debug("Clearing autofire mode for driver %s", self.number)
+        self._check_and_clear_delay()
+        if not self.autofire_config:
+            return
+
+        # TL control code 2 sets bit 7 and clears 6
+        self.current_driver_config.trigger = self.clear_bit(self.current_driver_config.trigger, 6)
+        self.current_driver_config.trigger = self.set_bit(self.current_driver_config.trigger, 7)
+
+        self.autofire_config = None
+        self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},02')
+
+
+class FASTDriver(_Firing):
+
+    """Base class for drivers connected to a FAST Controller."""
+
+    __slots__ = ()
+
+    def set_hardware_rule(self, mode, switch, coil_settings, **kwargs):
+        """Write a hardware rule to the FAST controller for this driver."""
+        self.log.debug("Setting hardware rule for driver %s. Mode: %s. Switch: %s. coil_settings: %s. kwargs: %s.",
+                       self.number, mode, switch.hw_switch.hw_number, coil_settings, kwargs)
+
+        self._check_switch_coil_combination(switch, coil_settings.hw_driver)
+        mode = mode or self.current_driver_config.mode
+        new_settings = self._rule_settings(coil_settings, kwargs)
+        reconfigured = self._apply_params(mode, new_settings)
+        switch_needed = self._changed('switch_id', switch.hw_switch.hw_number)
+        reconfigured = self._changed('mode', mode) or reconfigured
+        self._set_trigger(switch, new_settings, reconfigured, switch_needed)
+
+    def _rule_settings(self, coil_settings, new_settings):
+        """The rule's settings, as hex strings, over the ones it was given."""
+        new_settings['pwm1_ms'] = Util.int_to_hex_string(coil_settings.pulse_settings.duration)
+        new_settings['pwm1_power'] = Util.float_to_pwm8_hex_string(coil_settings.pulse_settings.power)
+        new_settings |= self._hold_rule(coil_settings.hold_settings)
+        new_settings['recycle_ms'] = self._recycle_ms(coil_settings.recycle)
+        return new_settings
+
+    @staticmethod
+    def _hold_rule(hold_settings):
+        if not hold_settings:
+            # If there are no new hold settings, we want to use the existing ones since they could have been
+            # configured via other commands which support more settings than these rules
+            return {'pwm2_power': None, 'pwm2_ms': None}
+        settings = {'pwm2_power': Util.float_to_pwm8_hex_string(hold_settings.power)}
+        if hold_settings.duration and hold_settings.duration <= 255:
+            settings['pwm2_ms'] = Util.int_to_hex_string(hold_settings.duration, allow_overflow=True)
+        return settings
+
+    def _recycle_ms(self, recycle):
+        if recycle is True:
+            # MPF autofire rules will use True, so pull it from the config if specified.
+            recycle_ms = self.platform_settings['recycle_ms']
+            return Util.int_to_hex_string(recycle_ms) if recycle_ms else '00'
+        if not recycle:  # False or None
+            return '00'
+        return Util.int_to_hex_string(recycle)
+
+    def _apply_params(self, mode, new_settings):
+        """Update the current_driver_config with any new settings: whether that changed it."""
+        reconfigured = False
+        for idx, param in enumerate(self.mode_param_mapping[mode]):
+            if param is None or new_settings.get(param, None) is None:
+                continue
+            if param == 'delay_ms_x10':
+                new_settings['delay_ms'] = Util.int_to_hex_string(int(new_settings[param], 16) // 10)
+            elif param == 'pwm2_ms_x100':
+                new_settings['pwm2_ms'] = Util.int_to_hex_string(int(new_settings[param], 16) // 100)
+            reconfigured = self._changed(f'param{idx + 1}', new_settings[param]) or reconfigured
+        return reconfigured
+
+    def _set_trigger(self, switch, new_settings, reconfigured, switch_needed):
+        """Set the rule's trigger, and send what changed: a new config, or only the trigger."""
+        trigger = self._trigger(switch, new_settings)
+        current = self.current_driver_config
+        reconfigured = self.is_new_config_needed(current.trigger, trigger) or reconfigured
+        trigger_needed = switch_needed or trigger != current.trigger
+        current.trigger = trigger
+        self.autofire_config = copy(current)
+
+        if reconfigured:  # Send a new driver config
+            self.send_config_to_driver(one_shot=False)
+        elif trigger_needed:  # We only need to update the triggers
+            self._send_trigger(switch, switch_needed)
+
+    def _send_trigger(self, switch, switch_needed):
+        """Set the driver to automatic using the existing configuration (and the rule's switch)."""
+        switch_id = f',{switch.hw_switch.hw_number}' if switch_needed else ''
+        self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},00{switch_id}')
+
+    def _trigger(self, switch, new_settings):
+        trigger = '01'
+        if switch.invert:
+            trigger = self.set_bit(trigger, 4)
+
+        # If this driver mode has an off switch, we need to check to see if it's inverted
+        # and then update the trigger to act on inverted too. Since the off switch object
+        # does not exist here, we need to go find it.
+        if new_settings.get('off_switch', None):
+            off_switch = self.communicator.switches[int(new_settings['off_switch'], 16)]
+            if off_switch.baseline_switch_config.mode == '02':  # inverted
+                trigger = self.set_bit(trigger, 5)
+        return trigger
+
+    def _check_switch_coil_combination(self, switch, coil):
+        # TODO move this to the communicator or something? Since it's only Nano?
+
+        # V2 hardware can write rules across node boards
+        if self.communicator.config.controller != 'nano':
+            return
+
+        # first 8 switches always work
+        if 0 <= switch.hw_switch.number <= 7:
+            return
+
+        if self.get_board_name() != switch.hw_switch.get_board_name():
+            raise ConfigError(f"Driver {coil.number} and switch {switch.hw_switch.number} "
+                              "are on different boards. Cannot apply rule!")
