@@ -107,7 +107,7 @@ def describe_the_machine():
 
     def describe_modes():
         def it_finds_none_without_a_modes_folder(tmp_path):
-            from vukery.core.machine import game_modes
+            from vukery.core.mode_loading import game_modes
 
             expect(game_modes(tmp_path)).to_equal([])
 

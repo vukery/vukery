@@ -26,7 +26,7 @@ from typing import Any, cast
 
 from vukery.core.config import GameConfig, load_game_config
 from vukery.core.cue import elevated
-from vukery.core.machine import BUILT_IN_MODES, NOT_MODES, OPTIONAL_MODES, game_modes
+from vukery.core.mode_loading import BUILT_IN_MODES, NOT_MODES, OPTIONAL_MODES, game_modes
 from vukery.core.yaml_values import mapping, names
 from vukery.devices.color_names import NAMED_RGB_COLORS
 from vukery.modes.maintenance import Maintenance

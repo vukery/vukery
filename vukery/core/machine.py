@@ -16,13 +16,10 @@ Startup, in order:
 """
 
 import asyncio
-import hashlib
-import importlib
 import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 from vukery.core.auditor import Auditor
@@ -32,10 +29,11 @@ from vukery.core.config import GameConfig, load_game_config
 from vukery.core.errors import ConfigError
 from vukery.core.events import EventManager
 from vukery.core.log import Logs
+from vukery.core.mode_loading import load_modes
 from vukery.core.modes import Mode, ModeController
 from vukery.core.recording import Recorder
 from vukery.core.serial_ports import GameSerialPort, serial_ports
-from vukery.core.shows import Shows, seconds
+from vukery.core.shows import Shows
 from vukery.core.switches import SwitchConfig, SwitchController
 from vukery.core.variables import MachineVariables, Settings, balls_per_game
 from vukery.devices.ball_device import BallDevice, BallDeviceConfig
@@ -60,26 +58,10 @@ from vukery.media import dashboard, keyboard, protocol
 from vukery.media.scenes import build, scene_name
 from vukery.media.server import DisplayConfig, MediaServer
 from vukery.media.sounds import Sounds
-from vukery.modes.attract import Attract
-from vukery.modes.bonus import Bonus
-from vukery.modes.built_in import BuiltInMode, resolve
-from vukery.modes.credits import Credits
-from vukery.modes.final_scores import FinalScores
 from vukery.modes.game import Game
-from vukery.modes.high_score import HighScore
-from vukery.modes.maintenance import Maintenance, MaintenanceDoor
-from vukery.modes.match import Match
-from vukery.modes.replay import Replay
-from vukery.modes.tilt import Tilt
 from vukery.platforms.interfaces import SerialPortInfo
 from vukery.platforms.simulated import SimulatedPlatform
 from vukery.prompt import PromptServer
-
-BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, FinalScores, Game)   # always loaded
-# when listed in modes:
-OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {
-    mode.name: mode for mode in (Bonus, Credits, HighScore, Match, Replay, Tilt)
-}
 
 
 class Machine(Logs):
@@ -301,7 +283,7 @@ class Machine(Logs):
             device.start()
         if self.config.platform == "development":
             self.fill_troughs()
-        self._load_modes()
+        load_modes(self)
         self.shows.load(self.config.game_dir, list(self.modes.modes))
         for mode in self.modes.modes.values():
             self.shows.check_functions(sys.modules[type(mode).__module__])
@@ -476,42 +458,6 @@ class Machine(Logs):
         """A ball nobody claimed came into the trough or a drain: MPF's ``ball_drain`` relay."""
         if unclaimed_balls > 0:
             self.events.post_relay("ball_drain", balls=unclaimed_balls, device=device)
-
-    def _load_modes(self) -> None:
-        """vukery's core modes, the optional built-in ones listed in ``modes:``, and every mode
-        in the game's ``modes/`` folder. A folder named for a built-in mode customizes it (or, if
-        optional, replaces it)."""
-        game_dir = self.config.game_dir
-        folders = game_modes(game_dir)
-        listed = self.config.modes
-        check_listed_modes(listed, folders)
-        package = modes_package(game_dir)
-        mine = {name: load_mode(game_dir, name, package) for name in folders}
-        # modes/maintenance/ customizes it, when it's on
-        maintenance = mine.pop(Maintenance.name, None)
-        for built_in in BUILT_IN_MODES:
-            mode_class = (
-                resolve(built_in, mine.pop(built_in.name)) if built_in.name in mine else built_in
-            )
-            self.modes.add(mode_class(self))
-        for name in listed:
-            self.modes.add(
-                resolve(OPTIONAL_MODES[name], mine.pop(name, OPTIONAL_MODES[name]))(self)
-            )
-        for mode_class in mine.values():
-            self.modes.add(mode_class(self))
-        self.modes.check_tags()
-        if self.is_maintenance_enabled:
-            mode = (resolve(Maintenance, maintenance) if maintenance is not None else Maintenance)(
-                self
-            )
-            assert isinstance(mode, Maintenance)
-            self.modes.add(mode)
-            MaintenanceDoor(
-                self,
-                mode,
-                seconds(self.config.section("maintenance").get("hold", 2), "maintenance: hold"),
-            )
 
     def stop(self, reason: str = "") -> None:
         if self.is_shutting_down:
@@ -750,148 +696,3 @@ class Machine(Logs):
 
 BALLS_SETTLE_SECONDS = 0.5   # past the slowest count, before the balls left in holes are sent home
 POWERED_ON_SECONDS = 60.0   # simulated balls filled at start count as having been there this long
-# modes/vukery/ is for overrides, and modes/shared/ for what several modes use
-NOT_MODES = {"vukery", "shared", "__pycache__"}
-
-
-def check_mode_folders(game_dir: Path) -> None:
-    """Every folder in ``modes/`` is a mode, so each needs a ``mode.py``.
-
-    ``modes/vukery/`` (overrides), ``modes/shared/`` (what several modes use: a
-    theme, scenes, helpers), hidden and cache folders, and folders with
-    nothing but caches in them (left behind by another branch, e.g. MPF's)
-    are skipped; folders inside a mode aren't modes.
-    """
-    modes = game_dir / "modes"
-    if not modes.is_dir():
-        return
-    missing = sorted(
-        folder.name
-        for folder in modes.iterdir()
-        if folder.is_dir()
-        and folder.name not in NOT_MODES
-        and not folder.name.startswith(".")
-        and not (folder / "mode.py").is_file()
-        and not _has_only_caches(folder)
-    )
-    for name in missing:  # named the old way: say exactly what to rename
-        if (modes / name / f"{name}.py").is_file():
-            raise ConfigError(
-                f"modes: {name}: a mode's main file is mode.py: rename "
-                f"{modes / name / f'{name}.py'} to {modes / name / 'mode.py'}"
-            )
-    if missing:
-        raise ConfigError(
-            "every folder in modes/ is a mode, with its class in mode.py. No mode.py in: "
-            + ", ".join(f"modes/{name}/" for name in missing)
-            + ". (Code that several modes use goes in modes/shared/.)"
-        )
-
-
-def game_modes(game_dir: Path) -> list[str]:
-    """The game's modes: every folder in ``modes/``, by name (see ``check_mode_folders``)."""
-    check_mode_folders(game_dir)
-    modes = game_dir / "modes"
-    if not modes.is_dir():
-        return []
-    return sorted(
-        folder.name
-        for folder in modes.iterdir()
-        if folder.is_dir()
-        and folder.name not in NOT_MODES
-        and not folder.name.startswith(".")
-        and not _has_only_caches(folder)
-    )
-
-
-def check_listed_modes(listed: list[str], folders: list[str]) -> None:
-    """``modes:`` lists vukery's optional built-in modes, the ones that run only when listed. The
-    core ones always run, and the game's own are found in ``modes/``."""
-    optional = ", ".join(sorted(OPTIONAL_MODES))
-    core = {mode.name for mode in BUILT_IN_MODES}
-    for name in listed:
-        match name:
-            case _ if name in OPTIONAL_MODES:
-                pass
-            case "maintenance":
-                raise ConfigError(
-                    "modes: maintenance is turned on and off with maintenance: enabled, "
-                    "so leave it out of modes:"
-                )
-            case _ if name in core:
-                raise ConfigError(
-                    f"modes: {name} always runs, so leave it out of modes: (it lists only the "
-                    f"optional built-in modes: {optional})"
-                )
-            case _ if name in folders:
-                raise ConfigError(
-                    f"modes: {name} is found in modes/{name}/ on its own, so leave it out of "
-                    f"modes: (it lists only the optional built-in modes: {optional})"
-                )
-            case _:
-                raise ConfigError(
-                    f"modes: {name} isn't one of vukery's optional built-in modes ({optional}). "
-                    "The game's own modes are the folders in modes/, each with a mode.py"
-                )
-    for name in folders:
-        if name in OPTIONAL_MODES and name not in listed:
-            raise ConfigError(
-                f"modes/{name}/ changes vukery's {name} mode, which runs only when listed: "
-                f"add {name} to modes:"
-            )
-
-
-def _has_only_caches(folder: Path) -> bool:
-    """Nothing in it but ``__pycache__`` folders (and empty folders)."""
-    return all(path.is_dir() or "__pycache__" in path.parts for path in folder.rglob("*"))
-
-
-def modes_package(game_dir: Path) -> str:
-    """Make the machine's ``modes/`` folder a Python package, and return its name.
-
-    That lets a mode split itself into files and import them
-    (``from .scoring import SCORING`` in ``modes/base/mode.py``). Splitting is
-    optional: a mode can live in one file. Every machine gets its own package
-    name, and its modules are loaded fresh each time the machine starts.
-    """
-    package = "vukery_modes_" + hashlib.sha1(str(game_dir.resolve()).encode()).hexdigest()[:12]
-    for loaded in [m for m in sys.modules if m == package or m.startswith(package + ".")]:
-        del sys.modules[loaded]
-    module = ModuleType(package)
-    module.__path__ = [str(game_dir / "modes")]
-    module.__package__ = package
-    sys.modules[package] = module
-    importlib.invalidate_caches()
-    return package
-
-
-def load_mode(game_dir: Path, name: str, package: str | None = None) -> type[Mode]:
-    """Find the ``Mode`` subclass for ``name`` in ``modes/<name>/mode.py``."""
-    package = package or modes_package(game_dir)
-    path = game_dir / "modes" / name / "mode.py"
-    if not path.is_file():
-        for old in (game_dir / "modes" / name / f"{name}.py", game_dir / "modes" / f"{name}.py"):
-            if old.is_file():
-                raise ConfigError(
-                    f"modes: {name}: a mode's main file is mode.py: rename {old} to {path}"
-                )
-        raise ConfigError(f"modes: {name}: no {path}")
-    module_name = f"{package}.{name}.mode"
-    module = importlib.import_module(module_name)
-    found = [
-        obj
-        for obj in vars(module).values()
-        if isinstance(obj, type) and issubclass(obj, Mode) and obj.__module__ == module.__name__
-    ]
-    match [cls for cls in found if cls.name == name], found:
-        case [mode_class], _:
-            return mode_class
-        case [], [mode_class]:
-            raise ConfigError(
-                f"modes: {name}: {path} defines {mode_class.__name__}, whose mode name is "
-                f"{mode_class.name!r}. Rename the class or set name = {name!r}."
-            )
-        case _:
-            raise ConfigError(
-                f"modes: {name}: expected one Mode subclass named for the mode in {path}"
-            )

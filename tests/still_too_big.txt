@@ -20,11 +20,8 @@ vukery/core/machine.py __init__ function
 vukery/core/machine.py _balls_home_check function
 vukery/core/machine.py _create_devices function
 vukery/core/machine.py _create_platform function
-vukery/core/machine.py _load_modes function
 vukery/core/machine.py _restore_strength function
-vukery/core/machine.py check_listed_modes function
 vukery/core/machine.py from_folder parameters
-vukery/core/machine.py load_mode function
 vukery/core/machine.py start function
 vukery/core/machine.py stop function
 vukery/core/modes.py Mode class
