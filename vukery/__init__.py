@@ -24,21 +24,29 @@ def _version(here: Path | None = None) -> str:
     read it there: the installed metadata keeps the version it had when it was installed.
     ``here``: vukery's own folder."""
     here = here or Path(__file__).resolve().parent
-    source = here.parent / "pyproject.toml"
-    if source.is_file():
-        project = tomllib.loads(source.read_text()).get("project", {})
-        if project.get("name") == "vukery" and "version" in project:
-            return str(project["version"])
+    return _checkout_version(here) or _installed_version(here) or "0.0.0+unknown"
 
-    # installed: its metadata, read straight from the file (importlib.metadata takes a third of
-    # a second to import on a small computer, and every vukery process starts with this)
+
+def _checkout_version(here: Path) -> str | None:
+    source = here.parent / "pyproject.toml"
+    if not source.is_file():
+        return None
+    project = tomllib.loads(source.read_text()).get("project", {})
+    if project.get("name") == "vukery" and "version" in project:
+        return str(project["version"])
+    return None
+
+
+def _installed_version(here: Path) -> str | None:
+    """Installed: its metadata, read straight from the file (importlib.metadata takes a third of
+    a second to import on a small computer, and every vukery process starts with this)."""
     for metadata in here.parent.glob("vukery-*.dist-info/METADATA"):
         for line in metadata.read_text().splitlines():
             if line.startswith("Version: "):
                 return line.removeprefix("Version: ").strip()
             if not line:
                 break                      # the headers are over
-    return "0.0.0+unknown"
+    return None
 
 
 __version__ = _version()

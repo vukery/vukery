@@ -213,38 +213,46 @@ class Stick:
 
 def pair(game_dir: Path, stick: Stick, home: Path) -> list[str]:
     """Send the stick what it wants; what happened, a line each."""
-    said: list[str] = []
     stick.trust()
     wants = stick.run("cat wants 2>/dev/null || true").decode().split()
-
-    if "game" in wants:
-        files = game_files(game_dir)
-        process = stick.send("rm -rf game && mkdir game && tar -xz -C game")
-        assert process.stdin is not None
-        write_game(game_dir, files, process.stdin)
-        process.stdin.close()
-        if process.wait() != 0:
-            raise PairingError("The installer couldn't unpack the game")
-        said.append(f"The game: {len(files)} files from {game_dir.resolve().name}")
-
-    if "keys" in wants:
-        keys = public_keys(home)
-        if keys:
-            stick.run("cat > keys", keys.encode())
-            said.append(f"Your SSH keys: {keys.count(chr(10))}, to log in as vukery")
-        else:
-            said.append("No SSH keys in ~/.ssh to send (ssh-keygen makes one)")
-
-    if "deploy" in wants:
-        key = stick.run("cat deploy-key.pub").decode().strip()
-        repo = stick.run("cat deploy-for 2>/dev/null || true").decode().strip()
-        said.append(f"The machine's deploy key, to add read-only to {repo or 'the game repo'}:")
-        said.append(f"  {key}")
-        if "github.com" in repo:
-            said.append("  (GitHub: the repo's Settings > Deploy keys > Add deploy key)")
-
+    said = [
+        *(_send_game(game_dir, stick) if "game" in wants else []),
+        *(_send_keys(stick, home) if "keys" in wants else []),
+        *(_deploy_key(stick) if "deploy" in wants else []),
+    ]
     stick.run("touch done")
-    said.append("Done: the installer carries on.")
+    return [*said, "Done: the installer carries on."]
+
+
+def _send_game(game_dir: Path, stick: Stick) -> list[str]:
+    files = game_files(game_dir)
+    process = stick.send("rm -rf game && mkdir game && tar -xz -C game")
+    assert process.stdin is not None
+    write_game(game_dir, files, process.stdin)
+    process.stdin.close()
+    if process.wait() != 0:
+        raise PairingError("The installer couldn't unpack the game")
+    return [f"The game: {len(files)} files from {game_dir.resolve().name}"]
+
+
+def _send_keys(stick: Stick, home: Path) -> list[str]:
+    keys = public_keys(home)
+    if not keys:
+        return ["No SSH keys in ~/.ssh to send (ssh-keygen makes one)"]
+    stick.run("cat > keys", keys.encode())
+    return [f"Your SSH keys: {keys.count(chr(10))}, to log in as vukery"]
+
+
+def _deploy_key(stick: Stick) -> list[str]:
+    """The machine's own key, for the game's repo to let it pull."""
+    key = stick.run("cat deploy-key.pub").decode().strip()
+    repo = stick.run("cat deploy-for 2>/dev/null || true").decode().strip()
+    said = [
+        f"The machine's deploy key, to add read-only to {repo or 'the game repo'}:",
+        f"  {key}",
+    ]
+    if "github.com" in repo:
+        said.append("  (GitHub: the repo's Settings > Deploy keys > Add deploy key)")
     return said
 
 

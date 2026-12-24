@@ -1,7 +1,5 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
-vukery/__init__.py _version function
-vukery/pairing.py pair function
 vukery/platforms/cobrapin/chain.py Chain class
 vukery/platforms/cobrapin/chain.py __init__ function
 vukery/platforms/cobrapin/chain.py __init__ parameters
