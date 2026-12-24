@@ -124,9 +124,6 @@ vukery/media/sounds.py _volume function
 vukery/media/sounds.py load function
 vukery/media/sounds.py resolve function
 vukery/media/videos.py _movie function
-vukery/modes/bonus.py Bonus class
-vukery/modes/bonus.py _next_entry function
-vukery/modes/bonus.py mode_start function
 vukery/modes/credits.py Credits class
 vukery/modes/credits.py __init__ function
 vukery/modes/credits.py _add function
@@ -155,16 +152,11 @@ vukery/modes/maintenance.py _refresh function
 vukery/modes/maintenance.py _resets function
 vukery/modes/maintenance.py _step function
 vukery/modes/maintenance.py _update function
-vukery/modes/match.py mode_start function
 vukery/modes/replay.py Replay class
 vukery/modes/replay.py _by_share function
 vukery/modes/replay.py _check function
 vukery/modes/replay.py award function
 vukery/modes/replay.py readjust function
-vukery/modes/tilt.py Tilt class
-vukery/modes/tilt.py clear function
-vukery/modes/tilt.py tilt function
-vukery/modes/tilt.py warning function
 vukery/organize.py organize function
 vukery/organize.py plan function
 vukery/organize.py segments function

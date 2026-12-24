@@ -22,11 +22,14 @@ below, with MPF's names (times in seconds), its ``look``, and its steps
 """
 
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
+
+if TYPE_CHECKING:
+    from vukery.core.player import Player
 
 
 @scene
@@ -60,7 +63,112 @@ class Moment:
     sound: str | None = None
 
 
-class Tilt(BuiltInMode, built_in=True):
+class _Tilting(BuiltInMode, built_in=True):
+    """Tilting a ball, collecting its balls and clearing it once the bob is still, and how a
+    warning or the tilt looks."""
+
+    settle_time: ClassVar[float]
+    look: ClassVar[Any]
+    _while_tilted: list[Any]
+    _last_bob: float | None
+    _balls_to_collect: int
+    _ball_ending: Any
+    _showing: SceneFunction | None
+
+    def tilt(self, **_: Any) -> None:
+        """Step: tilt the ball: it ends, and the next one waits until the balls are in and the bob
+        is still."""
+        game = self.machine.game
+        if not game or game.is_tilted or game.is_ending:
+            return
+        game.is_tilted = True
+        self._balls_to_collect = game.balls_in_play
+        self.info_log("Tilt. Balls to collect: %s", self._balls_to_collect)
+        self.post("tilt")
+        self.show(self.look.tilt)
+        self._collect_balls()
+        game.end_ball()
+
+    def _collect_balls(self) -> None:
+        """Hold the ball's end, and count the balls into the drains."""
+        events = self.machine.events
+        self._while_tilted = [
+            events.add_handler("ball_ending", self._hold_ball_ending, priority=-2)
+        ]
+        for device in self.machine.ball_devices.values():
+            if "drain" in device.config.tags:
+                self._while_tilted.append(
+                    events.add_handler(f"balldevice_{device.name}_ball_enter", self._drained)
+                )
+
+    def slam_tilt(self, **_: Any) -> None:
+        """Step: the slam tilt switch: the game is over."""
+        self.post("slam_tilt")
+        game = self.machine.game
+        if not game:
+            return
+        game.is_slam_tilted = True
+        self.tilt()
+
+    def _drained(self, unclaimed_balls: int = 1, **_: Any) -> None:
+        self._balls_to_collect -= unclaimed_balls
+        if self._balls_to_collect <= 0:
+            self.clear()
+
+    def _hold_ball_ending(self, queue: Any, **_: Any) -> None:
+        self._ball_ending = queue
+        queue.wait()
+        if self._balls_to_collect <= 0:
+            self.clear()
+
+    def clear(self) -> None:
+        """Step: once the balls are in: wait for the bob to settle, then clear the tilt."""
+        remaining = self._settle_remaining()
+        if remaining > 0:
+            self.delay("settle", remaining, self.clear)
+            return
+        game = self.machine.game
+        if game:
+            game.is_tilted = False
+        self.post("tilt_clear")
+        self.hide()
+        self._release()
+
+    def _release(self) -> None:
+        """The balls are in: the ball can end."""
+        self.machine.events.remove_handlers(self._while_tilted)
+        self._while_tilted = []
+        if self._ball_ending is not None:
+            queue, self._ball_ending = self._ball_ending, None
+            queue.clear()
+
+    def _settle_remaining(self) -> float:
+        if self._last_bob is None:
+            return 0.0
+        return max(self._last_bob + self.settle_time - self.machine.clock.now(), 0.0)
+
+    # --- the look
+
+    def show(self, moment: Moment) -> None:
+        """Step: a warning's or the tilt's look: its sound, and its scene."""
+        self.hide()
+        if moment.sound:
+            self.play_sound(moment.sound)
+        if moment.scene is not None:
+            self.show_scene(moment.scene)
+            self._showing = moment.scene
+            if moment.seconds is not None:
+                self.delay("scene", moment.seconds, self.hide)
+
+    def hide(self) -> None:
+        """Step: the scene it's showing goes."""
+        self.cancel_delay("scene")
+        if self._showing is not None:
+            self.remove_scene(self._showing)
+            self._showing = None
+
+
+class Tilt(_Tilting, built_in=True):
     is_optional = True
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"
@@ -151,12 +259,19 @@ class Tilt(BuiltInMode, built_in=True):
             return
         assert self.machine.game is not None and self.machine.game.player is not None
         self._last_warning = self.machine.clock.now()
-        player = self.machine.game.player
-        warnings = int(player.get(self.warnings_player_var, 0) or 0) + 1
-        player.put(self.warnings_player_var, warnings)
+        warnings = self._count_warning(self.machine.game.player)
         if warnings >= self.warnings():
             self.tilt()
             return
+        self._warn(warnings)
+
+    def _count_warning(self, player: Player) -> int:
+        warnings = int(player.get(self.warnings_player_var, 0) or 0) + 1
+        player.put(self.warnings_player_var, warnings)
+        return warnings
+
+    def _warn(self, warnings: int) -> None:
+        """A warning that doesn't tilt: posted, and its moment shown."""
         self.info_log("Tilt warning %s of %s", warnings, self.warnings())
         self.post(
             "tilt_warning",
@@ -173,88 +288,3 @@ class Tilt(BuiltInMode, built_in=True):
         if game and game.player and not game.is_ending:
             game.player.put(self.warnings_player_var, 0)
 
-    # --- tilting
-
-    def tilt(self, **_: Any) -> None:
-        """Step: tilt the ball: it ends, and the next one waits until the balls are in and the bob
-        is still."""
-        game = self.machine.game
-        if not game or game.is_tilted or game.is_ending:
-            return
-        game.is_tilted = True
-        self._balls_to_collect = game.balls_in_play
-        self.info_log("Tilt. Balls to collect: %s", self._balls_to_collect)
-        self.post("tilt")
-        self.show(self.look.tilt)
-        events = self.machine.events
-        self._while_tilted = [
-            events.add_handler("ball_ending", self._hold_ball_ending, priority=-2)
-        ]
-        for device in self.machine.ball_devices.values():
-            if "drain" in device.config.tags:
-                self._while_tilted.append(
-                    events.add_handler(f"balldevice_{device.name}_ball_enter", self._drained)
-                )
-        game.end_ball()
-
-    def slam_tilt(self, **_: Any) -> None:
-        """Step: the slam tilt switch: the game is over."""
-        self.post("slam_tilt")
-        game = self.machine.game
-        if not game:
-            return
-        game.is_slam_tilted = True
-        self.tilt()
-
-    def _drained(self, unclaimed_balls: int = 1, **_: Any) -> None:
-        self._balls_to_collect -= unclaimed_balls
-        if self._balls_to_collect <= 0:
-            self.clear()
-
-    def _hold_ball_ending(self, queue: Any, **_: Any) -> None:
-        self._ball_ending = queue
-        queue.wait()
-        if self._balls_to_collect <= 0:
-            self.clear()
-
-    def clear(self) -> None:
-        """Step: once the balls are in: wait for the bob to settle, then clear the tilt."""
-        remaining = self._settle_remaining()
-        if remaining > 0:
-            self.delay("settle", remaining, self.clear)
-            return
-        game = self.machine.game
-        if game:
-            game.is_tilted = False
-        self.post("tilt_clear")
-        self.hide()
-        self.machine.events.remove_handlers(self._while_tilted)
-        self._while_tilted = []
-        if self._ball_ending is not None:
-            queue, self._ball_ending = self._ball_ending, None
-            queue.clear()
-
-    def _settle_remaining(self) -> float:
-        if self._last_bob is None:
-            return 0.0
-        return max(self._last_bob + self.settle_time - self.machine.clock.now(), 0.0)
-
-    # --- the look
-
-    def show(self, moment: Moment) -> None:
-        """Step: a warning's or the tilt's look: its sound, and its scene."""
-        self.hide()
-        if moment.sound:
-            self.play_sound(moment.sound)
-        if moment.scene is not None:
-            self.show_scene(moment.scene)
-            self._showing = moment.scene
-            if moment.seconds is not None:
-                self.delay("scene", moment.seconds, self.hide)
-
-    def hide(self) -> None:
-        """Step: the scene it's showing goes."""
-        self.cancel_delay("scene")
-        if self._showing is not None:
-            self.remove_scene(self._showing)
-            self._showing = None

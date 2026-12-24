@@ -36,12 +36,15 @@ of ``display_seconds``.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.player import Player
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
+
+if TYPE_CHECKING:
+    from vukery.modes.game import Game
 
 Points = int | Callable[[Any], int]
 
@@ -60,6 +63,12 @@ class Entry:
     is_skipped_if_negative: bool = False
 
 
+def _is_counted(entry: Entry, score: int) -> bool:
+    """Whether an entry's shown: not when it's worth nothing, or less, and says to skip it."""
+    is_zero = score == 0 and entry.is_skipped_if_zero
+    return not (is_zero or (score < 0 and entry.is_skipped_if_negative))
+
+
 @scene
 def bonus() -> Scene:
     return Scene(
@@ -69,105 +78,24 @@ def bonus() -> Scene:
     )
 
 
-class Bonus(BuiltInMode, built_in=True):
-    is_optional = True
-    priority = 500                     # as MPF's
-    start_on = "ball_ending"
-    start_priority = -502              # once the ball's modes have stopped (0), so at -1
-    will_use_wait_queue = True              # the ball ends once the bonus is done
-    will_stop_on_ball_end = False
+class _Counting(BuiltInMode, built_in=True):
+    """The bonus counted out, entry by entry, multiplied, and added to the score."""
 
-    @dataclass(frozen=True)
-    class Look:
-        scene: SceneFunction | None = bonus
-        music: str | None = None       # a sound to play while it runs
-
-    player_vars: ClassVar[dict[str, Any]] = {"bonus_multiplier": 1}
-
-    entries: ClassVar[tuple[Entry, ...]] = ()
-    display_seconds: ClassVar[float] = 2.0
-    hurry_up_seconds: ClassVar[float] = 0.5
-    hurry_up_event: ClassVar[str | None] = "flipper_cancel"
-    end_event: ClassVar[str | None] = None
-    will_keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
-    # no bonus at all when every entry is worth nothing
-    is_skipped_if_zero: ClassVar[bool] = False
-    rounding_value: ClassVar[int | None] = None
-    rounding_direction: ClassVar[str] = "up"
-    look: ClassVar[Look] = Look()
-
-    def __init__(self, machine: Any):
-        super().__init__(machine)
-        if not self.entries:
-            raise ConfigError(
-                f"{type(self).__name__}: the bonus needs its entries: a subclass of "
-                "vukery.modes.Bonus in modes/bonus/mode.py, with entries = (Entry(...), ...)"
-            )
-        if self.rounding_direction not in ("up", "down"):
-            raise ConfigError(
-                f"{type(self).__name__}: rounding_direction is up or down, "
-                f"not {self.rounding_direction!r}"
-            )
-        self._next: Callable[[], None] | None = None
-        self._seconds = self.display_seconds
-        self._total = 0
-        self._left: list[Entry] = []
-        self._handlers: list[Any] = []
+    entries: ClassVar[tuple[Entry, ...]]
+    end_event: ClassVar[str | None]
+    will_keep_multiplier: ClassVar[bool | Callable[[Any], bool]]
+    rounding_value: ClassVar[int | None]
+    rounding_direction: ClassVar[str]
+    _next: Callable[[], None] | None
+    _seconds: float
+    _total: int
+    _left: list[Entry]
 
     @property
     def _player(self) -> Player:
         player = self.player
         assert player is not None, "the bonus runs during a game"
         return player
-
-    def scene_functions(self) -> tuple[SceneFunction, ...]:
-        return (self.look.scene,) if self.look.scene is not None else ()
-
-    # --- running
-
-    def mode_start(self, **_: Any) -> None:
-        game = self.machine.game
-        if game is None:
-            self.stop()
-            return
-        if game.is_tilted:
-            self.debug_log("Tilted: no bonus")
-            self._reset_variables()
-            self.stop()
-            return
-        if self.is_skipped_if_zero and not any(self.worth(entry)[0] for entry in self.entries):
-            self.debug_log("Nothing earned: no bonus")
-            self._reset_variables()
-            self.stop()
-            return
-        self._total = 0
-        self._left = list(self.entries)
-        self._seconds = self.display_seconds
-        events = self.machine.events
-        self._handlers = [
-            events.add_handler(event, handler)
-            for event, handler in (
-                (self.hurry_up_event, self.hurry_up),
-                (self.end_event, self.finish),
-            )
-            if event
-        ]
-        self.begin()
-        self._then(self._next_entry)
-
-    def begin(self) -> None:
-        """Step: the bonus begins (it's running: not tilted, and something's earned)."""
-        self.post("bonus_start")
-        self.publish(label="", score=0, hits=0, total=0)
-        if self.look.scene is not None:
-            self.show_scene(self.look.scene)
-        if self.look.music:
-            self.play_sound(self.look.music)
-
-    def mode_stop(self, **_: Any) -> None:
-        self.machine.events.remove_handlers(self._handlers)
-        self._handlers = []
-        self._next = None
 
     def _then(self, step: Callable[[], None]) -> None:
         self._next = step
@@ -178,30 +106,15 @@ class Bonus(BuiltInMode, built_in=True):
         if step is not None:
             step()
 
-    def hurry_up(self, **_: Any) -> None:
-        """MPF's flipper_cancel: the rest goes by faster, starting now."""
-        self._seconds = self.hurry_up_seconds
-        if self._next is not None:
-            self.cancel_delay("bonus")
-            self._step()
-
-    # --- the steps
-
     def _next_entry(self) -> None:
         while self._left:
             entry = self._left.pop(0)
             score, hits = self.worth(entry)
-            is_zero = score == 0 and entry.is_skipped_if_zero
-            is_negative = score < 0 and entry.is_skipped_if_negative
-            if is_zero or is_negative:
-                continue
-            self.count(entry, score, hits)
-            self._then(self._next_entry)
-            return
-        if self.multiplier() == 1:
-            self.total()
-        else:
-            self.subtotal()
+            if _is_counted(entry, score):
+                self.count(entry, score, hits)
+                self._then(self._next_entry)
+                return
+        (self.total if self.multiplier() == 1 else self.subtotal)()
 
     def count(self, entry: Entry, score: int, hits: int) -> None:
         """Step: an entry counted out, worth ``score`` (``hits`` times over)."""
@@ -277,3 +190,109 @@ class Bonus(BuiltInMode, built_in=True):
         for entry in self.entries:
             if entry.will_reset and entry.player_variable:
                 self._player.put(entry.player_variable, 0)
+
+
+class Bonus(_Counting, built_in=True):
+    is_optional = True
+    priority = 500                     # as MPF's
+    start_on = "ball_ending"
+    start_priority = -502              # once the ball's modes have stopped (0), so at -1
+    will_use_wait_queue = True              # the ball ends once the bonus is done
+    will_stop_on_ball_end = False
+
+    @dataclass(frozen=True)
+    class Look:
+        scene: SceneFunction | None = bonus
+        music: str | None = None       # a sound to play while it runs
+
+    player_vars: ClassVar[dict[str, Any]] = {"bonus_multiplier": 1}
+
+    entries: ClassVar[tuple[Entry, ...]] = ()
+    display_seconds: ClassVar[float] = 2.0
+    hurry_up_seconds: ClassVar[float] = 0.5
+    hurry_up_event: ClassVar[str | None] = "flipper_cancel"
+    end_event: ClassVar[str | None] = None
+    will_keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
+    # no bonus at all when every entry is worth nothing
+    is_skipped_if_zero: ClassVar[bool] = False
+    rounding_value: ClassVar[int | None] = None
+    rounding_direction: ClassVar[str] = "up"
+    look: ClassVar[Look] = Look()
+
+    def __init__(self, machine: Any):
+        super().__init__(machine)
+        if not self.entries:
+            raise ConfigError(
+                f"{type(self).__name__}: the bonus needs its entries: a subclass of "
+                "vukery.modes.Bonus in modes/bonus/mode.py, with entries = (Entry(...), ...)"
+            )
+        if self.rounding_direction not in ("up", "down"):
+            raise ConfigError(
+                f"{type(self).__name__}: rounding_direction is up or down, "
+                f"not {self.rounding_direction!r}"
+            )
+        self._next: Callable[[], None] | None = None
+        self._seconds = self.display_seconds
+        self._total = 0
+        self._left: list[Entry] = []
+        self._handlers: list[Any] = []
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        return (self.look.scene,) if self.look.scene is not None else ()
+
+    # --- running
+
+    def mode_start(self, **_: Any) -> None:
+        game = self.machine.game
+        if game is None or self._skips(game):
+            self.stop()
+            return
+        self._total, self._left, self._seconds = 0, list(self.entries), self.display_seconds
+        self._listen()
+        self.begin()
+        self._then(self._next_entry)
+
+    def _skips(self, game: Game) -> bool:
+        """Tilted, or nothing earned (with ``is_skipped_if_zero``): no bonus, but its entries
+        still reset."""
+        if game.is_tilted:
+            self.debug_log("Tilted: no bonus")
+        elif self.is_skipped_if_zero and not any(self.worth(entry)[0] for entry in self.entries):
+            self.debug_log("Nothing earned: no bonus")
+        else:
+            return False
+        self._reset_variables()
+        return True
+
+    def _listen(self) -> None:
+        events = self.machine.events
+        self._handlers = [
+            events.add_handler(event, handler)
+            for event, handler in (
+                (self.hurry_up_event, self.hurry_up),
+                (self.end_event, self.finish),
+            )
+            if event
+        ]
+
+    def begin(self) -> None:
+        """Step: the bonus begins (it's running: not tilted, and something's earned)."""
+        self.post("bonus_start")
+        self.publish(label="", score=0, hits=0, total=0)
+        if self.look.scene is not None:
+            self.show_scene(self.look.scene)
+        if self.look.music:
+            self.play_sound(self.look.music)
+
+    def mode_stop(self, **_: Any) -> None:
+        self.machine.events.remove_handlers(self._handlers)
+        self._handlers = []
+        self._next = None
+
+    def hurry_up(self, **_: Any) -> None:
+        """MPF's flipper_cancel: the rest goes by faster, starting now."""
+        self._seconds = self.hurry_up_seconds
+        if self._next is not None:
+            self.cancel_delay("bonus")
+            self._step()
+

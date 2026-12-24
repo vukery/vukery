@@ -35,12 +35,15 @@ https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036a
 """
 
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
+
+if TYPE_CHECKING:
+    from vukery.modes.game import Game
 
 MATCH_PERCENTAGE = Setting(
     "match_percentage",
@@ -119,18 +122,18 @@ class Match(BuiltInMode, built_in=True):
             self.stop()
             return
         numbers = self.numbers()
-        number = self.winner_number(numbers)
+        self._draw(game, self.winner_number(numbers), numbers)
+
+    def _draw(self, game: Game, number: int, numbers: list[int]) -> None:
+        """Show the match, post it, and wait for what it held and for its ``seconds``."""
         winners = numbers.count(number)
         self.machine.variables.set("match_number", number)
-        args: dict[str, Any] = {"winner_number": number, "winners": winners}
-        for i in range(max(game.max_players, len(numbers))):
-            args[f"match_number{i}"] = numbers[i] if i < len(numbers) else ""
         self.show_match(number, numbers, winners)
         self._waiting = {"event", "time"}
         self.events.post_queue(
             "match_has_match" if winners else "match_no_match",
             callback=self._event_released,
-            **args,
+            **_match_args(number, numbers, winners, game.max_players),
         )
         self.delay("match", self.seconds, lambda: self._done("time"))
 
@@ -154,3 +157,11 @@ class Match(BuiltInMode, built_in=True):
         self._waiting.discard(what)
         if not self._waiting and self.is_active:
             self.stop()
+
+
+def _match_args(number: int, numbers: list[int], winners: int, players: int) -> dict[str, Any]:
+    """MPF's: the number, the winners, and each player's number (blank for one not playing)."""
+    args: dict[str, Any] = {"winner_number": number, "winners": winners}
+    for i in range(max(players, len(numbers))):
+        args[f"match_number{i}"] = numbers[i] if i < len(numbers) else ""
+    return args
