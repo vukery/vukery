@@ -6,6 +6,7 @@
 [![coverage](https://raw.githubusercontent.com/vukery/vukery/badges/coverage.svg)](https://github.com/vukery/vukery/actions/workflows/specs.yml)
 [![types](https://github.com/vukery/vukery/actions/workflows/types.yml/badge.svg)](https://github.com/vukery/vukery/actions/workflows/types.yml)
 [![lint](https://github.com/vukery/vukery/actions/workflows/lint.yml/badge.svg)](https://github.com/vukery/vukery/actions/workflows/lint.yml)
+[![platforms](https://github.com/vukery/vukery/actions/workflows/platforms.yml/badge.svg)](https://github.com/vukery/vukery/actions/workflows/platforms.yml)
 [![version](https://img.shields.io/github/v/tag/vukery/vukery?label=version&sort=semver)](https://github.com/vukery/vukery/blob/main/docs/changelog.md)
 
 An AI-assisted total vukery of a pinball framework with a different mission.

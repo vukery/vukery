@@ -9,6 +9,8 @@ of opinions and decisions that keep it small and consistent.
 - **Issues.** Bug reports (with steps to reproduce), questions, and ideas,
   especially from people migrating an MPF game. They're read, and good ideas
   get built.
+- **Security problems** go in privately, not as an issue: see
+  [SECURITY.md](https://github.com/vukery/vukery/blob/main/SECURITY.md).
 - **Machines.** Running vukery on a machine of your own? Open an issue with
   its name, its hardware and a link, and it goes on the
   [Machines](https://vukery.com/machines/) page.
