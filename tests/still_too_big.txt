@@ -55,9 +55,6 @@ vukery/mc/app.py run function
 vukery/mc/app.py run parameters
 vukery/mc/app.py waiting function
 vukery/mc/app.py waiting_layout parameters
-vukery/mc/decode.py _keep function
-vukery/mc/decode.py duration function
-vukery/mc/decode.py get_audio_data function
 vukery/mc/paint.py Paint class
 vukery/mc/paint.py _rounded function
 vukery/mc/paint.py _rounded parameters
@@ -66,8 +63,6 @@ vukery/mc/paint.py rectangle function
 vukery/mc/paint.py rectangle parameters
 vukery/mc/paint.py text function
 vukery/mc/paint.py text parameters
-vukery/mc/video.py _read function
-vukery/mc/video.py picture function
 vukery/organize.py organize function
 vukery/organize.py plan function
 vukery/organize.py segments function

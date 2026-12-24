@@ -61,22 +61,22 @@ class Pictures:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
-            assert process.stdout is not None
-            length = self.width * self.height * 3
-            while not self._closed.is_set():
-                picture = process.stdout.read(length)
-                if len(picture) < length:
-                    return
-                self._hand_over(picture)
+            self._pass_on(process)
         except (OSError, decode.SoundDecodeError) as e:
             log.warning("Can't play video %s: %s", self.file, e)
         finally:
             self.begun.set()
-            if process is not None:
-                process.kill()
-                process.wait()
-                if process.stdout:
-                    process.stdout.close()
+            _kill(process)
+
+    def _pass_on(self, process: subprocess.Popen[bytes]) -> None:
+        """Each picture ffmpeg reads, until the video's over or it's closed."""
+        assert process.stdout is not None
+        length = self.width * self.height * 3
+        while not self._closed.is_set():
+            picture = process.stdout.read(length)
+            if len(picture) < length:
+                return
+            self._hand_over(picture)
 
     def _hand_over(self, picture: bytes) -> None:
         while not self._closed.is_set():
@@ -86,6 +86,15 @@ class Pictures:
                 continue
             self.begun.set()
             return
+
+
+def _kill(process: subprocess.Popen[bytes] | None) -> None:
+    if process is None:
+        return
+    process.kill()
+    process.wait()
+    if process.stdout:
+        process.stdout.close()
 
 
 class _Showing:
@@ -147,15 +156,7 @@ class VideoBook:
 
     def picture(self, state: MediaState, display: str, item: DrawVideo) -> Any:
         """The picture of ``item`` to draw now, or None before the first one's ready."""
-        key = (display, item.video)
-        showing = self._showing.get(key)
-        if showing is not None and item.seconds < showing.seconds:   # shown again: from the top
-            self._let_go(showing)
-            showing = None
-        if showing is None:
-            ready = self._next.pop(item.video, None) or self._open(state, item.video)
-            showing = self._showing[key] = _Showing(ready)
-
+        showing = self._showing_of(state, display, item)
         showing.seconds, showing.drawn_at = item.seconds, state.now()
         pictures = showing.pictures
         if (picture := pictures.at(item.seconds)) is not None:
@@ -166,6 +167,17 @@ class VideoBook:
                 showing.texture,
             )
         return showing.texture
+
+    def _showing_of(self, state: MediaState, display: str, item: DrawVideo) -> _Showing:
+        key = (display, item.video)
+        showing = self._showing.get(key)
+        if showing is not None and item.seconds < showing.seconds:   # shown again: from the top
+            self._let_go(showing)
+            showing = None
+        if showing is None:
+            ready = self._next.pop(item.video, None) or self._open(state, item.video)
+            showing = self._showing[key] = _Showing(ready)
+        return showing
 
     def tidy(self, state: MediaState) -> None:
         """Let go of the videos whose scenes have gone, and get them ready for next time."""

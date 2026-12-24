@@ -140,12 +140,27 @@ def duration(file: str) -> float | None:
     """The file's length in seconds, from ffprobe (it comes with ffmpeg), if it can tell: kept
     from before, if it hasn't changed."""
     kept = _kept(file, "seconds")
-    if kept is not None and (known := _read_kept(kept)) is not None:
-        try:
-            return float(known)
-        except ValueError:
-            pass
+    if (seconds := _kept_seconds(kept)) is not None:
+        return seconds
 
+    seconds = _probe(file)
+    if seconds is not None:
+        _keep(kept, str(seconds).encode())
+    return seconds
+
+
+def _kept_seconds(kept: Path | None) -> float | None:
+    known = None if kept is None else _read_kept(kept)
+    if known is None:
+        return None
+    try:
+        return float(known)
+    except ValueError:
+        return None
+
+
+def _probe(file: str) -> float | None:
+    """What ffprobe says, if it's there and can tell."""
     probe = shutil.which("ffprobe")
     if probe is None:
         return None
@@ -156,12 +171,9 @@ def duration(file: str) -> float | None:
         check=False,
     )
     try:
-        seconds = float(result.stdout.strip())
+        return float(result.stdout.strip())
     except ValueError:
         return None
-
-    _keep(kept, str(seconds).encode())
-    return seconds
 
 
 def kept_folder() -> Path:
@@ -216,10 +228,14 @@ def _keep(kept: Path | None, data: bytes) -> None:
         partial.write_bytes(data)
         partial.replace(kept)
     except OSError:
-        try:
-            partial.unlink(missing_ok=True)
-        except OSError:
-            pass                          # there's no folder to write it in
+        _discard(partial)
+
+
+def _discard(partial: Path) -> None:
+    try:
+        partial.unlink(missing_ok=True)
+    except OSError:
+        pass                          # there's no folder to write it in
 
 
 def audio_format() -> Any:
@@ -336,20 +352,23 @@ def pipe_source(
 
         def get_audio_data(self, num_bytes: float, compensation_time: float = 0.0) -> Any:
             wanted = self.audio_format.align(int(num_bytes))
-            data = self._read(wanted)
-            while len(data) < wanted and self._next is not None:   # around again
+            data = self._around(self._read(wanted), wanted)
+            if not data:
+                return None
+            timestamp = self._at
+            self._at += len(data) / BYTES_PER_SECOND
+            return AudioData(data, len(data), timestamp, len(data) / BYTES_PER_SECOND)
+
+        def _around(self, data: bytes, wanted: int) -> bytes:
+            """Around again, for a loop: the rest from where it goes back to."""
+            while len(data) < wanted and self._next is not None:
                 self._close(self._process)
                 self._process, self._next = self._next, self._open(loop_start_at, exact=True)
                 more = self._read(wanted - len(data))
                 if not more:          # nothing there to loop
                     break
                 data += more
-
-            if not data:
-                return None
-            timestamp = self._at
-            self._at += len(data) / BYTES_PER_SECOND
-            return AudioData(data, len(data), timestamp, len(data) / BYTES_PER_SECOND)
+            return data
 
         def _read(self, count: int) -> bytes:
             assert self._process is not None
