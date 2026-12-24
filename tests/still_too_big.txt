@@ -50,11 +50,6 @@ vukery/devices/ball_device.py check function
 vukery/devices/ball_device.py receive_simulated_ball function
 vukery/devices/ball_device.py recount function
 vukery/devices/ball_device.py setup_eject function
-vukery/devices/ball_search.py BallSearch class
-vukery/devices/ball_search.py __init__ function
-vukery/devices/ball_search.py _run function
-vukery/devices/ball_search.py from_yaml function
-vukery/devices/ball_search.py give_up function
 vukery/generator.py _with_font function
 vukery/generator.py create_machine function
 vukery/generator.py set_font function

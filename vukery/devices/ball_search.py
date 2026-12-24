@@ -43,6 +43,7 @@ from vukery.core.yaml_values import names
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
+    from vukery.modes.game import Game
 
 FAILED_ACTIONS = ("new_ball", "end_ball", "end_game")
 SETTINGS = {
@@ -89,15 +90,8 @@ class PlayfieldConfig:
 
     @classmethod
     def from_yaml(cls, section: dict[str, Any]) -> PlayfieldConfig:
-        if extra := sorted(set(section) - {"playfield"}):
-            raise ConfigError(
-                "playfields: only one playfield, named playfield, is supported "
-                f"(not {', '.join(extra)})"
-            )
-        data: dict[str, Any] = section.get("playfield") or {}
+        data = _playfield(section)
         where = "playfields: playfield"
-        if unknown := sorted(set(data) - SETTINGS):
-            raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
         action = str(data.get("ball_search_failed_action", "new_ball"))
         if action not in FAILED_ACTIONS:
             raise ConfigError(
@@ -142,6 +136,19 @@ class PlayfieldConfig:
         )
 
 
+def _playfield(section: dict[str, Any]) -> dict[str, Any]:
+    """The one playfield's settings."""
+    if extra := sorted(set(section) - {"playfield"}):
+        raise ConfigError(
+            "playfields: only one playfield, named playfield, is supported "
+            f"(not {', '.join(extra)})"
+        )
+    data: dict[str, Any] = section.get("playfield") or {}
+    if unknown := sorted(set(data) - SETTINGS):
+        raise ConfigError(f"playfields: playfield: not supported: {', '.join(unknown)}")
+    return data
+
+
 def _events(data: dict[str, Any], key: str, default: tuple[str, ...]) -> tuple[str, ...]:
     return names(data[key], f"playfields: playfield: {key}") if key in data else default
 
@@ -164,28 +171,177 @@ class Searcher:
     restore: Callable[[], None] | None = None
 
 
-class BallSearch(RenamedState, Logs):
+class _Failing(RenamedState, Logs):
+    """A ball it gave up on: counted lost, the failed action done, and found if it drains."""
 
     renamed_state: ClassVar[dict[str, str]] = {
         "enabled": "is_enabled",
         "started": "is_searching",
         "blocked": "is_blocked",
     }
+    config: PlayfieldConfig
+    machine: Machine
+    is_searching: bool
+    lost_balls: int
+    _balls_out: int
+
+    def disable(self) -> None:
+        raise NotImplementedError     # ball search's
+
+    def cancel(self, **_: Any) -> None:
+        """Give up now (MPF: ``cancel_ball_search``)."""
+        if self.is_searching:
+            self.give_up()
+
+    def give_up(self) -> None:
+        """The ball's lost: count it, and do ``ball_search_failed_action``."""
+        self.info_log("Ball search failed to find the ball. Giving up")
+        self.disable()
+        self.machine.events.post("ball_search_failed")
+        lost, self._balls_out = self._balls_out, 0
+        self.lost_balls += lost
+        self.machine.playfield.lost(lost)
+        if (game := self.machine.game) is not None:
+            self._failed(game, lost)
+
+    def _failed(self, game: Game, lost: int) -> None:
+        """``ball_search_failed_action``: a new ball, the game's end, or the ball's."""
+        match self.config.ball_search_failed_action:
+            case "new_ball":
+                self._new_ball(game, lost)
+            case "end_game":
+                game.end()
+            case _:
+                game.end_ball()
+
+    def _new_ball(self, game: Game, lost: int) -> None:
+        trough = self.machine.trough()
+        if trough is not None and trough.available >= lost > 0:
+            self.machine.playfield.add_ball(lost)
+        else:
+            self.info_log("No more balls left. Ending the game")
+            game.end()
+
+    def _lost_ball_found(self, balls: int = 0, **_: Any) -> dict[str, Any]:
+        """A ball we gave up on rolled into the drain: it's found, not a drain of the ball in
+        play."""
+        found = min(balls, self.lost_balls)
+        if found <= 0:
+            return {}
+        self.lost_balls -= found
+        self.info_log("A lost ball turned up (%s still lost)", self.lost_balls)
+        return {"balls": balls - found}
+
+
+class _Searching(_Failing):
+    """A search, phase by phase and device by device, and what happens when it fails."""
+
+    config: PlayfieldConfig
+    machine: Machine
+    searchers: list[Searcher]
+    is_enabled: bool
+    is_searching: bool
+    phase: int
+    iteration: int
+    lost_balls: int
+    _iterator: Iterator[Searcher]
+    _timer: Any
+    _balls_out: int
+
+    def _cancel_timer(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def start(self) -> None:
+        if not self.is_enabled or self.is_searching or not self.searchers:
+            return
+        self.is_searching = True
+        self.phase = self.iteration = 1
+        self._iterator = iter(list(self.searchers))
+        self.info_log("Starting ball search")
+        self.machine.events.post("ball_search_started")
+        self.machine.events.post("ball_search_phase_1", iteration=1)
+        self._run()
+
+    def stop(self) -> None:
+        if not self.is_searching:
+            return
+        self.info_log("Stopping ball search")
+        self.is_searching = False
+        self._cancel_timer()
+        for searcher in self.searchers:
+            if searcher.restore:
+                searcher.restore()
+        self.machine.events.post("ball_search_stopped")
+
+    def _run(self) -> None:
+        """One step: call devices in turn until one fires, then wait; between rounds, wait
+        longer."""
+        self._timer = None
+        if not self.config.phase_searches[self.phase - 1]:
+            self._skip_phase()
+            return
+        wait = self.config.ball_search_interval
+        while (found := self._next_searcher(wait)) is not None:
+            searcher, wait = found
+            if searcher.callback(self.phase, self.iteration):
+                self._timer = self.machine.clock.call_later(wait, self._run)
+                return
+
+    def _skip_phase(self) -> None:
+        """A phase of no searches: the next, or giving up after the last."""
+        self.phase += 1
+        if self.phase > 3:
+            self.give_up()
+        else:
+            self._run()
+
+    def _next_searcher(self, wait: float) -> tuple[Searcher, float] | None:
+        """The next device to call, and how long to wait after it fires: longer once a round is
+        over. None: it's given up."""
+        searcher = next(self._iterator, None)
+        if searcher is None:
+            if not self._next_round():
+                return None
+            searcher, wait = next(self._iterator), self.config.ball_search_wait_after_iteration
+        self.debug_log(
+            "Ball search: %s (phase %s, iteration %s)",
+            searcher.name,
+            self.phase,
+            self.iteration,
+        )
+        return searcher, wait
+
+    def _next_round(self) -> bool:
+        """Every device again: the next iteration, or the next phase. False: it's given up."""
+        self.iteration += 1
+        if self.iteration > self.config.phase_searches[self.phase - 1]:
+            self.phase, self.iteration = self.phase + 1, 1
+            if self.phase > 3:
+                self.give_up()
+                return False
+        self.machine.events.post(f"ball_search_phase_{self.phase}", iteration=self.iteration)
+        self._iterator = iter(list(self.searchers))
+        return True
+
+class BallSearch(_Searching):
+
     def __init__(self, config: PlayfieldConfig, machine: Machine):
-        self.config = config
-        self.machine = machine
+        self.config, self.machine = config, machine
         self.configure_logging("ball_search")
         self.searchers: list[Searcher] = []
-        self.is_enabled = False     # armed: the timer runs
-        self.is_searching = False   # searching now
-        self.is_blocked = False
-        self.phase = 0
-        self.iteration = 0
+        # armed (the timer runs), searching now, and blocked
+        self.is_enabled = self.is_searching = self.is_blocked = False
+        self.phase = self.iteration = 0
         self.lost_balls = 0         # given up on: the machine knows that many fewer balls
         self._iterator: Iterator[Searcher] = iter(())
         self._timer: Any = None     # the quiet timer, or the next step of a search
         self._balls_out = 0
-        events = machine.events
+        self._listen()
+
+    def _listen(self) -> None:
+        events, config = self.machine.events, self.config
         events.add_handler("request_to_start_game", self._request_to_start_game, priority=99)
         events.add_handler("ball_drain", self._lost_ball_found, priority=2000)   # before ball saves
         events.add_handler("cancel_ball_search", self.cancel)
@@ -250,112 +406,7 @@ class BallSearch(RenamedState, Logs):
             self._cancel_timer()
             self._timer = self.machine.clock.call_later(self.config.ball_search_timeout, self.start)
 
-    def _cancel_timer(self) -> None:
-        if self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
-
     # --- searching
-
-    def start(self) -> None:
-        if not self.is_enabled or self.is_searching or not self.searchers:
-            return
-        self.is_searching = True
-        self.phase = self.iteration = 1
-        self._iterator = iter(list(self.searchers))
-        self.info_log("Starting ball search")
-        self.machine.events.post("ball_search_started")
-        self.machine.events.post("ball_search_phase_1", iteration=1)
-        self._run()
-
-    def stop(self) -> None:
-        if not self.is_searching:
-            return
-        self.info_log("Stopping ball search")
-        self.is_searching = False
-        self._cancel_timer()
-        for searcher in self.searchers:
-            if searcher.restore:
-                searcher.restore()
-        self.machine.events.post("ball_search_stopped")
-
-    def _run(self) -> None:
-        """One step: call devices in turn until one fires, then wait; between rounds, wait
-        longer."""
-        self._timer = None
-        if not self.config.phase_searches[self.phase - 1]:
-            self.phase += 1
-            if self.phase > 3:
-                self.give_up()
-            else:
-                self._run()
-            return
-        wait = self.config.ball_search_interval
-        while True:
-            searcher = next(self._iterator, None)
-            if searcher is None:
-                self.iteration += 1
-                if self.iteration > self.config.phase_searches[self.phase - 1]:
-                    self.phase += 1
-                    self.iteration = 1
-                    if self.phase > 3:
-                        self.give_up()
-                        return
-                self.machine.events.post(
-                    f"ball_search_phase_{self.phase}",
-                    iteration=self.iteration,
-                )
-                self._iterator = iter(list(self.searchers))
-                searcher = next(self._iterator)
-                wait = self.config.ball_search_wait_after_iteration
-            self.debug_log(
-                "Ball search: %s (phase %s, iteration %s)",
-                searcher.name,
-                self.phase,
-                self.iteration,
-            )
-            if searcher.callback(self.phase, self.iteration):
-                self._timer = self.machine.clock.call_later(wait, self._run)
-                return
-
-    def cancel(self, **_: Any) -> None:
-        """Give up now (MPF: ``cancel_ball_search``)."""
-        if self.is_searching:
-            self.give_up()
-
-    def give_up(self) -> None:
-        """The ball's lost: count it, and do ``ball_search_failed_action``."""
-        self.info_log("Ball search failed to find the ball. Giving up")
-        self.disable()
-        self.machine.events.post("ball_search_failed")
-        lost, self._balls_out = self._balls_out, 0
-        self.lost_balls += lost
-        self.machine.playfield.lost(lost)
-        game = self.machine.game
-        if game is None:
-            return
-        match self.config.ball_search_failed_action:
-            case "new_ball":
-                trough = self.machine.trough()
-                if trough is not None and trough.available >= lost > 0:
-                    self.machine.playfield.add_ball(lost)
-                else:
-                    self.info_log("No more balls left. Ending the game")
-                    game.end()
-            case "end_game":
-                game.end()
-            case _:
-                game.end_ball()
-
-    def _lost_ball_found(self, balls: int = 0, **_: Any) -> dict[str, Any]:
-        """A ball we gave up on rolled into the drain: it's found, not a drain of the ball in
-        play."""
-        found = min(balls, self.lost_balls)
-        if found <= 0:
-            return {}
-        self.lost_balls -= found
-        self.info_log("A lost ball turned up (%s still lost)", self.lost_balls)
-        return {"balls": balls - found}
 
     def _request_to_start_game(self, **_: Any) -> bool:
         if self.is_searching:
