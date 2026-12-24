@@ -1,9 +1,6 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
 vukery/__init__.py _version function
-vukery/generator.py _with_font function
-vukery/generator.py create_machine function
-vukery/generator.py set_font function
 vukery/pairing.py pair function
 vukery/platforms/cobrapin/chain.py Chain class
 vukery/platforms/cobrapin/chain.py __init__ function
@@ -69,6 +66,3 @@ vukery/platforms/fast/fast_led.py get_fade_and_brightness function
 vukery/platforms/fast/fast_port_detector.py __init__ function
 vukery/platforms/fast/fast_port_detector.py _connect_task function
 vukery/platforms/serial_port.py usb_drivers function
-vukery/pytest_plugin.py pytest_sessionfinish function
-vukery/shows.py step parameters
-vukery/watching.py main function

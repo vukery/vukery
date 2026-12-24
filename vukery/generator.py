@@ -28,41 +28,61 @@ NAME = re.compile(r"[a-z][a-z0-9_-]*")
 
 def create_machine(folder: Path) -> list[Path]:
     """Create a machine in ``folder`` (new or empty). Returns the files created, relative to it."""
-    name = folder.name
-    if not NAME.fullmatch(name):
+    from vukery.organize import organize
+
+    _check_new(folder)
+    created = [*_from_templates(folder), *_asset_folders(folder)]
+    # the template is one file: each section goes to its own, by convention
+    organized = organize(folder)
+    created += [Path("config") / file for file in organized.created]
+    return sorted(set(created))
+
+
+def _check_new(folder: Path) -> None:
+    if not NAME.fullmatch(folder.name):
         raise ConfigError(
-            f"{name!r} isn't a good machine name: use lowercase letters, digits, - and _, "
+            f"{folder.name!r} isn't a good machine name: use lowercase letters, digits, - and _, "
             "starting with a letter (e.g. combat, grand-prix)"
         )
     if folder.exists() and any(folder.iterdir()):
         raise ConfigError(f"{folder} already exists and isn't empty")
+
+
+def _from_templates(folder: Path) -> list[Path]:
+    """Each template, filled in, in its place."""
+    name = folder.name
     values = {"{{name}}": name, "{{module}}": name.replace("-", "_"), "{{version}}": __version__}
-
-    def fill(text: str) -> str:
-        for key, value in values.items():
-            text = text.replace(key, value)
-        return text
-
     created: list[Path] = []
     for template in sorted(TEMPLATE.rglob("*.tmpl")):
-        relative = Path(fill(str(template.relative_to(TEMPLATE).with_suffix(""))))
-        if relative.name in DOTFILES:
-            relative = relative.with_name("." + relative.name)
+        relative = _made_from(template, values)
         target = folder / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(fill(template.read_text()))
+        target.write_text(_filled(template.read_text(), values))
         created.append(relative)
+    return created
+
+
+def _made_from(template: Path, values: dict[str, str]) -> Path:
+    """Where a template's file goes in the machine: dotfiles with their dot."""
+    relative = Path(_filled(str(template.relative_to(TEMPLATE).with_suffix("")), values))
+    return relative.with_name("." + relative.name) if relative.name in DOTFILES else relative
+
+
+def _filled(text: str, values: dict[str, str]) -> str:
+    for key, value in values.items():
+        text = text.replace(key, value)
+    return text
+
+
+def _asset_folders(folder: Path) -> list[Path]:
+    """The asset folders, each with a ``.gitkeep`` so git keeps it."""
+    created: list[Path] = []
     for asset in ASSET_FOLDERS:
         keep = Path("assets") / asset / ".gitkeep"
         (folder / keep).parent.mkdir(parents=True, exist_ok=True)
         (folder / keep).touch()
         created.append(keep)
-    from vukery.organize import organize
-
-    # the template is one file: each section goes to its own, by convention
-    organized = organize(folder)
-    created += [Path("config") / file for file in organized.created]
-    return sorted(set(created))
+    return created
 
 
 TOP_LEVEL = re.compile(r"[^\s#]")
@@ -76,22 +96,32 @@ def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tupl
     The name must be one ``vuk what fonts`` lists. Returns the file changed, and the other config
     files whose own ``media: font:`` overrides it.
     """
-    import yaml
-
-    from vukery.media import fonts
-
     config = game_dir / "config"
     if not (config / "machine.yaml").is_file():
         raise ConfigError(
             f"{game_dir.resolve()} isn't a machine folder (no config/machine.yaml): cd into one, "
             "or give it with -C DIR"
         )
+    path = _media_file(config)
+    _check_font(game_dir, font, system)
+    _font_set(path, game_dir, font)
+    return path, _overriding(config, path)
+
+
+def _media_file(config: Path) -> Path:
+    """The config file with ``media:`` in it, or config/media.yaml by convention."""
     with_media = [
         file
         for file in sorted(config.glob("*.yaml"))
         if any(re.match(r"media:", line) for line in file.read_text().splitlines())
     ]
-    path = with_media[0] if with_media else config / CONFIG_FILE["media"]
+    return with_media[0] if with_media else config / CONFIG_FILE["media"]
+
+
+def _check_font(game_dir: Path, font: str, system: list[str] | None) -> None:
+    """A font the machine has, or this computer: ``system``'s, if given."""
+    from vukery.media import fonts
+
     known = [*fonts.machine_fonts(game_dir), *(fonts.system_fonts() if system is None else system)]
     if font not in known:
         close = [name for name in known if name.casefold() == font.casefold()]
@@ -101,18 +131,36 @@ def set_font(game_dir: Path, font: str, system: list[str] | None = None) -> tupl
             else " vuk what fonts lists the ones it can use."
         )
         raise ConfigError(f"{font!r} isn't in assets/fonts/ or on this computer.{hint}")
+
+
+def _yaml_value(font: str) -> str:
+    """The font's name as YAML says it: in quotes, unless it reads the same without."""
+    import yaml
+
     try:
         bare = yaml.safe_load(f"font: {font}") == {"font": font}
     except yaml.YAMLError:
         bare = False
-    value = font if bare else '"' + font.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return font if bare else '"' + font.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _font_set(path: Path, game_dir: Path, font: str) -> None:
+    """``media: font:`` set in ``path``, if YAML reads it back as that font."""
+    import yaml
+
     text = path.read_text() if path.is_file() else _header_for(path, game_dir)
-    changed = _with_font(text, value)
+    changed = _with_font(text, _yaml_value(font))
     data: Any = yaml.safe_load(changed)
     if _media(data).get("font") != font:
         raise ConfigError(f"couldn't set media: font: in {path}: edit it by hand")
     path.write_text(changed)
-    return path, [
+
+
+def _overriding(config: Path, path: Path) -> list[Path]:
+    """The other config files with a ``media: font:`` of their own."""
+    import yaml
+
+    return [
         other
         for other in sorted(config.rglob("*.yaml"))
         if other != path and "font" in _media(yaml.safe_load(other.read_text()))
@@ -136,28 +184,38 @@ def _with_font(text: str, value: str) -> str:
     lines = text.splitlines(keepends=True)
     start = next((i for i, line in enumerate(lines) if re.match(r"media:\s*(#.*)?$", line)), None)
     if start is None:
-        if any(line.startswith("media:") for line in lines):
-            raise ConfigError("media: is written on one line: edit it by hand")
-        return (
-            text
-            + ("" if text.endswith("\n") or not text else "\n")
-            + f"\nmedia:\n  font: {value}\n"
-        )
+        return _with_media(text, lines, value)
     end = next((i for i in range(start + 1, len(lines)) if TOP_LEVEL.match(lines[i])), len(lines))
     section = [
         i
         for i in range(start + 1, end)
         if lines[i].strip() and not lines[i].lstrip().startswith("#")
     ]
-    indent = (
-        lines[section[0]][: len(lines[section[0]]) - len(lines[section[0]].lstrip())]
-        if section
-        else "  "
-    )
+    indent = _indent(lines, section)
+    if not _replaced(lines, section, indent, value):
+        lines.insert(start + 1, f"{indent}font: {value}\n")
+    return "".join(lines)
+
+
+def _with_media(text: str, lines: list[str], value: str) -> str:
+    """A ``media:`` section, added at the end, with the font."""
+    if any(line.startswith("media:") for line in lines):
+        raise ConfigError("media: is written on one line: edit it by hand")
+    return text + ("" if text.endswith("\n") or not text else "\n") + f"\nmedia:\n  font: {value}\n"
+
+
+def _indent(lines: list[str], section: list[int]) -> str:
+    """How far in the section's settings are (two spaces, in an empty one)."""
+    if not section:
+        return "  "
+    first = lines[section[0]]
+    return first[: len(first) - len(first.lstrip())]
+
+
+def _replaced(lines: list[str], section: list[int], indent: str, value: str) -> bool:
+    """The section's ``font:`` changed to ``value``, keeping its comment, if it has one."""
     for i in section:
         if match := re.match(rf"{indent}font:\s*([^#\n]*?)(\s*#.*)?$", lines[i].rstrip("\n")):
-            comment = match.group(2) or ""
-            lines[i] = f"{indent}font: {value}{comment}\n"
-            return "".join(lines)
-    lines.insert(start + 1, f"{indent}font: {value}\n")
-    return "".join(lines)
+            lines[i] = f"{indent}font: {value}{match.group(2) or ''}\n"
+            return True
+    return False

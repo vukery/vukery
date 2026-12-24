@@ -38,7 +38,7 @@ HOLD = -1                     # a step that lasts until the show is stopped
 Coils = str | Sequence[str] | Mapping[str, str | int]
 
 
-def step(
+def step(  # smells fine: a show's steps, written by keyword in every game
     seconds: float = 1.0,
     lights: Mapping[str, str] | None = None,
     coils: Coils = (),

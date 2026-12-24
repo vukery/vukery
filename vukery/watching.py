@@ -16,6 +16,8 @@ import socket
 import subprocess
 import sys
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 from vukery.core.config import load_game_config
@@ -29,13 +31,21 @@ TUNNEL_SECONDS = 60         # for ssh to connect (and ask for a password, if it 
 def main(game_dir: Path, address: str | None) -> int:
     game_dir = game_dir.resolve()
     address = address or f"{game_dir.name}.local"
-    try:
-        remote_port = _machine_port(game_dir)
-    except ConfigError as e:
-        print(f"vuk me: {e}", file=sys.stderr)
+    remote_port = _machine_port(game_dir)
+    if remote_port is None:
         return 1
-    local_port = _free_port()
+    with _tunnel(address, remote_port) as (tunnel, local_port):
+        try:
+            return _watch(game_dir, address, local_port, tunnel)
+        except KeyboardInterrupt:
+            return 0
 
+
+@contextmanager
+def _tunnel(address: str, remote_port: int) -> Generator[tuple[subprocess.Popen[bytes], int]]:
+    """ssh, forwarding a free port here to the machine's media server, until it's done: it, and
+    the port."""
+    local_port = _free_port()
     print(f"Connecting to {address}…")
     tunnel = subprocess.Popen(
         [
@@ -51,31 +61,39 @@ def main(game_dir: Path, address: str | None) -> int:
         ],
     )
     try:
-        if not _is_open(local_port, tunnel):
-            print(f"vuk me: can't reach {address} over ssh", file=sys.stderr)
-            return 1
-        print(f"Watching {address}. Close the dashboard to stop.")
-        dashboard = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "vukery.dashboard",
-                str(local_port),
-                "--watch",
-                str(game_dir),
-            ],
-        )
-        return dashboard.wait()
-    except KeyboardInterrupt:
-        return 0
+        yield tunnel, local_port
     finally:
         tunnel.terminate()
         tunnel.wait()
 
 
-def _machine_port(game_dir: Path) -> int:
-    """The media server's port, as the machine's config (production) has it."""
-    config = load_game_config(game_dir, "production")
+def _watch(game_dir: Path, address: str, port: int, tunnel: subprocess.Popen[bytes]) -> int:
+    """The dashboard, once the tunnel's up, until it's closed."""
+    if not _is_open(port, tunnel):
+        print(f"vuk me: can't reach {address} over ssh", file=sys.stderr)
+        return 1
+    print(f"Watching {address}. Close the dashboard to stop.")
+    dashboard = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "vukery.dashboard",
+            str(port),
+            "--watch",
+            str(game_dir),
+        ],
+    )
+    return dashboard.wait()
+
+
+def _machine_port(game_dir: Path) -> int | None:
+    """The media server's port, as the machine's config (production) has it: None (and why) if
+    it doesn't load."""
+    try:
+        config = load_game_config(game_dir, "production")
+    except ConfigError as e:
+        print(f"vuk me: {e}", file=sys.stderr)
+        return None
     return int(config.section("media").get("port", protocol.DEFAULT_PORT))
 
 

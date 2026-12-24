@@ -127,7 +127,6 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 def pytest_sessionfinish(session: pytest.Session) -> None:
     """The controller (not an xdist worker) adds this run to the history."""
     config = session.config
-    root = config.rootpath
     if hasattr(config, "workerinput"):
         return
 
@@ -135,11 +134,12 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     if file := config.getoption("vukery_results"):
         passed = {spec: not entry["failed"] for spec, entry in results.items()}
         Path(file).write_text(json.dumps(passed))
-    if config.getoption("vukery_no_history"):
-        return
-    if not (root / "tests").is_dir():
-        return
+    if not config.getoption("vukery_no_history") and (config.rootpath / "tests").is_dir():
+        _record(config.rootpath, results)
 
+
+def _record(root: Path, results: dict[str, Any]) -> None:
+    """Each spec that ran (or failed), passed or not, in the machine's spec history."""
     from vukery.flaky import History, fingerprint
 
     history = History(root)
