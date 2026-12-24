@@ -30,14 +30,22 @@ def size(path: Path) -> tuple[int, int] | None:
     except OSError:
         return None
     try:
-        if data[:8] == PNG and data[12:16] == b"IHDR":
-            width, height = struct.unpack_from(">II", data, 16)
-            return (width, height) if width and height else None
-        if data[:2] == b"\xff\xd8":
-            return _jpeg_size(data)
+        return _size(data)
     except struct.error:
         return None
+
+
+def _size(data: bytes) -> tuple[int, int] | None:
+    if data[:8] == PNG and data[12:16] == b"IHDR":
+        width, height = struct.unpack_from(">II", data, 16)
+        return _sized(width, height)
+    if data[:2] == b"\xff\xd8":
+        return _jpeg_size(data)
     return None
+
+
+def _sized(width: int, height: int) -> tuple[int, int] | None:
+    return (width, height) if width and height else None
 
 
 def _jpeg_size(data: bytes) -> tuple[int, int] | None:
@@ -47,18 +55,20 @@ def _jpeg_size(data: bytes) -> tuple[int, int] | None:
         if data[at] != 0xFF:
             return None
         marker = data[at + 1]
-        if marker == 0xFF:          # padding
-            at += 1
-            continue
-        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:   # no length
-            at += 2
-            continue
-        length = struct.unpack_from(">H", data, at + 2)[0]
         if marker in JPEG_FRAMES:
             height, width = struct.unpack_from(">HH", data, at + 5)
-            return (width, height) if width and height else None
-        at += 2 + length
+            return _sized(width, height)
+        at += _segment_length(data, at, marker)
     return None
+
+
+def _segment_length(data: bytes, at: int, marker: int) -> int:
+    """How far it is to the next marker."""
+    if marker == 0xFF:          # padding
+        return 1
+    if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:   # no length
+        return 2
+    return 2 + struct.unpack_from(">H", data, at + 2)[0]
 
 
 def machine_images(game_dir: Path) -> dict[str, Path]:

@@ -70,11 +70,10 @@ def key_name(text: Any) -> str:
     if str(text).endswith("+") and len(str(text)) > 1:   # "ctrl++": the + key
         parts = [*parts[:-2], "+"]
     *modifiers, key = parts
-    for modifier in modifiers:
-        if modifier not in MODIFIERS:
-            raise ConfigError(
-                f"keyboard: {text}: {modifier!r} isn't a modifier ({', '.join(MODIFIERS)})"
-            )
+    if unknown := [modifier for modifier in modifiers if modifier not in MODIFIERS]:
+        raise ConfigError(
+            f"keyboard: {text}: {unknown[0]!r} isn't a modifier ({', '.join(MODIFIERS)})"
+        )
     if not key:
         raise ConfigError(f"keyboard: {text!r} has no key")
     key = ALIASES.get(key, key)
@@ -83,35 +82,42 @@ def key_name(text: Any) -> str:
 
 def load(section: dict[str, Any], switches: set[str]) -> dict[str, Key]:
     keys: dict[str, Key] = {}
-    for raw, entry in section.items():
-        if str(raw) in SECTION_SETTINGS:
-            continue
+    for raw, entry in ((r, e) for r, e in section.items() if str(r) not in SECTION_SETTINGS):
         if str(raw) == "debug":
             raise unknown_settings("keyboard", ["debug"])
-        name = key_name(raw)
-        data = mapping(entry, f"keyboard: {raw}")
-        where = f"keyboard: {raw}"
-        unknown = sorted(set(data) - SETTINGS)
-        if unknown:
-            raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
-        switch, event = data.get("switch"), data.get("event")
-        match switch, event:
-            case None, None:
-                raise ConfigError(f"{where}: give it a switch or an event")
-            case str(), str():
-                raise ConfigError(f"{where}: a key presses a switch or posts an event, not both")
-            case str(), None if switch not in switches:
-                raise ConfigError(f"{where}: no switch named {switch!r}")
-            case _:
-                pass
-        if name in keys:
-            raise ConfigError(f"{where}: the same key as another entry ({name})")
-        keys[name] = Key(
-            name,
-            None if switch is None else str(switch),
-            bool(data.get("is_toggle", False)),
-            bool(data.get("is_inverted", False)),
-            None if event is None else str(event),
-            mapping(data.get("params"), f"{where}: params"),
-        )
+        key = _key(raw, entry, switches)
+        if key.name in keys:
+            raise ConfigError(f"keyboard: {raw}: the same key as another entry ({key.name})")
+        keys[key.name] = key
     return keys
+
+
+def _key(raw: Any, entry: Any, switches: set[str]) -> Key:
+    """One key's entry: the switch it presses, or the event it posts."""
+    name, where = key_name(raw), f"keyboard: {raw}"
+    data = mapping(entry, where)
+    unknown = sorted(set(data) - SETTINGS)
+    if unknown:
+        raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
+    switch, event = data.get("switch"), data.get("event")
+    _check_does(where, switch, event, switches)
+    return Key(
+        name,
+        None if switch is None else str(switch),
+        bool(data.get("is_toggle", False)),
+        bool(data.get("is_inverted", False)),
+        None if event is None else str(event),
+        mapping(data.get("params"), f"{where}: params"),
+    )
+
+
+def _check_does(where: str, switch: Any, event: Any, switches: set[str]) -> None:
+    match switch, event:
+        case None, None:
+            raise ConfigError(f"{where}: give it a switch or an event")
+        case str(), str():
+            raise ConfigError(f"{where}: a key presses a switch or posts an event, not both")
+        case str(), None if switch not in switches:
+            raise ConfigError(f"{where}: no switch named {switch!r}")
+        case _:
+            pass

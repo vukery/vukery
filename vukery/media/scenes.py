@@ -161,7 +161,7 @@ class Actor:
         """Slide out to ``side`` when the scene goes away."""
         return _with(self, exit=Move(side, seconds))
 
-    def moves(
+    def moves(  # smells fine: a game's words for a move, each by name
         self,
         x: float | None = None,
         y: float | None = None,
@@ -223,7 +223,7 @@ class Text(Actor):
     outline_width: float = 0.0
     outline_color: str = "000000"
 
-    def __init__(
+    def __init__(  # smells fine: a game's words for a text, each by name
         self,
         text: str,
         x: float = 0.5,
@@ -285,7 +285,7 @@ class Image(Actor):
     height: float | None = None
     crossfade: float | None = None
 
-    def __init__(
+    def __init__(  # smells fine: a game's words for an image, each by name
         self,
         image: str,
         x: float = 0.5,
@@ -341,7 +341,7 @@ class Video(Actor):
     width: float | None = None
     height: float | None = None
 
-    def __init__(
+    def __init__(  # smells fine: a game's words for a video, each by name
         self,
         video: str,
         x: float = 0.5,
@@ -383,6 +383,29 @@ class Video(Actor):
 CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
 
 
+# where a scene is, and how it moves, until it's placed
+_PLACE = {
+    "x": 0.5,
+    "y": 0.5,
+    "width": 1.0,
+    "height": 1.0,
+    "enter": None,
+    "exit": None,
+    "motion": None,
+    "blink": None,
+}
+
+
+def _check_corners(corner_radius: float, corners: tuple[str, ...]) -> None:
+    if not 0 <= corner_radius <= 0.5:
+        raise ConfigError(
+            "A scene's corner_radius is a fraction of its height, 0 to 0.5, "
+            f"not {corner_radius}"
+        )
+    if unknown := [corner for corner in corners if corner not in CORNERS]:
+        raise ConfigError(f"Not a corner: {unknown[0]!r} (corners are {', '.join(CORNERS)})")
+
+
 @dataclass(frozen=True)
 class Scene(Actor):
     """A container: a background and its actors, drawn in order. Placed inside another scene,
@@ -408,15 +431,7 @@ class Scene(Actor):
         corner_radius: float = 0.0,
         corners: tuple[str, ...] = CORNERS,
     ):
-        if not 0 <= corner_radius <= 0.5:
-            raise ConfigError(
-                "A scene's corner_radius is a fraction of its height, 0 to 0.5, "
-                f"not {corner_radius}"
-            )
-        if unknown := [corner for corner in corners if corner not in CORNERS]:
-            raise ConfigError(f"Not a corner: {unknown[0]!r} (corners are {', '.join(CORNERS)})")
-        object.__setattr__(self, "corner_radius", corner_radius)
-        object.__setattr__(self, "corners", tuple(corners))
+        _check_corners(corner_radius, corners)
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(
@@ -425,16 +440,8 @@ class Scene(Actor):
         object.__setattr__(self, "actors", tuple(actors))
         object.__setattr__(self, "background", None if background is None else _color(background))
         object.__setattr__(self, "font", _font(font))
-        for name, value in (
-            ("x", 0.5),
-            ("y", 0.5),
-            ("width", 1.0),
-            ("height", 1.0),
-            ("enter", None),
-            ("exit", None),
-            ("motion", None),
-            ("blink", None),
-        ):
+        rounded = {"corner_radius": corner_radius, "corners": tuple(corners)}
+        for name, value in (_PLACE | rounded).items():
             object.__setattr__(self, name, value)
 
     def placed(

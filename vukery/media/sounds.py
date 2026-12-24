@@ -73,12 +73,21 @@ def _volume(value: Any, where: str) -> float:
         case int() | float():
             number = float(value)
         case str() as text if text.strip().lower().endswith("db"):
-            try:
-                number = 10 ** (float(text.strip()[:-2]) / 20)
-            except ValueError:
-                raise ConfigError(f"{where}: {value!r} isn't a volume (e.g. 0.5 or -5db)") from None
+            number = _decibels(text, where)
         case _:
             raise ConfigError(f"{where}: {value!r} isn't a volume (e.g. 0.5 or -5db)")
+    return _audible(number, value, where)
+
+
+def _decibels(text: str, where: str) -> float:
+    """``-5db``: a gain, so 0 dB is full volume."""
+    try:
+        return 10 ** (float(text.strip()[:-2]) / 20)
+    except ValueError:
+        raise ConfigError(f"{where}: {text!r} isn't a volume (e.g. 0.5 or -5db)") from None
+
+
+def _audible(number: float, value: Any, where: str) -> float:
     if not 0 <= number <= 1:
         raise ConfigError(f"{where}: a volume is from 0.0 to 1.0, not {value!r}")
     return number
@@ -168,40 +177,14 @@ class Sounds:
         pools: dict[str, Any],
     ) -> Sounds:
         _unsupported(system, SYSTEM_SETTINGS, "sound_system")
-        tracks = {
-            name: _track(str(name), mapping(entry, f"sound_system: tracks: {name}"))
-            for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items()
-        }
-        if not tracks:
-            tracks = {name: Track(name) for name in DEFAULT_TRACKS}
-        for name, entry in mapping(system.get("tracks"), "sound_system: tracks").items():
-            where = f"sound_system: tracks: {name}: ducking"
-            if (ducking := mapping(entry, where).get("ducking")) is not None:
-                ducks = _ducking(mapping(ducking, where), where, tracks)
-                tracks[str(name)] = replace(tracks[str(name)], ducking=ducks)
+        tracks = _tracks(mapping(system.get("tracks"), "sound_system: tracks"))
         default_track = next(
             (name for name in ("effects", "sfx") if name in tracks),     # sfx: an MPF game's
             next(iter(tracks)),
         )
         folder = game_dir / "assets" / "sounds"
-        files = _files(folder, tracks)
-        found = {
-            name: Sound(name, str(path), _track_of(path, folder, default_track))
-            for name, path in files.items()
-        }
-        for name, entry in sounds.items():
-            found[str(name)] = _sound(
-                str(name),
-                mapping(entry, f"sounds: {name}"),
-                folder,
-                files,
-                tracks,
-                default_track,
-            )
-        found = {
-            name: replace(sound, ducking=sound.ducking or tracks[sound.track].ducking)
-            for name, sound in found.items()
-        }
+        library = _Library(folder, _files(folder, tracks), tracks, default_track)
+        found = library.sounds(sounds)
         loaded = cls(tracks, found, _numbered(found))
         for name, entry in pools.items():
             loaded.pools[str(name)] = _pool(
@@ -222,25 +205,7 @@ class Sounds:
                 f"No sound or sound pool named {name!r} (sounds are the files in assets/sounds/, "
                 "plus sounds: and sound_pools:)"
             )
-
-        already = picked.setdefault(name, [])
-        match pool.type:
-            case "sequence":
-                if len(already) == len(pool.sounds):
-                    already.clear()
-                pick = pool.sounds[len(already)]
-            case "random_force_next":
-                pick = pool.pick(rng, without=already)
-                already.clear()          # only the last one sits out
-            case "random_force_all":
-                if set(already) >= set(pool.sounds):
-                    already.clear()
-                pick = pool.pick(rng, without=already)
-            case _:
-                return self.sounds[pool.pick(rng)]
-
-        already.append(pick)
-        return self.sounds[pick]
+        return self.sounds[_pick(pool, rng, picked.setdefault(name, []))]
 
     def to_data(self) -> dict[str, Any]:
         """What a media controller needs: the tracks, and each sound's file."""
@@ -281,21 +246,20 @@ def _files(folder: Path, tracks: dict[str, Track]) -> dict[str, Path]:
     if not folder.is_dir():
         return files
     for path in sorted([*folder.iterdir(), *folder.glob("*/*")]):
-        if path.suffix.lower() not in AUDIO_FILES:
-            continue
-        if path.parent != folder and path.parent.name not in tracks:
-            raise ConfigError(
-                f"assets/sounds/{path.parent.name}/: a folder there is a track's, and there's none "
-                f"by that name (sound_system: tracks: {', '.join(tracks)})"
-            )
-        if path.stem in files and path.parent != files[path.stem].parent:
-            raise ConfigError(f"assets/sounds/: there are two sounds named {path.stem}")
-        files[path.stem] = path
+        if path.suffix.lower() in AUDIO_FILES:
+            _check_file(path, folder, tracks, files)
+            files[path.stem] = path
     return files
 
 
-def _track_of(path: Path, folder: Path, default_track: str) -> str:
-    return default_track if path.parent == folder else path.parent.name
+def _check_file(path: Path, folder: Path, tracks: dict[str, Track], files: dict[str, Path]) -> None:
+    if path.parent != folder and path.parent.name not in tracks:
+        raise ConfigError(
+            f"assets/sounds/{path.parent.name}/: a folder there is a track's, and there's none "
+            f"by that name (sound_system: tracks: {', '.join(tracks)})"
+        )
+    if path.stem in files and path.parent != files[path.stem].parent:
+        raise ConfigError(f"assets/sounds/: there are two sounds named {path.stem}")
 
 
 def _numbered(sounds: dict[str, Sound]) -> dict[str, Pool]:
@@ -311,67 +275,118 @@ def _numbered(sounds: dict[str, Sound]) -> dict[str, Pool]:
     }
 
 
-def _sound(
-    name: str,
-    data: dict[str, Any],
-    folder: Path,
-    files: dict[str, Path],
-    tracks: dict[str, Track],
-    default_track: str,
-) -> Sound:
+@dataclass(frozen=True)
+class _Library:
+    """Where a game's sounds are: the folder, its files by name, the tracks, and the track for a
+    file in the folder itself (not in a track's folder)."""
+
+    folder: Path
+    files: dict[str, Path]
+    tracks: dict[str, Track]
+    default_track: str
+
+    def sounds(self, configured: dict[str, Any]) -> dict[str, Sound]:
+        """Every file a sound, and the ``sounds:`` config's, each with its track's ducking unless
+        it has its own."""
+        found = {
+            name: Sound(name, str(path), self.track_of(path)) for name, path in self.files.items()
+        }
+        for name, entry in configured.items():
+            found[str(name)] = _sound(str(name), mapping(entry, f"sounds: {name}"), self)
+        return {
+            name: replace(sound, ducking=sound.ducking or self.tracks[sound.track].ducking)
+            for name, sound in found.items()
+        }
+
+    def track_of(self, path: Path) -> str:
+        return self.default_track if path.parent == self.folder else path.parent.name
+
+    def path(self, name: str, file: Any, where: str) -> Path:
+        """A sound's file: the one it names, or the one named for it."""
+        if file is not None:
+            path = self.folder / str(file)
+            if not path.is_file():
+                raise ConfigError(f"{where}: no file {file!r} in assets/sounds/")
+            return path
+        if name in self.files:
+            return self.files[name]
+        raise ConfigError(f"{where}: no file named {name} in assets/sounds/ (or give it a file:)")
+
+    def track(self, data: dict[str, Any], path: Path, where: str) -> str:
+        track = str(data.get("track", self.track_of(path)))
+        if track not in self.tracks:
+            known = ", ".join(self.tracks)
+            raise ConfigError(f"{where}: no track named {track!r} (sound_system: tracks: {known})")
+        return track
+
+
+def _tracks(entries: dict[str, Any]) -> dict[str, Track]:
+    """The ``sound_system: tracks:`` (music and effects, without any), and what each ducks."""
+    tracks = {
+        name: _track(str(name), mapping(entry, f"sound_system: tracks: {name}"))
+        for name, entry in entries.items()
+    }
+    if not tracks:
+        tracks = {name: Track(name) for name in DEFAULT_TRACKS}
+    for name, entry in entries.items():
+        where = f"sound_system: tracks: {name}: ducking"
+        if (ducking := mapping(entry, where).get("ducking")) is not None:
+            ducks = _ducking(mapping(ducking, where), where, tracks)
+            tracks[str(name)] = replace(tracks[str(name)], ducking=ducks)
+    return tracks
+
+
+def _sound(name: str, data: dict[str, Any], library: _Library) -> Sound:
     where = f"sounds: {name}"
     _unsupported(data, SOUND_SETTINGS, where)
-    file = data.get("file")
-    if file is not None:
-        path = folder / str(file)
-        if not path.is_file():
-            raise ConfigError(f"{where}: no file {file!r} in assets/sounds/")
-    elif name in files:
-        path = files[name]
-    else:
-        raise ConfigError(f"{where}: no file named {name} in assets/sounds/ (or give it a file:)")
-    track = str(data.get("track", _track_of(path, folder, default_track)))
-    if track not in tracks:
-        raise ConfigError(
-            f"{where}: no track named {track!r} (sound_system: tracks: {', '.join(tracks)})"
-        )
-    action = str(data.get("mode_end_action", "stop_looping"))
-    if action not in MODE_END_ACTIONS:
-        raise ConfigError(
-            f"{where}: mode_end_action is {' or '.join(MODE_END_ACTIONS)}, not {action!r}"
-        )
-    queue = data.get("max_queue_time")
-    limit = data.get("simultaneous_limit")
-    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
-        raise ConfigError(f"{where}: simultaneous_limit must be 1 or more, not {limit!r}")
-    stealing = str(data.get("stealing_method", "oldest"))
-    if stealing not in STEALING_METHODS:
-        raise ConfigError(
-            f"{where}: stealing_method is {', '.join(STEALING_METHODS)}, not {stealing!r}"
-        )
-    ducking = (
-        mapping(data.get("ducking"), f"{where}: ducking")
-        if data.get("ducking") is not None
-        else None
-    )
+    path = library.path(name, data.get("file"), where)
+    queue, ducking = data.get("max_queue_time"), data.get("ducking")
     return Sound(
         name,
         str(path),
-        track,
+        library.track(data, path, where),
         _volume(data.get("volume", 0.5), f"{where}: volume"),
         int(data.get("priority", 0)),
         int(data.get("loops", 0)),
         seconds(data.get("loop_start_at", 0), f"{where}: loop_start_at"),
         None if queue is None else seconds(queue, f"{where}: max_queue_time"),
-        action,
-        None if ducking is None else _ducking(ducking, f"{where}: ducking", tracks),
-        limit,
-        stealing,
+        _mode_end_action(data, where),
+        None if ducking is None else _sound_ducking(ducking, where, library.tracks),
+        _simultaneous_limit(data.get("simultaneous_limit"), where),
+        _stealing_method(data, where),
         seconds(data.get("fade_in", 0), f"{where}: fade_in"),
         seconds(data.get("fade_out", 0), f"{where}: fade_out"),
         names(data.get("events_when_played"), f"{where}: events_when_played"),
         names(data.get("events_when_stopped"), f"{where}: events_when_stopped"),
     )
+
+
+def _mode_end_action(data: dict[str, Any], where: str) -> str:
+    action = str(data.get("mode_end_action", "stop_looping"))
+    if action not in MODE_END_ACTIONS:
+        raise ConfigError(
+            f"{where}: mode_end_action is {' or '.join(MODE_END_ACTIONS)}, not {action!r}"
+        )
+    return action
+
+
+def _simultaneous_limit(limit: Any, where: str) -> int | None:
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
+        raise ConfigError(f"{where}: simultaneous_limit must be 1 or more, not {limit!r}")
+    return limit
+
+
+def _stealing_method(data: dict[str, Any], where: str) -> str:
+    stealing = str(data.get("stealing_method", "oldest"))
+    if stealing not in STEALING_METHODS:
+        raise ConfigError(
+            f"{where}: stealing_method is {', '.join(STEALING_METHODS)}, not {stealing!r}"
+        )
+    return stealing
+
+
+def _sound_ducking(ducking: Any, where: str, tracks: dict[str, Track]) -> Ducking:
+    return _ducking(mapping(ducking, f"{where}: ducking"), f"{where}: ducking", tracks)
 
 
 def _ducking(data: dict[str, Any], where: str, tracks: dict[str, Track]) -> Ducking:
@@ -391,22 +406,68 @@ def _ducking(data: dict[str, Any], where: str, tracks: dict[str, Track]) -> Duck
 def _pool(name: str, data: dict[str, Any], loaded: Sounds) -> Pool:
     where = f"sound_pools: {name}"
     _unsupported(data, POOL_SETTINGS, where)
-    kind = str(data.get("type", "random"))
-    if kind not in POOL_TYPES:
-        raise ConfigError(f"{where}: type {kind!r} isn't supported yet ({', '.join(POOL_TYPES)})")
-    entries: list[Any] = data.get("sounds") or []
-    if isinstance(entries, str):
-        entries = [part.strip() for part in entries.split(",")]
-    members: list[str] = []
-    weights: list[int] = []
-    for entry in entries:
-        sound, _, weight = str(entry).partition("|")
-        if sound not in loaded.sounds:
-            raise ConfigError(f"{where}: no sound named {sound!r}")
-        members.append(sound)
-        weights.append(int(weight) if weight else 1)
+    kind = _pool_type(data, where)
+    members, weights = _members(data.get("sounds") or [], loaded, where)
     if not members and name in loaded.pools:      # numbered files: the pool they already are
         return replace(loaded.pools[name], type=kind)
     if not members:
         raise ConfigError(f"{where}: list its sounds")
     return Pool(name, tuple(members), tuple(weights), kind)
+
+
+def _pool_type(data: dict[str, Any], where: str) -> str:
+    kind = str(data.get("type", "random"))
+    if kind not in POOL_TYPES:
+        raise ConfigError(f"{where}: type {kind!r} isn't supported yet ({', '.join(POOL_TYPES)})")
+    return kind
+
+
+def _members(entries: Any, loaded: Sounds, where: str) -> tuple[list[str], list[int]]:
+    """A pool's sounds, and how often each is picked: ``rev1|2`` twice as often."""
+    if isinstance(entries, str):
+        entries = [part.strip() for part in entries.split(",")]
+    listed: list[Any] = entries
+    members = [_member(str(entry), loaded, where) for entry in listed]
+    return [sound for sound, _ in members], [weight for _, weight in members]
+
+
+def _member(entry: str, loaded: Sounds, where: str) -> tuple[str, int]:
+    sound, _, weight = entry.partition("|")
+    if sound not in loaded.sounds:
+        raise ConfigError(f"{where}: no sound named {sound!r}")
+    return sound, int(weight) if weight else 1
+
+
+def _pick(pool: Pool, rng: random.Random, already: list[str]) -> str:
+    """A pool's next sound, as its type picks: ``already`` is what it's played."""
+    match pool.type:
+        case "sequence":
+            return _in_turn(pool, already)
+        case "random_force_next":
+            return _not_again(pool, rng, already)
+        case "random_force_all":
+            return _each_once(pool, rng, already)
+        case _:
+            return pool.pick(rng)
+
+
+def _in_turn(pool: Pool, already: list[str]) -> str:
+    if len(already) == len(pool.sounds):
+        already.clear()
+    already.append(pool.sounds[len(already)])
+    return already[-1]
+
+
+def _not_again(pool: Pool, rng: random.Random, already: list[str]) -> str:
+    """Only the last one sits out."""
+    pick = pool.pick(rng, without=already)
+    already[:] = [pick]
+    return pick
+
+
+def _each_once(pool: Pool, rng: random.Random, already: list[str]) -> str:
+    """Each one once, before any plays again."""
+    if set(already) >= set(pool.sounds):
+        already.clear()
+    already.append(pool.pick(rng, without=already))
+    return already[-1]

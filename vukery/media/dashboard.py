@@ -51,32 +51,38 @@ class DashboardConfig:
         unknown = sorted(set(data) - SETTINGS)
         if unknown:
             raise ConfigError(f"dashboard: not supported: {', '.join(unknown)}")
-        positions: dict[str, dict[str, tuple[float, float]]] = {}
-        for place in PLACES:
-            positions[place] = {}
-            for name, value in mapping(data.get(place), f"dashboard: {place}").items():
-                match value:
-                    case [int() | float() as x, int() | float() as y] if (
-                        0 <= x <= 1 and 0 <= y <= 1
-                    ):
-                        positions[place][str(name)] = (float(x), float(y))
-                    case _:
-                        raise ConfigError(
-                            f"dashboard: {place}: {name}: use [x, y], each from 0 to 1, "
-                            f"got {value!r}"
-                        )
+        positions = {place: _positions(place, data.get(place)) for place in PLACES}
         if both := sorted(set(positions["backbox"]) & set(positions["playfield"])):
             raise ConfigError(
                 f"dashboard: {', '.join(both)} can be in the backbox or on the playfield, not both"
             )
-        lock = data.get("is_arrangement_locked", False)
-        if not isinstance(lock, bool):
-            raise ConfigError(f"dashboard: is_arrangement_locked: use true or false, got {lock!r}")
+        lock = _is_locked(data)
         arrangement = Arrangement.from_panes(
             mapping(data.get("panes"), "dashboard: panes"),
             displays,
         )
         return cls(positions, arrangement, lock)
+
+
+def _is_locked(data: dict[str, Any]) -> bool:
+    lock = data.get("is_arrangement_locked", False)
+    if not isinstance(lock, bool):
+        raise ConfigError(f"dashboard: is_arrangement_locked: use true or false, got {lock!r}")
+    return lock
+
+
+def _positions(place: str, placed: Any) -> dict[str, tuple[float, float]]:
+    """Where the switches and lights in the backbox or on the playfield are: [x, y], each 0 to 1."""
+    positions: dict[str, tuple[float, float]] = {}
+    for name, value in mapping(placed, f"dashboard: {place}").items():
+        match value:
+            case [int() | float() as x, int() | float() as y] if 0 <= x <= 1 and 0 <= y <= 1:
+                positions[str(name)] = (float(x), float(y))
+            case _:
+                raise ConfigError(
+                    f"dashboard: {place}: {name}: use [x, y], each from 0 to 1, got {value!r}"
+                )
+    return positions
 
 
 def config(machine: Machine) -> DashboardConfig:

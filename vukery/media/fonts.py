@@ -68,15 +68,18 @@ def families(path: Path) -> list[str]:
     except OSError:
         return []
     try:
-        if data[:4] == b"ttcf":
-            count = struct.unpack_from(">I", data, 8)[0]
-            offsets = struct.unpack_from(f">{count}I", data, 12)
-        else:
-            offsets = (0,)
-        found = [name for offset in offsets if (name := _family(data, offset))]
+        found = [name for offset in _offsets(data) if (name := _family(data, offset))]
     except struct.error, IndexError, UnicodeDecodeError:
         return []
     return list(dict.fromkeys(found))
+
+
+def _offsets(data: bytes) -> tuple[int, ...]:
+    """Where each font in the file starts: a collection's several, or one at the start."""
+    if data[:4] != b"ttcf":
+        return (0,)
+    count = struct.unpack_from(">I", data, 8)[0]
+    return struct.unpack_from(f">{count}I", data, 12)
 
 
 def _family(data: bytes, offset: int) -> str | None:
@@ -92,8 +95,16 @@ def _family(data: bytes, offset: int) -> str | None:
 
 def _names(data: bytes, table: int) -> dict[int, str]:
     """A name table's family names, by name ID, preferring English (Windows, then Mac, records)."""
-    count, strings = struct.unpack_from(">HH", data, table + 2)
     best: dict[int, tuple[int, str]] = {}
+    for name_id, ranked in _records(data, table):
+        if name_id not in best or ranked[0] < best[name_id][0]:
+            best[name_id] = ranked
+    return {name_id: text for name_id, (_, text) in best.items()}
+
+
+def _records(data: bytes, table: int) -> Iterator[tuple[int, tuple[int, str]]]:
+    """A name table's family names it reads, each with how much it's preferred."""
+    count, strings = struct.unpack_from(">HH", data, table + 2)
     for i in range(count):
         platform, encoding, language, name_id, length, at = struct.unpack_from(
             ">6H",
@@ -103,18 +114,23 @@ def _names(data: bytes, table: int) -> dict[int, str]:
         if name_id not in (FAMILY, TYPOGRAPHIC_FAMILY):
             continue
         raw = data[table + strings + at : table + strings + at + length]
-        match platform, encoding, language:
-            case (3, 1 | 10, 0x409):
-                rank, text = 0, raw.decode("utf-16-be")
-            case (1, 0, 0):
-                rank, text = 1, raw.decode("mac_roman")
-            case (0, _, _) | (3, 1 | 10, _):
-                rank, text = 2, raw.decode("utf-16-be")
-            case _:
-                continue
-        if text and (name_id not in best or rank < best[name_id][0]):
-            best[name_id] = (rank, text)
-    return {name_id: text for name_id, (_, text) in best.items()}
+        ranked = _ranked(platform, encoding, language, raw)
+        if ranked is not None and ranked[1]:
+            yield name_id, ranked
+
+
+def _ranked(platform: int, encoding: int, language: int, raw: bytes) -> tuple[int, str] | None:
+    """A name record's text, and how much it's preferred (0 best): English, Windows then Mac.
+    None: a record it doesn't read."""
+    match platform, encoding, language:
+        case (3, 1 | 10, 0x409):
+            return 0, raw.decode("utf-16-be")
+        case (1, 0, 0):
+            return 1, raw.decode("mac_roman")
+        case (0, _, _) | (3, 1 | 10, _):
+            return 2, raw.decode("utf-16-be")
+        case _:
+            return None
 
 
 def system_fonts(folders: list[Path] | None = None) -> list[str]:

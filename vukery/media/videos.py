@@ -9,6 +9,7 @@ controllers play the picture; a video's own sound isn't played.
 import struct
 from collections.abc import Iterator
 from pathlib import Path
+from typing import BinaryIO
 
 from vukery.core.errors import ConfigError
 
@@ -29,22 +30,34 @@ def _movie(start: bytes, path: Path) -> bytes:
     """The ``moov`` box, which describes the video. The pictures themselves stay on disk."""
     if start[4:8] not in (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip"):
         return b""
-    at, end = 0, path.stat().st_size
+    end = path.stat().st_size
     with path.open("rb") as file:
-        while at + 8 <= end:
-            file.seek(at)
-            length, kind = struct.unpack(">I4s", file.read(8))
-            header = 8
-            if length == 1:                   # a long one: its length follows
-                length, header = struct.unpack(">Q", file.read(8))[0], 16
-            elif length == 0:                 # the rest of the file
-                length = end - at
-            if length < header:
-                return b""
+        for kind, length, header in _file_boxes(file, end):
             if kind == b"moov":
                 return file.read(length - header)
-            at += length
     return b""
+
+
+def _file_boxes(file: BinaryIO, end: int) -> Iterator[tuple[bytes, int, int]]:
+    """A file's boxes, read up to the end of each one's header: its kind, length and header's
+    length. A broken one ends them."""
+    at = 0
+    while at + 8 <= end:
+        kind, length, header = _box(file, at, end)
+        if length < header:
+            return
+        yield kind, length, header
+        at += length
+
+
+def _box(file: BinaryIO, at: int, end: int) -> tuple[bytes, int, int]:
+    file.seek(at)
+    length, kind = struct.unpack(">I4s", file.read(8))
+    if length == 1:                   # a long one: its length follows
+        return kind, struct.unpack(">Q", file.read(8))[0], 16
+    if length == 0:                   # the rest of the file
+        return kind, end - at, 8
+    return kind, length, 8
 
 
 def _boxes(data: bytes) -> Iterator[tuple[bytes, bytes]]:
