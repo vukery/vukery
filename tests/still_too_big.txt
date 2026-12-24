@@ -21,12 +21,6 @@ vukery/core/auditor.py _defaults function
 vukery/core/auditor.py _players function
 vukery/core/auditor.py enable function
 vukery/core/auditor.py start function
-vukery/core/events.py EventManager class
-vukery/core/events.py _handle function
-vukery/core/events.py _post function
-vukery/core/events.py _process function
-vukery/core/events.py _run_handlers function
-vukery/core/events.py parameters function
 vukery/core/machine.py Machine class
 vukery/core/machine.py __init__ function
 vukery/core/machine.py _balls_home_check function

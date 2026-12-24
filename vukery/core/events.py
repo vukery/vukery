@@ -53,6 +53,9 @@ class Block:
 BLOCK = Block()  # stops lower-priority handlers in every facility
 
 
+type Done = Callable[..., Any] | None     # called once a posted event is handled
+
+
 class EventHandlerError(Exception):
     """A handler raised an exception. Says which handler and event."""
 
@@ -61,11 +64,15 @@ def parameters(callback: Callable[..., Any]) -> frozenset[str] | None:
     """The arguments ``callback`` names. None: it takes whatever it's given (``**kwargs``)."""
     function = getattr(callback, "__func__", callback)
     code = getattr(function, "__code__", None)
-    if code is not None:
-        if code.co_flags & inspect.CO_VARKEYWORDS:
-            return None
-        return frozenset(code.co_varnames[:code.co_argcount + code.co_kwonlyargcount])
+    if code is None:
+        return _signature_names(callback)
+    if code.co_flags & inspect.CO_VARKEYWORDS:
+        return None
+    return frozenset(code.co_varnames[:code.co_argcount + code.co_kwonlyargcount])
 
+
+def _signature_names(callback: Callable[..., Any]) -> frozenset[str] | None:
+    """What a callable without code of its own (a partial, a class) names, by its signature."""
     try:
         named = inspect.signature(callback).parameters
     except (TypeError, ValueError):   # some of Python's own don't say
@@ -134,20 +141,12 @@ class _Posted:
     kwargs: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
-class EventManager:
-    """Posts events and runs their handlers."""
+class _Handlers:
+    """Who handles each event, and running them in turn, as MPF does (its rule 6: blocking)."""
 
-    def __init__(self, loop: asyncio.AbstractEventLoop):
-        self.loop = loop
+    def __init__(self) -> None:
         self.handlers: dict[str, list[Handler]] = {}
         self._keys = count(1)
-        self._queue: deque[_Posted] = deque()
-        self._callbacks: list[tuple[Callable[..., Any], dict[str, Any]]] = []
-        self._queue_tasks: set[asyncio.Task[None]] = set()
-        self.monitors: list[Callable[[str, dict[str, Any]], None]] = []
-        self.is_stopped = False
-
-    # --- handlers
 
     def add_handler(self, event: str, callback: Callable[..., Any], /, priority: int = 1,
                     facility: str | None = None, **kwargs: Any) -> Handler:
@@ -176,33 +175,83 @@ class EventManager:
     def has_handlers(self, event: str) -> bool:
         return bool(self.handlers.get(event))
 
+    def _run_handlers(self, posted: _Posted) -> Any:
+        # blocked: facility -> priority below which handlers are skipped
+        blocked, result = dict[str, int](), None
+        for handler in list(self.handlers.get(posted.event, [])):
+            if _is_blocked(handler, blocked):
+                continue
+            outcome = _run(handler, posted, posted.kwargs)
+            if posted.kind == "boolean" and outcome is False:
+                return False
+            if _took(posted, outcome, handler, blocked):
+                result = posted.kwargs
+        return True if posted.kind == "boolean" else result
+
+    async def _run_queue(self, posted: _Posted) -> None:
+        for handler in list(self.handlers.get(posted.event, [])):
+            queue = QueuedEvent()
+            _run(handler, posted, {**posted.kwargs, "queue": queue})
+            await queue.until_cleared()
+        if posted.callback:
+            posted.callback(**posted.kwargs)
+
+
+def _is_blocked(handler: Handler, blocked: dict[str, int]) -> bool:
+    """Whether a handler with a higher priority blocked this one's facility (or all of them)."""
+    if handler.facility is None:
+        return False
+    return (
+        handler.priority < blocked.get("all", handler.priority)
+        or handler.priority < blocked.get(handler.facility, handler.priority)
+    )
+
+
+def _run(handler: Handler, posted: _Posted, kwargs: dict[str, Any]) -> Any:
+    try:
+        return handler.run(kwargs)
+    except Exception as e:
+        raise EventHandlerError(f"{handler} failed on event {posted.event!r}: {e}") from e
+
+
+def _took(posted: _Posted, outcome: Any, handler: Handler, blocked: dict[str, int]) -> bool:
+    """What a handler returned, taken: a relay's changes (True), or a block on its facility."""
+    match posted.kind, outcome:
+        case "relay", dict():
+            changes: dict[str, Any] = outcome  # type: ignore[assignment]
+            posted.kwargs.update(changes)
+            return True
+        case _, Block(facility=facility):
+            blocked[facility] = max(blocked.get(facility, handler.priority), handler.priority)
+            return False
+        case _:
+            return False
+
+
+class EventManager(_Handlers):
+    """Posts events and runs their handlers."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop):
+        super().__init__()
+        self.loop = loop
+        self._queue: deque[_Posted] = deque()
+        self._callbacks: list[tuple[Callable[..., Any], dict[str, Any]]] = []
+        self._queue_tasks: set[asyncio.Task[None]] = set()
+        self.monitors: list[Callable[[str, dict[str, Any]], None]] = []
+        self.is_stopped = False
+
     # --- posting
 
-    def post(self, event: str, callback: Callable[..., Any] | None = None, **kwargs: Any) -> None:
+    def post(self, event: str, callback: Done = None, **kwargs: Any) -> None:
         self._post(_Posted(event, "normal", callback, kwargs))
 
-    def post_boolean(
-        self,
-        event: str,
-        callback: Callable[..., Any] | None = None,
-        **kwargs: Any,
-    ) -> None:
+    def post_boolean(self, event: str, callback: Done = None, **kwargs: Any) -> None:
         self._post(_Posted(event, "boolean", callback, kwargs))
 
-    def post_relay(
-        self,
-        event: str,
-        callback: Callable[..., Any] | None = None,
-        **kwargs: Any,
-    ) -> None:
+    def post_relay(self, event: str, callback: Done = None, **kwargs: Any) -> None:
         self._post(_Posted(event, "relay", callback, kwargs))
 
-    def post_queue(
-        self,
-        event: str,
-        callback: Callable[..., Any] | None = None,
-        **kwargs: Any,
-    ) -> None:
+    def post_queue(self, event: str, callback: Done = None, **kwargs: Any) -> None:
         self._post(_Posted(event, "queue", callback, kwargs))
 
     async def post_async(self, event: str, **kwargs: Any) -> dict[str, Any]:
@@ -232,13 +281,16 @@ class EventManager:
             log.warning("Event posted after stop: %s", posted.event)
             return
         log.debug("Event: %s %s", posted.event, posted.kwargs or "")
-        for monitor in self.monitors:
-            monitor(posted.event, dict(posted.kwargs))
+        self._tell_monitors(posted)
         if not posted.callback and posted.event not in self.handlers:
             return
         if not self._queue:
             self.loop.call_soon(self._process)
         self._queue.append(posted)
+
+    def _tell_monitors(self, posted: _Posted) -> None:
+        for monitor in self.monitors:
+            monitor(posted.event, dict(posted.kwargs))
 
     def stop(self) -> None:
         self.is_stopped = True
@@ -251,77 +303,43 @@ class EventManager:
         inner: deque[deque[_Posted]] = deque()
         while self._queue or self._callbacks:
             if self._queue:
-                current, self._queue = self._queue, deque()
-                while current:
-                    posted = current.popleft()
-                    if not current and inner:
-                        current = inner.popleft()
-                    self._handle(posted)
-                    if self._queue:  # handlers posted more: those go first
-                        inner.appendleft(current)
-                        current, self._queue = self._queue, deque()
+                self._handle_queued(inner)
             if self._callbacks:
                 callback, kwargs = self._callbacks.pop()  # newest first
                 callback(**kwargs)
 
+    def _handle_queued(self, inner: deque[deque[_Posted]]) -> None:
+        """What's queued, in order, but what its handlers post goes first."""
+        current, self._queue = self._queue, deque()
+        while current:
+            posted = current.popleft()
+            if not current and inner:
+                current = inner.popleft()
+            self._handle(posted)
+            if self._queue:  # handlers posted more: those go first
+                inner.appendleft(current)
+                current, self._queue = self._queue, deque()
+
     def _handle(self, posted: _Posted) -> None:
-        match posted.kind:
-            case "queue":
-                if posted.event in self.handlers:
-                    task = self.loop.create_task(self._run_queue(posted))
-                    self._queue_tasks.add(task)
-                    task.add_done_callback(self._queue_task_done)
-                elif posted.callback:
-                    self._callbacks.append((posted.callback, posted.kwargs))
-            case _:
-                result = self._run_handlers(posted)
-                if posted.callback:
-                    if result is not None and posted.kind != "normal":
-                        posted.kwargs["ev_result"] = result
-                    self._callbacks.append((posted.callback, posted.kwargs))
+        if posted.kind == "queue":
+            self._handle_queue_event(posted)
+            return
+        result = self._run_handlers(posted)
+        if posted.callback:
+            if result is not None and posted.kind != "normal":
+                posted.kwargs["ev_result"] = result
+            self._callbacks.append((posted.callback, posted.kwargs))
+
+    def _handle_queue_event(self, posted: _Posted) -> None:
+        """Its handlers, in a task, one at a time: each may hold it (``queue.wait()``)."""
+        if posted.event in self.handlers:
+            task = self.loop.create_task(self._run_queue(posted))
+            self._queue_tasks.add(task)
+            task.add_done_callback(self._queue_task_done)
+        elif posted.callback:
+            self._callbacks.append((posted.callback, posted.kwargs))
 
     def _queue_task_done(self, task: asyncio.Task[None]) -> None:
         self._queue_tasks.discard(task)
         if not task.cancelled() and task.exception():
             raise task.exception()  # type: ignore[misc]
-
-    def _run_handlers(self, posted: _Posted) -> Any:
-        kwargs = posted.kwargs
-        blocked: dict[str, int] = {}  # facility -> priority below which handlers are skipped
-        result: Any = None
-        for handler in list(self.handlers.get(posted.event, [])):
-            if handler.facility is not None and (
-                handler.priority < blocked.get("all", handler.priority)
-                or handler.priority < blocked.get(handler.facility, handler.priority)
-            ):
-                continue
-            try:
-                outcome = handler.run(kwargs)
-            except Exception as e:
-                raise EventHandlerError(f"{handler} failed on event {posted.event!r}: {e}") from e
-            match posted.kind, outcome:
-                case "boolean", False:
-                    return False
-                case "relay", dict():
-                    changes: dict[str, Any] = outcome  # type: ignore[assignment]
-                    kwargs.update(changes)
-                    result = kwargs
-                case _, Block(facility=facility):
-                    blocked[facility] = max(
-                        blocked.get(facility, handler.priority),
-                        handler.priority,
-                    )
-                case _:
-                    pass
-        return True if posted.kind == "boolean" else result
-
-    async def _run_queue(self, posted: _Posted) -> None:
-        for handler in list(self.handlers.get(posted.event, [])):
-            queue = QueuedEvent()
-            try:
-                handler.run({**posted.kwargs, "queue": queue})
-            except Exception as e:
-                raise EventHandlerError(f"{handler} failed on event {posted.event!r}: {e}") from e
-            await queue.until_cleared()
-        if posted.callback:
-            posted.callback(**posted.kwargs)
