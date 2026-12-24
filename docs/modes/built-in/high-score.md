@@ -17,8 +17,12 @@ When a game ends, it holds the end (MPF's `use_wait_queue`) while every
 player who beat an entry, in turn:
 
 1. **enters initials:** the flipper buttons (switches tagged `left_flipper`
-   and `right_flipper`) choose a letter, start (`start`) takes it; three
-   letters, or until time runs out (`???` if nothing was taken);
+   and `right_flipper`) choose a letter, start (`start`) takes it. After the
+   letters come **BACK**, which takes the last letter off (and chooses it
+   again), and **END**, which finishes, as on MPF-MC's `text_input`. Once
+   three letters are in, only BACK and END are left, on END, so a wrong
+   letter can still be undone. Or until time runs out (`???` if nothing was
+   taken);
 2. **sees each award** for a few seconds.
 
 Then the tables are saved in `data/high_scores.yaml` in the machine folder
@@ -100,7 +104,7 @@ Scenes read what it publishes (see [publishing values](../../media/scenes.md#val
 |---|---|
 | `{high_score.player}` | the player entering initials |
 | `{high_score.award}` | the award's label |
-| `{high_score.initials}`, `{high_score.letter}` | the letters taken, and the one being chosen |
+| `{high_score.initials}`, `{high_score.letter}` | the letters taken, and the choice: a letter, `BACK` or `END` |
 | `{high_score.name}`, `{high_score.value}` | the award being shown |
 | `{high_score.formatted}` | its value as its category's `formats` reads it (`7.9 s`), or with thousands commas |
 | `{high_score.score1_name}`, `…_value`, `…_label`, `…_formatted` | the tables, as MPF's machine variables (`score1` to `score5`, `multiball_score1`…) |
@@ -125,8 +129,8 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 | Step | When |
 |---|---|
 | `ask_initials(player, award)` | a player is asked for their initials, for their best award |
-| `letter_left()` / `letter_right()` | the flippers change the letter |
-| `take_letter()` | start takes it; the third one finishes |
+| `letter_left()` / `letter_right()` | the flippers change the choice |
+| `take_letter()` | start takes it: a letter, BACK (the last letter off) or END (done) |
 | `finish_initials()` | a player's initials are in, or their time ran out |
 | `record()` | the awards go in the tables, which are saved |
 | `show_award(award, name)` | each award shown, for `award_seconds` |

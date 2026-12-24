@@ -5,7 +5,9 @@ An optional built-in mode, as MPF's ``high_score``: list ``high_score`` in
 ``modes:`` to use it. It holds ``game_ending`` until it's done, so the game
 ends after it. For each player who beat an entry in any category, in turn,
 they enter initials (flippers choose a letter, start takes it), then each
-award is shown.
+award is shown. After the letters come BACK, which takes the last one off, and END, as in
+MPF-MC's ``text_input``: once the third is taken, only those two are left, on END, so a wrong
+letter can still be undone.
 
 A game changes it with a subclass (``modes/high_score/mode.py``): its steps (``ask_initials``,
 ``record``, ``show_award``…) and these settings:
@@ -22,7 +24,7 @@ Or replaces it (a game's own ``high_score`` mode that isn't a subclass).
 
 **Scenes** read what it publishes: ``{high_score.player}``,
 ``{high_score.award}``, ``{high_score.initials}``, ``{high_score.letter}``
-(the one being chosen), ``{high_score.name}``, ``{high_score.value}``,
+(the one being chosen, or BACK or END), ``{high_score.name}``, ``{high_score.value}``,
 ``{high_score.formatted}``, and the tables as MPF's machine variables do:
 ``{high_score.score1_name}``, ``{high_score.score1_value}``,
 ``{high_score.score1_label}``, ``{high_score.score1_formatted}``.
@@ -48,6 +50,8 @@ from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
 
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ "
+BACK = "BACK"      # after the letters, as in MPF-MC: the last letter taken off
+END = "END"        # and done, with what's taken
 INITIALS = 3
 NO_NAME = "???"   # when the time runs out before any letter is taken
 
@@ -74,29 +78,52 @@ def high_score_award() -> Scene:
 
 
 class Initials:
-    """Choosing initials one letter at a time: left and right change the letter, select takes it."""
+    """Choosing initials one letter at a time: left and right change the choice, select takes it.
+    The choices are the letters, then BACK and END; with every letter taken, BACK and END."""
 
     def __init__(self) -> None:
         self.taken = ""
         self.index = 0
+        self.is_done = False
+
+    @property
+    def choices(self) -> list[str]:
+        if len(self.taken) >= INITIALS:
+            return [BACK, END]
+        return [*LETTERS, BACK, END]
 
     @property
     def letter(self) -> str:
-        return LETTERS[self.index]
-
-    @property
-    def is_done(self) -> bool:
-        return len(self.taken) >= INITIALS
+        """The choice: a letter, BACK or END."""
+        return self.choices[self.index]
 
     def left(self) -> None:
-        self.index = (self.index - 1) % len(LETTERS)
+        self.index = (self.index - 1) % len(self.choices)
 
     def right(self) -> None:
-        self.index = (self.index + 1) % len(LETTERS)
+        self.index = (self.index + 1) % len(self.choices)
 
     def select(self) -> None:
-        if not self.is_done:
-            self.taken += self.letter
+        if self.is_done:
+            return
+        if self.letter == END:
+            self.is_done = True
+        elif self.letter == BACK:
+            self._take_back()
+        else:
+            self._take(self.letter)
+
+    def _take(self, letter: str) -> None:
+        self.taken += letter
+        if len(self.taken) >= INITIALS:
+            self.index = self.choices.index(END)
+
+    # the last letter off, and chosen again (MPF-MC's text_input jumps to it)
+    def _take_back(self) -> None:
+        if not self.taken:
+            return
+        last, self.taken = self.taken[-1], self.taken[:-1]
+        self.index = LETTERS.index(last)
 
     def name(self) -> str:
         return self.taken.strip() or NO_NAME
@@ -320,7 +347,7 @@ class HighScore(BuiltInMode, built_in=True):
 
     @on.event("sw_start")
     def take_letter(self, **_: Any) -> None:
-        """Step: the letter taken (start); the third one finishes."""
+        """Step: the choice taken (start): a letter, BACK (the last one off) or END (done)."""
         if self._initials is None:
             return
         self._initials.select()

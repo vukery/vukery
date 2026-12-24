@@ -7,6 +7,13 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.2.12<!--/version-->**. Check yours with `vuk --version`.
 
+## 0.2.13 (2026-12-24)
+
+- **High score's initials can be undone:** after the letters come BACK, which takes the last
+  one off, and END, which finishes, as on MPF-MC's `text_input`. The third letter no longer
+  finishes by itself: only BACK and END are left then, on END, so start once more signs it.
+  A game's own specs that sign with three starts need a fourth.
+
 ## 0.2.12 (2026-12-23)
 
 - **[`vuk what weighs`](tools/weighs.md):** about how much memory a game takes on vukery-os,

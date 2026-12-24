@@ -6,7 +6,7 @@ import yaml
 
 from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
-from vukery.modes.high_score import NO_NAME, HighScore, Initials
+from vukery.modes.high_score import BACK, END, NO_NAME, HighScore, Initials
 from vukery.testing import GameRig, expect
 
 
@@ -37,13 +37,14 @@ def _play(game, points_in_thousands, players=1):
 
 def _enter(game, initials):
     """Pick each letter with the right flipper (it stays where the last one was taken), take it
-    with start."""
+    with start; then END, where the third letter leaves it."""
     at = "A"
     for letter in initials:
-        if steps := (ord(letter) - ord(at)) % 27:
+        if steps := (ord(letter) - ord(at)) % 29:
             game.switch("s_right_flipper", times=steps)
         game.switch("s_start")
         at = letter
+    game.switch("s_start")
 
 
 def describe_high_score():
@@ -143,15 +144,63 @@ def describe_initials():
     def it_wraps_around_the_letters():
         initials = Initials()
         initials.left()
-        expect(initials.letter).to_equal(" ")
+        expect(initials.letter).to_equal(END)
         initials.right()
         initials.right()
         expect(initials.letter).to_equal("B")
 
-    def it_takes_three_letters_then_stops():
+    def it_offers_back_and_end_after_the_letters():
+        initials = Initials()
+        initials.left()
+        expect(initials.letter).to_equal(END)
+        initials.left()
+        expect(initials.letter).to_equal(BACK)
+        initials.left()
+        expect(initials.letter).to_equal(" ")
+
+    def it_takes_the_last_letter_back_and_chooses_it_again():
+        initials = Initials()
+        initials.right()
+        initials.select()                              # B
+        initials.left()
+        initials.left()
+        initials.left()                                # A, END, BACK
+        initials.select()
+        expect((initials.taken, initials.letter)).to_equal(("", "B"))
+
+    def it_does_nothing_back_with_nothing_taken():
+        initials = Initials()
+        initials.left()
+        initials.left()
+        initials.select()
+        expect((initials.taken, initials.is_done)).to_equal(("", False))
+
+    def it_waits_on_end_once_every_letter_is_taken():
+        initials = Initials()
+        for _ in range(3):
+            initials.select()
+        expect((initials.taken, initials.letter, initials.is_done)).to_equal(("AAA", END, False))
+
+    def it_can_undo_the_third_letter():
+        initials = Initials()
+        for _ in range(3):
+            initials.select()
+        initials.left()                                # BACK
+        initials.select()
+        expect((initials.taken, initials.letter)).to_equal(("AA", "A"))
+
+    def it_ends_with_what_was_taken():
+        initials = Initials()
+        initials.select()
+        initials.left()
+        initials.select()                              # END, after one letter
+        expect((initials.name(), initials.is_done)).to_equal(("A", True))
+
+    def it_takes_three_letters_then_end_stops_it():
         initials = Initials()
         for _ in range(5):
             initials.select()
+        initials.select()
         expect((initials.taken, initials.is_done)).to_equal(("AAA", True))
 
     def it_names_nobody_when_nothing_was_taken():
