@@ -80,16 +80,6 @@ vukery/mc/paint.py rectangle function
 vukery/mc/paint.py rectangle parameters
 vukery/mc/paint.py text function
 vukery/mc/paint.py text parameters
-vukery/mc/state.py MediaState class
-vukery/mc/state.py __init__ function
-vukery/mc/state.py _crossfade function
-vukery/mc/state.py _flatten function
-vukery/mc/state.py _flatten parameters
-vukery/mc/state.py _overlay_pages function
-vukery/mc/state.py _scene_draws function
-vukery/mc/state.py apply function
-vukery/mc/state.py image_box function
-vukery/mc/state.py pages function
 vukery/mc/video.py _read function
 vukery/mc/video.py picture function
 vukery/organize.py organize function
