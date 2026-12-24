@@ -94,11 +94,7 @@ class BallHoldConfig:
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
         if unknown := sorted(set(data) - SETTINGS):
             raise unknown_settings(f"{where}", unknown)
-        holds = names(data.get("hold_devices"), f"{where}: hold_devices")
-        if not holds:
-            raise ConfigError(f"{where}: needs hold_devices")
-        if missing := [device for device in holds if device not in devices]:
-            raise ConfigError(f"{where}: hold_devices: no ball device named {', '.join(missing)}")
+        holds = _hold_devices(data.get("hold_devices"), devices, where)
         balls = data.get("balls")
 
         def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
@@ -120,31 +116,27 @@ class BallHoldConfig:
         )
 
 
-class BallHold(RenamedState, Logs):
+def _hold_devices(value: Any, devices: dict[str, BallDevice], where: str) -> tuple[str, ...]:
+    holds = names(value, f"{where}: hold_devices")
+    if not holds:
+        raise ConfigError(f"{where}: needs hold_devices")
+    if missing := [device for device in holds if device not in devices]:
+        raise ConfigError(f"{where}: hold_devices: no ball device named {', '.join(missing)}")
+    return holds
+
+
+class _Holding(RenamedState, Logs):
+    """While it's on, the balls that land in its devices are held, as many as it has room for."""
 
     renamed_state: ClassVar[dict[str, str]] = {"enabled": "is_enabled"}
-    def __init__(self, config: BallHoldConfig, machine: Machine):
-        self.config = config
-        self.name = config.name
-        self.machine = machine
-        self.configure_logging(f"devices.ball_hold.{self.name}")
-        self.devices = [machine.ball_devices[name] for name in config.hold_devices]
-        self.is_enabled = False
-        self.balls_held = 0
-        self._queue: deque[tuple[BallDevice, int]] = deque()   # (device, balls) as they were held
-        self._handlers: list[Handler] = []
-        self._released = 0               # released by a reset, not drained yet
-        self._draining: list[Handler] = []
-        self._ball_ending: Any = None
-        on_events(machine, config.enable_events, self.enable)
-        on_events(machine, config.disable_events, self.disable)
-        on_events(machine, config.reset_events, self.reset)
-        on_events(machine, config.release_one_events, self.release_one)
-        on_events(machine, config.release_all_events, self.release_all)
-        on_events(machine, config.release_one_if_full_events, self.release_one_if_full)
-
-    def __repr__(self) -> str:
-        return f"<BallHold {self.name}: {self.balls_held}/{self.config.balls}>"
+    config: BallHoldConfig
+    name: str
+    machine: Machine
+    devices: list[BallDevice]
+    is_enabled: bool
+    balls_held: int
+    _queue: deque[tuple[BallDevice, int]]
+    _handlers: list[Handler]
 
     # --- on and off
 
@@ -212,6 +204,35 @@ class BallHold(RenamedState, Logs):
             self.balls_held = max(self.balls_held - balls, 0)
             self.info_log("A held ball went missing: %s held", self.balls_held)
 
+
+class BallHold(_Holding):
+    _ball_ending: Any = None
+
+
+    def __init__(self, config: BallHoldConfig, machine: Machine):
+        self.config, self.name, self.machine = config, config.name, machine
+        self.configure_logging(f"devices.ball_hold.{self.name}")
+        self.devices = [machine.ball_devices[name] for name in config.hold_devices]
+        self.is_enabled = False
+        self.balls_held = 0
+        self._queue: deque[tuple[BallDevice, int]] = deque()   # (device, balls) as they were held
+        self._handlers: list[Handler] = []
+        self._released = 0               # released by a reset, not drained yet
+        self._draining: list[Handler] = []
+        self._listen()
+
+    def _listen(self) -> None:
+        machine, config = self.machine, self.config
+        on_events(machine, config.enable_events, self.enable)
+        on_events(machine, config.disable_events, self.disable)
+        on_events(machine, config.reset_events, self.reset)
+        on_events(machine, config.release_one_events, self.release_one)
+        on_events(machine, config.release_all_events, self.release_all)
+        on_events(machine, config.release_one_if_full_events, self.release_one_if_full)
+
+    def __repr__(self) -> str:
+        return f"<BallHold {self.name}: {self.balls_held}/{self.config.balls}>"
+
     # --- releasing
 
     def release_one(self) -> int:
@@ -225,18 +246,7 @@ class BallHold(RenamedState, Logs):
 
     def release(self, balls: int) -> int:
         """Eject up to ``balls`` held balls to the playfield, the last held first."""
-        released = 0
-        while self._queue and released < balls:
-            device, held = self._queue.pop()
-            # MPF: a ball the device no longer has is forgotten
-            count = min(held, device.balls)
-            wanted = balls - released
-            if count > wanted:
-                self._queue.append((device, held - wanted))
-                count = wanted
-            if count > 0:
-                device.eject(count)
-                released += count
+        released = self._eject_held(balls)
         if released:
             self.balls_held -= released
             self.info_log("Released %s ball(s)", released)
@@ -245,6 +255,24 @@ class BallHold(RenamedState, Logs):
                 balls_released=released,
             )
         return released
+
+    def _eject_held(self, balls: int) -> int:
+        released = 0
+        while self._queue and released < balls:
+            released += self._eject_last(balls - released)
+        return released
+
+    def _eject_last(self, wanted: int) -> int:
+        """Up to ``wanted`` of the balls held last; the rest of them stay held."""
+        device, held = self._queue.pop()
+        # MPF: a ball the device no longer has is forgotten
+        count = min(held, device.balls)
+        if count > wanted:
+            self._queue.append((device, held - wanted))
+            count = wanted
+        if count > 0:
+            device.eject(count)
+        return count
 
     # --- resetting
 
@@ -267,12 +295,16 @@ class BallHold(RenamedState, Logs):
         ours = min(balls, self._released)
         self._released -= ours
         if self._released <= 0:
-            self.machine.events.remove_handlers(self._draining)
-            self._draining = []
-            if self._ball_ending is not None:
-                queue, self._ball_ending = self._ball_ending, None
-                queue.clear()
+            self._all_drained()
         return {"balls": balls - ours}
+
+    def _all_drained(self) -> None:
+        """Every ball a reset released has drained: the ball can end."""
+        self.machine.events.remove_handlers(self._draining)
+        self._draining = []
+        if self._ball_ending is not None:
+            queue, self._ball_ending = self._ball_ending, None
+            queue.clear()
 
     def _hold_ball_ending(self, queue: Any, **_: Any) -> None:
         if self._released > 0:

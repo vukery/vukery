@@ -98,24 +98,82 @@ class BallSaveConfig:
         return config
 
 
-class BallSave(RenamedState, Logs):
+class _Saving(RenamedState, Logs):
+    """Which drained balls it saves, and serving them again."""
 
     renamed_state: ClassVar[dict[str, str]] = {
         "enabled": "is_enabled",
         "timer_started": "has_timer_started",
     }
+    config: BallSaveConfig
+    name: str
+    machine: Machine
+    saves_remaining: int
+
+    def disable(self) -> None:
+        raise NotImplementedError     # the ball save's
+
+    @property
+    def is_unlimited(self) -> bool:
+        return self.config.balls == -1
+
+    def _to_save(self, drained: int) -> int:
+        game = self.machine.game
+        if not game or game.balls_in_play <= 0:
+            return 0
+        if self.config.is_last_ball_only and game.balls_in_play > 1:
+            return 0
+        count = min(drained, game.balls_in_play, 1 if self.config.is_last_ball_only else drained)
+        return count if self.is_unlimited else min(count, self.saves_remaining)
+
+    def _ball_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:
+        if balls <= 0:
+            return {}
+        saving = self._to_save(balls)
+        if saving > 0:
+            self._save(saving)
+        return {"balls": balls - saving} if saving > 0 else {}
+
+    def _save(self, saving: int) -> None:
+        self.info_log("Saving %s ball(s)", saving)
+        self.machine.events.post(
+            f"ball_save_{self.name}_saving_ball",
+            balls=saving,
+            early_save=False,
+        )
+        if self.config.eject_delay > 0:
+            self.machine.clock.call_later(self.config.eject_delay, self._serve, saving)
+        else:
+            self._serve(saving)
+        if not self.is_unlimited:
+            self._used(saving)
+
+    def _used(self, saves: int) -> None:
+        self.saves_remaining -= saves
+        if self.saves_remaining <= 0:
+            self.disable()
+
+    def _serve(self, balls: int) -> None:
+        """MPF: a new ball to the playfield, waiting in the plunger lane unless
+        ``is_auto_launch``."""
+        self.machine.playfield.add_ball(balls, player_controlled=not self.config.is_auto_launch)
+
+
+class BallSave(_Saving):
+
+    _drain_handler: Any = None
+
     def __init__(self, config: BallSaveConfig, machine: Machine):
-        self.config = config
-        self.name = config.name
-        self.machine = machine
+        self.config, self.name, self.machine = config, config.name, machine
         self.configure_logging(f"devices.ball_save.{self.name}")
-        self.is_enabled = False
-        self.has_timer_started = False
+        self.is_enabled = self.has_timer_started = False
         self.saves_remaining = 0
         self.state = "disabled"   # enabled, hurry_up, grace_period
         self._timers: list[Any] = []
-        self._drain_handler: Any = None
-        events = machine.events
+        self._listen()
+
+    def _listen(self) -> None:
+        events, config = self.machine.events, self.config
         for event in config.enable_events:
             events.add_handler(event, self._on_enable_event)
         for event in config.disable_events:
@@ -131,10 +189,6 @@ class BallSave(RenamedState, Logs):
 
     def _on_timer_start_event(self, **_: Any) -> None:
         self.timer_start()
-
-    @property
-    def is_unlimited(self) -> bool:
-        return self.config.balls == -1
 
     def enable(self) -> None:
         if self.is_enabled:
@@ -195,38 +249,3 @@ class BallSave(RenamedState, Logs):
             timer.cancel()
         self._timers = []
 
-    def _to_save(self, drained: int) -> int:
-        game = self.machine.game
-        if not game or game.balls_in_play <= 0:
-            return 0
-        if self.config.is_last_ball_only and game.balls_in_play > 1:
-            return 0
-        count = min(drained, game.balls_in_play, 1 if self.config.is_last_ball_only else drained)
-        return count if self.is_unlimited else min(count, self.saves_remaining)
-
-    def _ball_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:
-        if balls <= 0:
-            return {}
-        saving = self._to_save(balls)
-        if saving <= 0:
-            return {}
-        self.info_log("Saving %s ball(s)", saving)
-        self.machine.events.post(
-            f"ball_save_{self.name}_saving_ball",
-            balls=saving,
-            early_save=False,
-        )
-        if self.config.eject_delay > 0:
-            self.machine.clock.call_later(self.config.eject_delay, self._serve, saving)
-        else:
-            self._serve(saving)
-        if not self.is_unlimited:
-            self.saves_remaining -= saving
-            if self.saves_remaining <= 0:
-                self.disable()
-        return {"balls": balls - saving}
-
-    def _serve(self, balls: int) -> None:
-        """MPF: a new ball to the playfield, waiting in the plunger lane unless
-        ``is_auto_launch``."""
-        self.machine.playfield.add_ball(balls, player_controlled=not self.config.is_auto_launch)

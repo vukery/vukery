@@ -42,6 +42,7 @@ from vukery.devices.device_events import on_events
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
     from vukery.devices.ball_device import BallDevice
+    from vukery.modes.game import Game
 
 TimedEvents = tuple[tuple[str, float], ...]
 SETTINGS = frozenset(
@@ -101,17 +102,8 @@ class MultiballConfig:
             raise ConfigError(f"{where}: not supported yet: {', '.join(later)}")
         if unknown := sorted(set(data) - SETTINGS):
             raise unknown_settings(f"{where}", unknown)
-        if "balls" not in data:
-            raise ConfigError(f"{where}: needs balls")
-        count = int(data["balls"])
-        will_add = yes_or_no(data.get("will_add", False), f"{where}: will_add")
-        if not will_add and count <= 1:
-            raise ConfigError(f"{where}: balls must be at least 2 (or say will_add)")
-        if will_add and count <= 0:
-            raise ConfigError(f"{where}: with will_add, balls must be at least 1")
-        locks = names(data.get("ball_locks"), f"{where}: ball_locks")
-        if missing := [device for device in locks if device not in devices]:
-            raise ConfigError(f"{where}: ball_locks: no ball device named {', '.join(missing)}")
+        count, will_add = _balls(data, where)
+        locks = _locks(data.get("ball_locks"), devices, where)
 
         def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
             return timed_events(data[key], f"{where}: {key}") if key in data else default
@@ -132,107 +124,53 @@ class MultiballConfig:
         )
 
 
-class Multiball(RenamedState, Logs):
+def _balls(data: dict[str, Any], where: str) -> tuple[int, bool]:
+    """How many balls, and whether that many more."""
+    if "balls" not in data:
+        raise ConfigError(f"{where}: needs balls")
+    count = int(data["balls"])
+    will_add = yes_or_no(data.get("will_add", False), f"{where}: will_add")
+    if not will_add and count <= 1:
+        raise ConfigError(f"{where}: balls must be at least 2 (or say will_add)")
+    if will_add and count <= 0:
+        raise ConfigError(f"{where}: with will_add, balls must be at least 1")
+    return count, will_add
+
+
+def _locks(value: Any, devices: dict[str, BallDevice], where: str) -> tuple[str, ...]:
+    locks = names(value, f"{where}: ball_locks")
+    if missing := [device for device in locks if device not in devices]:
+        raise ConfigError(f"{where}: ball_locks: no ball device named {', '.join(missing)}")
+    return locks
+
+
+class _ShootingAgain(RenamedState, Logs):
+    """Its drained balls back while its clock runs, and its end once one ball's left."""
 
     renamed_state: ClassVar[dict[str, str]] = {
         "enabled": "is_enabled",
         "shoot_again": "is_shooting_again",
     }
-    def __init__(self, config: MultiballConfig, machine: Machine):
-        self.config = config
-        self.name = config.name
-        self.machine = machine
-        self.configure_logging(f"devices.multiball.{self.name}")
-        self.is_enabled = False
-        self.is_shooting_again = False
-        self.balls_added_live = 0
-        self.balls_live_target = 0     # >0: running
-        self._timers: dict[str, Any] = {}
-        self._shoot_again_handler: Handler | None = None
-        self._count_handler: Handler | None = None
-        on_events(machine, config.enable_events, self.enable)
-        on_events(machine, config.disable_events, self.disable)
-        on_events(machine, config.reset_events, self.reset)
-        on_events(machine, config.start_events, self.start)
-        on_events(machine, config.stop_events, self.stop)
+    _shoot_again_handler: Handler | None = None
+    _count_handler: Handler | None = None
+    config: MultiballConfig
+    name: str
+    machine: Machine
+    is_shooting_again: bool
+    balls_added_live: int
+    balls_live_target: int
+    _timers: dict[str, Any]
 
-    def __repr__(self) -> str:
-        return f"<Multiball {self.name}>"
-
-    def enable(self) -> None:
-        self.is_enabled = True
-
-    def disable(self) -> None:
-        self.is_enabled = False
-
-    def reset(self) -> None:
-        """Start the ball afresh: one that was still running when the last ball ended is over."""
-        self.disable()
-        self.is_shooting_again = False
-        self.balls_added_live = 0
-        self.balls_live_target = 0
-        for timer in self._timers.values():
-            timer.cancel()
-        self._timers = {}
-        for handler in (self._shoot_again_handler, self._count_handler):
-            if handler is not None:
-                self.machine.events.remove_handler(handler)
-        self._shoot_again_handler = self._count_handler = None
-
-    # --- starting
-
-    def start(self) -> None:
-        game = self.machine.game
-        if not self.is_enabled or game is None:
-            return
-        if self.balls_live_target > 0:
-            self.debug_log("Can't start: it's still running (%s balls)", self.balls_live_target)
-            return
-        self.is_shooting_again = True
-        count = self.config.balls
-        if not self.config.will_add:
-            self.balls_added_live = max(count - game.balls_in_play, 0)
-            game.balls_in_play = max(game.balls_in_play, count)
-            self.balls_live_target = count
-        else:
-            self.balls_added_live = count
-            game.balls_in_play += count
-            self.balls_live_target = game.balls_in_play
-        self.info_log(
-            "Starting with %s balls (%s more)",
-            self.balls_live_target,
-            self.balls_added_live,
-        )
-        added = 0
-        for lock in (self.machine.ball_devices[name] for name in self.config.ball_locks):
-            balls = max(min(lock.available, self.balls_added_live - added), 0)
-            if balls:
-                self.machine.playfield.add_ball(balls, source_device=lock)
-                added += balls
-        added += self._from_holds(self.balls_added_live - added)
-        if self.balls_added_live > added:
-            self.machine.playfield.add_ball(self.balls_added_live - added)
+    def _shoot_again(self) -> None:
         if self.config.shoot_again <= 0:
             self.stop()
-        else:
-            self._shoot_again_handler = self.machine.events.add_handler(
-                "ball_drain",
-                self._give_back,
-                priority=1000,
-            )
-            self._start_timers()
-        self.machine.events.post(f"multiball_{self.name}_started", balls=self.balls_live_target)
-
-    def _from_holds(self, balls: int) -> int:
-        """Held balls come out for the ones the trough doesn't have. How many did."""
-        trough = self.machine.trough()
-        short = balls - (trough.available if trough is not None else 0)
-        released = 0
-        for hold in self.machine.ball_holds.values():
-            if released >= short:
-                break
-            released += hold.release(short - released)
-        return released
+            return
+        self._shoot_again_handler = self.machine.events.add_handler(
+            "ball_drain",
+            self._give_back,
+            priority=1000,
+        )
+        self._start_timers()
 
     def _start_timers(self) -> None:
         self.machine.events.post(f"ball_save_{self.name}_timer_start")
@@ -256,8 +194,6 @@ class Multiball(RenamedState, Logs):
         self._timers.pop("grace_period", None)
         self.machine.events.post(f"multiball_{self.name}_grace_period")
 
-    # --- while it runs
-
     def _give_back(self, balls: int = 0, **_: Any) -> dict[str, Any]:
         """Shoot again: a drained ball comes back, up to the balls the multiball is for."""
         game = self.machine.game
@@ -278,16 +214,7 @@ class Multiball(RenamedState, Logs):
         if self._shoot_again_handler is not None:
             self.machine.events.remove_handler(self._shoot_again_handler)
             self._shoot_again_handler = None
-        for name, timer in list(self._timers.items()):
-            timer.cancel()
-            del self._timers[name]
-            match name:
-                case "grace_period":
-                    self._grace_period()
-                case "hurry_up":
-                    self._hurry_up()
-                case _:
-                    pass
+        self._end_timers()
         self.machine.events.post(f"multiball_{self.name}_shoot_again_ended")
         if self._count_handler is None and self.balls_live_target > 0:
             # after the game counts the drain (its handler runs at -1000)
@@ -296,6 +223,15 @@ class Multiball(RenamedState, Logs):
                 self._ball_lost,
                 priority=-1001,
             )
+
+    def _end_timers(self) -> None:
+        """Its clock stops: a hurry-up or a grace period still to come is posted now."""
+        for name, timer in list(self._timers.items()):
+            timer.cancel()
+            del self._timers[name]
+            ending = {"grace_period": self._grace_period, "hurry_up": self._hurry_up}.get(name)
+            if ending is not None:
+                ending()
 
     def _ball_lost(self, balls: int = 0, **_: Any) -> None:
         if balls <= 0:
@@ -307,9 +243,110 @@ class Multiball(RenamedState, Logs):
 
     def _end(self) -> None:
         self.info_log("Ended")
-        self.balls_added_live = 0
-        self.balls_live_target = 0
+        self.balls_added_live = self.balls_live_target = 0
         if self._count_handler is not None:
             self.machine.events.remove_handler(self._count_handler)
             self._count_handler = None
         self.machine.events.post(f"multiball_{self.name}_ended")
+
+
+class Multiball(_ShootingAgain):
+
+    def __init__(self, config: MultiballConfig, machine: Machine):
+        self.config, self.name, self.machine = config, config.name, machine
+        self.configure_logging(f"devices.multiball.{self.name}")
+        self.is_enabled = self.is_shooting_again = False
+        self.balls_added_live = 0
+        self.balls_live_target = 0     # >0: running
+        self._timers: dict[str, Any] = {}
+        self._listen()
+
+    def _listen(self) -> None:
+        machine, config = self.machine, self.config
+        on_events(machine, config.enable_events, self.enable)
+        on_events(machine, config.disable_events, self.disable)
+        on_events(machine, config.reset_events, self.reset)
+        on_events(machine, config.start_events, self.start)
+        on_events(machine, config.stop_events, self.stop)
+
+    def __repr__(self) -> str:
+        return f"<Multiball {self.name}>"
+
+    def enable(self) -> None:
+        self.is_enabled = True
+
+    def disable(self) -> None:
+        self.is_enabled = False
+
+    def reset(self) -> None:
+        """Start the ball afresh: one that was still running when the last ball ended is over."""
+        self.disable()
+        self.is_shooting_again = False
+        self.balls_added_live = self.balls_live_target = 0
+        for timer in self._timers.values():
+            timer.cancel()
+        self._timers = {}
+        for handler in (self._shoot_again_handler, self._count_handler):
+            if handler is not None:
+                self.machine.events.remove_handler(handler)
+        self._shoot_again_handler = self._count_handler = None
+
+    # --- starting
+
+    def start(self) -> None:
+        game = self.machine.game
+        if not self.is_enabled or game is None:
+            return
+        if self.balls_live_target > 0:
+            self.debug_log("Can't start: it's still running (%s balls)", self.balls_live_target)
+            return
+        self._count_in(game)
+        self._serve(self.balls_added_live)
+        self._shoot_again()
+        self.machine.events.post(f"multiball_{self.name}_started", balls=self.balls_live_target)
+
+    def _count_in(self, game: Game) -> None:
+        """Its balls, or that many more, are in play now, and come back as they drain."""
+        self.is_shooting_again = True
+        count = self.config.balls
+        if not self.config.will_add:
+            self.balls_added_live = max(count - game.balls_in_play, 0)
+            game.balls_in_play = max(game.balls_in_play, count)
+            self.balls_live_target = count
+        else:
+            self.balls_added_live = count
+            game.balls_in_play += count
+            self.balls_live_target = game.balls_in_play
+        self.info_log(
+            "Starting with %s balls (%s more)",
+            self.balls_live_target,
+            self.balls_added_live,
+        )
+
+    def _serve(self, balls: int) -> None:
+        """From its ball locks first, then the holds, then the trough."""
+        added = self._from_locks(balls)
+        added += self._from_holds(balls - added)
+        if balls > added:
+            self.machine.playfield.add_ball(balls - added)
+
+    def _from_locks(self, balls: int) -> int:
+        added = 0
+        for lock in (self.machine.ball_devices[name] for name in self.config.ball_locks):
+            from_lock = max(min(lock.available, balls - added), 0)
+            if from_lock:
+                self.machine.playfield.add_ball(from_lock, source_device=lock)
+                added += from_lock
+        return added
+
+    def _from_holds(self, balls: int) -> int:
+        """Held balls come out for the ones the trough doesn't have. How many did."""
+        trough = self.machine.trough()
+        short = balls - (trough.available if trough is not None else 0)
+        released = 0
+        for hold in self.machine.ball_holds.values():
+            if released >= short:
+                break
+            released += hold.release(short - released)
+        return released
+
