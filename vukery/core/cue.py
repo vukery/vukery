@@ -77,11 +77,7 @@ def elevated(
     A mode isn't elevated when one of its events is in ``LIFECYCLE``, or is another such mode's
     (or tag's) ``mode_<name>_started``. One that starts on nothing (code starts it) is elevated.
     """
-    tagged: dict[str, set[str]] = {}
-    for mode, names in (tags or {}).items():
-        for tag in names:
-            tagged.setdefault(tag, set()).add(mode)
-
+    tagged = _by_tag(tags or {})
     comes_along: set[str] = set()
 
     def is_along(event: str) -> bool:
@@ -94,14 +90,31 @@ def elevated(
                 name = started.group(1)
                 return name in comes_along or bool(tagged.get(name, set()) & comes_along)
 
-    grew = True
-    while grew:
-        grew = False
-        for mode, events in starts.items():
-            if mode not in comes_along and any(is_along(event) for event in events):
-                comes_along.add(mode)
-                grew = True
+    while _grew(starts, comes_along, is_along):
+        pass
     return set(starts) - comes_along
+
+
+def _by_tag(tags: Mapping[str, Iterable[str]]) -> dict[str, set[str]]:
+    tagged: dict[str, set[str]] = {}
+    for mode, names in tags.items():
+        for tag in names:
+            tagged.setdefault(tag, set()).add(mode)
+    return tagged
+
+
+def _grew(
+    starts: Mapping[str, Iterable[str]],
+    comes_along: set[str],
+    is_along: Callable[[str], bool],
+) -> bool:
+    """Whether another mode comes along, now that these do."""
+    grew = False
+    for mode, events in starts.items():
+        if mode not in comes_along and any(is_along(event) for event in events):
+            comes_along.add(mode)
+            grew = True
+    return grew
 
 
 def _always() -> bool:
@@ -111,13 +124,14 @@ def _always() -> bool:
 @dataclass(frozen=True)
 class _Step:
     what: str                                   # for the log
-    act: Callable[[Cue], None]                  # given the cue that's running it
+    act: Callable[[_Running], None]             # given the cue that's running it
     ready: Callable[[], bool] = _always         # waited for before it acts
     after: float = 0.0                          # seconds before the next step
 
 
-class Cue(Logs):
-    """The steps a mode's ``cue`` writes down, run in order with :meth:`run`."""
+class _Running(Logs):
+    """A cue's steps, run in order: and what the steps do, as the running cue (the steps they
+    add go next)."""
 
     def __init__(self, machine: Machine) -> None:
         self.machine = machine
@@ -128,7 +142,114 @@ class Cue(Logs):
         self._waited = 0.0
         self.configure_logging("cue")
 
-    # --- the steps a mode's cue writes
+    def _add(
+        self,
+        what: str,
+        act: Callable[[_Running], None],
+        ready: Callable[[], bool] = _always,
+        after: float = 0.0,
+    ) -> None:
+        self.steps.append(_Step(what, act, ready, after))
+
+    def _next(self) -> None:
+        if not self.steps:
+            self._finish()
+            return
+
+        step = self.steps[0]
+        if not step.ready():
+            self._wait_for(step)
+            return
+
+        self.steps.pop(0)
+        self._act(step)
+
+    def _act(self, step: _Step) -> None:
+        self._waited = 0.0
+        self.debug_log("%s", step.what)
+        step.act(self)
+        self.machine.clock.call_later(step.after, self._next)
+
+    def _wait_for(self, step: _Step) -> None:
+        """A step not ready yet: looked at again soon, or given up on after a while."""
+        if self._waited >= PATIENCE:
+            self.warning_log("Gave up cueing %s: %s waited too long", self.target, step.what)
+            self._stop()
+            return
+        self._waited += POLL
+        self.machine.clock.call_later(POLL, self._next)
+
+    def _finish(self) -> None:
+        self._stop()
+        mode = self.machine.modes.modes.get(self.target or "")
+        if mode is not None and not (mode.is_active or mode.is_starting):
+            self.warning_log(
+                "Cued %s, but it didn't start: its cue (def cue) may need more",
+                self.target,
+            )
+        else:
+            self.info_log("Cued %s", self.target)
+
+    def _stop(self) -> None:
+        self.steps.clear()
+        self.is_running = False
+        self.is_finished = True
+
+    def cue_now(self, name: str) -> None:
+        mode = self.machine.modes[name]
+        if mode.is_active or mode.is_starting:
+            return
+        if not mode.has_own_cue() and self.machine.modes.is_elevated(name):
+            self.warning_log(
+                "%s needs a cue: it starts on %s",
+                name,
+                ", ".join(_start_events(mode)) or "what its code says",
+            )
+            self._stop()
+            return
+
+        inner = Cue(self.machine)
+        mode.cue(inner)
+        self.steps[0:0] = inner.steps
+
+    def start_game_now(self, players: int) -> None:
+        if self.machine.game is not None:
+            return
+
+        start = self.machine.switches.tagged("start")
+        if not start:
+            raise ConfigError("cue: no switch is tagged start")
+
+        taps = Cue(self.machine)
+        taps.switch(start[0].name, times=players)
+        taps._add("the first ball", lambda _: None, ready=self._has_ball_started, after=BALL_STARTS)
+        self.steps[0:0] = taps.steps
+
+    def plunge_now(self) -> None:
+        for name in self._waiting_to_plunge()[:1]:
+            self.machine.set_switch(name, 0)
+
+    def _has_player(self) -> bool:
+        game = self.machine.game
+        return game is not None and game.player is not None
+
+    def _has_ball_started(self) -> bool:
+        game = self.machine.game
+        return game is not None and game.balls_in_play > 0
+
+    def _waiting_to_plunge(self) -> list[str]:
+        """The ball switches of plunger lanes holding a ball they've counted."""
+        return [
+            switch
+            for device in self.machine.ball_devices.values()
+            if device.config.is_mechanical_eject and device.balls
+            for switch in device.config.ball_switches
+            if self.machine.switches[switch].state
+        ]
+
+
+class Cue(_Running):
+    """The steps a mode's ``cue`` writes down, run in order with :meth:`run`."""
 
     def start_game(self, players: int = 1) -> None:
         """A game with ``players``, its first ball started, unless one is already on."""
@@ -153,17 +274,7 @@ class Cue(Logs):
     def switch(self, name: str, state: str | None = None, times: int = 1) -> None:
         """A switch tapped (``times`` over), or ``state="active"`` / ``"inactive"`` and left."""
         self.machine.switches[name]                # fails now on a typo
-        match state:
-            case None:
-                changes = [1, 0] * times
-            case "active":
-                changes = [1]
-            case "inactive":
-                changes = [0]
-            case _:
-                raise ValueError(f"state must be 'active' or 'inactive', got {state!r}")
-
-        for value in changes:
+        for value in _changes(state, times):
             self._add(
                 f"{name} {'active' if value else 'inactive'}",
                 lambda _, value=value: self.machine.set_switch(name, value),
@@ -176,7 +287,7 @@ class Cue(Logs):
     def player(self, **values: Any) -> None:
         """Set the current player's variables (each in its mode's ``player_vars``)."""
 
-        def put(_: Cue) -> None:
+        def put(_: _Running) -> None:
             game = self.machine.game
             player = game.player if game is not None else None
             for name, value in values.items():
@@ -201,8 +312,6 @@ class Cue(Logs):
     def wait(self, seconds: float) -> None:
         self._add(f"wait {seconds}s", lambda _: None, after=seconds)
 
-    # --- running them
-
     def run(self, name: str) -> None:
         """Cue the mode ``name``: its cue's steps, one after another."""
         self.target = name
@@ -211,102 +320,18 @@ class Cue(Logs):
         self.info_log("Cueing %s", name)
         self._next()
 
-    def _add(
-        self,
-        what: str,
-        act: Callable[[Cue], None],
-        ready: Callable[[], bool] = _always,
-        after: float = 0.0,
-    ) -> None:
-        self.steps.append(_Step(what, act, ready, after))
 
-    def _next(self) -> None:
-        if not self.steps:
-            self._finish()
-            return
-
-        step = self.steps[0]
-        if not step.ready():
-            if self._waited >= PATIENCE:
-                self.warning_log("Gave up cueing %s: %s waited too long", self.target, step.what)
-                self._stop()
-                return
-            self._waited += POLL
-            self.machine.clock.call_later(POLL, self._next)
-            return
-
-        self.steps.pop(0)
-        self._waited = 0.0
-        self.debug_log("%s", step.what)
-        step.act(self)
-        self.machine.clock.call_later(step.after, self._next)
-
-    def _finish(self) -> None:
-        self._stop()
-        mode = self.machine.modes.modes.get(self.target or "")
-        if mode is not None and not (mode.is_active or mode.is_starting):
-            self.warning_log(
-                "Cued %s, but it didn't start: its cue (def cue) may need more",
-                self.target,
-            )
-        else:
-            self.info_log("Cued %s", self.target)
-
-    def _stop(self) -> None:
-        self.steps.clear()
-        self.is_running = False
-        self.is_finished = True
-
-    # --- what the steps do, as the running cue: steps they add go next
-
-    def cue_now(self, name: str) -> None:
-        mode = self.machine.modes[name]
-        if mode.is_active or mode.is_starting:
-            return
-        if not mode.has_own_cue() and self.machine.modes.is_elevated(name):
-            events = ", ".join(_start_events(mode)) or "what its code says"
-            self.warning_log("%s needs a cue: it starts on %s", name, events)
-            self._stop()
-            return
-
-        inner = Cue(self.machine)
-        mode.cue(inner)
-        self.steps[0:0] = inner.steps
-
-    def start_game_now(self, players: int) -> None:
-        if self.machine.game is not None:
-            return
-
-        start = self.machine.switches.tagged("start")
-        if not start:
-            raise ConfigError("cue: no switch is tagged start")
-
-        taps = Cue(self.machine)
-        taps.switch(start[0].name, times=players)
-        taps._add("the first ball", lambda _: None, ready=self._has_ball_started, after=BALL_STARTS)
-        self.steps[0:0] = taps.steps
-
-    def _has_player(self) -> bool:
-        game = self.machine.game
-        return game is not None and game.player is not None
-
-    def _has_ball_started(self) -> bool:
-        game = self.machine.game
-        return game is not None and game.balls_in_play > 0
-
-    def plunge_now(self) -> None:
-        for name in self._waiting_to_plunge()[:1]:
-            self.machine.set_switch(name, 0)
-
-    def _waiting_to_plunge(self) -> list[str]:
-        """The ball switches of plunger lanes holding a ball they've counted."""
-        return [
-            switch
-            for device in self.machine.ball_devices.values()
-            if device.config.is_mechanical_eject and device.balls
-            for switch in device.config.ball_switches
-            if self.machine.switches[switch].state
-        ]
+def _changes(state: str | None, times: int) -> list[int]:
+    """A tap (``times`` over), or a switch left ``"active"`` or ``"inactive"``."""
+    match state:
+        case None:
+            return [1, 0] * times
+        case "active":
+            return [1]
+        case "inactive":
+            return [0]
+        case _:
+            raise ValueError(f"state must be 'active' or 'inactive', got {state!r}")
 
 
 def _start_events(mode: Any) -> tuple[str, ...]:
