@@ -63,9 +63,6 @@ vukery/devices/ball_search.py __init__ function
 vukery/devices/ball_search.py _run function
 vukery/devices/ball_search.py from_yaml function
 vukery/devices/ball_search.py give_up function
-vukery/devices/coil.py Coil class
-vukery/devices/coil.py hold_power function
-vukery/devices/coil.py pulse_ms function
 vukery/devices/drop_target.py DropTarget class
 vukery/devices/drop_target.py DropTargetBank class
 vukery/devices/drop_target.py __init__ function
@@ -78,11 +75,6 @@ vukery/devices/multiball.py from_yaml function
 vukery/devices/multiball.py reset function
 vukery/devices/multiball.py start function
 vukery/devices/multiball.py stop function
-vukery/devices/rules.py Flipper class
-vukery/devices/rules.py __init__ function
-vukery/devices/rules.py __init__ parameters
-vukery/devices/rules.py disable function
-vukery/devices/rules.py enable function
 vukery/generator.py _with_font function
 vukery/generator.py create_machine function
 vukery/generator.py set_font function

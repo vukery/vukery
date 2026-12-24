@@ -79,37 +79,20 @@ def _at_strength(pulse_ms: int, strength: str) -> int:
     return pulse_ms + change if steps > 0 else max(1, pulse_ms - change)
 
 
-class Coil(RenamedState, Logs):
-    """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware.
-    Each one is logged (debug), as ``devices.coil.<name>``."""
+class _Settings(Logs):
+    """What a coil does, worked out from its config and the call (MPF's get_and_verify_* rules,
+    with real range checks)."""
 
-    renamed_state: ClassVar[dict[str, str]] = {"enabled": "is_enabled"}
-
-    def __init__(self, config: CoilConfig, platform: Any, max_pulse_ms: int):
-        self.config = config
-        self.configure_logging(f"devices.coil.{config.name}")
-        self.strength = NORMAL        # an operator's choice, one of STRENGTHS
-        self.name = config.name
-        self.platform_max_pulse_ms = max_pulse_ms
-        self.pulses = 0        # how many times the engine has pulsed it (for vuk me)
-        self.is_enabled = False   # held on by the engine
-        self.hw_driver = platform.configure_driver(
-            self.driver_config(),
-            config.number,
-            config.platform_settings,
-        )
-
-    # --- resolved settings (MPF's get_and_verify_* rules, with real range checks)
+    config: CoilConfig
+    name: str
+    strength: str
+    platform_max_pulse_ms: int
 
     def pulse_ms(self, pulse_ms: int | None = None, strength: str | None = None) -> int:
         """How long a pulse is, at the coil's strength (or at another, to compare)."""
-        match pulse_ms, self.config.default_pulse_ms:
-            case None, None:
-                pulse_ms = DEFAULT_PULSE_MS
-            case None, int() as default:
-                pulse_ms = default
-            case _:
-                pass
+        if pulse_ms is None:
+            default = self.config.default_pulse_ms
+            pulse_ms = DEFAULT_PULSE_MS if default is None else default
         limit = self.config.max_pulse_ms or self.platform_max_pulse_ms
         if not 0 <= pulse_ms <= limit:
             raise CoilLimitError(f"Coil {self.name}: pulse of {pulse_ms}ms is outside 0-{limit}ms")
@@ -157,23 +140,27 @@ class Coil(RenamedState, Logs):
                 return 0.0
 
     def hold_power(self, hold_power: float | None = None) -> float:
-        match hold_power, self.config:
-            case None, CoilConfig(default_hold_power=float() | int() as default) if default:
-                hold_power = default
-            case None, CoilConfig(max_hold_power=float() | int() as limit) if limit:
-                hold_power = limit
-            case None, CoilConfig(can_enable=True):
-                hold_power = 1.0
-            case None, _:
-                hold_power = 0.0
-            case _:
-                pass
+        if hold_power is None:
+            hold_power = self._default_hold_power()
         power = _power(hold_power, "hold power", self.name)
         if power > self.max_hold_power():
             raise CoilLimitError(
                 f"Coil {self.name}: hold power {power} is above its limit {self.max_hold_power()}"
             )
         return power
+
+    def _default_hold_power(self) -> float:
+        """Its ``default_hold_power``, or else its ``max_hold_power``, or full for one that
+        ``can_enable``: none for any other."""
+        match self.config:
+            case CoilConfig(default_hold_power=float() | int() as default) if default:
+                return default
+            case CoilConfig(max_hold_power=float() | int() as limit) if limit:
+                return limit
+            case CoilConfig(can_enable=True):
+                return 1.0
+            case _:
+                return 0.0
 
     def timed_enable_ms(self, timed_enable_ms: int | None = None) -> int:
         if timed_enable_ms is None:
@@ -196,6 +183,27 @@ class Coil(RenamedState, Logs):
             max_pulse_ms=self.config.max_pulse_ms,
             max_pulse_power=self.config.max_pulse_power,
             max_hold_power=self.config.max_hold_power,
+        )
+
+
+class Coil(RenamedState, _Settings):
+    """A coil. ``pulse``, ``enable`` and ``timed_enable`` check limits before touching hardware.
+    Each one is logged (debug), as ``devices.coil.<name>``."""
+
+    renamed_state: ClassVar[dict[str, str]] = {"enabled": "is_enabled"}
+
+    def __init__(self, config: CoilConfig, platform: Any, max_pulse_ms: int):
+        self.config = config
+        self.configure_logging(f"devices.coil.{config.name}")
+        self.strength = NORMAL        # an operator's choice, one of STRENGTHS
+        self.name = config.name
+        self.platform_max_pulse_ms = max_pulse_ms
+        self.pulses = 0        # how many times the engine has pulsed it (for vuk me)
+        self.is_enabled = False   # held on by the engine
+        self.hw_driver = platform.configure_driver(
+            self.driver_config(),
+            config.number,
+            config.platform_settings,
         )
 
     # --- actions
