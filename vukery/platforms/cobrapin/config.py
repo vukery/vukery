@@ -60,20 +60,8 @@ def _chains(data: dict[str, Any]) -> tuple[ChainConfig, ...]:
         _chain(name, entry)
         for name, entry in mapping(data.get("chains"), "cobrapin: chains").items()
     )
-
-    match chains, ports:
-        case (), (port,):
-            return (ChainConfig("0", port),)
-        case (), ():
-            raise ConfigError("cobrapin: needs chains: (or ports: with the one port it's on)")
-        case (), _:
-            raise ConfigError(
-                "cobrapin: several ports need chains:, to say which is which "
-                "(chains: 0: /dev/ttyACM0)"
-            )
-        case _:
-            pass
-
+    if not chains:
+        return _one_port(ports)
     used = [(chain.port, chain.opp if chain.port == AUTO else None) for chain in chains]
     if len(set(used)) < len(used):
         raise ConfigError(
@@ -85,19 +73,34 @@ def _chains(data: dict[str, Any]) -> tuple[ChainConfig, ...]:
     return chains
 
 
+def _one_port(ports: tuple[str, ...]) -> tuple[ChainConfig, ...]:
+    """No chains: the one chain, on the one port."""
+    match ports:
+        case (port,):
+            return (ChainConfig("0", port),)
+        case ():
+            raise ConfigError("cobrapin: needs chains: (or ports: with the one port it's on)")
+        case _:
+            raise ConfigError(
+                "cobrapin: several ports need chains:, to say which is which "
+                "(chains: 0: /dev/ttyACM0)"
+            )
+
+
 def _chain(name: str, entry: Any) -> ChainConfig:
     where = f"cobrapin: chains: {name}"
     if "-" in name:
         raise ConfigError(f"{where}: a chain's name can't have a dash")
-
     match entry:
         case str() as port if port:
             return ChainConfig(name, port)
         case dict():
-            settings = mapping(cast(dict[Any, Any], entry), where)
+            return _chain_settings(name, mapping(cast(dict[Any, Any], entry), where), where)
         case _:
             raise ConfigError(f"{where}: expected a port, or port: and opp:, got {entry!r}")
 
+
+def _chain_settings(name: str, settings: dict[str, Any], where: str) -> ChainConfig:
     if unknown := sorted(set(settings) - CHAIN_SETTINGS):
         raise unknown_settings(f"{where}", unknown)
     if not settings.get("port"):

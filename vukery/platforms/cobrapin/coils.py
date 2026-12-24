@@ -47,8 +47,14 @@ class Setup:
     inputs: frozenset[int] = frozenset()      # which switches fire it, by themselves
 
 
-class CobraPinCoil:
-    """One coil."""
+class _Telling:
+    """One coil, and how its board is told to fire it."""
+
+    rule: Setup | None              # what its switches do
+    _sent: Setup | None             # what the board was last told
+    _held: bool                     # by the game
+    _mapped: dict[int, bool]        # the switches it's had a rule for: fire it now?
+    _mapped_at: float | None        # when the board was last told them
 
     def __init__(
         self,
@@ -57,20 +63,13 @@ class CobraPinCoil:
         config: DriverConfig,
         recycle_factor: int = DEFAULT_RECYCLE_FACTOR,
     ):
-        self.board = board
-        self.index = index
-        self.config = config
+        self.board, self.index, self.config = board, index, config
         self.recycle_factor = recycle_factor
-        self.rule: Setup | None = None        # what its switches do
-        self._sent: Setup | None = None       # what the board was last told
-        self._held = False                    # by the game
-        self._mapped: dict[int, bool] = {}    # the switches it's had a rule for: fire it now?
-        self._mapped_at: float | None = None  # when the board was last told them
-
-        resting_power = config.default_hold_power
+        self.rule, self._sent, self._held = None, None, False
+        self._mapped, self._mapped_at = {}, None
         self.resting = Setup(
             PulseSettings(config.default_pulse_power, config.default_pulse_ms),
-            hold_power=resting_power,
+            hold_power=config.default_hold_power,
         )
         self._check_pulse_power(config.default_pulse_power)
         self._set_up(self.resting)
@@ -79,7 +78,85 @@ class CobraPinCoil:
     def number(self) -> str:
         return self.board.label(self.index)
 
-    # --- firing it from the game
+    def _check_pulse_power(self, power: float) -> None:
+        if power < 1 and self.board.firmware < protocol.PULSE_POWER_FIRMWARE:
+            needed = protocol.firmware_name(protocol.PULSE_POWER_FIRMWARE)
+            mine = protocol.firmware_name(self.board.firmware)
+            raise ConfigError(
+                f"Coil {self.config.name}: a pulse at {power} power needs firmware {needed} "
+                f"(its board has {mine}, which always pulses at full power)"
+            )
+
+    def _set_up(self, setup: Setup) -> None:
+        if setup == self._sent:
+            return
+        if setup.hold_power:
+            self._switch(on=False)
+        self._set_pulse_power(setup.pulse.power)
+        self._sent = setup
+        self._send(
+            protocol.message(
+                self.board.address,
+                protocol.CONFIGURE_COIL,
+                self.index,
+                self._flags(setup),
+                setup.pulse.duration,
+                self._hold_and_rest(setup),
+            )
+        )
+
+    def _flags(self, setup: Setup) -> int:
+        flags, _ = self._hold(setup.hold_power)
+        if self._own_input in setup.inputs:
+            flags |= protocol.OWN_INPUT
+        if setup.inputs and setup.can_cancel:
+            flags |= protocol.CAN_CANCEL
+        return flags
+
+    def _hold_and_rest(self, setup: Setup) -> int:
+        """Its hold, in 16ths, and how long it rests after a pulse, in one byte."""
+        _, hold = self._hold(setup.hold_power)
+        rest = self.recycle_factor if setup.recycle else 0
+        return hold | rest << 4
+
+    @property
+    def _own_input(self) -> int:
+        """The input next to it on its wing."""
+        return (self.index & 0x0C) << 1 | self.index & 0x03
+
+    @staticmethod
+    def _hold(power: float) -> tuple[int, int]:
+        """The flags and the 16ths for a hold power."""
+        if not power:
+            return protocol.PULSE_ONLY, 0
+        steps = int(power * HOLD_STEPS)
+        return (protocol.FULL_HOLD, 0) if steps >= HOLD_STEPS else (0, steps)
+
+    def _set_pulse_power(self, power: float) -> None:
+        if self.board.firmware < protocol.PULSE_POWER_FIRMWARE:
+            return
+        if self._sent is not None and self._sent.pulse.power == power:
+            return
+        steps = max(int(power * PULSE_STEPS) - 1, 0)
+        self._send(
+            protocol.message(self.board.address, protocol.SET_PULSE_POWER, steps, self.index)
+        )
+
+    def _switch(self, on: bool) -> None:
+        mask = protocol.two_bytes(1 << self.index)
+        value = mask if on else (0, 0)
+        self._send(protocol.message(self.board.address, protocol.FIRE_COILS, *value, *mask))
+
+    def _mapping(self, switch: int, fires: bool) -> bytes:
+        coil = self.index if fires else self.index | protocol.UNMAP
+        return protocol.message(self.board.address, protocol.MAP_INPUT_TO_COIL, switch, coil)
+
+    def _send(self, data: bytes) -> None:
+        self.board.chain.send(data + bytes((protocol.END,)))
+
+
+class _Firing(_Telling):
+    """Firing it from the game."""
 
     def pulse(self, pulse_settings: PulseSettings) -> None:
         """Pulse it. If its switches fire it too, their rule comes back once the pulse is over."""
@@ -130,12 +207,9 @@ class CobraPinCoil:
         self._set_up(setup)
         self._switch(on=True)
 
-    def _switch(self, on: bool) -> None:
-        mask = protocol.two_bytes(1 << self.index)
-        value = mask if on else (0, 0)
-        self._send(protocol.message(self.board.address, protocol.FIRE_COILS, *value, *mask))
 
-    # --- letting its switches fire it
+class CobraPinCoil(_Firing):
+    """One coil, and the switches that fire it by themselves."""
 
     def add_rule(self, switch: int, rule: Setup) -> None:
         """Fire from ``switch`` (an input on the same board) as well."""
@@ -169,10 +243,6 @@ class CobraPinCoil:
         self._mapped_at = self.board.chain.host.now()
         self._send(self._mapping(switch, fires))
 
-    def _mapping(self, switch: int, fires: bool) -> bytes:
-        coil = self.index if fires else self.index | protocol.UNMAP
-        return protocol.message(self.board.address, protocol.MAP_INPUT_TO_COIL, switch, coil)
-
     def mappings(self) -> bytes:
         """Which switches fire it and which don't any more, to say again."""
         if self._mapped:
@@ -183,94 +253,37 @@ class CobraPinCoil:
         """What its board was last told about firing it, for a flipper's log: ``c_flipper1
         (0-3-0, legacy OPP 0.3.0.1): input 24 fires it, 32 ms then hold 12/16, can cancel; told
         0.42 s ago``. The boards never say when a rule fires a coil."""
-        board = self.board
-        kind = "legacy OPP" if board.chain.legacy else "CobraPin"
-        firmware = protocol.firmware_name(board.firmware)
-        where = f"{self.config.name} ({self.number}, {kind} {firmware})"
+        where = self._where()
         rule = self.rule
         if rule is None:
             return f"{where}: no switch fires it"
 
         inputs = ", ".join(str(switch) for switch in sorted(rule.inputs))
+        cancel = ", can cancel" if rule.can_cancel else ""
+        waiting = "" if self._sent == rule else ", after a pulse from the game"
+        firing = f"{rule.pulse.duration} ms{self._holding(rule)}{cancel}{waiting}"
+        return f"{where}: input {inputs} fires it, {firing}{self._told()}"
+
+    def _where(self) -> str:
+        board = self.board
+        kind = "legacy OPP" if board.chain.legacy else "CobraPin"
+        firmware = protocol.firmware_name(board.firmware)
+        return f"{self.config.name} ({self.number}, {kind} {firmware})"
+
+    def _holding(self, rule: Setup) -> str:
         flags, hold = self._hold(rule.hold_power)
         match rule.hold_power, flags:
             case 0 | 0.0, _:
-                holding = ""
+                return ""
             case _, protocol.FULL_HOLD:
-                holding = " then full hold"
+                return " then full hold"
             case _:
-                holding = f" then hold {hold}/{HOLD_STEPS}"
-        cancel = ", can cancel" if rule.can_cancel else ""
-        waiting = "" if self._sent == rule else ", after a pulse from the game"
-        told = ""
-        if self._mapped_at is not None:
-            told = f"; told {board.chain.host.now() - self._mapped_at:.2f} s ago"
+                return f" then hold {hold}/{HOLD_STEPS}"
 
-        firing = f"{rule.pulse.duration} ms{holding}{cancel}{waiting}"
-        return f"{where}: input {inputs} fires it, {firing}{told}"
-
-    # --- telling the board
-
-    def _check_pulse_power(self, power: float) -> None:
-        if power < 1 and self.board.firmware < protocol.PULSE_POWER_FIRMWARE:
-            needed = protocol.firmware_name(protocol.PULSE_POWER_FIRMWARE)
-            mine = protocol.firmware_name(self.board.firmware)
-            raise ConfigError(
-                f"Coil {self.config.name}: a pulse at {power} power needs firmware {needed} "
-                f"(its board has {mine}, which always pulses at full power)"
-            )
-
-    def _set_up(self, setup: Setup) -> None:
-        if setup == self._sent:
-            return
-        if setup.hold_power:
-            self._switch(on=False)
-        self._set_pulse_power(setup.pulse.power)
-        self._sent = setup
-
-        flags, hold = self._hold(setup.hold_power)
-        if self._own_input in setup.inputs:
-            flags |= protocol.OWN_INPUT
-        if setup.inputs and setup.can_cancel:
-            flags |= protocol.CAN_CANCEL
-        rest = self.recycle_factor if setup.recycle else 0
-
-        self._send(
-            protocol.message(
-                self.board.address,
-                protocol.CONFIGURE_COIL,
-                self.index,
-                flags,
-                setup.pulse.duration,
-                hold | rest << 4,
-            )
-        )
-
-    @property
-    def _own_input(self) -> int:
-        """The input next to it on its wing."""
-        return (self.index & 0x0C) << 1 | self.index & 0x03
-
-    @staticmethod
-    def _hold(power: float) -> tuple[int, int]:
-        """The flags and the 16ths for a hold power."""
-        if not power:
-            return protocol.PULSE_ONLY, 0
-        steps = int(power * HOLD_STEPS)
-        return (protocol.FULL_HOLD, 0) if steps >= HOLD_STEPS else (0, steps)
-
-    def _set_pulse_power(self, power: float) -> None:
-        if self.board.firmware < protocol.PULSE_POWER_FIRMWARE:
-            return
-        if self._sent is not None and self._sent.pulse.power == power:
-            return
-        steps = max(int(power * PULSE_STEPS) - 1, 0)
-        self._send(
-            protocol.message(self.board.address, protocol.SET_PULSE_POWER, steps, self.index)
-        )
-
-    def _send(self, data: bytes) -> None:
-        self.board.chain.send(data + bytes((protocol.END,)))
+    def _told(self) -> str:
+        if self._mapped_at is None:
+            return ""
+        return f"; told {self.board.chain.host.now() - self._mapped_at:.2f} s ago"
 
 
 def coils_off(board: Board) -> bytes:

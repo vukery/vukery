@@ -50,8 +50,8 @@ REPEAT_SECONDS = 1.0          # between saying again which switches fire which c
 BREATHER = 0.02               # between the messages that clear a coil's rules, as the boards start
 
 
-class CobraPinPlatform(Logs):
-    """Platform class for CobraPin boards."""
+class _Boards(Logs):
+    """The chains of boards, and how a config's numbers find what's on them."""
 
     features: ClassVar[dict[str, int]] = {"max_pulse": 255}
 
@@ -71,7 +71,57 @@ class CobraPinPlatform(Logs):
     def __repr__(self) -> str:
         return f"<CobraPinPlatform {', '.join(c.port_name for c in self.chains.values())}>"
 
-    # --- lifecycle
+    def get_info_string(self) -> str:
+        """The boards, and which numbers each has."""
+        lines: list[str] = []
+        for chain in self.chains.values():
+            legacy = " (legacy OPP)" if chain.legacy else ""
+            lines.append(f"Chain {chain.name}: {chain.port_name}{legacy}")
+            for board in chain.boards.values():
+                lines += [
+                    f"  Board {board.card}: firmware {protocol.firmware_name(board.firmware)}",
+                    f"    inputs: {_listed(board.inputs)}",
+                    f"    coils: {_listed(board.coils)}",
+                    f"    lamps: {_listed(board.lamps)}",
+                    f"    LEDs: {'yes' if board.has_leds else 'no'}",
+                ]
+        return "\n".join(lines)
+
+    # --- numbers: chain-board-number, or with one chain, board-number or just the number
+
+    def _find(self, number: str, what: str) -> tuple[Board, int]:
+        chain_name, card, index = self._parts(number, what)
+        return self._board(chain_name, card, f"{what} {number}"), int(index)
+
+    def _parts(self, number: str, what: str) -> tuple[str, str, str]:
+        parts = str(number).split("-")
+        if len(parts) < 3:
+            if len(self.chains) > 1:
+                raise ConfigError(
+                    f"{what} {number}: with several chains, a number is chain-board-number "
+                    "(0-1-24)"
+                )
+            parts = [next(iter(self.chains)), *(["0"] if len(parts) == 1 else []), *parts]
+        match parts:
+            case [chain_name, card, index] if card.isdecimal() and index.isdecimal():
+                return chain_name, card, index
+            case _:
+                raise ConfigError(f"{what} {number!r}: expected chain-board-number (0-1-24)")
+
+    def _board(self, chain_name: str, card: str, where: str) -> Board:
+        chain = self.chains.get(chain_name)
+        if chain is None:
+            known = ", ".join(self.chains)
+            raise ConfigError(f"{where}: no chain {chain_name!r} (there's {known})")
+        board = chain.boards.get(int(card))
+        if board is None:
+            known = ", ".join(str(card) for card in chain.boards)
+            raise ConfigError(f"{where}: no board {card} on chain {chain_name} (there's {known})")
+        return board
+
+
+class _Running(_Boards):
+    """Starting the boards, keeping them told, and stopping them."""
 
     async def initialize(self) -> None:
         """Connect to every chain and find its boards."""
@@ -85,20 +135,26 @@ class CobraPinPlatform(Logs):
         """Take away every rule the boards still have from before, and read the switches."""
         for chain in self.chains.values():
             for board in chain.boards.values():
-                for coil in numbers(board.coils):
-                    configured = board.label(coil) in self.coils
-                    chain.send(forget_rules(board, coil, configured))
-                    await asyncio.sleep(BREATHER)
-                if board.lamps and board.can_fade_lamps:
-                    chain.send(all_lamps(board, 0))
+                await self._forget(chain, board)
             await chain.read_inputs()
+        self.host.sync_switch_states(self, self._switch_states())
 
-        states: dict[int, int] = {}
-        for chain in self.chains.values():
-            for board in chain.boards.values():
-                for index in numbers(board.inputs):
-                    states[board.switch_number(index)] = board.closed(index)
-        self.host.sync_switch_states(self, states)
+    async def _forget(self, chain: Chain, board: Board) -> None:
+        """A board's coils without their rules, and its lamps off."""
+        for coil in numbers(board.coils):
+            configured = board.label(coil) in self.coils
+            chain.send(forget_rules(board, coil, configured))
+            await asyncio.sleep(BREATHER)
+        if board.lamps and board.can_fade_lamps:
+            chain.send(all_lamps(board, 0))
+
+    def _switch_states(self) -> dict[int, int]:
+        return {
+            board.switch_number(index): board.closed(index)
+            for chain in self.chains.values()
+            for board in chain.boards.values()
+            for index in numbers(board.inputs)
+        }
 
     def start(self) -> None:
         """Start reading the switches and updating the lights."""
@@ -127,53 +183,32 @@ class CobraPinPlatform(Logs):
         for chain in self.chains.values():
             chain.stop(last_words=[coils_off(board) for board in chain.boards.values()])
 
-    def get_info_string(self) -> str:
-        """The boards, and which numbers each has."""
-        lines: list[str] = []
+    def _repeat_mappings(self) -> None:
+        """Say which switches fire which coils again, in case a board didn't get it: a flipper
+        would be dead for the rest of the ball. The boards don't confirm anything."""
         for chain in self.chains.values():
-            legacy = " (legacy OPP)" if chain.legacy else ""
-            lines.append(f"Chain {chain.name}: {chain.port_name}{legacy}")
-            for board in chain.boards.values():
-                lines += [
-                    f"  Board {board.card}: firmware {protocol.firmware_name(board.firmware)}",
-                    f"    inputs: {_listed(board.inputs)}",
-                    f"    coils: {_listed(board.coils)}",
-                    f"    lamps: {_listed(board.lamps)}",
-                    f"    LEDs: {'yes' if board.has_leds else 'no'}",
-                ]
-        return "\n".join(lines)
+            mine = [coil for coil in self.coils.values() if coil.board.chain is chain]
+            if mappings := b"".join(coil.mappings() for coil in mine):
+                chain.send(mappings + bytes((protocol.END,)), quiet=True)
 
-    # --- numbers: chain-board-number, or with one chain, board-number or just the number
+    def _update_lights(self) -> None:
+        self.light_batches.update(self.host.now())
 
-    def _find(self, number: str, what: str) -> tuple[Board, int]:
-        parts = str(number).split("-")
-        if len(parts) < 3:
-            if len(self.chains) > 1:
-                raise ConfigError(
-                    f"{what} {number}: with several chains, a number is chain-board-number "
-                    "(0-1-24)"
-                )
-            parts = [next(iter(self.chains)), *(["0"] if len(parts) == 1 else []), *parts]
+    def _update_lamps(self) -> None:
+        for lamps in self.legacy_lamps.values():
+            lamps.update(self.host.now())
 
-        match parts:
-            case [chain_name, card, index] if card.isdecimal() and index.isdecimal():
-                pass
-            case _:
-                raise ConfigError(f"{what} {number!r}: expected chain-board-number (0-1-24)")
+    def _repeat_lights(self) -> None:
+        """Say every light's color again, in case a board didn't get it: a light that changes once
+        a game would be wrong for the rest of it."""
+        self.light_batches.repeat(self.host.now())
+        for lamps in self.legacy_lamps.values():
+            lamps.repeat()
 
-        chain = self.chains.get(chain_name)
-        if chain is None:
-            known = ", ".join(self.chains)
-            raise ConfigError(f"{what} {number}: no chain {chain_name!r} (there's {known})")
-        board = chain.boards.get(int(card))
-        if board is None:
-            known = ", ".join(str(card) for card in chain.boards)
-            raise ConfigError(
-                f"{what} {number}: no board {card} on chain {chain_name} (there's {known})"
-            )
-        return board, int(index)
 
-    # --- switches and coils
+class _Rules(_Running):
+    """Switches and coils, and the rules that have a board fire a coil by itself when a switch on
+    it closes."""
 
     def configure_switch(
         self,
@@ -200,12 +235,7 @@ class CobraPinPlatform(Logs):
         platform_settings: dict[str, Any] | None = None,
     ) -> CobraPinCoil:
         where = f"coils: {config.name}"
-        settings = platform_settings or {}
-        if unknown := sorted(set(settings) - PLATFORM_SETTINGS):
-            raise ConfigError(f"{where}: unknown platform_settings: {', '.join(unknown)}")
-        recycle_factor = settings.get("recycle_factor") or DEFAULT_RECYCLE_FACTOR
-        if not 0 < recycle_factor <= MAX_RECYCLE_FACTOR:
-            raise ConfigError(f"{where}: recycle_factor can be 1 to {MAX_RECYCLE_FACTOR}")
+        recycle_factor = _recycle_factor(where, platform_settings or {})
         if config.default_timed_enable_ms:
             raise ConfigError(f"{where}: CobraPin boards have no timed enable")
 
@@ -218,8 +248,6 @@ class CobraPinPlatform(Logs):
         coil = CobraPinCoil(board, index, config, recycle_factor)
         self.coils[coil.number] = coil
         return coil
-
-    # --- rules: a board fires a coil by itself when a switch on it closes
 
     def set_pulse_on_hit_rule(self, enable_switch: SwitchSettings, coil: DriverSettings) -> None:
         """Pulse when the switch closes: slingshots, pop bumpers."""
@@ -289,15 +317,9 @@ class CobraPinPlatform(Logs):
     def clear_hw_rule(self, switch: SwitchSettings, coil: DriverSettings) -> None:
         coil.hw_driver.remove_rule(switch.hw_switch.index)
 
-    def _repeat_mappings(self) -> None:
-        """Say which switches fire which coils again, in case a board didn't get it: a flipper
-        would be dead for the rest of the ball. The boards don't confirm anything."""
-        for chain in self.chains.values():
-            mine = [coil for coil in self.coils.values() if coil.board.chain is chain]
-            if mappings := b"".join(coil.mappings() for coil in mine):
-                chain.send(mappings + bytes((protocol.END,)), quiet=True)
 
-    # --- lights
+class CobraPinPlatform(_Rules):
+    """Platform class for CobraPin boards."""
 
     def parse_light_number_to_channels(
         self,
@@ -326,20 +348,18 @@ class CobraPinPlatform(Logs):
         """Configure an LED's channel, or a lamp."""
         where = f"lights: {config.name}" if config is not None else f"lights: number {number}"
         board, index = self._find(number, f"{where}:")
+        if subtype in (None, "led"):
+            if not board.has_leds or index >= MAX_LEDS * 3:
+                raise ConfigError(f"{where}: board {board.card} has no LED for {number}")
+            return self._fading(board, index)
+        if subtype == "matrix" and board.can_fade_lamps:
+            raise ConfigError(
+                f"{where}: the lamp matrix isn't supported (a lamp on a wing of its own is "
+                "subtype: incand)"
+            )
+        return self._lamp(where, board, index)
 
-        match subtype:
-            case None | "led":
-                if not board.has_leds or index >= MAX_LEDS * 3:
-                    raise ConfigError(f"{where}: board {board.card} has no LED for {number}")
-                return self._fading(board, index)
-            case "matrix" if board.can_fade_lamps:
-                raise ConfigError(
-                    f"{where}: the lamp matrix isn't supported (a lamp on a wing of its own is "
-                    "subtype: incand)"
-                )
-            case _:
-                pass
-
+    def _lamp(self, where: str, board: Board, index: int) -> LegacyLamp | FadingChannel:
         if not board.lamps >> index & 1:
             raise ConfigError(
                 f"{where}: board {board.card} has no lamp {index} (it has {_listed(board.lamps)})"
@@ -354,19 +374,15 @@ class CobraPinPlatform(Logs):
         self.light_batches.changed(channel)   # off, to start with
         return channel
 
-    def _update_lights(self) -> None:
-        self.light_batches.update(self.host.now())
 
-    def _update_lamps(self) -> None:
-        for lamps in self.legacy_lamps.values():
-            lamps.update(self.host.now())
-
-    def _repeat_lights(self) -> None:
-        """Say every light's color again, in case a board didn't get it: a light that changes once
-        a game would be wrong for the rest of it."""
-        self.light_batches.repeat(self.host.now())
-        for lamps in self.legacy_lamps.values():
-            lamps.repeat()
+def _recycle_factor(where: str, settings: dict[str, Any]) -> int:
+    """The coil's own platform_settings: only recycle_factor."""
+    if unknown := sorted(set(settings) - PLATFORM_SETTINGS):
+        raise ConfigError(f"{where}: unknown platform_settings: {', '.join(unknown)}")
+    recycle_factor = settings.get("recycle_factor") or DEFAULT_RECYCLE_FACTOR
+    if not 0 < recycle_factor <= MAX_RECYCLE_FACTOR:
+        raise ConfigError(f"{where}: recycle_factor can be 1 to {MAX_RECYCLE_FACTOR}")
+    return recycle_factor
 
 
 def _listed(mask: int) -> str:

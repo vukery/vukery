@@ -1,16 +1,5 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
-vukery/platforms/cobrapin/cobrapin.py CobraPinPlatform class
-vukery/platforms/cobrapin/cobrapin.py _find function
-vukery/platforms/cobrapin/cobrapin.py configure_driver function
-vukery/platforms/cobrapin/cobrapin.py configure_light function
-vukery/platforms/cobrapin/cobrapin.py soft_reset function
-vukery/platforms/cobrapin/coils.py CobraPinCoil class
-vukery/platforms/cobrapin/coils.py __init__ function
-vukery/platforms/cobrapin/coils.py _set_up function
-vukery/platforms/cobrapin/coils.py report function
-vukery/platforms/cobrapin/config.py _chain function
-vukery/platforms/cobrapin/config.py _chains function
 vukery/platforms/fast/communicators/base.py FastSerialCommunicator class
 vukery/platforms/fast/communicators/base.py __init__ function
 vukery/platforms/fast/communicators/base.py connect function

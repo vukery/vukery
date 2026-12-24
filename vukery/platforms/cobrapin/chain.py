@@ -102,6 +102,7 @@ class Board:
                 self._add_wing(wing, has)
             elif kind in protocol.UNSUPPORTED_WINGS:
                 unsupported.append(protocol.UNSUPPORTED_WINGS[kind])
+            # anything else: nothing plugged in
         return unsupported
 
     def _add_wing(self, wing: int, has: _Wing) -> None:
