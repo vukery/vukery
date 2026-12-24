@@ -1,12 +1,5 @@
 # What was past Sandi Metz's rules (vukery/sizes.py) as they came in: cross each off as it's
 # fixed. Nothing new goes here: tests/test_its_own_size.py.
-vukery/platforms/fast/communicators/base.py FastSerialCommunicator class
-vukery/platforms/fast/communicators/base.py __init__ function
-vukery/platforms/fast/communicators/base.py connect function
-vukery/platforms/fast/communicators/base.py parse_incoming_raw_bytes function
-vukery/platforms/fast/communicators/base.py read function
-vukery/platforms/fast/communicators/base.py send_and_wait_for_response_processed function
-vukery/platforms/fast/communicators/base.py send_and_wait_for_response_processed parameters
 vukery/platforms/fast/communicators/exp.py query_exp_boards function
 vukery/platforms/fast/communicators/net_neuron.py FastNetNeuronCommunicator class
 vukery/platforms/fast/communicators/net_neuron.py __init__ function

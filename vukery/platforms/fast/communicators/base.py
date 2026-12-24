@@ -22,49 +22,36 @@ from vukery.core.log import Logs
 from vukery.core.util import Util
 
 
-class FastSerialCommunicator(Logs):
+class _Linking(Logs):
 
-    """Handles the serial communication to the FAST platform."""
+    """The serial connection to the FAST platform: opening it, and its watchdog."""
 
     IGNORED_MESSAGES: list[str] = []
+
     MIN_FW = version.parse('0.00')  # override in subclass
 
     def __init__(self, platform, processor, config):
         """Initialize FastSerialCommunicator."""
-        self.platform = platform
-        self.remote_processor = processor.upper()
-        self.remote_model = str()
-        self.config = config
-        self.serial = None  # the open SerialPort
-        self.tasks = list()  # higher level tasks subclasses might need
-        self.read_task = None
-        self.write_task = None
+        self.platform, self.host, self.config = platform, platform.host, config
+        self.remote_processor, self.remote_model, self.remote_firmware = processor.upper(), str(), None
+        self.serial, self.port, self.port_debug = None, None, config.debug  # the open SerialPort, and its name
+        self.tasks, self.read_task, self.write_task = list(), None, None  # tasks: what subclasses might need
         self.received_msg = b''
-        self.host = platform.host
-        self.port = None  # string of the port we're connected to
-        self.port_debug = config.debug
-        self.remote_firmware = None
+        self._init_sending()
+        # failure: an error raised while processing a message from the board
+        self.ignore_decode_errors, self.failure = True, None
+        self.message_processors = {'XX:': self._process_xx,
+                                   'ID:': self._process_id}
+        self.watchdog_cmd = f"WD:{watchdog:02X}" if (watchdog := getattr(config, 'watchdog', None)) else None
+        self.configure_logging(f'fast.{processor.lower()}', config.debug)
 
+    def _init_sending(self):
         self.send_queue = asyncio.Queue()  # Tuples of ( message, pause_until_string)
         self.pause_sending_until = ''
         self.pause_sending_flag = asyncio.Event()
         self.no_response_waiting = asyncio.Event()
         self.done_waiting = asyncio.Event()
         self.no_response_waiting.set()  # Initially, we're not waiting for any response
-
-        self.ignore_decode_errors = True
-        self.failure = None  # an error raised while processing a message from the board
-
-        self.message_processors = {'XX:': self._process_xx,
-                                   'ID:': self._process_id}
-
-        watchdog = getattr(config, 'watchdog', None)
-        if watchdog:
-            self.watchdog_cmd = f"WD:{watchdog:02X}"
-        else:
-            self.watchdog_cmd = None
-
-        self.configure_logging(f'fast.{processor.lower()}', config.debug)
 
     def __repr__(self):
         """Return representation of FAST processor."""
@@ -76,20 +63,7 @@ class FastSerialCommunicator(Logs):
 
     async def connect(self):
         """Connect to the port(s) for this serial interface."""
-        for port in self.config.port:
-            if port == 'auto':
-                continue  # the platform resolves 'auto' to real ports before connecting
-            self.log.info("Trying to connect to %s at %sbps", port, self.config.baud)
-            try:
-                self.serial = await self.host.open_serial(port, self.config.baud)
-            except OSError as e:
-                self.log.warning("Connection to port %s failed: %s", port, e)
-                continue
-            self.log.info("Connected to %s at %sbps", port, self.config.baud)
-            self.port = port
-            break
-        else:
-            raise HardwareError(f"{self} could not connect to any of its serial ports: {self.config.port}")
+        self.serial, self.port = await self._open_a_port()
 
         self.ignore_decode_errors = True
         await self.clear_board_serial_buffer()
@@ -100,6 +74,24 @@ class FastSerialCommunicator(Logs):
         self.read_task = self.host.create_task(self._socket_reader())
         self.read_task.add_done_callback(Util.raise_exceptions)
 
+    async def _open_a_port(self):
+        """The first of its ports that opens, and its name."""
+        for port in self.config.port:
+            if (serial := await self._open(port)) is not None:
+                self.log.info("Connected to %s at %sbps", port, self.config.baud)
+                return serial, port
+        raise HardwareError(f"{self} could not connect to any of its serial ports: {self.config.port}")
+
+    async def _open(self, port):
+        if port == 'auto':
+            return None  # the platform resolves 'auto' to real ports before connecting
+        self.log.info("Trying to connect to %s at %sbps", port, self.config.baud)
+        try:
+            return await self.host.open_serial(port, self.config.baud)
+        except OSError as e:
+            self.log.warning("Connection to port %s failed: %s", port, e)
+            return None
+
     async def clear_board_serial_buffer(self):
         """Clear out the serial buffer."""
         self.expected_xx = 4  # vukery: the board answers each empty line with XX:N
@@ -108,40 +100,6 @@ class FastSerialCommunicator(Logs):
     async def init(self):
         """Initialize the communicator with any board-specific logic."""
         raise NotImplementedError(f"{self.__class__.__name__} does not implement init()")
-
-    def _process_xx(self, msg):
-        """Process the XX response."""
-        if msg == 'N' and getattr(self, 'expected_xx', 0) > 0:  # vukery: the empty lines that cleared the buffer
-            self.expected_xx -= 1
-            self.log.debug("Received XX response:%s (expected: clearing the serial buffer)", msg)
-            return
-        self.log.warning("Received XX response:%s", msg)  # what are we going to do here? TODO
-
-    def _process_id(self, msg):
-        """Process the ID response."""
-        processor, self.remote_model, self.remote_firmware = msg.split()
-
-        if self.remote_processor != processor:
-            self._processor_mismatch(processor)
-        else:
-            self.remote_processor = processor
-
-        self.log.info("Connected to %s with firmware v%s",
-                      self.remote_model, self.remote_firmware)
-
-        if version.parse(self.remote_firmware) < self.MIN_FW:
-            # str(Version('1.05')) prints as '1.5', so show it in FAST's two-digit notation
-            minimum = '.'.join(f'{part:02}' for part in self.MIN_FW.release)
-            raise HardwareError(f'Firmware version mismatch. vukery requires the {self.remote_processor} '
-                                f'processor to be firmware {minimum} or newer, but yours is {self.remote_firmware}')
-
-        self.done_processing_msg_response()
-
-    def _processor_mismatch(self, processor):
-        self.error_log(f"PORT CONFIG ERROR: You config lists port '{self.port}' for the {self.remote_processor} "
-                       f"connection, but the ID: response shows that port is the {processor} connection. "
-                       f"Please update your config.")
-        self.host.stop('FAST Serial port mismatch')
 
     def start_watchdog(self):
         """Start listening for commands and schedule watchdog."""
@@ -188,6 +146,15 @@ class FastSerialCommunicator(Logs):
             self.serial.close()
             self.serial = None
 
+    def _watchdog_task(self):
+        """Sends the watchdog command."""
+        self.send_and_forget(self.watchdog_cmd)
+
+
+class _Sending(_Linking):
+
+    """Messages to the board, each waiting for its answer if it must."""
+
     async def send_and_wait_for_response(self, msg, pause_sending_until, log_msg=None):
         """Sends a message and awaits until the response is received.
 
@@ -203,8 +170,7 @@ class FastSerialCommunicator(Logs):
         self.no_response_waiting.clear()
         self.send_with_confirmation(msg, pause_sending_until, log_msg)
 
-    async def send_and_wait_for_response_processed(self, msg, pause_sending_until, timeout=1,
-                                                   max_retries=0, log_msg=None):
+    async def send_and_wait_for_response_processed(self, msg, pause_sending_until, timeout=1, max_retries=0):
         """Send a message and wait for the response to be processed.
 
         Unlike send_and_wait_for_response(), this method will not release the wait when the response is received.
@@ -221,25 +187,24 @@ class FastSerialCommunicator(Logs):
                 Defaults to 1.
             max_retries (int, optional): How many times the message will be resent if the response is not
                 received by the timeout. -1 means unlimited retries. Defaults to 0.
-            log_msg (_type_, optional): Optional version of the message that will be used in logs.
-                Typically used with binary messages so the longs can contain human readable versions.
-                Defaults to None which means the actual msg will be used in the logs.
+
+        Changes from MPF: no log_msg (nothing gave one).
         """
         self.done_waiting.clear()
-
-        retries = 0
-        while max_retries == -1 or retries <= max_retries:
-            try:
-                await asyncio.wait_for(self.send_and_wait_for_response(msg, pause_sending_until,
-                                                                       log_msg), timeout=timeout)
-                break
-            except asyncio.TimeoutError:
-                self.log.error("Timeout waiting for response to %s. Retrying...", msg)
-                retries += 1
-
+        await self._send_until_answered(msg, pause_sending_until, timeout, max_retries)
         await self.done_waiting.wait()
         if self.failure:
             raise self.failure
+
+    async def _send_until_answered(self, msg, pause_sending_until, timeout, max_retries):
+        retries = 0
+        while max_retries == -1 or retries <= max_retries:
+            try:
+                await asyncio.wait_for(self.send_and_wait_for_response(msg, pause_sending_until), timeout=timeout)
+                return
+            except asyncio.TimeoutError:
+                self.log.error("Timeout waiting for response to %s. Retrying...", msg)
+                retries += 1
 
     def done_processing_msg_response(self):
         """Releases the wait for the response to be processed.
@@ -271,52 +236,6 @@ class FastSerialCommunicator(Logs):
         """Send a raw list of bytes to the communicator."""
         self.send_queue.put_nowait((msg, None, log_msg))
 
-    def parse_incoming_raw_bytes(self, msg):
-        """Parse a bytestring from the serial communicator."""
-        self.received_msg += msg
-
-        while True:
-            pos = self.received_msg.find(b'\r')
-
-            # no more complete messages
-            if pos == -1:
-                break
-
-            msg = self.received_msg[:pos]
-            self.received_msg = self.received_msg[pos + 1:]
-
-            if not msg:
-                continue
-
-            try:
-                msg = msg.decode()
-            except UnicodeDecodeError:
-                if self.host.is_shutting_down:
-                    return
-
-                self.log.warning("Interference / bad data received: %s", msg)
-                if not self.ignore_decode_errors:
-                    raise
-
-            if self.port_debug:
-                self.log.info("<<<< %s", msg)
-
-            self._dispatch_incoming_msg(msg)
-
-    def _dispatch_incoming_msg(self, msg):
-
-        if msg in self.IGNORED_MESSAGES:
-            return
-
-        msg_header = msg[:3]
-        if msg_header in self.message_processors:
-            self.message_processors[msg_header](msg[3:])
-            self.no_response_waiting.set()
-
-        # if the msg_header matches the first chars of the self.pause_sending_until, unpause sending
-        if self.pause_sending_flag.is_set() and self.pause_sending_until.startswith(msg_header):
-            self._resume_sending()
-
     def pause_sending(self, msg_header):
         """Pause the sending of serial messages until unblocked."""
         if __debug__:
@@ -328,52 +247,6 @@ class FastSerialCommunicator(Logs):
     def _resume_sending(self):
         self.pause_sending_until = None
         self.pause_sending_flag.clear()
-
-    def _watchdog_task(self):
-        """Sends the watchdog command."""
-        self.send_and_forget(self.watchdog_cmd)
-
-    async def _socket_reader(self):
-        # Read coroutine
-        while True:
-            resp = await self.read(128)
-            if resp is None:
-                return
-            try:
-                self.parse_incoming_raw_bytes(resp)
-            except Exception as e:  # pylint: disable-msg=broad-except
-                self._fail(e)
-                return
-
-    def _fail(self, error):
-        """A message from the board couldn't be handled (bad firmware, config mismatch…).
-
-        vukery hands the error to whoever is waiting on a response, then stops
-        the machine, so startup fails with a clear error.
-        """
-        self.log.error("Stopping: %s", error)
-        self.failure = error
-        self.no_response_waiting.set()
-        self.done_waiting.set()
-        self.host.stop(f"{self}: {error}")
-
-    async def read(self, n=-1):
-        """Read up to `n` bytes from the serial port."""
-        try:
-            resp = await self.serial.read(n)
-        except asyncio.CancelledError:  # pylint: disable-msg=try-except-raise
-            raise
-        except Exception as e:  # pylint: disable-msg=broad-except
-            self.log.warning("Serial error: %s", e)
-            return None
-
-        # we either got empty response (-> socket closed) or an error
-        if not resp:
-            self.log.warning("Serial closed.")
-            self.host.stop(f"Serial {self.port} closed.")
-            return None
-
-        return resp
 
     async def _socket_writer(self):
         # Write coroutine
@@ -406,3 +279,133 @@ class FastSerialCommunicator(Logs):
             self.serial.write(msg)
         except AttributeError:
             self.log.warning("Serial connection is not open. Cannot send message: %s", msg)
+
+
+class FastSerialCommunicator(_Sending):
+
+    """Handles the serial communication to the FAST platform."""
+
+    async def _socket_reader(self):
+        # Read coroutine
+        while True:
+            resp = await self.read(128)
+            if resp is None:
+                return
+            try:
+                self.parse_incoming_raw_bytes(resp)
+            except Exception as e:  # pylint: disable-msg=broad-except
+                self._fail(e)
+                return
+
+    async def read(self, n=-1):
+        """Read up to `n` bytes from the serial port."""
+        resp = await self._read_or_none(n)
+
+        # we either got empty response (-> socket closed) or an error
+        if not resp:
+            if resp is not None:
+                self.log.warning("Serial closed.")
+                self.host.stop(f"Serial {self.port} closed.")
+            return None
+
+        return resp
+
+    async def _read_or_none(self, n):
+        try:
+            return await self.serial.read(n)
+        except asyncio.CancelledError:  # pylint: disable-msg=try-except-raise
+            raise
+        except Exception as e:  # pylint: disable-msg=broad-except
+            self.log.warning("Serial error: %s", e)
+            return None
+
+    def parse_incoming_raw_bytes(self, msg):
+        """Parse a bytestring from the serial communicator."""
+        self.received_msg += msg
+
+        while (pos := self.received_msg.find(b'\r')) != -1:  # until no more complete messages
+            msg = self.received_msg[:pos]
+            self.received_msg = self.received_msg[pos + 1:]
+            if not msg:
+                continue
+            if (msg := self._decoded(msg)) is None:
+                return
+            self._received(msg)
+
+    def _decoded(self, msg):
+        """The message as text; as it came, if it isn't text and that's ignored; None while shutting down."""
+        try:
+            return msg.decode()
+        except UnicodeDecodeError:
+            if self.host.is_shutting_down:
+                return None
+            self.log.warning("Interference / bad data received: %s", msg)
+            if not self.ignore_decode_errors:
+                raise
+        return msg
+
+    def _received(self, msg):
+        if self.port_debug:
+            self.log.info("<<<< %s", msg)
+
+        self._dispatch_incoming_msg(msg)
+
+    def _dispatch_incoming_msg(self, msg):
+
+        if msg in self.IGNORED_MESSAGES:
+            return
+
+        msg_header = msg[:3]
+        if msg_header in self.message_processors:
+            self.message_processors[msg_header](msg[3:])
+            self.no_response_waiting.set()
+
+        # if the msg_header matches the first chars of the self.pause_sending_until, unpause sending
+        if self.pause_sending_flag.is_set() and self.pause_sending_until.startswith(msg_header):
+            self._resume_sending()
+
+    def _process_xx(self, msg):
+        """Process the XX response."""
+        if msg == 'N' and getattr(self, 'expected_xx', 0) > 0:  # vukery: the empty lines that cleared the buffer
+            self.expected_xx -= 1
+            self.log.debug("Received XX response:%s (expected: clearing the serial buffer)", msg)
+            return
+        self.log.warning("Received XX response:%s", msg)  # what are we going to do here? TODO
+
+    def _process_id(self, msg):
+        """Process the ID response."""
+        processor, self.remote_model, self.remote_firmware = msg.split()
+
+        if self.remote_processor != processor:
+            self._processor_mismatch(processor)
+        else:
+            self.remote_processor = processor
+
+        self.log.info("Connected to %s with firmware v%s",
+                      self.remote_model, self.remote_firmware)
+
+        if version.parse(self.remote_firmware) < self.MIN_FW:
+            # str(Version('1.05')) prints as '1.5', so show it in FAST's two-digit notation
+            minimum = '.'.join(f'{part:02}' for part in self.MIN_FW.release)
+            raise HardwareError(f'Firmware version mismatch. vukery requires the {self.remote_processor} '
+                                f'processor to be firmware {minimum} or newer, but yours is {self.remote_firmware}')
+
+        self.done_processing_msg_response()
+
+    def _processor_mismatch(self, processor):
+        self.error_log(f"PORT CONFIG ERROR: You config lists port '{self.port}' for the {self.remote_processor} "
+                       f"connection, but the ID: response shows that port is the {processor} connection. "
+                       f"Please update your config.")
+        self.host.stop('FAST Serial port mismatch')
+
+    def _fail(self, error):
+        """A message from the board couldn't be handled (bad firmware, config mismatch…).
+
+        vukery hands the error to whoever is waiting on a response, then stops
+        the machine, so startup fails with a clear error.
+        """
+        self.log.error("Stopping: %s", error)
+        self.failure = error
+        self.no_response_waiting.set()
+        self.done_waiting.set()
+        self.host.stop(f"{self}: {error}")
