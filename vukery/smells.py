@@ -572,6 +572,13 @@ TOO_BIG = {
     ),
 }
 
+SANDI_METZ = frozenset(kind for kind, _ in TOO_BIG.values())
+
+
+def past_the_rules(found: list[Smell]) -> list[Smell]:
+    """The smells that are Sandi Metz's rules broken: what ``vuk what smells --strict`` fails on."""
+    return [smell for smell in found if smell.kind in SANDI_METZ]
+
 
 def too_big_code(game: Game) -> Iterator[Smell]:
     """Sandi Metz's rules: classes, functions and lists of parameters past them."""

@@ -298,3 +298,23 @@ def describe_vuk_what_smells():
     def it_says_when_there_isnt_a_game(tmp_path, capsys):
         expect(main(["-C", str(tmp_path), "what", "smells"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no config/ folder")
+
+    def it_fails_strictly_on_what_is_past_sandi_metzs_rules(tmp_path, capsys):
+        steps = "\n".join(f"    self.player.hunted = {i}" for i in range(FUNCTION_STEPS + 1))
+        folder = basic_machine(tmp_path, files=_hunt(
+            'player_vars = {"hunted": 0}\n\n@on.switch("s_left")\ndef hunt(self):\n' + steps
+        ))
+        expect(main(["-C", str(folder), "what", "smells", "--strict"])).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("1 thing is past Sandi Metz's rules")
+
+    def it_passes_strictly_on_any_other_smell(tmp_path):
+        folder = basic_machine(tmp_path, files=_hunt('player_vars = {"hunted": 0}'))
+        expect(main(["-C", str(folder), "what", "smells", "--strict"])).to_equal(0)
+
+    def it_passes_strictly_on_what_says_why(tmp_path):
+        steps = "\n".join(f"    self.player.hunted = {i}" for i in range(FUNCTION_STEPS + 1))
+        folder = basic_machine(tmp_path, files=_hunt(
+            'player_vars = {"hunted": 0}\n\n@on.switch("s_left")\n'
+            'def hunt(self):  # smells fine: a test\n' + steps
+        ))
+        expect(main(["-C", str(folder), "what", "smells", "--strict"])).to_equal(0)

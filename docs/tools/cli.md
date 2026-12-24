@@ -81,7 +81,7 @@ VUK_LOG=debug vuk us
 | `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
 | `vuk what audits` | **works** | Prints the [audits](../machine/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
-| `vuk what smells` | **works** | Lists [what's drifting](smells.md) in the game's code: unused, misspelled, copied, too big | |
+| `vuk what smells` | **works** | Lists [what's drifting](smells.md) in the game's code: unused, misspelled, copied, too big. `--strict` fails on [Sandi Metz's rules](smells.md#in-ci) broken, for CI | |
 | `vuk what weighs` | **works** | Estimates the game's [memory on vukery-os](weighs.md), says what computer it wants, and lists pictures and videos bigger than they're drawn. `--trim` makes them the size they're drawn at | |
 | `vuk what survives` | **works** | Breaks each function in `modes/` in turn, in a copy of the game, and lists the ones [no spec notices](../getting-started/testing.md#finding-what-isnt-specced) and the ones no spec runs. A path (`vuk what survives modes/pit`) breaks only what's under it | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
@@ -163,7 +163,7 @@ print(machine.game.player.score)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.2.14<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.2.15<!--/version-->`) |
 
 ## Coming from MPF
 

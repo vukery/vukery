@@ -65,10 +65,27 @@ as vukery holds itself:
 Her rule for breaking them: you may, if you can talk your pair into it. Here,
 that's `# smells fine` on the class or `def` line, and why.
 
+### In CI
+
+```console
+vuk what smells --strict
+```
+
+The same list, but it fails (exit 1) when something is past these three rules
+and doesn't say why on its line. The other smells stay advice. In a GitHub
+workflow, after the specs:
+
+```yaml
+      - run: uv run vuk you
+      - run: uv run vuk what smells --strict
+```
+
+vukery holds its own code to them the same way, with a spec.
+
 ## On purpose
 
-These are things to look at, not errors, so the command never fails because of
-them. When one is right as it is, say so on the line it points to, and why; it's
+These are things to look at, not errors, so the command doesn't fail because of
+them (but for [`--strict`](#in-ci) on Sandi Metz's rules). When one is right as it is, say so on the line it points to, and why; it's
 left out from then on:
 
 ```python

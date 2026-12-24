@@ -225,6 +225,13 @@ def _add_what(commands: Any) -> None:
         help="survives: only what's in files under this path (modes/pit)",
     )
     what.add_argument(
+        "--strict",
+        dest="is_strict",
+        action="store_true",
+        help="smells: fail when a class, function or list of parameters is past Sandi Metz's "
+        "rules and doesn't say why (# smells fine), as in CI",
+    )
+    what.add_argument(
         "--trim",
         action="store_true",
         help="weighs: make each picture and video no bigger than it's drawn, in its place",
@@ -357,17 +364,34 @@ def _print_machine_fonts(game_dir: Path) -> None:
         print()
 
 
-def _what_smells(game_dir: Path) -> int:
-    """vuk what smells: what to look at before committing. It's advice, so it never fails."""
+def _what_smells(game_dir: Path, is_strict: bool) -> int:
+    """vuk what smells: what to look at before committing. It's advice, so it doesn't fail, but
+    with ``--strict`` (for CI) on something past Sandi Metz's rules that doesn't say why."""
     from vukery.core.errors import ConfigError
     from vukery.smells import report, smells
 
     try:
-        print(report(smells(game_dir)))
+        found = smells(game_dir)
     except (ConfigError, SyntaxError) as error:
         print(f"vuk what smells: {error}", file=sys.stderr)
         return 1
-    return 0
+    print(report(found))
+    return _too_big(found) if is_strict else 0
+
+
+def _too_big(found: list[Any]) -> int:
+    """--strict: 1 if any of them is past Sandi Metz's rules."""
+    from vukery.smells import past_the_rules
+
+    if not (count := len(past_the_rules(found))):
+        return 0
+    things = "thing is" if count == 1 else "things are"
+    print(
+        f"vuk what smells --strict: {count} {things} past Sandi Metz's rules. Make it smaller, or "
+        "say why it's fine on its line: # smells fine: ...",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def _what_survives(game_dir: Path, under: str) -> int:
@@ -1143,7 +1167,7 @@ def _what_topic(args: argparse.Namespace) -> int:
         "fonts": lambda: _what_fonts(game_dir),
         "screens": _what_screens,
         "audits": lambda: _what_audits(game_dir),
-        "smells": lambda: _what_smells(game_dir),
+        "smells": lambda: _what_smells(game_dir, args.is_strict),
         "survives": lambda: _what_survives(game_dir, args.under),
         "weighs": lambda: _what_weighs(game_dir, args.trim),
     }

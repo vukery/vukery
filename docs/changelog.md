@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.14<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.15<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.15 (2026-12-24)
+
+- **[`vuk what smells --strict`](tools/smells.md#in-ci)** fails (exit 1) when a class, function
+  or list of parameters is past Sandi Metz's rules and doesn't say why (`# smells fine`), so a
+  game's CI can hold it to them. The other smells stay advice.
 
 ## 0.2.14 (2026-12-24)
 
