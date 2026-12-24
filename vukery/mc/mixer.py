@@ -122,147 +122,15 @@ class _Duck:
         return now >= self.release_at + self.release
 
 
-@dataclass
-class Mixer:
+class _Tracks:
+    """Sounds on their tracks: started, ended, and waiting their turn."""
+
     tracks: dict[str, dict[str, Any]]
     now: Callable[[], float]
-    # a sound's length in seconds, if known
-    length: Callable[[str], float | None] = lambda _sound: None
-    # the machine's volume, from 0.0 to 1.0
-    master: Callable[[], float] = lambda: 1.0
-    # sends the engine a message
-    tell: Callable[[dict[str, Any]], None] = _ignore
-    playing: list[Playing] = field(default_factory=list[Playing])
-    queued: list[Playing] = field(default_factory=list[Playing])
-    _ducks: dict[int, _Duck] = field(default_factory=dict[int, _Duck])
-    _order: int = 0
-
-    # --- messages from the engine
-
-    def handle(self, message: dict[str, Any]) -> None:
-        match message:
-            case {"action": "play"}:
-                self.play(message)
-            case {"action": "stop", "id": int() as sound_id}:
-                self.stop(sound_id, float(message.get("fade_out") or 0.0))
-            case {"action": "stop_looping", "id": int() as sound_id}:
-                self.stop_looping(sound_id)
-            case {
-                "action": "set_volume",
-                "id": int() as sound_id,
-                "volume": int() | float() as volume,
-            }:
-                self.set_volume(sound_id, float(volume))
-            case _:
-                pass
-
-    def play(self, message: dict[str, Any]) -> None:
-        now = self.now()
-        self._order += 1
-        length = self.length(str(message["sound"]))
-        loop_start_at = float(message.get("loop_start_at", 0.0))
-        if length is not None and loop_start_at >= length:
-            loop_start_at = 0.0       # past the end: there'd be nothing to loop
-
-        sound = Playing(
-            int(message["id"]),
-            str(message["sound"]),
-            str(message["track"]),
-            float(message["volume"]),
-            int(message.get("priority", 0)),
-            int(message.get("loops", 0)),
-            float(message.get("start_at", 0.0)),
-            length,
-            message.get("ducking"),
-            message.get("max_queue_time"),
-            now,
-            order=self._order,
-            loop_start_at=loop_start_at,
-            elapsed=float(message.get("elapsed", 0.0)),
-            name=str(message.get("name", message["sound"])),
-            fade_in=float(message.get("fade_in", 0.0)),
-            report=bool(message.get("report", False)),
-        )
-        self.update()
-        if (limit := message.get("simultaneous_limit")) is not None:
-            copies = sorted(
-                (p for p in self.playing if p.sound == sound.sound and p.stopped_at is None),
-                key=lambda p: p.order,
-            )
-            if len(copies) >= int(limit):
-                match message.get("stealing_method", "oldest"):
-                    case "skip":
-                        self._over(sound)
-                        return
-                    case "newest":
-                        self._end(copies[-1], now)
-                    case _:
-                        self._end(copies[0], now)
-        on_track = self._on(sound.track)
-        if len(on_track) < self._limit(sound.track):
-            self._start(sound, now)
-            return
-        lowest = min(on_track, key=lambda p: (p.priority, p.order))
-        itself = [p for p in on_track if p.name == sound.name]
-        if sound.priority > lowest.priority:
-            self._end(lowest, now)
-            self._start(sound, now)
-        elif itself:   # never wait behind yourself: take the place of your oldest copy
-            self._end(min(itself, key=lambda p: p.order), now)
-            self._start(sound, now)
-        elif sound.max_queue_time is None or float(sound.max_queue_time) > 0:
-            self.queued.append(sound)
-        else:
-            self._over(sound)
-
-    def stop(self, sound_id: int, fade_out: float = 0.0) -> None:
-        """Stop a sound, over ``fade_out`` seconds."""
-        now = self.now()
-        self._unqueue(lambda q: q.id == sound_id)
-        for sound in [p for p in self.playing if p.id == sound_id]:
-            if fade_out <= 0:
-                self._end(sound, now)
-            elif sound.stopped_at is None:
-                sound.stopped_at = now
-                sound.fade_out = fade_out
-                sound.ends_at = min(sound.ends_at, now + fade_out)
-                self._release_duck(sound, now)
-        self.update()
-
-    def stop_looping(self, sound_id: int) -> None:
-        """Finish the pass it's on, then stop."""
-        now = self.now()
-        self._unqueue(lambda q: q.id == sound_id)
-        for sound in self.playing:
-            if sound.id == sound_id and sound.started_at is not None and sound.length:
-                elapsed = now - sound.started_at
-                end = sound.started_at + sound.first_pass
-                if elapsed > sound.first_pass:
-                    end += math.ceil((elapsed - sound.first_pass) / sound.loop) * sound.loop
-                sound.loops = 0
-                sound.ends_at = min(sound.ends_at, end)
-                if sound.id in self._ducks and sound.ducking:
-                    self._ducks[sound.id].release_at = min(
-                        self._ducks[sound.id].release_at,
-                        end - float(sound.ducking.get("release_point", 0)),
-                    )
-
-    def set_volume(self, sound_id: int, volume: float) -> None:
-        for sound in (*self.playing, *self.queued):
-            if sound.id == sound_id:
-                sound.volume = volume
-
-    # --- reading
-
-    def position(self, sound: Playing) -> float:
-        """Seconds into the file a playing sound is now (where to start a player that joins
-        late)."""
-        if sound.started_at is None:
-            return 0.0
-        elapsed = self.now() - sound.started_at
-        if elapsed < sound.first_pass or not sound.length:
-            return sound.start_at + elapsed
-        return sound.loop_start_at + (elapsed - sound.first_pass) % sound.loop
+    tell: Callable[[dict[str, Any]], None]
+    playing: list[Playing]
+    queued: list[Playing]
+    _ducks: dict[int, _Duck]
 
     def update(self) -> None:
         """Let sounds that are done end, drop queued sounds that waited too long, and start the
@@ -274,28 +142,25 @@ class Mixer:
             lambda q: q.max_queue_time is not None and now - q.queued_at > float(q.max_queue_time)
         )
         for track in {q.track for q in self.queued}:
-            while len(self._on(track)) < self._limit(track):
-                waiting = [q for q in self.queued if q.track == track]
-                if not waiting:
-                    break
-                best = max(waiting, key=lambda q: (q.priority, -q.order))
-                self.queued.remove(best)
-                self._start(best, now)
+            self._start_waiting(track, now)
         for sound_id in [i for i, duck in self._ducks.items() if duck.is_done(now)]:
             del self._ducks[sound_id]
 
-    def volume(self, sound: Playing) -> float:
-        """How loud a playing sound is right now: its volume, its track's, its fade, any ducking,
-        and the machine's."""
-        now = self.now()
-        track = float(self.tracks.get(sound.track, {}).get("volume", 0.5))
-        ducked = 1.0
-        for duck in self._ducks.values():
-            if duck.target == sound.track:
-                ducked *= duck.factor(now)
-        return sound.volume * track * sound.fade(now) * ducked * self.master()
+    def _start_waiting(self, track: str, now: float) -> None:
+        """The track's queued sounds, the highest priority first, while there's room."""
+        while len(self._on(track)) < self._limit(track):
+            waiting = [q for q in self.queued if q.track == track]
+            if not waiting:
+                break
+            best = max(waiting, key=lambda q: (q.priority, -q.order))
+            self.queued.remove(best)
+            self._start(best, now)
 
-    # --- inside
+    def _wait(self, sound: Playing) -> None:
+        if sound.max_queue_time is None or float(sound.max_queue_time) > 0:
+            self.queued.append(sound)
+        else:
+            self._over(sound)
 
     def _limit(self, track: str) -> int:
         return int(self.tracks.get(track, {}).get("simultaneous_sounds", 8))
@@ -324,16 +189,19 @@ class Mixer:
         if sound.report:
             self.tell({"type": "sound", "action": "played", "id": sound.id})
         if sound.ducking:
-            duck = sound.ducking
-            release_at = sound.ends_at - float(duck.get("release_point", 0))
-            self._ducks[sound.id] = _Duck(
-                str(duck["target"]),
-                float(duck.get("attenuation", 1.0)),
-                float(duck.get("attack", 0.01)),
-                started,
-                float(duck.get("release", 0.01)),
-                release_at,
-            )
+            self._duck(sound, sound.ducking, started)
+
+    def _duck(self, sound: Playing, duck: dict[str, Any], started: float) -> None:
+        """Turn its ducking's target track down, while it plays."""
+        release_at = sound.ends_at - float(duck.get("release_point", 0))
+        self._ducks[sound.id] = _Duck(
+            str(duck["target"]),
+            float(duck.get("attenuation", 1.0)),
+            float(duck.get("attack", 0.01)),
+            started,
+            float(duck.get("release", 0.01)),
+            release_at,
+        )
 
     def _end(self, sound: Playing, now: float) -> None:
         if sound in self.playing:
@@ -345,3 +213,190 @@ class Mixer:
         """Turn the track it turned down back up from here, if it isn't already."""
         if sound.id in self._ducks:
             self._ducks[sound.id].release_at = min(self._ducks[sound.id].release_at, now)
+
+
+class _Stopping(_Tracks):
+    """Sounds stopped, or let finish the pass they're on, or turned up or down; and how far into
+    its file and how loud a playing sound is."""
+
+    master: Callable[[], float]
+
+    def stop(self, sound_id: int, fade_out: float = 0.0) -> None:
+        """Stop a sound, over ``fade_out`` seconds."""
+        now = self.now()
+        self._unqueue(lambda q: q.id == sound_id)
+        for sound in [p for p in self.playing if p.id == sound_id]:
+            if fade_out <= 0:
+                self._end(sound, now)
+            elif sound.stopped_at is None:
+                self._fade_out(sound, fade_out, now)
+        self.update()
+
+    def _fade_out(self, sound: Playing, fade_out: float, now: float) -> None:
+        sound.stopped_at = now
+        sound.fade_out = fade_out
+        sound.ends_at = min(sound.ends_at, now + fade_out)
+        self._release_duck(sound, now)
+
+    def stop_looping(self, sound_id: int) -> None:
+        """Finish the pass it's on, then stop."""
+        now = self.now()
+        self._unqueue(lambda q: q.id == sound_id)
+        for sound in self.playing:
+            if sound.id == sound_id and sound.started_at is not None and sound.length:
+                self._last_pass(sound, sound.started_at, now)
+
+    def _last_pass(self, sound: Playing, started: float, now: float) -> None:
+        elapsed = now - started
+        end = started + sound.first_pass
+        if elapsed > sound.first_pass:
+            end += math.ceil((elapsed - sound.first_pass) / sound.loop) * sound.loop
+        sound.loops = 0
+        sound.ends_at = min(sound.ends_at, end)
+        duck = self._ducks.get(sound.id)
+        if duck is not None and sound.ducking:
+            release_point = float(sound.ducking.get("release_point", 0))
+            duck.release_at = min(duck.release_at, end - release_point)
+
+    def set_volume(self, sound_id: int, volume: float) -> None:
+        for sound in (*self.playing, *self.queued):
+            if sound.id == sound_id:
+                sound.volume = volume
+
+    def position(self, sound: Playing) -> float:
+        """Seconds into the file a playing sound is now (where to start a player that joins
+        late)."""
+        if sound.started_at is None:
+            return 0.0
+        elapsed = self.now() - sound.started_at
+        if elapsed < sound.first_pass or not sound.length:
+            return sound.start_at + elapsed
+        return sound.loop_start_at + (elapsed - sound.first_pass) % sound.loop
+
+    def volume(self, sound: Playing) -> float:
+        """How loud a playing sound is right now: its volume, its track's, its fade, any ducking,
+        and the machine's."""
+        now = self.now()
+        track = float(self.tracks.get(sound.track, {}).get("volume", 0.5))
+        ducked = 1.0
+        for duck in self._ducks.values():
+            if duck.target == sound.track:
+                ducked *= duck.factor(now)
+        return sound.volume * track * sound.fade(now) * ducked * self.master()
+
+
+@dataclass
+class Mixer(_Stopping):
+    tracks: dict[str, dict[str, Any]]
+    now: Callable[[], float]
+    # a sound's length in seconds, if known
+    length: Callable[[str], float | None] = lambda _sound: None
+    # the machine's volume, from 0.0 to 1.0
+    master: Callable[[], float] = lambda: 1.0
+    # sends the engine a message
+    tell: Callable[[dict[str, Any]], None] = _ignore
+    playing: list[Playing] = field(default_factory=list[Playing])
+    queued: list[Playing] = field(default_factory=list[Playing])
+    _ducks: dict[int, _Duck] = field(default_factory=dict[int, _Duck])
+    _order: int = 0
+
+    # --- messages from the engine
+
+    def handle(self, message: dict[str, Any]) -> None:
+        match message:
+            case {"action": "play"}:
+                self.play(message)
+            case {"action": "stop" | "stop_looping" as action, "id": int() as sound_id}:
+                self._stopping(action, sound_id, float(message.get("fade_out") or 0.0))
+            case {
+                "action": "set_volume",
+                "id": int() as sound_id,
+                "volume": int() | float() as volume,
+            }:
+                self.set_volume(sound_id, float(volume))
+            case _:
+                pass
+
+    def _stopping(self, action: str, sound_id: int, fade_out: float) -> None:
+        if action == "stop":
+            self.stop(sound_id, fade_out)
+        else:
+            self.stop_looping(sound_id)
+
+    def play(self, message: dict[str, Any]) -> None:
+        now = self.now()
+        self._order += 1
+        sound = self._sound(message, now)
+        self.update()
+        if self._has_room(sound, message, now):
+            self._place(sound, now)
+
+    def _sound(self, message: dict[str, Any], now: float) -> Playing:
+        length = self.length(str(message["sound"]))
+        loop_start_at = float(message.get("loop_start_at", 0.0))
+        if length is not None and loop_start_at >= length:
+            loop_start_at = 0.0       # past the end: there'd be nothing to loop
+        return Playing(
+            int(message["id"]),
+            str(message["sound"]),
+            str(message["track"]),
+            float(message["volume"]),
+            int(message.get("priority", 0)),
+            int(message.get("loops", 0)),
+            float(message.get("start_at", 0.0)),
+            length,
+            message.get("ducking"),
+            message.get("max_queue_time"),
+            now,
+            order=self._order,
+            loop_start_at=loop_start_at,
+            elapsed=float(message.get("elapsed", 0.0)),
+            name=str(message.get("name", message["sound"])),
+            fade_in=float(message.get("fade_in", 0.0)),
+            report=bool(message.get("report", False)),
+        )
+
+    def _has_room(self, sound: Playing, message: dict[str, Any], now: float) -> bool:
+        """Within its ``simultaneous_limit``, once a copy of it is stopped, if it takes one. False:
+        it's skipped."""
+        if (limit := message.get("simultaneous_limit")) is None:
+            return True
+        copies = sorted(
+            (p for p in self.playing if p.sound == sound.sound and p.stopped_at is None),
+            key=lambda p: p.order,
+        )
+        if len(copies) < int(limit):
+            return True
+        return self._steal(copies, sound, str(message.get("stealing_method", "oldest")), now)
+
+    def _steal(self, copies: list[Playing], sound: Playing, method: str, now: float) -> bool:
+        match method:
+            case "skip":
+                self._over(sound)
+                return False
+            case "newest":
+                self._end(copies[-1], now)
+            case _:
+                self._end(copies[0], now)
+        return True
+
+    def _place(self, sound: Playing, now: float) -> None:
+        """On its track, if there's room or it makes some; otherwise it waits, or doesn't play."""
+        on_track = self._on(sound.track)
+        if len(on_track) >= self._limit(sound.track) and not self._make_room(sound, on_track, now):
+            self._wait(sound)
+            return
+        self._start(sound, now)
+
+    def _make_room(self, sound: Playing, on_track: list[Playing], now: float) -> bool:
+        """A full track: a higher priority stops the lowest playing; a sound never waits behind
+        itself, so it takes the place of its oldest copy."""
+        lowest = min(on_track, key=lambda p: (p.priority, p.order))
+        itself = [p for p in on_track if p.name == sound.name]
+        if sound.priority > lowest.priority:
+            self._end(lowest, now)
+            return True
+        if itself:
+            self._end(min(itself, key=lambda p: p.order), now)
+            return True
+        return False
