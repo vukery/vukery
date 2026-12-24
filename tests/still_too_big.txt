@@ -7,14 +7,6 @@ vukery/generator.py set_font function
 vukery/organize.py organize function
 vukery/organize.py plan function
 vukery/organize.py segments function
-vukery/over.py _replay function
-vukery/over.py _report function
-vukery/over.py main function
-vukery/over.py main parameters
-vukery/over.py pull function
-vukery/over.py pull_logs function
-vukery/over.py read function
-vukery/over.py replay function
 vukery/pairing.py pair function
 vukery/platforms/cobrapin/chain.py Chain class
 vukery/platforms/cobrapin/chain.py __init__ function

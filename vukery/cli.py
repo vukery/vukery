@@ -1180,7 +1180,8 @@ def _with(args: argparse.Namespace) -> int:
 def _over(args: argparse.Namespace) -> int:
     from vukery import over
 
-    return over.main(Path(args.game_dir), args.recording, args.machine, args.list, args.logs)
+    asked = over.Asked(args.recording, args.machine, args.list, args.logs)
+    return over.main(Path(args.game_dir), asked)
 
 
 def _in(args: argparse.Namespace) -> int:

@@ -13,7 +13,16 @@ from tests.helpers import basic_machine
 from vukery import over
 from vukery.core.chance import ReplayedPicks
 from vukery.core.recording import Recorder
-from vukery.over import OverError, Recording, lines_between, pull, pull_logs, recordings_on, replay
+from vukery.over import (
+    Asked,
+    OverError,
+    Recording,
+    lines_between,
+    pull,
+    pull_logs,
+    recordings_on,
+    replay,
+)
 from vukery.testing import GameRig, expect
 
 LUCKY = """
@@ -247,7 +256,7 @@ def describe_vuk_over():
     def it_replays_a_file_and_says_how_it_went(game_dir, tmp_path, capsys):
         path = _record(game_dir, tmp_path / "recordings")
 
-        code = over.main(game_dir, str(path), None, list_only=False, logs=False)
+        code = over.main(game_dir, Asked(str(path)))
 
         said = capsys.readouterr().out
         expect(code).to_equal(0)
@@ -258,7 +267,7 @@ def describe_vuk_over():
         path = _record(game_dir, tmp_path / "recordings")
         (game_dir / "modes/lucky/mode.py").write_text(textwrap.dedent(DOUBLED))
 
-        code = over.main(game_dir, str(path), None, list_only=False, logs=False)
+        code = over.main(game_dir, Asked(str(path)))
 
         expect(code).to_equal(1)
         expect(capsys.readouterr().out).to_contain("it ended differently")
@@ -299,18 +308,18 @@ def describe_vuk_over_from_the_machine():
     def it_lists_the_machines_recordings(game_dir, home, capsys):
         (home / over.REMOTE_RECORDINGS / "2026-12-18-183345.jsonl").write_text("{}\n")
 
-        expect(over.main(game_dir, None, None, list_only=True, logs=False)).to_equal(0)
+        expect(over.main(game_dir, Asked(is_listing=True))).to_equal(0)
         expect(capsys.readouterr().out).to_contain("newest first (vuk over NAME replays one)")
 
     def it_says_when_the_machine_has_none(game_dir, home, capsys):
-        expect(over.main(game_dir, None, "gp.local", list_only=True, logs=False)).to_equal(0)
+        expect(over.main(game_dir, Asked(address="gp.local", is_listing=True))).to_equal(0)
         expect(capsys.readouterr().out).to_contain("gp.local hasn't recorded a game yet")
 
     def it_pulls_the_newest_and_replays_it(game_dir, home, tmp_path, capsys):
         path = _record(game_dir, tmp_path / "recordings")
         shutil.copy(path, home / over.REMOTE_RECORDINGS / path.name)
 
-        code = over.main(game_dir, None, None, list_only=False, logs=False)
+        code = over.main(game_dir, Asked())
 
         said = capsys.readouterr().out
         expect(code).to_equal(0)
@@ -323,12 +332,12 @@ def describe_vuk_over_from_the_machine():
         (home / over.REMOTE_LOG).parent.mkdir(parents=True, exist_ok=True)
         (home / over.REMOTE_LOG).write_text("2099-01-01 00:00:00,000 : INFO : x : later\n")
 
-        over.main(game_dir, None, None, list_only=False, logs=True)
+        over.main(game_dir, Asked(will_pull_logs=True))
 
         expect(capsys.readouterr().out).to_contain("the machine's log:")
 
     def it_says_what_went_wrong(game_dir, home, capsys):
-        expect(over.main(game_dir, None, None, list_only=False, logs=False)).to_equal(1)
+        expect(over.main(game_dir, Asked())).to_equal(1)
         expect(capsys.readouterr().err).to_contain("vuk over:")
 
 

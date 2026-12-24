@@ -8,6 +8,7 @@ import pytest
 
 from tests.helpers import basic_machine, needs_a_screen
 from vukery.cli import handoff, is_vukery_pinned, main
+from vukery.over import Asked
 from vukery.testing import expect
 
 
@@ -646,7 +647,7 @@ def describe_the_commands():
             (["on", "--status"], "vukery.service", "on", {"status": True, "show": False}),
             (["off", "--remove"], "vukery.service", "off", {"remove": True}),
             (["with", "poke.py"], "vukery.prompt", "main", ("poke.py",)),
-            (["over", "--list"], "vukery.over", "main", (None, None, True, False)),
+            (["over", "--list"], "vukery.over", "main", (Asked(is_listing=True),)),
             (["in", "4821-7730-a3f9"], "vukery.pairing", "main", ("4821-7730-a3f9", None)),
             (["me", "--from", "gp.local"], "vukery.watching", "main", ("gp.local",)),
         ],
