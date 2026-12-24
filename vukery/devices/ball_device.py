@@ -47,6 +47,7 @@ platform does: it leaves the device and lands in its target device.
 """
 
 import asyncio
+import itertools
 from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -396,11 +397,16 @@ class _EntranceCounter:
 
 class BallDevice(Logs):
     is_playfield = False
+    _watch: _Watch | None = None
+    _returned: asyncio.Future[bool] | None = None
+    _plunging: Any = None          # a plunge not yet posted: its exit_count_delay timer
+    _did_post_plunge = False       # so a ball back in the lane rolled back
+    _wake: asyncio.Future[bool] | None = None
+    _task: asyncio.Task[None] | None = None
+    _started = False
 
     def __init__(self, config: BallDeviceConfig, machine: Machine):
-        self.config = config
-        self.name = config.name
-        self.machine = machine
+        self.config, self.name, self.machine = config, config.name, machine
         self.configure_logging(f"devices.ball_device.{self.name}")
         self.coil = machine.coils[config.eject_coil] if config.eject_coil else None
         self.counter = _SwitchCounter(self) if config.ball_switches else _EntranceCounter(self)
@@ -409,17 +415,17 @@ class BallDevice(Logs):
         self.available = 0
         self.state = "idle"
         self.sources: list[BallDevice] = []   # the devices that eject to this one
+        self._nothing_yet()
+        self._listen()
+
+    def _nothing_yet(self) -> None:
         self._queue: deque[Eject] = deque()
         self._requests: deque[tuple[BallDevice | Playfield, bool]] = deque()
         self._incoming: list[Incoming] = []
-        self._watch: _Watch | None = None
-        self._returned: asyncio.Future[bool] | None = None
-        self._plunging: Any = None          # a plunge not yet posted: its exit_count_delay timer
-        self._did_post_plunge = False       # so a ball back in the lane rolled back
-        self._wake: asyncio.Future[bool] | None = None
-        self._task: asyncio.Task[None] | None = None
-        self._started = False
-        for event in config.eject_all_events:
+
+    def _listen(self) -> None:
+        machine = self.machine
+        for event in self.config.eject_all_events:
             machine.events.add_handler(event, self._eject_all_event)
         machine.events.add_handler("balldevice_balls_available", self._serve_requests)
         if self.coil and machine.will_platform_simulate_balls():
@@ -480,13 +486,16 @@ class BallDevice(Logs):
         balls = self.counter.known()
         if balls is None:
             return
+        self._count_to(balls)
+        self.wake_all()
+
+    def _count_to(self, balls: int) -> None:
         while balls > self.counted:
             self.counted += 1
             self._ball_came()
         while balls < self.counted:
             self.counted -= 1
             self._ball_went()
-        self.wake_all()
 
     def _ball_came(self) -> None:
         """A ball a device said it was sending, else the one this device is ejecting coming back,
@@ -549,24 +558,7 @@ class BallDevice(Logs):
     def _balls_added(self, new_balls: int, unclaimed: int) -> None:
         self.available += new_balls
         if unclaimed > 0 and self.available > 0:
-            match self.config.tags:
-                case tags if "trough" in tags:
-                    pass
-                case tags if "drain" in tags:
-                    trough = self.machine.trough()
-                    if trough is None:
-                        raise ConfigError(
-                            f"ball_devices: {self.name} is a drain, but there's no trough"
-                        )
-                    for _ in range(unclaimed):
-                        self.setup_eject(trough)
-                case _:
-                    self.info_log("Ejecting %s unexpected ball(s)", unclaimed)
-                    for _ in range(unclaimed):
-                        self.setup_eject(
-                            self.machine.playfield,
-                            player_controlled=not self.config.will_auto_fire_on_unexpected_ball,
-                        )
+            self._send_on(unclaimed)
         for _ in range(new_balls):
             self.machine.events.post_boolean("balldevice_balls_available")
         self.machine.events.post(
@@ -574,6 +566,29 @@ class BallDevice(Logs):
             new_balls=new_balls,
             device=self.name,
         )
+
+    def _send_on(self, unclaimed: int) -> None:
+        """Balls nobody claimed: a trough keeps them, a drain sends them to the trough, and
+        anything else ejects them to the playfield."""
+        tags = self.config.tags
+        if "trough" in tags:
+            return
+        if "drain" in tags:
+            self._to_trough(unclaimed)
+            return
+        self.info_log("Ejecting %s unexpected ball(s)", unclaimed)
+        for _ in range(unclaimed):
+            self.setup_eject(
+                self.machine.playfield,
+                player_controlled=not self.config.will_auto_fire_on_unexpected_ball,
+            )
+
+    def _to_trough(self, balls: int) -> None:
+        trough = self.machine.trough()
+        if trough is None:
+            raise ConfigError(f"ball_devices: {self.name} is a drain, but there's no trough")
+        for _ in range(balls):
+            self.setup_eject(trough)
 
     async def _missing(self) -> None:
         self.machine.playfield.add_missing(1)
@@ -644,19 +659,29 @@ class BallDevice(Logs):
             raise ConfigError(
                 f"ball_devices: {self.name} can't get a ball to {target.name} (eject_targets)"
             )
-        if self.available > 0 and path is not None:
-            chain = path
-        else:
-            found = self._find_available_ball()
-            if not found:
-                self.debug_log("No ball available for %s yet: waiting for one", target.name)
-                self._requests.append((target, player_controlled))
-                return False
-            chain = found if path is None else [*found, *path[1:]]
+        chain = self._chain(target, path, player_controlled)
+        if chain is None:
+            return False
         first = chain[0]
         assert isinstance(first, BallDevice)
         first._eject_chain(chain, player_controlled)
         return True
+
+    def _chain(
+        self,
+        target: BallDevice | Playfield,
+        path: list[BallDevice | Playfield] | None,
+        player_controlled: bool,
+    ) -> list[BallDevice | Playfield] | None:
+        """The devices from one with a ball to ``target``. None: no ball yet, so it waits."""
+        if self.available > 0 and path is not None:
+            return path
+        found = self._find_available_ball()
+        if not found:
+            self.debug_log("No ball available for %s yet: waiting for one", target.name)
+            self._requests.append((target, player_controlled))
+            return None
+        return found if path is None else [*found, *path[1:]]
 
     def _eject_chain(self, chain: list[BallDevice | Playfield], player_controlled: bool) -> None:
         self.available -= 1
@@ -739,10 +764,7 @@ class BallDevice(Logs):
         try:
             return await done
         finally:
-            if timer is not None:
-                timer.cancel()
-            for future in waiting:
-                future.remove_done_callback(finish)
+            _stop_waiting(waiting, finish, timer)
 
     async def _run(self) -> None:
         while True:
@@ -753,70 +775,107 @@ class BallDevice(Logs):
             self._queue.popleft()
 
     async def _eject(self, eject: Eject) -> bool:
-        tries = 0
-        if eject.lost:
+        """Send one ball on, trying again until it gets there. False: it's broken."""
+        if eject.lost or (eject.already_left and await self._confirm_shot(eject)):
             return True
-        if eject.already_left:
-            await self._post("ejecting_ball", eject, 1)
-            self.state = "ball_left"
-            if await self._confirm(eject, eject.target.expect_ball(self), 1):
-                return True
-            eject.already_left = False
-        while True:
-            await self._until(lambda: self.counter.count() is not None)
-            if self.counted <= 0:
-                self.state = "waiting_for_ball"
-                await self._until(
-                    lambda: eject.lost or (self.counted > 0 and self.counter.count() is not None),
-                )
-                if eject.lost:
-                    return True
-            self.state = "waiting_for_target_ready"
-            await self.machine.events.post_queue_async(
-                f"balldevice_{self.name}_ball_eject_attempt",
-                balls=1,
-                target=eject.target.name,
-                source=self.name,
-                is_mechanical_eject=eject.player_controlled,
-                num_attempts=tries,
-            )
-            await self._until(eject.target.is_ready_to_receive)
-            self.state = "ejecting"
+        for tries in itertools.count():
+            if not await self._ready(eject, tries):
+                return True   # its ball never got here
             if await self._attempt(eject, tries):
                 return True
-            tries += 1
-            if self.config.max_eject_attempts and tries >= self.config.max_eject_attempts:
-                self.state = "eject_broken"
-                self.error_log("Giving up after %s tries to eject to %s", tries, eject.target.name)
-                await self._post_failed(eject, tries, retry=False)
-                self.machine.events.post(f"balldevice_{self.name}_broken")
+            if await self._failed(eject, tries + 1):
                 return False
-            await self._post_failed(eject, tries, retry=True)
+        return False
+
+    async def _confirm_shot(self, eject: Eject) -> bool:
+        """A ball the player shot before anything asked: whether it got there."""
+        await self._post("ejecting_ball", eject, 1)
+        self.state = "ball_left"
+        if await self._confirm(eject, eject.target.expect_ball(self), 1):
+            return True
+        eject.already_left = False
+        return False
+
+    async def _ready(self, eject: Eject, tries: int) -> bool:
+        """Wait for a ball to eject, and for its target to have room. False: the ball it was
+        waiting for was lost on its way."""
+        await self._until(lambda: self.counter.count() is not None)
+        if self.counted <= 0:
+            self.state = "waiting_for_ball"
+            await self._until(
+                lambda: eject.lost or (self.counted > 0 and self.counter.count() is not None),
+            )
+            if eject.lost:
+                return False
+        self.state = "waiting_for_target_ready"
+        await self.machine.events.post_queue_async(
+            f"balldevice_{self.name}_ball_eject_attempt",
+            balls=1,
+            target=eject.target.name,
+            source=self.name,
+            is_mechanical_eject=eject.player_controlled,
+            num_attempts=tries,
+        )
+        await self._until(eject.target.is_ready_to_receive)
+        return True
+
+    async def _failed(self, eject: Eject, tries: int) -> bool:
+        """A failed try: posted, and whether that was the last (``max_eject_attempts``)."""
+        if self.config.max_eject_attempts and tries >= self.config.max_eject_attempts:
+            self.state = "eject_broken"
+            self.error_log("Giving up after %s tries to eject to %s", tries, eject.target.name)
+            await self._post_failed(eject, tries, retry=False)
+            self.machine.events.post(f"balldevice_{self.name}_broken")
+            return True
+        await self._post_failed(eject, tries, retry=True)
+        return False
 
     async def _attempt(self, eject: Eject, tries: int) -> bool:
         """One try: fire, wait for the ball to leave, then for it to get there."""
+        self.state = "ejecting"
         await self._post("ejecting_ball", eject, tries)
-        waits_for_player = self.coil is None or (
-            eject.player_controlled and self.config.is_mechanical_eject
-        )
-        left: asyncio.Future[bool] = self.machine.loop.create_future()
-        self._watch = self.counter.watch(left)
         # a device knows the ball's coming before it's fired: a ball that drained in behind it
         # can hide that it left, but not that it got there
         early = eject.target.expect_ball(self) if isinstance(eject.target, BallDevice) else None
+        finished, left = await self._fire(eject, tries, early)
+        if not self._has_left(finished, early):
+            return False
+        confirmed = await self._confirm(eject, early or eject.target.expect_ball(self), tries)
+        if finished is not left:
+            self.recount()   # the ball that took its place
+        return confirmed
+
+    async def _fire(
+        self,
+        eject: Eject,
+        tries: int,
+        early: Incoming | None,
+    ) -> tuple[asyncio.Future[bool] | None, asyncio.Future[bool]]:
+        """Pulse the coil (unless it's the player's to shoot), and wait for the ball to leave or
+        to get there: what finished first (None: neither, in time), and its leaving."""
+        left: asyncio.Future[bool] = self.machine.loop.create_future()
+        self._watch = self.counter.watch(left)
+        waits_for_player = self.coil is None or (
+            eject.player_controlled and self.config.is_mechanical_eject
+        )
         if not waits_for_player:
-            self._pulse(tries)
-            if isinstance(self.counter, _EntranceCounter):
-                self._watch.timers.append(
-                    self.machine.clock.call_later(BALL_LEFT_SECONDS, self._ball_left)
-                )
+            self._fire_coil(tries)
         timeout = None if waits_for_player else self.config.eject_timeout(eject.target.name)
         waits = [left] if early is None else [left, early.confirmed]
-        finished = await self._first(waits, timeout)
+        return await self._first(waits, timeout), left
+
+    def _fire_coil(self, tries: int) -> None:
+        self._pulse(tries)
+        if isinstance(self.counter, _EntranceCounter) and self._watch is not None:
+            self._watch.timers.append(
+                self.machine.clock.call_later(BALL_LEFT_SECONDS, self._ball_left)
+            )
+
+    def _has_left(self, finished: asyncio.Future[bool] | None, early: Incoming | None) -> bool:
         if early is not None and finished is early.confirmed:
             self.info_log(
                 "The ball got to %s: it left, and another took its place",
-                eject.target.name,
+                early.target.name,
             )
             self._ball_left()
         self._stop_watching()
@@ -825,11 +884,7 @@ class BallDevice(Logs):
             if early is not None:
                 early.did_not_arrive()
             return False
-        incoming = early or eject.target.expect_ball(self)
-        confirmed = await self._confirm(eject, incoming, tries)
-        if finished is not left:
-            self.recount()   # the ball that took its place
-        return confirmed
+        return True
 
     def _ball_left(self) -> None:
         watch = self._watch
@@ -841,10 +896,12 @@ class BallDevice(Logs):
         self.state = "ball_left"
         watch.left.set_result(True)
         if self.config.is_mechanical_eject:
-            # it's a plunge once the lane's switch has stayed open (it can bounce)
-            self._did_post_plunge = False
-            delay = self.config.exit_count_delay
-            self._plunging = self.machine.clock.call_later(delay, self._plunged)
+            self._plunging_soon()
+
+    def _plunging_soon(self) -> None:
+        """It's a plunge once the lane's switch has stayed open (it can bounce)."""
+        self._did_post_plunge = False
+        self._plunging = self.machine.clock.call_later(self.config.exit_count_delay, self._plunged)
 
     def _plunged(self) -> None:
         """A ball left a plunger lane: shot by the player, or launched by its coil."""
@@ -859,37 +916,57 @@ class BallDevice(Logs):
             self._watch = None
 
     async def _confirm(self, eject: Eject, incoming: Incoming, tries: int) -> bool:
-        """Wait for the ball to get to its target, or come back."""
-        target = eject.target
+        """Wait for the ball to get to its target, or come back. False: it came back."""
         self._returned = self.machine.loop.create_future()
         try:
-            finished = await self._first(
-                [incoming.confirmed, self._returned],
-                self.config.eject_timeout(target.name),
-            )
-            if finished is None:
-                self.state = "failed_confirm"
-                if isinstance(target, Playfield):
-                    self.info_log("Confirming the eject: the ball didn't come back")
-                    incoming.arrived()
-                else:
-                    finished = await self._first(
-                        [incoming.confirmed, self._returned],
-                        self.config.ball_missing_timeout(target.name),
-                    )
-                    if finished is None:
-                        self.warning_log("The ball never got to %s: it's missing", target.name)
-                        incoming.did_not_arrive()
-                        target.lost_on_the_way()
-                        await self._post_failed(eject, tries, retry=True)
-                        target.available -= 1
-                        await self._missing()
-                        return True
-            if finished is self._returned:
+            outcome = await self._outcome(eject, incoming, tries)
+            if outcome == "returned":
                 incoming.did_not_arrive()
-                return False
         finally:
             self._returned = None
+        if outcome != "arrived":
+            return outcome == "missing"
+        await self._confirmed(eject.target, incoming)
+        return True
+
+    async def _outcome(self, eject: Eject, incoming: Incoming, tries: int) -> str:
+        """``arrived``, ``returned``, or ``missing`` (and dealt with)."""
+        assert self._returned is not None
+        waits = [incoming.confirmed, self._returned]
+        finished = await self._first(waits, self.config.eject_timeout(eject.target.name))
+        if finished is None:
+            finished = await self._overdue(eject.target, incoming, waits)
+        if finished is None:
+            await self._went_missing(eject, incoming, tries)
+            return "missing"
+        return "returned" if finished is self._returned else "arrived"
+
+    async def _overdue(
+        self,
+        target: BallDevice | Playfield,
+        incoming: Incoming,
+        waits: list[asyncio.Future[bool]],
+    ) -> asyncio.Future[bool] | None:
+        """It didn't get there in time: on the playfield, that's how it's confirmed (it didn't
+        come back); a device gets until ``ball_missing_timeouts``."""
+        self.state = "failed_confirm"
+        if isinstance(target, Playfield):
+            self.info_log("Confirming the eject: the ball didn't come back")
+            incoming.arrived()
+            return incoming.confirmed
+        return await self._first(waits, self.config.ball_missing_timeout(target.name))
+
+    async def _went_missing(self, eject: Eject, incoming: Incoming, tries: int) -> None:
+        target = eject.target
+        assert isinstance(target, BallDevice)   # the playfield is never late: it's confirmed
+        self.warning_log("The ball never got to %s: it's missing", target.name)
+        incoming.did_not_arrive()
+        target.lost_on_the_way()
+        await self._post_failed(eject, tries, retry=True)
+        target.available -= 1
+        await self._missing()
+
+    async def _confirmed(self, target: BallDevice | Playfield, incoming: Incoming) -> None:
         self.info_log("Eject to %s confirmed", target.name)
         if isinstance(target, Playfield):
             target.eject_confirmed(incoming)
@@ -898,22 +975,22 @@ class BallDevice(Logs):
             balls=1,
             target=target.name,
         )
-        return True
 
     def _pulse(self, tries: int) -> None:
         assert self.coil is not None
+        self.coil.pulse(self._pulse_ms(tries))
+
+    def _pulse_ms(self, tries: int) -> int | None:
+        """The jam pulse while it's jammed (the first three tries), the retry pulse from
+        ``retries_before_increasing_pulse``, or the coil's own (None)."""
         config = self.config
         balls = max(self.counted, 1)
-        match tries:
-            case _ if tries <= 2 and config.eject_coil_jam_pulse and self.counter.is_jammed():
-                self.info_log("Jammed: the jam pulse")
-                self.coil.pulse(_for_balls(config.eject_coil_jam_pulse, balls))
-            case _ if (
-                tries >= config.retries_before_increasing_pulse and config.eject_coil_retry_pulse
-            ):
-                self.coil.pulse(_for_balls(config.eject_coil_retry_pulse, balls))
-            case _:
-                self.coil.pulse()
+        if tries <= 2 and config.eject_coil_jam_pulse and self.counter.is_jammed():
+            self.info_log("Jammed: the jam pulse")
+            return _for_balls(config.eject_coil_jam_pulse, balls)
+        if tries >= config.retries_before_increasing_pulse and config.eject_coil_retry_pulse:
+            return _for_balls(config.eject_coil_retry_pulse, balls)
+        return None
 
     async def _post(self, what: str, eject: Eject, tries: int) -> None:
         await self.machine.events.post_async(
@@ -953,17 +1030,25 @@ class BallDevice(Logs):
     def _simulate_eject(self, _driver: Any) -> None:
         """Simulated: the ball rolls out of the eject position (the first switch with a ball),
         then into its eject target, if that's a ball device."""
-        clock, machine = self.machine.clock, self.machine
-        if isinstance(self.counter, _SwitchCounter):
-            switch = next((s for s in self.config.ball_switches if machine.switches[s].state), None)
-            if switch is None:
-                return
-            clock.call_later(SIMULATED_EJECT_SECONDS, machine.set_switch, switch, 0)
-        elif self.counter.count_now() <= 0:
+        if not self._rolls_out():
             return
         target = self._ejecting_to()
         if isinstance(target, BallDevice):
-            clock.call_later(2 * SIMULATED_EJECT_SECONDS, target.receive_simulated_ball)
+            self.machine.clock.call_later(
+                2 * SIMULATED_EJECT_SECONDS,
+                target.receive_simulated_ball,
+            )
+
+    def _rolls_out(self) -> bool:
+        """Its ball leaves (the first switch with one opens). False: it had none."""
+        machine = self.machine
+        if not isinstance(self.counter, _SwitchCounter):
+            return self.counter.count_now() > 0
+        switch = next((s for s in self.config.ball_switches if machine.switches[s].state), None)
+        if switch is None:
+            return False
+        machine.clock.call_later(SIMULATED_EJECT_SECONDS, machine.set_switch, switch, 0)
+        return True
 
     def _ejecting_to(self) -> BallDevice | Playfield:
         return self._queue[0].target if self._queue else self.targets[0]
@@ -973,9 +1058,7 @@ class BallDevice(Logs):
         switch."""
         machine = self.machine
         if isinstance(self.counter, _EntranceCounter):
-            switch = self.config.entrance_switch[0]
-            machine.set_switch(switch, 1)
-            machine.clock.call_later(SIMULATED_EJECT_SECONDS, machine.set_switch, switch, 0)
+            self._roll_over(self.config.entrance_switch[0])
             return
         for switch in self.config.ball_switches:
             if not machine.switches[switch].state:
@@ -983,7 +1066,22 @@ class BallDevice(Logs):
                 return
         self.warning_log("A simulated ball arrived, but the device is full")
 
+    def _roll_over(self, switch: str) -> None:
+        self.machine.set_switch(switch, 1)
+        self.machine.clock.call_later(SIMULATED_EJECT_SECONDS, self.machine.set_switch, switch, 0)
+
 
 def _for_balls(pulses: tuple[int, ...], balls: int) -> int:
     """MPF: a pulse per ball count, the last one for more balls."""
     return pulses[balls - 1] if len(pulses) >= balls else pulses[-1]
+
+
+def _stop_waiting(
+    waiting: list[asyncio.Future[bool]],
+    finish: Callable[[asyncio.Future[bool] | None], None],
+    timer: Any,
+) -> None:
+    if timer is not None:
+        timer.cancel()
+    for future in waiting:
+        future.remove_done_callback(finish)
