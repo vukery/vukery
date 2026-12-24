@@ -134,9 +134,6 @@ vukery/modes/game.py __init__ function
 vukery/modes/game.py _initial_player_vars function
 vukery/modes/game.py _run function
 vukery/modes/game.py _run_ball function
-vukery/modes/high_score.py HighScore class
-vukery/modes/high_score.py _check function
-vukery/modes/high_score.py awards function
 vukery/modes/maintenance.py Maintenance class
 vukery/modes/maintenance.py __init__ function
 vukery/modes/maintenance.py _audits function
@@ -152,11 +149,6 @@ vukery/modes/maintenance.py _refresh function
 vukery/modes/maintenance.py _resets function
 vukery/modes/maintenance.py _step function
 vukery/modes/maintenance.py _update function
-vukery/modes/replay.py Replay class
-vukery/modes/replay.py _by_share function
-vukery/modes/replay.py _check function
-vukery/modes/replay.py award function
-vukery/modes/replay.py readjust function
 vukery/organize.py organize function
 vukery/organize.py plan function
 vukery/organize.py segments function

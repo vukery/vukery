@@ -41,13 +41,16 @@ record to beat).
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.errors import ConfigError
 from vukery.core.modes import on
 from vukery.core.variables import read_yaml, write_yaml
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltInMode
+
+if TYPE_CHECKING:
+    from vukery.core.player import Player
 
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ "
 BACK = "BACK"      # after the letters, as in MPF-MC: the last letter taken off
@@ -137,18 +140,8 @@ class Award:
     value: int
 
 
-class HighScore(BuiltInMode, built_in=True):
-    is_optional = True
-    priority = 500                     # over everything, as in MPF
-    start_on = "game_ending"
-    will_use_wait_queue = True              # the game ends after it, as in MPF
-    is_game = False                  # it runs as the game ends
-
-    @dataclass(frozen=True)
-    class Look:
-        enter_initials: SceneFunction = high_score_enter_initials
-        award: SceneFunction = high_score_award
-        music: str | None = None       # a sound to play while it runs
+class _Tables(BuiltInMode, built_in=True):
+    """The high score tables: kept, reset, published for scenes, and who beat them."""
 
     @dataclass(frozen=True)
     class Entry:
@@ -158,62 +151,29 @@ class HighScore(BuiltInMode, built_in=True):
         name: str
         value: int
 
-    categories: ClassVar[dict[str, list[str]]] = {
-        "score": ["GRAND CHAMPION", "HIGH SCORE 1", "HIGH SCORE 2", "HIGH SCORE 3", "HIGH SCORE 4"],
-    }
-    defaults: ClassVar[dict[str, list[tuple[str, int]]]] = {
-        "score": [
-            ("VUK", 50_000),
-            ("ERY", 40_000),
-            ("PIN", 30_000),
-            ("BAL", 20_000),
-            ("LZZ", 10_000),
-        ],
-    }
-    reverse_sort: ClassVar[Collection[str]] = ()            # the lowest wins in these
-    formats: ClassVar[dict[str, Callable[[int], str]]] = {}
-    enter_initials_seconds: ClassVar[float] = 20
-    award_seconds: ClassVar[float] = 4
-    look: ClassVar[Look] = Look()
-
-    def __init__(self, machine: Any):
-        super().__init__(machine)
-        self._check()
-        self.tables = self._load()
-        self._entering: list[int] = []
-        self._names: dict[int, str] = {}
-        self._awards: list[Award] = []
-        self._initials: Initials | None = None
-        self._publish_tables()   # for scenes any time, as MPF's machine variables are
-
-    # --- settings
+    categories: ClassVar[dict[str, list[str]]]
+    defaults: ClassVar[dict[str, list[tuple[str, int]]]]
+    reverse_sort: ClassVar[Collection[str]]
+    formats: ClassVar[dict[str, Callable[[int], str]]]
+    tables: dict[str, list[tuple[str, int]]]
 
     def _check(self) -> None:
+        where = type(self).__name__
         for category, labels in self.categories.items():
             if not labels:
-                raise ConfigError(
-                    f"{type(self).__name__}: categories: {category} needs at least one label"
-                )
+                raise ConfigError(f"{where}: categories: {category} needs at least one label")
         for category, table in self.defaults.items():
-            if category not in self.categories:
-                raise ConfigError(
-                    f"{type(self).__name__}: defaults: {category} isn't one of the categories"
-                )
-            if len(table) > len(self.categories[category]):
-                raise ConfigError(
-                    f"{type(self).__name__}: defaults: {category} has more entries than labels"
-                )
+            self._check_default(category, table)
         for setting, named in (("reverse_sort", self.reverse_sort), ("formats", self.formats)):
-            for category in named:
-                if category not in self.categories:
-                    raise ConfigError(
-                        f"{type(self).__name__}: {setting}: {category} isn't one of the categories"
-                    )
+            for category in (c for c in named if c not in self.categories):
+                raise ConfigError(f"{where}: {setting}: {category} isn't one of the categories")
 
-    def scene_functions(self) -> tuple[SceneFunction, ...]:
-        return (self.look.enter_initials, self.look.award)
-
-    # --- the tables
+    def _check_default(self, category: str, table: list[tuple[str, int]]) -> None:
+        where = type(self).__name__
+        if category not in self.categories:
+            raise ConfigError(f"{where}: defaults: {category} isn't one of the categories")
+        if len(table) > len(self.categories[category]):
+            raise ConfigError(f"{where}: defaults: {category} has more entries than labels")
 
     @property
     def file(self) -> Path:
@@ -288,21 +248,117 @@ class HighScore(BuiltInMode, built_in=True):
         game = self.machine.game
         if game is None:
             return []
-        found: list[Award] = []
-        for category, labels in self.categories.items():
-            rows: list[tuple[int | None, int]] = [
-                (None, value) for _, value in self.tables[category]
-            ]
-            for player in game.players:
-                value = int(player.get(category, 0) or 0)
-                if value > 0:
-                    rows.append((player.number, value))
-            # on a tie, the table's entry stays ahead
-            rows.sort(key=lambda row: (self.better(category, row[1]), row[0] is not None))
-            for rank, (player, value) in enumerate(rows[: len(labels)]):
-                if player is not None:
-                    found.append(Award(player, category, labels[rank], value))
-        return found
+        return [
+            award
+            for category, labels in self.categories.items()
+            for award in self._beaten(category, labels, game.players)
+        ]
+
+    def _beaten(self, category: str, labels: list[str], players: list[Player]) -> list[Award]:
+        rows: list[tuple[int | None, int]] = [(None, value) for _, value in self.tables[category]]
+        for player in players:
+            if (value := int(player.get(category, 0) or 0)) > 0:
+                rows.append((player.number, value))
+        # on a tie, the table's entry stays ahead
+        rows.sort(key=lambda row: (self.better(category, row[1]), row[0] is not None))
+        return [
+            Award(player, category, labels[rank], value)
+            for rank, (player, value) in enumerate(rows[: len(labels)])
+            if player is not None
+        ]
+
+
+class _Recording(_Tables, built_in=True):
+    """The awards put in the tables, saved, and each one shown."""
+
+    award_seconds: ClassVar[float]
+    look: ClassVar[Any]
+    _awards: list[Award]
+    _names: dict[int, str]
+
+    def record(self) -> None:
+        """Step: the awards go in the tables, which are saved, then each one is shown."""
+        for category in self.categories:
+            rows: list[tuple[str, int]] = list(self.tables[category])
+            for award in (a for a in self._awards if a.category == category):
+                rows.append((self._names[award.player], award.value))
+            # a stable sort: older entries stay ahead on a tie
+            rows.sort(key=lambda row: self.better(category, row[1]))
+            self.tables[category] = rows[: len(self.categories[category])]
+        if self._awards:
+            self._save()
+        self._publish_tables()
+        self._show_awards(list(self._awards))
+
+    def _show_awards(self, left: list[Award]) -> None:
+        if not left:
+            self.post("high_score_complete")
+            self.stop()
+            return
+        award, rest = left[0], left[1:]
+        self.show_award(award, self._names[award.player])
+        self.delay("award", self.award_seconds, lambda: self._show_awards(rest))
+
+    def show_award(self, award: Award, name: str) -> None:
+        """Step: an award shown, with the name it went to, for ``award_seconds``."""
+        self.post(
+            "high_score_award_display",
+            player_name=name,
+            award=award.label,
+            value=award.value,
+        )
+        self.publish(
+            name=name,
+            award=award.label,
+            value=award.value,
+            formatted=self.formatted(award.category, award.value),
+        )
+        self.show_scene(self.look.award)
+
+
+class HighScore(_Recording, built_in=True):
+    is_optional = True
+    priority = 500                     # over everything, as in MPF
+    start_on = "game_ending"
+    will_use_wait_queue = True              # the game ends after it, as in MPF
+    is_game = False                  # it runs as the game ends
+
+    @dataclass(frozen=True)
+    class Look:
+        enter_initials: SceneFunction = high_score_enter_initials
+        award: SceneFunction = high_score_award
+        music: str | None = None       # a sound to play while it runs
+
+    categories: ClassVar[dict[str, list[str]]] = {
+        "score": ["GRAND CHAMPION", "HIGH SCORE 1", "HIGH SCORE 2", "HIGH SCORE 3", "HIGH SCORE 4"],
+    }
+    defaults: ClassVar[dict[str, list[tuple[str, int]]]] = {
+        "score": [
+            ("VUK", 50_000),
+            ("ERY", 40_000),
+            ("PIN", 30_000),
+            ("BAL", 20_000),
+            ("LZZ", 10_000),
+        ],
+    }
+    reverse_sort: ClassVar[Collection[str]] = ()            # the lowest wins in these
+    formats: ClassVar[dict[str, Callable[[int], str]]] = {}
+    enter_initials_seconds: ClassVar[float] = 20
+    award_seconds: ClassVar[float] = 4
+    look: ClassVar[Look] = Look()
+
+    def __init__(self, machine: Any):
+        super().__init__(machine)
+        self._check()
+        self.tables = self._load()
+        self._entering: list[int] = []
+        self._names: dict[int, str] = {}
+        self._awards: list[Award] = []
+        self._initials: Initials | None = None
+        self._publish_tables()   # for scenes any time, as MPF's machine variables are
+
+    def scene_functions(self) -> tuple[SceneFunction, ...]:
+        return (self.look.enter_initials, self.look.award)
 
     # --- running
 
@@ -368,41 +424,3 @@ class HighScore(BuiltInMode, built_in=True):
         self.remove_scene(self.look.enter_initials)
         self._next_player()
 
-    def record(self) -> None:
-        """Step: the awards go in the tables, which are saved, then each one is shown."""
-        for category in self.categories:
-            rows: list[tuple[str, int]] = list(self.tables[category])
-            for award in (a for a in self._awards if a.category == category):
-                rows.append((self._names[award.player], award.value))
-            # a stable sort: older entries stay ahead on a tie
-            rows.sort(key=lambda row: self.better(category, row[1]))
-            self.tables[category] = rows[: len(self.categories[category])]
-        if self._awards:
-            self._save()
-        self._publish_tables()
-        self._show_awards(list(self._awards))
-
-    def _show_awards(self, left: list[Award]) -> None:
-        if not left:
-            self.post("high_score_complete")
-            self.stop()
-            return
-        award, rest = left[0], left[1:]
-        self.show_award(award, self._names[award.player])
-        self.delay("award", self.award_seconds, lambda: self._show_awards(rest))
-
-    def show_award(self, award: Award, name: str) -> None:
-        """Step: an award shown, with the name it went to, for ``award_seconds``."""
-        self.post(
-            "high_score_award_display",
-            player_name=name,
-            award=award.label,
-            value=award.value,
-        )
-        self.publish(
-            name=name,
-            award=award.label,
-            value=award.value,
-            formatted=self.formatted(award.category, award.value),
-        )
-        self.show_scene(self.look.award)

@@ -84,7 +84,119 @@ def two_figures(value: float) -> int:
     return int(round(value / step) * step)
 
 
-class Replay(BuiltInMode, built_in=True):
+def _adjust_problem(adjust: Any) -> str | None:
+    """What's wrong with a Replay's ``adjust``, if anything."""
+    if adjust is None:
+        return None
+    if isinstance(adjust, Replay.Percentage):
+        every = adjust.every
+        return f"Percentage(every=) is 1 or more, not {every!r}" if every < 1 else None
+    if isinstance(adjust, Replay.Growth):
+        return _growth_problem(adjust)
+    return f"adjust is Replay.Percentage(), Replay.Growth() or None, not {adjust!r}"
+
+
+def _rounding_problem(rounded_to: int | None) -> str | None:
+    if rounded_to is not None and rounded_to <= 0:
+        return f"rounded_to is above 0, not {rounded_to!r}"
+    return None
+
+
+def _growth_problem(growth: Replay.Growth) -> str | None:
+    if growth.by <= 0:
+        return f"Growth(by=) is above 0, not {growth.by!r}"
+    if growth.halved_after < 1:
+        return f"Growth(halved_after=) is 1 or more, not {growth.halved_after!r}"
+    return None
+
+
+class _Adjusting(BuiltInMode, built_in=True):
+    """The replay score, adjusted as each game ends: by the share of players who earned one, or
+    by the scores that did."""
+
+    adjust: ClassVar[Any]
+    never_below: ClassVar[int]
+    rounded_to: ClassVar[int | None]
+    look: ClassVar[Any]
+    _earned: dict[int, int]
+
+    @property
+    def auto(self) -> int:
+        raise NotImplementedError     # Replay's
+
+    @property
+    def current_score(self) -> int:
+        raise NotImplementedError     # Replay's
+
+    @on.event("game_will_end")
+    def readjust(self, **_: Any) -> None:
+        """Step: the game's over: its scene goes, and the replay score adjusts."""
+        if (shown := self.look.scene) is not None:
+            self.cancel_delay("award")
+            self.remove_scene(shown)          # the high scores are next
+        if (game := self.machine.game) is not None:
+            self._adjust(game)
+
+    def _adjust(self, game: Any) -> None:
+        match self.adjust:
+            case Replay.Percentage(every=every) if self.auto:
+                self._by_share(game, every)
+            case Replay.Growth() as growth:
+                self._by_growth(game, growth)
+            case _:
+                pass
+
+    def _by_share(self, game: Any, every: int) -> None:
+        variables = self.machine.variables
+        games = int(variables.get(GAMES) or 0) + len(game.players)
+        earned = int(variables.get(EARNED) or 0) + len(self._earned)
+
+        if games >= every:
+            before = self.current_score
+            self._save(before, self._by_how_many(before, 100 * earned / games))
+            games = earned = 0
+        variables.set(GAMES, games, is_persistent=True)
+        variables.set(EARNED, earned, is_persistent=True)
+
+    def _by_how_many(self, before: int, share: float) -> int:
+        """Up a tenth when more than the operator's share of players earned one, down a tenth
+        when fewer did."""
+        if share > self.auto:
+            return self.rounded(before * 1.1)
+        if share < self.auto:
+            return self.rounded(before * 0.9)
+        return before
+
+    def _by_growth(self, game: Any, growth: Replay.Growth) -> None:
+        variables = self.machine.variables
+        replayed = [game.players[number - 1].score for number in self._earned]
+        without = 0 if replayed else int(variables.get(WITHOUT) or 0) + 1
+        before = self.current_score
+
+        if replayed:
+            self._save(before, self.rounded(max(replayed) * growth.by))
+        elif without >= growth.halved_after:
+            self._save(before, self.rounded(before / 2))
+            without = 0
+        variables.set(WITHOUT, without, is_persistent=True)
+
+    def rounded(self, score: float) -> int:
+        """Decision: a new replay score, rounded, and never below ``never_below``."""
+        if self.rounded_to is None:
+            rounded = two_figures(score)
+        else:
+            rounded = round(score / self.rounded_to) * self.rounded_to
+        return max(self.never_below, int(rounded))
+
+    def _save(self, before: int, after: int) -> None:
+        if after == before:
+            return
+        self.machine.variables.set(SCORE, after, is_persistent=True)
+        self.post("replay_score_adjusted", score=after, prev_score=before)
+        self.publish(score=after)
+
+
+class Replay(_Adjusting, built_in=True):
     is_optional = True
     priority = 900                     # its scene goes over the game's
     start_on = "game_started"
@@ -139,26 +251,10 @@ class Replay(BuiltInMode, built_in=True):
             raise ConfigError(f"{name}: levels is 1 or more, not {self.levels!r}")
         if self.never_below < 0:
             raise ConfigError(f"{name}: never_below is 0 or more, not {self.never_below!r}")
-        if self.rounded_to is not None and self.rounded_to <= 0:
-            raise ConfigError(f"{name}: rounded_to is above 0, not {self.rounded_to!r}")
-
-        adjust: Any = self.adjust      # a game's subclass sets it: anything, until checked
-        match adjust:
-            case None:
-                pass
-            case Replay.Percentage(every=every) if every < 1:
-                raise ConfigError(f"{name}: Percentage(every=) is 1 or more, not {every!r}")
-            case Replay.Growth(by=by) if by <= 0:
-                raise ConfigError(f"{name}: Growth(by=) is above 0, not {by!r}")
-            case Replay.Growth(halved_after=after) if after < 1:
-                raise ConfigError(f"{name}: Growth(halved_after=) is 1 or more, not {after!r}")
-            case Replay.Percentage() | Replay.Growth():
-                pass
-            case other:
-                raise ConfigError(
-                    f"{name}: adjust is Replay.Percentage(), Replay.Growth() or None, "
-                    f"not {other!r}",
-                )
+        # adjust: a game's subclass sets it: anything, until checked
+        problem = _rounding_problem(self.rounded_to) or _adjust_problem(self.adjust)
+        if problem is not None:
+            raise ConfigError(f"{name}: {problem}")
 
     @property
     def auto(self) -> int:
@@ -195,7 +291,6 @@ class Replay(BuiltInMode, built_in=True):
         """Step: a replay earned: an extra ball or a credit, and its look."""
         settings = self.machine.settings
         free_play = "free_play" not in settings or bool(settings.get("free_play"))
-        award = "extra_ball" if free_play else "credit"
         game = self.machine.game
         if free_play and game is not None:
             game.players[player_num - 1].extra_balls += 1
@@ -204,8 +299,11 @@ class Replay(BuiltInMode, built_in=True):
             player_num=player_num,
             level=level,
             score=self.current_score * level,
-            award=award,
+            award="extra_ball" if free_play else "credit",
         )
+        self._show_award(player_num, level, free_play)
+
+    def _show_award(self, player_num: int, level: int, free_play: bool) -> None:
         words = self.look.extra_ball if free_play else self.look.credit
         self.publish(player=player_num, level=level, award=words)
         if self.look.sound:
@@ -219,68 +317,3 @@ class Replay(BuiltInMode, built_in=True):
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         return (self.look.scene,) if self.look.scene is not None else ()
 
-    # --- adjusting
-
-    @on.event("game_will_end")
-    def readjust(self, **_: Any) -> None:
-        """Step: the game's over: its scene goes, and the replay score adjusts."""
-        if (shown := self.look.scene) is not None:
-            self.cancel_delay("award")
-            self.remove_scene(shown)          # the high scores are next
-
-        game = self.machine.game
-        if game is None:
-            return
-
-        match self.adjust:
-            case Replay.Percentage(every=every) if self.auto:
-                self._by_share(game, every)
-            case Replay.Growth() as growth:
-                self._by_growth(game, growth)
-            case _:
-                pass
-
-    def _by_share(self, game: Any, every: int) -> None:
-        variables = self.machine.variables
-        games = int(variables.get(GAMES) or 0) + len(game.players)
-        earned = int(variables.get(EARNED) or 0) + len(self._earned)
-
-        if games >= every:
-            share, before = 100 * earned / games, self.current_score
-            after = before
-            if share > self.auto:
-                after = self.rounded(before * 1.1)
-            elif share < self.auto:
-                after = self.rounded(before * 0.9)
-            games = earned = 0
-            self._save(before, after)
-        variables.set(GAMES, games, is_persistent=True)
-        variables.set(EARNED, earned, is_persistent=True)
-
-    def _by_growth(self, game: Any, growth: Growth) -> None:
-        variables = self.machine.variables
-        replayed = [game.players[number - 1].score for number in self._earned]
-        without = 0 if replayed else int(variables.get(WITHOUT) or 0) + 1
-        before = self.current_score
-
-        if replayed:
-            self._save(before, self.rounded(max(replayed) * growth.by))
-        elif without >= growth.halved_after:
-            self._save(before, self.rounded(before / 2))
-            without = 0
-        variables.set(WITHOUT, without, is_persistent=True)
-
-    def rounded(self, score: float) -> int:
-        """Decision: a new replay score, rounded, and never below ``never_below``."""
-        if self.rounded_to is None:
-            rounded = two_figures(score)
-        else:
-            rounded = round(score / self.rounded_to) * self.rounded_to
-        return max(self.never_below, int(rounded))
-
-    def _save(self, before: int, after: int) -> None:
-        if after == before:
-            return
-        self.machine.variables.set(SCORE, after, is_persistent=True)
-        self.post("replay_score_adjusted", score=after, prev_score=before)
-        self.publish(score=after)
