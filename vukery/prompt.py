@@ -83,22 +83,22 @@ class PromptServer(Logs):
         if len(os.fsencode(path)) > LONGEST_PATH:
             self.warning_log("vuk with can't connect: the game's folder is too deep (%s)", path)
             return
+        if not await self._is_free(path):
+            return
+        self._server = await _listen(path, self._connection)
+        self.info_log("vuk with can connect: %s", path)
 
+    async def _is_free(self, path: Path) -> bool:
+        """Whether the game can listen at ``path``: its folder's there, and no other game is."""
         self._made_folder = not path.parent.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            if await _does_answer(path):
-                self.warning_log("vuk with can't connect: another game is listening at %s", path)
-                return
-            path.unlink()   # left by a game that didn't stop cleanly
-
-        # only whoever runs the game can connect
-        mask = os.umask(0o177)
-        try:
-            self._server = await asyncio.start_unix_server(self._connection, path=path)
-        finally:
-            os.umask(mask)
-        self.info_log("vuk with can connect: %s", path)
+        if not path.exists():
+            return True
+        if await _does_answer(path):
+            self.warning_log("vuk with can't connect: another game is listening at %s", path)
+            return False
+        path.unlink()   # left by a game that didn't stop cleanly
+        return True
 
     def stop(self) -> None:
         if self._server is None:
@@ -114,28 +114,49 @@ class PromptServer(Logs):
                 pass        # the game kept something there (high scores, audits)
 
     async def _connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        def send(message: dict[str, Any]) -> None:
-            writer.write(json.dumps(message).encode() + b"\n")
-
-        def say(text: str) -> None:
-            send({"type": "output", "text": text})
-
         names: dict[str, Any] = {"machine": self.machine, "asyncio": asyncio}
         self.info_log("vuk with connected")
         try:
             while line := await reader.readline():
-                match json.loads(line):
-                    case {"type": "run", "code": str() as source, **rest}:
-                        error = await run(source, names, say, prompt=rest.get("prompt") is True)
-                        send({"type": "done", "error": error})
-                        await writer.drain()
-                    case other:
-                        self.debug_log("Ignoring a message from vuk with: %s", other)
+                await self._heard(json.loads(line), names, writer)
         except (ConnectionError, ValueError) as e:
             self.warning_log("vuk with's connection failed: %s", e)
         finally:
             writer.close()
             self.info_log("vuk with disconnected")
+
+    async def _heard(
+        self,
+        message: Any,
+        names: dict[str, Any],
+        writer: asyncio.StreamWriter,
+    ) -> None:
+        match message:
+            case {"type": "run", "code": str() as source, **rest}:
+                say = _sayer(writer)
+                error = await run(source, names, say, prompt=rest.get("prompt") is True)
+                _send(writer, {"type": "done", "error": error})
+                await writer.drain()
+            case other:
+                self.debug_log("Ignoring a message from vuk with: %s", other)
+
+
+async def _listen(path: Path, connection: Any) -> asyncio.Server:
+    """Listen at ``path``: only whoever runs the game can connect."""
+    mask = os.umask(0o177)
+    try:
+        return await asyncio.start_unix_server(connection, path=path)
+    finally:
+        os.umask(mask)
+
+
+def _send(writer: asyncio.StreamWriter, message: dict[str, Any]) -> None:
+    writer.write(json.dumps(message).encode() + b"\n")
+
+
+def _sayer(writer: asyncio.StreamWriter) -> Say:
+    """What the code prints, to vuk with as it's printed."""
+    return lambda text: _send(writer, {"type": "output", "text": text})
 
 
 async def _does_answer(path: Path) -> bool:
@@ -155,16 +176,20 @@ async def run(source: str, names: dict[str, Any], say: Say, prompt: bool = False
     names["print"] = _printer(say)
     try:
         for compiled, is_value in _compiled(source, prompt):
-            result = eval(compiled, names)
-            if compiled.co_flags & inspect.CO_COROUTINE:
-                result = await result
-            if is_value and result is not None:
-                names["_"] = result
-                say(f"{result!r}\n")
+            await _run_one(compiled, is_value, names, say)
     # anything the code raises is its own (and exit() at the prompt doesn't stop the game)
     except (Exception, SystemExit) as e:  # noqa: BLE001
         return _traceback(e)
     return None
+
+
+async def _run_one(compiled: Any, is_value: bool, names: dict[str, Any], say: Say) -> None:
+    result = eval(compiled, names)
+    if compiled.co_flags & inspect.CO_COROUTINE:
+        result = await result
+    if is_value and result is not None:
+        names["_"] = result
+        say(f"{result!r}\n")
 
 
 def _compiled(source: str, prompt: bool) -> Iterator[tuple[Any, bool]]:
@@ -209,29 +234,41 @@ def main(game_dir: Path, file: str | None = None) -> int:
     """Connect to the game running in ``game_dir``: run ``file`` there, or give a prompt."""
     path = socket_path(game_dir.resolve())
     if len(os.fsencode(path)) > LONGEST_PATH:
-        print(f"vuk with: {game_dir} is too deep a folder for vuk with's socket", file=sys.stderr)
+        return _failed(f"{game_dir} is too deep a folder for vuk with's socket")
+    connection = _connected(path, game_dir)
+    if connection is None:
         return 1
+    with connection, connection.makefile("rwb") as stream:
+        return _use(stream, file)
 
+
+def _failed(problem: str) -> int:
+    print(f"vuk with: {problem}", file=sys.stderr)
+    return 1
+
+
+def _connected(path: Path, game_dir: Path) -> socket.socket | None:
+    """A connection to the game, or None (and why) if none is running."""
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         connection.connect(os.fspath(path))
     except (FileNotFoundError, ConnectionRefusedError):
         connection.close()
-        print(f"vuk with: no game is running in {game_dir} (start it with vuk me or vuk us)",
-              file=sys.stderr)
-        return 1
+        _failed(f"no game is running in {game_dir} (start it with vuk me or vuk us)")
+        return None
+    return connection
 
-    with connection, connection.makefile("rwb") as stream:
-        if file is None:
-            Console(stream).interact(banner=_banner(), exitmsg="")
-            return 0
 
-        try:
-            source = Path(file).read_text()
-        except OSError as e:
-            print(f"vuk with: {e}", file=sys.stderr)
-            return 1
-        return 0 if send(stream, source, prompt=False) else 1
+def _use(stream: Stream, file: str | None) -> int:
+    """A prompt, or ``file`` run in the game."""
+    if file is None:
+        Console(stream).interact(banner=_banner(), exitmsg="")
+        return 0
+    try:
+        source = Path(file).read_text()
+    except OSError as e:
+        return _failed(str(e))
+    return 0 if send(stream, source, prompt=False) else 1
 
 
 def _banner() -> str:
@@ -247,20 +284,25 @@ def send(stream: Stream, source: str, prompt: bool) -> bool:
     stream.flush()
 
     while line := stream.readline():
-        match json.loads(line):
-            case {"type": "output", "text": str() as text}:
-                sys.stdout.write(text)
-                sys.stdout.flush()
-            case {"type": "done", "error": None}:
-                return True
-            case {"type": "done", "error": str() as error}:
-                sys.stderr.write(error)
-                return False
-            case _:
-                pass
+        if (went := _answered(json.loads(line))) is not None:
+            return went
 
     print("vuk with: the game stopped", file=sys.stderr)
     return False
+
+
+def _answered(message: Any) -> bool | None:
+    """Whether the code went well, once the game says it's done; None until then."""
+    match message:
+        case {"type": "output", "text": str() as text}:
+            print(text, end="", flush=True)
+        case {"type": "done", "error": (None | str()) as error}:
+            if error is not None:
+                sys.stderr.write(error)
+            return error is None
+        case _:
+            pass
+    return None
 
 
 class Console(code.InteractiveConsole):
