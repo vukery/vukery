@@ -97,12 +97,4 @@ vukery/survives.py _try function
 vukery/survives.py functions function
 vukery/survives.py report function
 vukery/survives.py survives function
-vukery/testing.py Expectation class
-vukery/testing.py GameRig class
-vukery/testing.py __init__ function
-vukery/testing.py __init__ parameters
-vukery/testing.py drain function
-vukery/testing.py play_out function
-vukery/testing.py stop function
-vukery/testing.py switch function
 vukery/watching.py main function

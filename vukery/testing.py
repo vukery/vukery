@@ -51,62 +51,60 @@ STEP_SECONDS = 0.1          # how often wait_for looks
 PLAYING_OUT_SECONDS = 0.5   # between a player's moves, as play_out plays
 
 
-class GameRig:
-    """Runs a game folder in the test environment, for specs."""
+class _Starting:
+    """A game folder's machine, powered on in the test environment: what it posts, and what its
+    displays and the dashboard would show."""
 
-    def __init__(
+    loop: asyncio.AbstractEventLoop
+    clock: VirtualClock
+    machine: Machine
+    posted: list[tuple[str, dict[str, Any]]]
+    display: MediaState          # an in-process media controller on virtual time
+    dashboard: DashboardState    # what vuk me would show
+    _heard: dict[int, dict[str, Any]]     # the sounds that report back and are still going
+    _own_data = True
+
+    def _power_on(
         self,
-        game_dir: Path | str,
-        will_simulate_balls: bool = True,
-        will_fill_troughs: bool = True,
-        has_dashboard: bool = False,
-        data_dir: Path | str | None = None,
-    ):
-        """``will_simulate_balls``: ejected balls leave the trough by themselves (as in
-        development). ``will_fill_troughs``: every trough switch starts active (all balls home).
-        ``has_dashboard``: attach an in-process vuk me dashboard, as ``rig.dashboard``.
-        ``data_dir``: where the machine keeps its data (high scores…). A temporary folder by
-        default, removed when the rig stops, so specs never write into the machine folder; pass
-        another rig's ``machine.data_dir`` to read what it saved."""
-        self.loop = asyncio.new_event_loop()
-        self.clock = VirtualClock(self.loop)
-        try:
-            self.machine = Machine.from_folder(
-                Path(game_dir),
-                env="test",
-                clock=self.clock,
-                dashboard=has_dashboard,
-            )
-            self._own_data = data_dir is None
-            self.machine.data_dir = (
-                Path(data_dir) if data_dir is not None else Path(tempfile.mkdtemp(prefix="vukery-"))
-            )
-            self.machine.platform.simulate_balls = will_simulate_balls
-            self.posted: list[tuple[str, dict[str, Any]]] = []
-            self.machine.events.monitors.append(
-                lambda event, kwargs: self.posted.append((event, kwargs)),
-            )
-            # an in-process media controller on virtual time: what the screens would show, entrances
-            # included
-            self.display = MediaState(now=self.clock.now)
-            # listening from power-on, so it hears the first sounds too
-            # the sounds that report back and are still going: id -> what was played
-            self._heard: dict[int, dict[str, Any]] = {}
-            if self.machine.media is not None:
-                self.machine.media.attach(self._receive)
-            self.loop.run_until_complete(self.machine.start())
-            self.dashboard = DashboardState(now=self.clock.now)  # what vuk me would show
-            if self.machine.media is not None:
-                # the scenes the modes defined as it started
-                self.display.apply(self.machine.media.welcome())
-                if has_dashboard:
-                    self.machine.media.attach(self.dashboard.apply, dashboard=True)
-            if will_fill_troughs:
-                self.machine.fill_troughs()   # balls start in the trough, as in the engine
-            self.advance()
-        except BaseException:
-            self.loop.close()
-            raise
+        game_dir: Path,
+        will_simulate_balls: bool,
+        has_dashboard: bool,
+        data_dir: Path | str | None,
+    ) -> None:
+        self.machine = Machine.from_folder(
+            game_dir,
+            env="test",
+            clock=self.clock,
+            dashboard=has_dashboard,
+        )
+        self._own_data = data_dir is None
+        self.machine.data_dir = (
+            Path(data_dir) if data_dir is not None else Path(tempfile.mkdtemp(prefix="vukery-"))
+        )
+        self.machine.platform.simulate_balls = will_simulate_balls
+        self._listen()
+        self.loop.run_until_complete(self.machine.start())
+        self._show(has_dashboard)
+
+    def _listen(self) -> None:
+        """What's posted, and what the displays are told, from power-on: the first sounds too."""
+        self.posted = []
+        self.machine.events.monitors.append(
+            lambda event, kwargs: self.posted.append((event, kwargs)),
+        )
+        # what the screens would show, entrances included
+        self.display = MediaState(now=self.clock.now)
+        self._heard = {}
+        if self.machine.media is not None:
+            self.machine.media.attach(self._receive)
+
+    def _show(self, has_dashboard: bool) -> None:
+        self.dashboard = DashboardState(now=self.clock.now)
+        if self.machine.media is not None:
+            # the scenes the modes defined as it started
+            self.display.apply(self.machine.media.welcome())
+            if has_dashboard:
+                self.machine.media.attach(self.dashboard.apply, dashboard=True)
 
     def _receive(self, message: dict[str, Any]) -> None:
         """Every sound is heard as soon as it's played, and until it's stopped or finished."""
@@ -129,7 +127,44 @@ class GameRig:
             message = {"type": "sound", "action": action, "id": sound_id}
             self.machine.media.handle(message, from_dashboard=False)
 
-    # --- actions
+    def advance(self, seconds: float = 0.0) -> None:
+        """Move time forward, letting everything that comes due happen."""
+        self.clock.advance(seconds)
+
+    def stop(self) -> None:
+        if self.loop.is_closed():
+            return
+        self.machine.stop("test finished")
+        _cancel_pending(self.loop)
+        settle(self.loop)
+        self.loop.close()
+        if self._own_data:
+            shutil.rmtree(self.machine.data_dir, ignore_errors=True)
+
+
+def _cancel_pending(loop: asyncio.AbstractEventLoop) -> None:
+    pending = [task for task in asyncio.all_tasks(loop) if not task.done()]
+    for task in pending:
+        task.cancel()
+    if pending:
+        loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+
+
+def _switch_values(state: str | None) -> tuple[int, ...]:
+    """What a switch is set to in turn: a tap is active, then inactive."""
+    match state:
+        case None:
+            return (1, 0)
+        case "active":
+            return (1,)
+        case "inactive":
+            return (0,)
+        case _:
+            raise ValueError(f"state must be 'active' or 'inactive', got {state!r}")
+
+
+class _Switching(_Starting):
+    """What a spec does: switches, chance, events, and waiting for what it's after."""
 
     def switch(
         self,
@@ -148,24 +183,20 @@ class GameRig:
         """
         for name in names:
             self.machine.switches[name]  # fail early on a typo
-        match state:
-            case None:
-                values: tuple[int, ...] = (1, 0)
-            case "active":
-                values = (1,)
-            case "inactive":
-                values = (0,)
-            case _:
-                raise ValueError(f"state must be 'active' or 'inactive', got {state!r}")
+        values = _switch_values(state)
         for repeat in range(times):
             if repeat and every:
                 self.advance(every)
-            for index, value in enumerate(values):
-                if index and hold:
-                    self.advance(hold)
-                for name in names:
-                    self.machine.set_switch(name, value)
-                self.advance()
+            self._change(names, values, hold)
+
+    def _change(self, names: tuple[str, ...], values: tuple[int, ...], hold: float) -> None:
+        """Set the switches to each of ``values`` in turn, ``hold`` seconds apart."""
+        for index, value in enumerate(values):
+            if index and hold:
+                self.advance(hold)
+            for name in names:
+                self.machine.set_switch(name, value)
+            self.advance()
 
     def random(self, *picks: Any, seed: int | None = None) -> None:
         """Fix what ``machine.random`` picks next: each of ``picks`` in order, one per ``chance``
@@ -175,9 +206,59 @@ class GameRig:
             self.machine.random.seed(seed)
         self.machine.random.force(*picks)
 
-    def advance(self, seconds: float = 0.0) -> None:
-        """Move time forward, letting everything that comes due happen."""
-        self.clock.advance(seconds)
+    def settle(self, most: float = 5.0) -> None:
+        """Let every ball device count the balls it holds (a switch must be still for
+        ``entrance_count_delay`` first), for at most ``most`` seconds."""
+        waited = 0.0
+        while waited < most and any(
+            d.counter.count_now() != d.counted for d in self.machine.ball_devices.values()
+        ):
+            self.advance(0.1)
+            waited += 0.1
+
+    def post(self, event: str, **kwargs: Any) -> None:
+        self.machine.events.post(event, **kwargs)
+        self.advance()
+
+    def cue(self, mode: str, most: float = 60.0) -> None:
+        """Run the mode's cue, as ``vuk me``'s mode list does, until it's done (for at most
+        ``most`` seconds of the game's time)."""
+        cue = Cue(self.machine)
+        cue.run(mode)
+        waited = 0.0
+        while cue.is_running and waited < most:
+            self.advance(0.1)
+            waited += 0.1
+        if cue.is_running:
+            raise AssertionError(f"Cueing {mode} took more than {most} seconds")
+
+    def wait_for(self, is_there: Callable[[], Any], most: float = 60.0) -> None:
+        """Let time go by until ``is_there()`` is true, for at most ``most`` seconds of the game's
+        time: ``game.wait_for(lambda: not game.mode("frenzy").is_running())``."""
+        until = self.clock.now() + most
+        while not is_there():
+            if self.clock.now() >= until:
+                raise AssertionError(f"It didn't happen in {most} seconds")
+            self.advance(STEP_SECONDS)
+
+    def at_power_on(self, *balls: str, empty: Iterable[str] = ()) -> None:
+        """Where the balls were when the machine was turned on: each of ``balls`` (a ball
+        device's switches, or a drop target's that's down) closed, each of ``empty`` open
+        (``"s_trough3"``, for the ball that's in a hole instead), all still since power-on. Do
+        it first: the machine sends a ball it finds away from home on its way a moment after it
+        starts."""
+        for name in balls:
+            self.machine.set_switch(name, 1)
+        for name in empty:
+            self.machine.set_switch(name, 0)
+        for switch in self.machine.switches.switches.values():
+            switch.last_change = self.clock.now() - POWERED_ON_SECONDS
+        self.machine.baseline_devices()
+        self.advance()
+
+
+class _Playing(_Switching):
+    """A player's moves: starting, plunging, draining, and playing a game out."""
 
     def start_game(self, players: int = 1) -> None:
         """Press start (a switch tagged ``start``) once per player and let the first ball start."""
@@ -216,106 +297,53 @@ class GameRig:
         if not is_saved:
             for save in self.machine.ball_saves.values():
                 save.disable()
+        self._on_their_way(balls)
+        self._into_trough(trough, balls)
+        # a second after the trough counts them
+        self.advance(trough.config.entrance_count_delay + 1)
+
+    def _on_their_way(self, balls: int) -> None:
+        """Balls in a plunger lane are shot, and balls on their way get there first, as a real
+        one does (or it would count as an eject that came back)."""
         for name in self._waiting_to_plunge()[:balls]:
             self.machine.set_switch(name, 0)
             self.advance()
-        # balls on their way get there first, as a
         for _ in list(self.machine.playfield.incoming)[:balls]:
-            # real one does (or it would count as an
             self.machine.playfield.ball_arrived()
-            self.advance()                                        # eject that came back)
+            self.advance()
+
+    def _into_trough(self, trough: Any, balls: int) -> None:
         empty = [s for s in trough.config.ball_switches if not self.machine.switches[s].state]
         for name in empty[:balls]:
             self.machine.set_switch(name, 1)
             self.advance()
-        # a second after the trough counts them
-        self.advance(trough.config.entrance_count_delay + 1)
-
-    def settle(self, most: float = 5.0) -> None:
-        """Let every ball device count the balls it holds (a switch must be still for
-        ``entrance_count_delay`` first), for at most ``most`` seconds."""
-        waited = 0.0
-        while waited < most and any(
-            d.counter.count_now() != d.counted for d in self.machine.ball_devices.values()
-        ):
-            self.advance(0.1)
-            waited += 0.1
-
-    def post(self, event: str, **kwargs: Any) -> None:
-        self.machine.events.post(event, **kwargs)
-        self.advance()
-
-    def cue(self, mode: str, most: float = 60.0) -> None:
-        """Run the mode's cue, as ``vuk me``'s mode list does, until it's done (for at most
-        ``most`` seconds of the game's time)."""
-        cue = Cue(self.machine)
-        cue.run(mode)
-        waited = 0.0
-        while cue.is_running and waited < most:
-            self.advance(0.1)
-            waited += 0.1
-        if cue.is_running:
-            raise AssertionError(f"Cueing {mode} took more than {most} seconds")
-
-    def wait_for(self, is_there: Callable[[], Any], most: float = 60.0) -> None:
-        """Let time go by until ``is_there()`` is true, for at most ``most`` seconds of the game's
-        time: ``game.wait_for(lambda: not game.mode("frenzy").is_running())``."""
-        until = self.clock.now() + most
-        while not is_there():
-            if self.clock.now() >= until:
-                raise AssertionError(f"It didn't happen in {most} seconds")
-            self.advance(STEP_SECONDS)
 
     def play_out(self, most: float = 1800.0) -> None:
         """The rest of the game, as a player who's done would play it: each ball is plunged and
         lost for good, and each high score is signed (start, a letter at a time), until the game
         is over. For at most ``most`` seconds of the game's time."""
-        start = self.machine.switches.tagged("start")
-        high_score = self.machine.modes.modes.get("high_score")
         until = self.clock.now() + most
         while self.machine.game is not None:
             if self.clock.now() >= until:
                 raise AssertionError(f"The game wasn't over after {most} seconds")
-            if high_score is not None and high_score.is_running() and start:
-                self.switch(start[0].name)
-            elif self._waiting_to_plunge():
-                self.plunge()
-                self.advance(1)
-                self.drain(is_saved=False)
-            elif self.machine.playfield.balls > 0:
-                self.drain(is_saved=False)
+            self._play_a_move()
             self.advance(PLAYING_OUT_SECONDS)
 
-    def at_power_on(self, *balls: str, empty: Iterable[str] = ()) -> None:
-        """Where the balls were when the machine was turned on: each of ``balls`` (a ball
-        device's switches, or a drop target's that's down) closed, each of ``empty`` open
-        (``"s_trough3"``, for the ball that's in a hole instead), all still since power-on. Do
-        it first: the machine sends a ball it finds away from home on its way a moment after it
-        starts."""
-        for name in balls:
-            self.machine.set_switch(name, 1)
-        for name in empty:
-            self.machine.set_switch(name, 0)
-        for switch in self.machine.switches.switches.values():
-            switch.last_change = self.clock.now() - POWERED_ON_SECONDS
-        self.machine.baseline_devices()
-        self.advance()
+    def _play_a_move(self) -> None:
+        start = self.machine.switches.tagged("start")
+        high_score = self.machine.modes.modes.get("high_score")
+        if high_score is not None and high_score.is_running() and start:
+            self.switch(start[0].name)
+        elif self._waiting_to_plunge():
+            self.plunge()
+            self.advance(1)
+            self.drain(is_saved=False)
+        elif self.machine.playfield.balls > 0:
+            self.drain(is_saved=False)
 
-    def stop(self) -> None:
-        if self.loop.is_closed():
-            return
-        self.machine.stop("test finished")
-        pending = [task for task in asyncio.all_tasks(self.loop) if not task.done()]
-        for task in pending:
-            task.cancel()
-        if pending:
-            self.loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
-        settle(self.loop)
-        self.loop.close()
-        if self._own_data:
-            shutil.rmtree(self.machine.data_dir, ignore_errors=True)
 
-    # --- what to look at
+class _Looking(_Playing):
+    """What a spec looks at: the game, its devices, its displays and its sounds."""
 
     @property
     def game(self) -> Any:
@@ -355,6 +383,35 @@ class GameRig:
 
     def switches(self, name: str) -> Switch:
         return self.machine.switches[name]
+
+
+class GameRig(_Looking):
+    """Runs a game folder in the test environment, for specs."""
+
+    def __init__(  # smells fine: the specs' own options, by keyword
+        self,
+        game_dir: Path | str,
+        will_simulate_balls: bool = True,
+        will_fill_troughs: bool = True,
+        has_dashboard: bool = False,
+        data_dir: Path | str | None = None,
+    ):
+        """``will_simulate_balls``: ejected balls leave the trough by themselves (as in
+        development). ``will_fill_troughs``: every trough switch starts active (all balls home).
+        ``has_dashboard``: attach an in-process vuk me dashboard, as ``rig.dashboard``.
+        ``data_dir``: where the machine keeps its data (high scores…). A temporary folder by
+        default, removed when the rig stops, so specs never write into the machine folder; pass
+        another rig's ``machine.data_dir`` to read what it saved."""
+        self.loop = asyncio.new_event_loop()
+        self.clock = VirtualClock(self.loop)
+        try:
+            self._power_on(Path(game_dir), will_simulate_balls, has_dashboard, data_dir)
+            if will_fill_troughs:
+                self.machine.fill_troughs()   # balls start in the trough, as in the engine
+            self.advance()
+        except BaseException:
+            self.loop.close()
+            raise
 
     def screen(self, display: str | None = None) -> list[str]:
         """The text on a display right now (the first display by default)."""
@@ -429,11 +486,18 @@ class GameRig:
         return sum(1 for m in self.display.played if sound in (m["sound"], m["name"]))
 
 
-class Expectation:
+class _Values:
+    """Expectations of any value (named after MPF's assertions: assertEqual, assertTrue,
+    assertIn…)."""
+
     def __init__(self, value: Any):
         self.value = value
 
-    # --- values (named after MPF's assertions: assertEqual, assertTrue, assertIn…)
+    def _as[T](self, kind: type[T], what: str) -> T:
+        """The value, if it's of this kind: a mode, a light…"""
+        if isinstance(self.value, kind):
+            return self.value
+        raise TypeError(f"expected {what}, got {self.value!r}")
 
     def to_equal(self, expected: Any) -> None:
         assert self.value == expected, f"expected {expected!r}, got {self.value!r}"
@@ -490,42 +554,101 @@ class Expectation:
     def to_be_less_than(self, other: Any) -> None:
         assert self.value < other, f"expected less than {other!r}, got {self.value!r}"
 
-    # --- the machine
+
+class _Devices(_Values):
+    """Expectations of the machine's modes, switches, lights, coils, segment displays and
+    serial ports."""
 
     def to_be_running(self) -> None:
-        mode = self._mode()
+        mode = self._as(Mode, "a mode")
         assert mode.is_active, f"expected mode {mode.name} to be running, but it's stopped"
 
     def to_be_stopped(self) -> None:
-        mode = self._mode()
+        mode = self._as(Mode, "a mode")
         assert not mode.is_active, f"expected mode {mode.name} to be stopped, but it's running"
 
     def to_be_active(self) -> None:
-        switch = self._switch()
+        switch = self._as(Switch, "a switch")
         assert switch.state == 1, f"expected switch {switch.name} to be active"
 
     def to_be_inactive(self) -> None:
-        switch = self._switch()
+        switch = self._as(Switch, "a switch")
         assert switch.state == 0, f"expected switch {switch.name} to be inactive"
 
     def to_be_on(self) -> None:
         """A light shows any color but black (MPF: assertLightOn), once its fade is done."""
-        light = self._light()
+        light = self._as(Light, "a light")
         assert any(light.current_color()), f"expected light {light.name} to be on, but it's off"
 
     def to_be_off(self) -> None:
-        light = self._light()
+        light = self._as(Light, "a light")
         assert not any(light.current_color()), (
             f"expected light {light.name} to be off, but it shows {light.current_color()}"
         )
 
     def to_have_color(self, color: Any) -> None:
         """A light shows this color: a name, hex or (r, g, b) (MPF: assertLightColor)."""
-        light = self._light()
+        light = self._as(Light, "a light")
         expected, shown = parse_color(color), light.current_color()
         assert shown == expected, (
             f"expected light {light.name} to show {expected}, but it shows {shown}"
         )
+
+    def to_have_pulsed(self, times: int | None = None) -> None:
+        """A coil was pulsed (``times``: exactly that many)."""
+        coil = self._as(Coil, "a coil")
+        match times:
+            case None:
+                assert coil.pulses > 0, f"expected coil {coil.name} to have been pulsed"
+            case int():
+                assert coil.pulses == times, (
+                    f"expected coil {coil.name} pulsed {times} time(s), got {coil.pulses}"
+                )
+
+    def not_to_have_pulsed(self) -> None:
+        coil = self._as(Coil, "a coil")
+        assert coil.pulses == 0, (
+            f"expected coil {coil.name} not to have been pulsed, but it was "
+            f"({coil.pulses} time(s))"
+        )
+
+    def to_show(self, text: str, is_flashing: bool | None = None) -> None:
+        """A segment display shows ``text`` (``""``: blank), as it was given, and is flashing or
+        not (``is_flashing``: either, if left out)."""
+        display = self._as(SegmentDisplay, "a segment display")
+        assert display.text == text, (
+            f"expected {display.name} to show {text!r}, but it shows {display.text!r}"
+        )
+        if is_flashing is not None:
+            assert display.is_flashing == is_flashing, (
+                f"expected {display.name} {'' if is_flashing else 'not '}to be flashing"
+            )
+
+    def to_have_written(self, data: bytes, times: int | None = None) -> None:
+        """A serial port was sent ``data`` in one write (``times``: exactly that many)."""
+        port = self._as(GameSerialPort, "a serial port")
+        count = port.written.count(data)
+        match times:
+            case None:
+                assert count > 0, f"expected {data!r} written to {port.name}, got {port.written!r}"
+            case int():
+                assert count == times, (
+                    f"expected {data!r} written to {port.name} {times} time(s), got {count}"
+                )
+
+    def not_to_have_written(self, data: bytes) -> None:
+        port = self._as(GameSerialPort, "a serial port")
+        count = port.written.count(data)
+        assert count == 0, (
+            f"expected {data!r} not written to {port.name}, but it was ({count} time(s))"
+        )
+
+
+class Expectation(_Devices):
+    """``expect(value)``'s: of a value, a device, or the game rig (``expect(game)``)."""
+
+    def _rig(self) -> GameRig:
+        return self._as(GameRig, "the game rig")
 
     def to_be_flashing(self, light: str, within: float = 2.0) -> None:
         """``expect(game).to_be_flashing("l_lane")``: the light changes over the next ``within``
@@ -536,24 +659,6 @@ class Expectation:
     def not_to_be_flashing(self, light: str, within: float = 2.0) -> None:
         flashing = self._rig().is_flashing(light, within)
         assert not flashing, f"expected light {light} not to be flashing, but it changed"
-
-    def to_have_pulsed(self, times: int | None = None) -> None:
-        """A coil was pulsed (``times``: exactly that many)."""
-        coil = self._coil()
-        match times:
-            case None:
-                assert coil.pulses > 0, f"expected coil {coil.name} to have been pulsed"
-            case int():
-                assert coil.pulses == times, (
-                    f"expected coil {coil.name} pulsed {times} time(s), got {coil.pulses}"
-                )
-
-    def not_to_have_pulsed(self) -> None:
-        coil = self._coil()
-        assert coil.pulses == 0, (
-            f"expected coil {coil.name} not to have been pulsed, but it was "
-            f"({coil.pulses} time(s))"
-        )
 
     def to_have_posted(self, event: str, times: int | None = None) -> None:
         rig = self._rig()
@@ -590,86 +695,6 @@ class Expectation:
 
     def not_to_be_playing(self, sound: str) -> None:
         assert not self._rig().is_playing(sound), f"expected {sound!r} not to be playing, but it is"
-
-    def to_show(self, text: str, is_flashing: bool | None = None) -> None:
-        """A segment display shows ``text`` (``""``: blank), as it was given, and is flashing or
-        not (``is_flashing``: either, if left out)."""
-        display = self._segment_display()
-        assert display.text == text, (
-            f"expected {display.name} to show {text!r}, but it shows {display.text!r}"
-        )
-        if is_flashing is not None:
-            assert display.is_flashing == is_flashing, (
-                f"expected {display.name} {'' if is_flashing else 'not '}to be flashing"
-            )
-
-    def to_have_written(self, data: bytes, times: int | None = None) -> None:
-        """A serial port was sent ``data`` in one write (``times``: exactly that many)."""
-        port = self._serial_port()
-        count = port.written.count(data)
-        match times:
-            case None:
-                assert count > 0, f"expected {data!r} written to {port.name}, got {port.written!r}"
-            case int():
-                assert count == times, (
-                    f"expected {data!r} written to {port.name} {times} time(s), got {count}"
-                )
-
-    def not_to_have_written(self, data: bytes) -> None:
-        port = self._serial_port()
-        count = port.written.count(data)
-        assert count == 0, (
-            f"expected {data!r} not written to {port.name}, but it was ({count} time(s))"
-        )
-
-    def _mode(self) -> Mode:
-        match self.value:
-            case Mode() as mode:
-                return mode
-            case _:
-                raise TypeError(f"expected a mode, got {self.value!r}")
-
-    def _light(self) -> Light:
-        match self.value:
-            case Light() as light:
-                return light
-            case _:
-                raise TypeError(f"expected a light, got {self.value!r}")
-
-    def _coil(self) -> Coil:
-        match self.value:
-            case Coil() as coil:
-                return coil
-            case _:
-                raise TypeError(f"expected a coil, got {self.value!r}")
-
-    def _switch(self) -> Switch:
-        match self.value:
-            case Switch() as switch:
-                return switch
-            case _:
-                raise TypeError(f"expected a switch, got {self.value!r}")
-
-    def _segment_display(self) -> SegmentDisplay:
-        match self.value:
-            case SegmentDisplay() as display:
-                return display
-            case _:
-                raise TypeError(f"expected a segment display, got {self.value!r}")
-
-    def _serial_port(self) -> GameSerialPort:
-        match self.value:
-            case GameSerialPort() as port:
-                return port
-            case _:
-                raise TypeError(f"expected a serial port, got {self.value!r}")
-
-    def _rig(self) -> GameRig:
-        match self.value:
-            case GameRig() as rig:
-                return rig
-            case _:
-                raise TypeError(f"expected the game rig, got {self.value!r}")
 
 
 def expect(value: Any) -> Expectation:
