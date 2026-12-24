@@ -118,6 +118,7 @@ def describe_its_videos():
             ran.append(command)
             Path(command[-1]).write_bytes(mp4(80, 40))      # what ffmpeg would write
 
+        monkeypatch.setattr(weighs.decode, "ffmpeg_command", lambda: "ffmpeg")
         monkeypatch.setattr(weighs.subprocess, "run", ffmpeg)
         weighs.weigh(game, is_trimming=True)
         expect(ran[0]).to_contain("scale=80:40")
@@ -126,9 +127,10 @@ def describe_its_videos():
 
 
 def describe_its_sounds():
-    def it_counts_a_sound_decoded(tmp_path):
+    def it_counts_a_sound_decoded(tmp_path, monkeypatch):
         game = a_game(tmp_path)
         path = sound(game, "chime", 2)
+        monkeypatch.setattr(weighs.decode, "duration", lambda file: 2.0)   # ffmpeg's, without it
         weight = weighs.weigh(game)
         held = round(2 * decode.BYTES_PER_SECOND)
         expect(part(weight, "sounds").size).to_equal(held)
