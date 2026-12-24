@@ -8,7 +8,7 @@ import pytest
 from vukery.core.clock import RealClock
 from vukery.core.errors import ConfigError
 from vukery.core.machine import Machine
-from vukery.mc.app import connect
+from vukery.mc.app import Wire, connect
 from vukery.mc.state import MediaState
 from vukery.media import protocol
 from vukery.media.scenes import Image, Scene, Text, build, scene
@@ -439,7 +439,7 @@ def describe_media_controller_connection():
             server = await asyncio.start_server(engine, "127.0.0.1", 0)
             port = server.sockets[0].getsockname()[1]
 
-            await asyncio.wait_for(connect(state, port, ["main"], audio=False), timeout=5)
+            await asyncio.wait_for(connect(state, port, Wire(["main"])), timeout=5)
             server.close()
             return state
 

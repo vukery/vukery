@@ -42,12 +42,15 @@ from vukery.mc.app import (
     FRAME_SECONDS,
     WAITING,
     Boot,
+    Brushes,
     FontBook,
     ImageBook,
+    Wire,
     connect,
     draw_scene,
     pixel_ratio,
 )
+from vukery.mc.paint import Box
 from vukery.media import protocol
 from vukery.media.arrangement import PLACES, Arrangement, write_config
 
@@ -712,18 +715,13 @@ class DashboardView:
                     int(size.get("width", 800)),
                     int(size.get("height", 480)),
                 )
-                draw_scene(
-                    state,
-                    name,
-                    screen.x,
-                    screen.y,
-                    screen.w,
-                    screen.h,
-                    pixel_ratio(self.window),
+                brushes = Brushes(
                     self.fonts,
                     self.pictures,
+                    pixel_ratio(self.window),
                     self.waiting,
                 )
+                draw_scene(state, name, Box(screen.x, screen.y, screen.w, screen.h), brushes)
         if self.list_total > self.list_area.h:
             bar = lay.thumb(self.track, self.list_total, self.list_area.h, self.scroll)
             pyglet.shapes.Rectangle(bar.x, bar.y, bar.w, bar.h, color=(90, 90, 100)).draw()
@@ -943,16 +941,14 @@ def run(port: int, size: tuple[int, int] = WINDOW, watch: Path | None = None) ->
     from vukery.mc.audio import Audio
 
     state = DashboardState(audio=watch is None)
-    link: dict[str, Any] = {}
+    wire = Wire([], is_audio=watch is None, is_dashboard=True, watch=watch)
     caption = "vukery: vuk me" if watch is None else "vukery: vuk me, watching"
     window = pyglet.window.Window(*size, caption=caption, resizable=True)
     set_icon(window)
 
-    def send(message: dict[str, Any]) -> None:
-        if writer := link.get("writer"):
-            writer.write(protocol.encode(message))
-
+    send = wire.tell
     sound = Audio(state, send)
+    wire.on_sound = sound.frame
     view = DashboardView(window, state, send)
     cursors = {
         True: window.get_system_mouse_cursor(window.CURSOR_SIZE_LEFT_RIGHT),
@@ -994,7 +990,8 @@ def run(port: int, size: tuple[int, int] = WINDOW, watch: Path | None = None) ->
     )
 
     # no 3 seconds of "brace for vukery…" here: just as long as it takes
-    boot = Boot(state, view.pictures, sound, send, at_least=0.0)
+    boot = Boot(state, view.pictures, sound, send)
+    boot.at_least = 0.0
 
     async def frames() -> None:
         while not state.engine_stopped and not window.has_exit:
@@ -1008,18 +1005,7 @@ def run(port: int, size: tuple[int, int] = WINDOW, watch: Path | None = None) ->
             await asyncio.sleep(FRAME_SECONDS)
 
     async def main() -> None:
-        connection = asyncio.create_task(
-            connect(
-                state,
-                port,
-                [],
-                audio=watch is None,
-                dashboard=True,
-                link=link,
-                on_sound=sound.frame,
-                watch=watch,
-            ),
-        )
+        connection = asyncio.create_task(connect(state, port, wire))
         try:
             await frames()
         finally:

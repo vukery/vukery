@@ -12,13 +12,13 @@ import math
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
 from vukery.core.log import get_logger
-from vukery.mc.paint import Paint
+from vukery.mc.paint import Box, Lettering, Paint
 from vukery.mc.state import DrawImage, DrawRect, DrawText, DrawVideo, MediaState, Page
 from vukery.mc.video import VideoBook
 from vukery.media import protocol
@@ -78,21 +78,25 @@ class FontBook:
 
     def _find(self, state: MediaState, name: str) -> str | None:
         own = state.fonts.get(name)
-        if own is not None:
-            try:
-                self._add_file(str(own["file"]))
-            except Exception as e:  # noqa: BLE001  pyglet's errors differ by platform
-                log.warning("Font %r (%s) didn't load: %s", name, own["file"], e)
-            else:
-                return str(own["family"])
-        elif self._have_font(name):
+        if own is not None and self._added(name, own):
+            return str(own["family"])
+        if own is None and self._have_font(name):
             return name
-        else:
+        if own is None:
             log.warning(
                 "Font %r isn't in assets/fonts/ or on this computer (vuk what fonts lists them)",
                 name,
             )
         return self.family(state, state.font) if state.font and state.font != name else None
+
+    def _added(self, name: str, own: dict[str, Any]) -> bool:
+        """A machine's own font, added to pyglet: False if it didn't load."""
+        try:
+            self._add_file(str(own["file"]))
+        except Exception as e:  # noqa: BLE001  pyglet's errors differ by platform
+            log.warning("Font %r (%s) didn't load: %s", name, own["file"], e)
+            return False
+        return True
 
 
 def _add_font_file(file: str) -> None:
@@ -151,6 +155,9 @@ class ImageBook:
         if known is None:
             log.warning("Image %r isn't in assets/images/", name)
             return None
+        return self._picture(name, known)
+
+    def _picture(self, name: str, known: dict[str, Any]) -> Any:
         try:
             picture = self._load(str(known["file"]))
         except Exception as e:  # noqa: BLE001  pyglet's decoders raise their own errors
@@ -168,16 +175,16 @@ class Boot:
 
     It's for the start only. Later, an engine that went away brings it back until it answers."""
 
+    at_least = WAITING_AT_LEAST
+
     def __init__(
         self,
         state: MediaState,
         images: ImageBook,
         audio: Any = None,
         tell: Callable[[dict[str, Any]], None] = lambda _message: None,
-        at_least: float = WAITING_AT_LEAST,
     ) -> None:
         self.state, self.images, self.audio, self.tell = state, images, audio, tell
-        self._at_least = at_least
         self._told = False
         self._started = state.now()
         self._loaded = False
@@ -190,17 +197,22 @@ class Boot:
         if self._loaded:
             return self._waiting_for_the_others()
 
+        self._loaded = self._has_loaded()
+        return not self._loaded or self._waiting_for_the_others()
+
+    def _has_loaded(self) -> bool:
+        """Load a little more: done once it's all loaded, or it's waited long enough."""
         pictures = self.images.load_next(self.state)
         self.images.videos.prepare(self.state)
         videos = self.images.videos.is_loading
         sounds = self.audio is not None and self.audio.is_loading
 
         waited = self.state.now() - self._started
-        self._loaded = waited >= self._at_least and not (pictures or videos or sounds)
-        if waited >= WAITING_AT_MOST and not self._loaded:
+        loaded = waited >= self.at_least and not (pictures or videos or sounds)
+        if waited >= WAITING_AT_MOST and not loaded:
             log.warning("Still loading sounds, pictures and videos after %d s: carrying on", waited)
-            self._loaded = True
-        return not self._loaded or self._waiting_for_the_others()
+            return True
+        return loaded
 
     def _waiting_for_the_others(self) -> bool:
         if not self._told:
@@ -215,70 +227,126 @@ def pixel_ratio(window: Any) -> float:
     return window.get_framebuffer_size()[0] / window.width if window.width else 1.0
 
 
-def draw_scene(
-    state: MediaState,
-    display: str,
-    x: float,
-    y: float,
-    width: float,
-    height: float,
-    pixel_ratio: float = 1.0,
-    fonts: FontBook | None = None,
-    images: ImageBook | None = None,
-    waiting: bool = False,
-) -> None:
-    """Draw ``display``'s scene into a rect, in window units: nested scenes' backgrounds and
+@dataclass(frozen=True)
+class Brushes:
+    """What a scene is drawn with: the fonts and pictures kept from frame to frame, framebuffer
+    pixels per window unit (``pixel_ratio(window)``, since clipping works in those), and whether
+    the machine's still starting (then that's what's drawn)."""
+
+    fonts: FontBook
+    images: ImageBook
+    pixel_ratio: float = 1.0
+    is_waiting: bool = False
+
+
+def draw_scene(state: MediaState, display: str, box: Box, brushes: Brushes) -> None:
+    """Draw ``display``'s scene into a box, in window units: nested scenes' backgrounds and
     every text, with entrances, exits, moves and blinks where they are now.
 
-    Nothing is drawn outside the rect, as on a real display: an actor moving off the edge is cut
-    off there. ``pixel_ratio`` is framebuffer pixels per window unit (``pixel_ratio(window)``),
-    since clipping works in framebuffer pixels. The display windows use the whole window; the vuk
-    me dashboard draws into a pane per display. ``fonts`` and ``images`` keep the fonts and
-    pictures they found between frames. ``waiting``: the machine's still starting, so say that."""
+    Nothing is drawn outside the box, as on a real display: an actor moving off the edge is cut
+    off there. The display windows use the whole window; the vuk me dashboard draws into a pane
+    per display."""
     from pyglet import gl
 
-    fonts, images = fonts or FontBook(), images or ImageBook()
     gl.glEnable(gl.GL_SCISSOR_TEST)
-    _clip(x, y, width, height, pixel_ratio)
+    _clip(box, brushes.pixel_ratio)
     try:
-        if waiting or not state.connected:
-            _draw_waiting(x, y, width, height)
-            return
-        images.videos.tidy(state)
-        images.paint.start(display)
-        for page in state.pages(display):
-            left, bottom = x + page.dx * width, y + page.dy * height
-            # the part of the page that's on the display: nothing in it spills onto another page
-            visible_left, visible_bottom = max(left, x), max(bottom, y)
-            _clip(
-                visible_left,
-                visible_bottom,
-                min(left, x) + width - visible_left,
-                min(bottom, y) + height - visible_bottom,
-                pixel_ratio,
-            )
-            _draw_page(
-                state,
-                display,
-                page,
-                left,
-                bottom,
-                width,
-                height,
-                fonts,
-                images,
-            )
+        if brushes.is_waiting or not state.connected:
+            _draw_waiting(box)
+        else:
+            _Painter(state, display, brushes).draw(box)
     finally:
         gl.glDisable(gl.GL_SCISSOR_TEST)
 
 
-def _clip(x: float, y: float, width: float, height: float, pixel_ratio: float) -> None:
-    """Draw only inside a rect, given in window units. Rects that touch leave no gap."""
+def _clip(box: Box, pixel_ratio: float) -> None:
+    """Draw only inside a box, given in window units. Boxes that touch leave no gap."""
     from pyglet import gl
 
-    left, right = round(x * pixel_ratio), round((x + width) * pixel_ratio)
-    bottom, top = round(y * pixel_ratio), round((y + height) * pixel_ratio)
+    left, right = round(box.x * pixel_ratio), round((box.x + box.width) * pixel_ratio)
+    bottom, top = round(box.y * pixel_ratio), round((box.y + box.height) * pixel_ratio)
     gl.glScissor(left, bottom, max(right - left, 0), max(top - bottom, 0))
+
+
+class _Painter:
+    """One display's pages, drawn: what its state says, with the brushes it has."""
+
+    def __init__(self, state: MediaState, display: str, brushes: Brushes) -> None:
+        self.state, self.display, self.brushes = state, display, brushes
+        self.paint = brushes.images.paint
+
+    def draw(self, box: Box) -> None:
+        self.brushes.images.videos.tidy(self.state)
+        self.paint.start(self.display)
+        for page in self.state.pages(self.display):
+            self._page_in(page, box)
+
+    def _page_in(self, page: Page, box: Box) -> None:
+        """A page where it is now: the part of it on the display, so nothing in it spills onto
+        another page."""
+        left, bottom = box.x + page.dx * box.width, box.y + page.dy * box.height
+        visible_left, visible_bottom = max(left, box.x), max(bottom, box.y)
+        visible = Box(
+            visible_left,
+            visible_bottom,
+            min(left, box.x) + box.width - visible_left,
+            min(bottom, box.y) + box.height - visible_bottom,
+        )
+        _clip(visible, self.brushes.pixel_ratio)
+        self._page(page, replace(box, x=left, y=bottom))
+
+    def _page(self, page: Page, box: Box) -> None:
+        if page.background is not None:
+            self.paint.rectangle(box, (*_rgb(page.background), 255))
+        for item in page.draws:
+            match item:
+                case DrawRect():
+                    self._rectangle(item, box)
+                case DrawImage() | DrawVideo():
+                    self._picture(item, box)
+                case DrawText():
+                    self._text(item, box)
+
+    def _rectangle(self, item: DrawRect, box: Box) -> None:
+        color = (*_rgb(item.color), _alpha(item.opacity))
+        self.paint.rectangle(_placed(item, box), color, item.radius * box.height, item.corners)
+
+    def _picture(self, item: DrawImage | DrawVideo, box: Box) -> None:
+        if isinstance(item, DrawImage):
+            picture = self.brushes.images.image(self.state, item.image)
+            rotation = -item.angle             # pyglet's is clockwise
+        else:
+            picture = self.brushes.images.videos.picture(self.state, self.display, item)
+            rotation = 0.0
+        if picture is not None:
+            self.paint.picture(picture, _placed(item, box), _alpha(item.opacity), rotation)
+
+    def _text(self, item: DrawText, box: Box) -> None:
+        """A text, over its outline: the text in its outline's color, all the way around it."""
+        x, y = box.x + item.x * box.width, box.y + item.y * box.height
+        reach = item.outline * box.height
+        outline = Lettering(
+            max(int(item.size * box.height * 0.75), 1),
+            self.brushes.fonts.family(self.state, item.font),
+            item.anchor,
+            (*_rgb(item.outline_color), _alpha(item.opacity)),
+        )
+        for step in range(OUTLINE_STEPS if reach else 0):
+            turn = 2 * math.pi * step / OUTLINE_STEPS
+            around = int(x + reach * math.cos(turn)), int(y + reach * math.sin(turn))
+            self.paint.text(item.text, *around, outline)
+        color = (*_rgb(item.color), _alpha(item.opacity))
+        self.paint.text(item.text, int(x), int(y), replace(outline, color=color))
+
+
+def _placed(item: DrawRect | DrawImage | DrawVideo, box: Box) -> Box:
+    """Where an item goes in the box: its place and size are fractions of the box's."""
+    return Box(
+        box.x + item.x * box.width,
+        box.y + item.y * box.height,
+        item.width * box.width,
+        item.height * box.height,
+    )
 
 
 @dataclass(frozen=True)
@@ -297,19 +365,13 @@ class WaitingLayout:
     center_x: float
 
 
-def waiting_layout(
-    x: float,
-    y: float,
-    width: float,
-    height: float,
-    logo_width: float | None = None,
-) -> WaitingLayout:
+def waiting_layout(box: Box, logo_width: float | None = None) -> WaitingLayout:
     """``logo_width``: how wide pyglet draws "vuk" (by default, a monospaced 0.6 of its size a
     letter). Sized by the height, and smaller on a narrow display so the logo fits."""
-    logo_size = min(height * 0.18, width * 0.16)
+    logo_size = min(box.height * 0.18, box.width * 0.16)
     logo_width = logo_width if logo_width is not None else len(LOGO) * logo_size * 0.6
     gap, cursor_width = logo_size * 0.1, logo_size * 0.56
-    center_x, baseline = x + width / 2, y + height / 2
+    center_x, baseline = box.x + box.width / 2, box.y + box.height / 2
     logo_x = center_x - (logo_width + gap + cursor_width) / 2
 
     return WaitingLayout(
@@ -319,8 +381,8 @@ def waiting_layout(
         cursor_x=logo_x + logo_width + gap,
         cursor_width=cursor_width,
         cursor_height=logo_size * 0.13,
-        words_size=max(height * 0.05, 10),
-        words_top=baseline - height * 0.08,
+        words_size=max(box.height * 0.05, 10),
+        words_top=baseline - box.height * 0.08,
         center_x=center_x,
     )
 
@@ -331,32 +393,31 @@ def is_cursor_on(now: float) -> bool:
 
 
 @cache
-def _waiting_screen(
-    context: Any,
-    x: float,
-    y: float,
-    width: float,
-    height: float,
-) -> tuple[Any, ...]:
-    """The background, logo, cursor and words for a rect, made once (a label takes ms to make).
+def _waiting_screen(context: Any, box: Box) -> tuple[Any, ...]:
+    """The background, logo, cursor and words for a box, made once (a label takes ms to make).
     In the plain font: it's every machine's, and the game's hasn't loaded yet. Made again for
     another GL ``context``: a window opened later can't draw with a closed one's shaders."""
     import pyglet
 
     _add_font_file(str(LOGO_FONT))
-    background = pyglet.shapes.Rectangle(x, y, width, height, color=(0, 0, 0))
-    size = waiting_layout(x, y, width, height).logo_size
+    background = pyglet.shapes.Rectangle(box.x, box.y, box.width, box.height, color=(0, 0, 0))
     logo = pyglet.text.Label(
         LOGO,
         font_name=LOGO_FAMILY,
-        font_size=size,
+        font_size=waiting_layout(box).logo_size,
         weight="bold",
         dpi=72,                           # so font sizes are pixels
         color=(*LOGO_COLOR, 255),
         anchor_y="baseline",
     )
-    layout = waiting_layout(x, y, width, height, logo.content_width)
+    layout = waiting_layout(box, logo.content_width)
     logo.position = (layout.logo_x, layout.baseline, 0)
+    return background, logo, *_cursor_and_words(layout)
+
+
+def _cursor_and_words(layout: WaitingLayout) -> tuple[Any, Any]:
+    import pyglet
+
     cursor = pyglet.shapes.Rectangle(
         layout.cursor_x,
         layout.baseline,
@@ -374,14 +435,13 @@ def _waiting_screen(
         anchor_x="center",
         anchor_y="top",
     )
+    return cursor, words
 
-    return background, logo, cursor, words
 
-
-def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
+def _draw_waiting(box: Box) -> None:
     from pyglet import gl
 
-    background, logo, cursor, words = _waiting_screen(gl.current_context, x, y, width, height)
+    background, logo, cursor, words = _waiting_screen(gl.current_context, box)
 
     background.draw()
     logo.draw()
@@ -390,83 +450,7 @@ def _draw_waiting(x: float, y: float, width: float, height: float) -> None:
     words.draw()
 
 
-def _draw_page(
-    state: MediaState,
-    display: str,
-    page: Page,
-    x: float,
-    y: float,
-    width: float,
-    height: float,
-    fonts: FontBook,
-    images: ImageBook,
-) -> None:
-    paint = images.paint
-    if page.background is not None:
-        paint.rectangle(x, y, width, height, (*_rgb(page.background), 255))
-    for item in page.draws:
-        match item:
-            case DrawRect():
-                paint.rectangle(
-                    x + item.x * width,
-                    y + item.y * height,
-                    item.width * width,
-                    item.height * height,
-                    (*_rgb(item.color), _alpha(item.opacity)),
-                    item.radius * height,
-                    item.corners,
-                )
-            case DrawImage() | DrawVideo():
-                if isinstance(item, DrawImage):
-                    picture = images.image(state, item.image)
-                    rotation = -item.angle             # pyglet's is clockwise
-                else:
-                    picture = images.videos.picture(state, display, item)
-                    rotation = 0.0
-                if picture is None:
-                    continue
-                paint.picture(
-                    picture,
-                    x + item.x * width,
-                    y + item.y * height,
-                    item.width * width,
-                    item.height * height,
-                    _alpha(item.opacity),
-                    rotation,
-                )
-            case DrawText():
-                # the outline: the text in its color, all the way around, under it
-                reach = item.outline * height
-                for step in range(OUTLINE_STEPS if reach else 0):
-                    turn = 2 * math.pi * step / OUTLINE_STEPS
-                    paint.text(
-                        item.text,
-                        int(x + item.x * width + reach * math.cos(turn)),
-                        int(y + item.y * height + reach * math.sin(turn)),
-                        max(int(item.size * height * 0.75), 1),
-                        fonts.family(state, item.font),
-                        item.anchor,
-                        (*_rgb(item.outline_color), _alpha(item.opacity)),
-                    )
-                paint.text(
-                    item.text,
-                    int(x + item.x * width),
-                    int(y + item.y * height),
-                    max(int(item.size * height * 0.75), 1),
-                    fonts.family(state, item.font),
-                    item.anchor,
-                    (*_rgb(item.color), _alpha(item.opacity)),
-                )
-
-
-def draw(
-    window: Any,
-    state: MediaState,
-    display: str,
-    fonts: FontBook | None = None,
-    images: ImageBook | None = None,
-    waiting: bool = False,
-) -> None:
+def draw(window: Any, state: MediaState, display: str, brushes: Brushes) -> None:
     """Draw ``display``'s scene filling ``window``.
 
     pyglet's own resize handling sets the viewport and projection (including on
@@ -474,174 +458,206 @@ def draw(
     """
     window.switch_to()
     window.clear()
-    draw_scene(
-        state,
-        display,
-        0,
-        0,
-        window.width,
-        window.height,
-        pixel_ratio(window),
-        fonts,
-        images,
-        waiting,
-    )
+    box = Box(0, 0, window.width, window.height)
+    draw_scene(state, display, box, replace(brushes, pixel_ratio=pixel_ratio(window)))
 
 
-async def connect(
-    state: MediaState,
-    port: int,
-    displays: list[str],
-    audio: bool,
-    dashboard: bool = False,
-    link: dict[str, Any] | None = None,
-    on_sound: Callable[[], None] | None = None,
-    watch: Path | None = None,
-) -> None:
-    """Stay connected to the engine, reconnecting if it restarts.
+@dataclass
+class Wire:
+    """How a media controller or dashboard talks to the engine: the ``displays`` it draws,
+    whether it plays the machine's sound, and whether it's a dashboard. ``watch``: a dashboard
+    watching a machine (``vuk me --from``), through a tunnel to its port, finding the machine's
+    asset files in this copy of the game; it sends nothing. ``on_sound`` runs as each sound
+    message arrives, so a sound starts then, not at the next frame. ``writer`` is the open
+    connection while there is one."""
 
-    ``link["writer"]`` is the open connection while there is one (the dashboard
-    sends switch changes through it). ``on_sound`` runs as each sound message
-    arrives, so a sound starts then, not at the next frame. ``watch``: a dashboard
-    watching a machine (``vuk me --from``), through a tunnel to its port, finding
-    the machine's asset files in this copy of the game; it sends nothing.
-    """
-    while not state.engine_stopped:
-        try:
-            reader, writer = await asyncio.open_connection(
-                "127.0.0.1",
-                port,
-                limit=protocol.LINE_LIMIT,
-            )
-        except OSError:
-            await asyncio.sleep(0.5)
-            continue
+    displays: list[str]
+    is_audio: bool = False
+    is_dashboard: bool = False
+    watch: Path | None = None
+    on_sound: Callable[[], None] | None = None
+    writer: asyncio.StreamWriter | None = None
+
+    def tell(self, message: dict[str, Any]) -> None:
+        """Send the engine a message, while it's connected (the dashboard's switch changes)."""
+        if self.writer is not None:
+            self.writer.write(protocol.encode(message))
+
+    def hello(self) -> dict[str, Any]:
         hello: dict[str, Any] = {
             "type": "hello",
             "version": protocol.VERSION,
-            "displays": displays,
-            "audio": audio,
+            "displays": self.displays,
+            "audio": self.is_audio,
         }
-        if dashboard:
+        if self.is_dashboard:
             hello["dashboard"] = True
-        if watch is not None:
+        if self.watch is not None:
             hello["watch"] = True
-        writer.write(protocol.encode(hello))
-        if link is not None and watch is None:
-            link["writer"] = writer
-        machine_dir: str | None = None
+        return hello
+
+    def attach(self, writer: asyncio.StreamWriter) -> None:
+        """Say hello on a new connection, and send through it (unless only watching)."""
+        writer.write(protocol.encode(self.hello()))
+        if self.watch is None:
+            self.writer = writer
+
+
+async def connect(state: MediaState, port: int, wire: Wire) -> None:
+    """Stay connected to the engine, reconnecting if it restarts."""
+    while not state.engine_stopped:
+        opened = await _open(port)
+        if opened is None:
+            continue
         log.info("Connected to the engine on port %s", port)
-        try:
-            while line := await reader.readline():
-                message = protocol.decode(line)
-                if watch is not None:
-                    machine_dir = message.get("game_dir", machine_dir)
-                    message = relocated(message, machine_dir, watch)
-                state.apply(message)
-                if on_sound is not None and message.get("type") == "sound":
-                    on_sound()
-        except (ConnectionError, ValueError) as e:
-            log.error("Lost the engine: %s", e)
-            await asyncio.sleep(0.5)   # then connect again
-        finally:
-            # closed here too when the window closes first, and cancels this
-            state.connected = False
-            if link is not None:
-                link.pop("writer", None)
-            writer.close()
-        log.info("Disconnected from the engine")
+        await _talk(state, *opened, wire)
 
 
-def run(
-    port: int,
-    display_configs: dict[str, dict[str, Any]],
-    only: str | None = None,
-    windowed: bool = False,
-    audio: bool = False,
-) -> int:
-    """Open a full-screen window for each display (or just ``only``) and draw until the engine
-    stops.
+async def _open(port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter] | None:
+    """A connection to the engine, or None after a moment, if it isn't up yet."""
+    try:
+        return await asyncio.open_connection("127.0.0.1", port, limit=protocol.LINE_LIMIT)
+    except OSError:
+        await asyncio.sleep(0.5)
+        return None
 
-    ``windowed`` opens them at their configured size instead (``--windowed``). ``audio``:
-    this process plays the machine's sounds too (``vuk us`` picks one); with no displays,
-    it only plays sound.
-    """
+
+async def _talk(
+    state: MediaState,
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    wire: Wire,
+) -> None:
+    wire.attach(writer)
+    try:
+        await _hear(state, reader, wire)
+    except (ConnectionError, ValueError) as e:
+        log.error("Lost the engine: %s", e)
+        await asyncio.sleep(0.5)   # then connect again
+    finally:
+        # closed here too when the window closes first, and cancels this
+        _hang_up(state, writer, wire)
+    log.info("Disconnected from the engine")
+
+
+async def _hear(state: MediaState, reader: asyncio.StreamReader, wire: Wire) -> None:
+    machine_dir: str | None = None
+    while line := await reader.readline():
+        message = protocol.decode(line)
+        if wire.watch is not None:
+            machine_dir = message.get("game_dir", machine_dir)
+            message = relocated(message, machine_dir, wire.watch)
+        state.apply(message)
+        if wire.on_sound is not None and message.get("type") == "sound":
+            wire.on_sound()
+
+
+def _hang_up(state: MediaState, writer: asyncio.StreamWriter, wire: Wire) -> None:
+    state.connected = False
+    wire.writer = None
+    writer.close()
+
+
+@dataclass(frozen=True)
+class Opening:
+    """Which windows ``run`` opens: every display's, or ``only`` one's; full screen, or at their
+    configured size (``is_windowed``, ``--windowed``); and whether this process plays the
+    machine's sounds too (``is_audio``: ``vuk us`` picks one). With no displays, it only plays
+    sound."""
+
+    only: str | None = None
+    is_windowed: bool = False
+    is_audio: bool = False
+
+
+def run(port: int, display_configs: dict[str, dict[str, Any]], opening: Opening = Opening()) -> int:
+    """Open a full-screen window for each display (or just one) and draw until the engine
+    stops."""
     import pyglet  # imported here so nothing else needs pyglet
 
-    from vukery.mc.audio import Audio
-
-    names = [only] if only else list(display_configs)
-    state = MediaState(audio=audio)
-    windows: dict[str, Any] = {}
-    fonts = FontBook()
-    images = ImageBook()
-    link: dict[str, Any] = {}
-
-    def tell(message: dict[str, Any]) -> None:
-        if (writer := link.get("writer")) is not None:
-            writer.write(protocol.encode(message))
-
-    sound = Audio(state, tell) if audio else None
-    boot = Boot(state, images, sound, tell)
+    names = [opening.only] if opening.only else list(display_configs)
     screens = pyglet.display.get_display().get_screens()
-    for name in names:
-        size = display_configs[name]
-        if windowed:
-            window = pyglet.window.Window(
-                int(size.get("width", 800)),
-                int(size.get("height", 480)),
-                caption=f"vukery: {name}",
-            )
-        else:
-            index = int(size.get("screen", list(display_configs).index(name)))
-            window = pyglet.window.Window(
-                fullscreen=True,
-                screen=screens[min(index, len(screens) - 1)],
-                caption=f"vukery: {name}",
-            )
-            # a machine's displays have no mouse cursor, whatever the desktop
-            window.set_mouse_visible(False)
-        windows[name] = window
-    if windows:
-        sizes = [window.get_framebuffer_size() for window in windows.values()]
-        images.videos.most = (max(w for w, _ in sizes), max(h for _, h in sizes))
-
-    async def frames() -> None:
-        while not state.engine_stopped and all(not w.has_exit for w in windows.values()):
-            pyglet.clock.tick()
-            if sound is not None:
-                sound.frame()
-            waiting = boot.waiting()
-            for name, window in windows.items():
-                window.dispatch_events()
-                draw(window, state, name, fonts, images, waiting)
-                window.flip()
-            await asyncio.sleep(FRAME_SECONDS)
-
-    async def main() -> None:
-        connection = asyncio.create_task(
-            connect(
-                state,
-                port,
-                names,
-                audio=audio,
-                link=link,
-                on_sound=None if sound is None else sound.frame,
-            )
-        )
-        try:
-            await frames()
-        finally:
-            connection.cancel()
-            images.videos.close()
-            for window in windows.values():
-                window.close()
-
+    windows = {
+        name: _window(name, display_configs, screens, opening.is_windowed) for name in names
+    }
     try:
-        asyncio.run(main())
+        asyncio.run(_Running(port, windows, opening.is_audio).main())
     except KeyboardInterrupt:
         pass
     return 0
+
+
+def _window(
+    name: str,
+    display_configs: dict[str, dict[str, Any]],
+    screens: list[Any],
+    is_windowed: bool,
+) -> Any:
+    import pyglet
+
+    size = display_configs[name]
+    if is_windowed:
+        width, height = int(size.get("width", 800)), int(size.get("height", 480))
+        return pyglet.window.Window(width, height, caption=f"vukery: {name}")
+    index = int(size.get("screen", list(display_configs).index(name)))
+    window = pyglet.window.Window(
+        fullscreen=True,
+        screen=screens[min(index, len(screens) - 1)],
+        caption=f"vukery: {name}",
+    )
+    window.set_mouse_visible(False)     # a machine's displays have no mouse cursor
+    return window
+
+
+def _biggest(windows: dict[str, Any]) -> tuple[int, int] | None:
+    """The biggest window's size, in framebuffer pixels: videos are never read bigger."""
+    if not windows:
+        return None
+    sizes = [window.get_framebuffer_size() for window in windows.values()]
+    return max(w for w, _ in sizes), max(h for _, h in sizes)
+
+
+class _Running:
+    """A media controller's windows, drawn each frame until the engine stops, and its sound."""
+
+    def __init__(self, port: int, windows: dict[str, Any], is_audio: bool) -> None:
+        from vukery.mc.audio import Audio
+
+        self.port, self.windows = port, windows
+        self.state = MediaState(audio=is_audio)
+        self.brushes = Brushes(FontBook(), ImageBook())
+        self.wire = Wire(list(windows), is_audio)
+        self.sound = Audio(self.state, self.wire.tell) if is_audio else None
+        self.wire.on_sound = None if self.sound is None else self.sound.frame
+        self.boot = Boot(self.state, self.brushes.images, self.sound, self.wire.tell)
+        self.brushes.images.videos.most = _biggest(windows)
+
+    async def main(self) -> None:
+        connection = asyncio.create_task(connect(self.state, self.port, self.wire))
+        try:
+            await self._frames()
+        finally:
+            connection.cancel()
+            self.brushes.images.videos.close()
+            for window in self.windows.values():
+                window.close()
+
+    async def _frames(self) -> None:
+        import pyglet
+
+        while not self.state.engine_stopped and all(not w.has_exit for w in self.windows.values()):
+            pyglet.clock.tick()
+            if self.sound is not None:
+                self.sound.frame()
+            self._draw(self.boot.waiting())
+            await asyncio.sleep(FRAME_SECONDS)
+
+    def _draw(self, waiting: bool) -> None:
+        brushes = replace(self.brushes, is_waiting=waiting)
+        for name, window in self.windows.items():
+            window.dispatch_events()
+            draw(window, self.state, name, brushes)
+            window.flip()
 
 
 if __name__ == "__main__":
@@ -654,15 +670,17 @@ def relocated(message: Any, machine_dir: str | None, game_dir: Path) -> Any:
     if machine_dir is None:
         return message
 
-    prefix = machine_dir.rstrip("/") + "/"
+    return _moved(message, machine_dir.rstrip("/") + "/", game_dir)
+
+
+def _moved(message: Any, prefix: str, game_dir: Path) -> Any:
     match message:
         case str() if message.startswith(prefix):
             return str(game_dir / message.removeprefix(prefix))
         case dict():
-            items = cast(dict[str, Any], message)
-            return {key: relocated(value, machine_dir, game_dir) for key, value in items.items()}
+            items = cast(dict[str, Any], message).items()
+            return {key: _moved(value, prefix, game_dir) for key, value in items}
         case list():
-            values = cast(list[Any], message)
-            return [relocated(value, machine_dir, game_dir) for value in values]
+            return [_moved(value, prefix, game_dir) for value in cast(list[Any], message)]
         case _:
             return message

@@ -263,21 +263,21 @@ def describe_running_the_windows():
         expect([window.has_exit for window in hidden]).to_equal([False])
 
     def it_runs_a_media_controller_until_the_engine_says_bye(hidden):
-        from vukery.mc.app import run
+        from vukery.mc.app import Opening, run
 
         engine = _engine(_recorded("display"))
 
-        done = run(engine.port, {"main": {"width": 800, "height": 480}}, windowed=True)
+        done = run(engine.port, {"main": {"width": 800, "height": 480}}, Opening(is_windowed=True))
 
         expect(done).to_equal(0)
         expect(engine.heard[0]["displays"]).to_equal(["main"])
 
     def it_runs_one_full_screen(hidden):
-        from vukery.mc.app import run
+        from vukery.mc.app import Opening, run
 
         engine = _engine(_recorded("display"))
 
-        run(engine.port, {"main": {"width": 800, "height": 480, "screen": 0}}, only="main")
+        run(engine.port, {"main": {"width": 800, "height": 480, "screen": 0}}, Opening(only="main"))
 
         expect(len(hidden)).to_equal(1)
 

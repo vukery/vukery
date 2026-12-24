@@ -10,7 +10,34 @@ kind, in the order they're drawn: the second text of a size in this frame is
 the second one of the last.
 """
 
+from dataclasses import dataclass
 from typing import Any
+
+Color = tuple[int, int, int, int]
+Corners = tuple[float, float, float, float]     # a value for each corner, in pyglet's order
+# pyglet's order for a rounded rectangle's corners, clockwise from the bottom left
+CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
+
+
+@dataclass(frozen=True)
+class Box:
+    """A rect in window units: its bottom left corner (a picture's center) and its size."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class Lettering:
+    """How a text looks: its size in pixels, its font (None: pyglet's), what its position is
+    (``left``, ``center`` or ``right``) and its color."""
+
+    size: int
+    font: str | None
+    anchor: str
+    color: Color
 
 
 class Paint:
@@ -33,109 +60,51 @@ class Paint:
 
     def rectangle(
         self,
-        x: float,
-        y: float,
-        width: float,
-        height: float,
-        color: tuple[int, int, int, int],
+        box: Box,
+        color: Color,
         radius: float = 0.0,
         corners: tuple[str, ...] = (),
     ) -> None:
         """``radius``: round ``corners`` (``bottom_left``, ``top_left``, ``top_right``,
         ``bottom_right``) this far in."""
-        radius = min(radius, width / 2, height / 2)
+        radius = min(radius, box.width / 2, box.height / 2)
         if radius > 0 and corners:
-            self._rounded(x, y, width, height, color, radius, corners)
+            self._rounded(box, color, _radii(radius, corners))
             return
 
         kept, number = self._next("rectangle")
         if number == len(kept):
             import pyglet
 
-            kept.append(pyglet.shapes.Rectangle(x, y, width, height, color=color))
-        rectangle = kept[number]
-        rectangle.position = (x, y)
-        if (rectangle.width, rectangle.height) != (width, height):
-            rectangle.width, rectangle.height = width, height
-        if tuple(rectangle.color) != color:
-            rectangle.color = color
-        rectangle.draw()
+            kept.append(pyglet.shapes.Rectangle(box.x, box.y, box.width, box.height, color=color))
+        _changed(kept[number], box, color)
 
-    def _rounded(
-        self,
-        x: float,
-        y: float,
-        width: float,
-        height: float,
-        color: tuple[int, int, int, int],
-        radius: float,
-        corners: tuple[str, ...],
-    ) -> None:
+    def _rounded(self, box: Box, color: Color, radii: Corners) -> None:
         """A rectangle with rounded corners. pyglet's can't change its size or corners: one that
         does is made anew."""
-        # pyglet's order, clockwise from the bottom left
-        def rounds(corner: str) -> float:
-            return radius if corner in corners else 0.0
-
-        radii = (
-            rounds("bottom_left"),
-            rounds("top_left"),
-            rounds("top_right"),
-            rounds("bottom_right"),
-        )
-        # pyglet's own count for a rounded corner, and one for a square one (none divides by 0)
-        bottom_left, top_left, top_right, bottom_right = (
-            max(14, int(radius / 1.25)) if corner else 1 for corner in radii
-        )
-        segments = (bottom_left, top_left, top_right, bottom_right)
         kept, number = self._next("rounded")
-        shape = (width, height, radii)
-        if number == len(kept) or kept[number][0] != shape:
-            import pyglet
+        shape = (box.width, box.height, radii)
+        if number == len(kept):
+            kept.append((shape, _rounded(box, color, radii)))
+        elif kept[number][0] != shape:
+            kept[number][1].delete()
+            kept[number] = (shape, _rounded(box, color, radii))
+        _changed(kept[number][1], box, color)
 
-            made = pyglet.shapes.RoundedRectangle(
-                x,
-                y,
-                width,
-                height,
-                radii,
-                segments,
-                color=color,
-            )
-            if number == len(kept):
-                kept.append((shape, made))
-            else:
-                kept[number][1].delete()
-                kept[number] = (shape, made)
-        rectangle = kept[number][1]
-        rectangle.position = (x, y)
-        if tuple(rectangle.color) != color:
-            rectangle.color = color
-        rectangle.draw()
-
-    def picture(
-        self,
-        picture: Any,
-        x: float,
-        y: float,
-        width: float,
-        height: float,
-        opacity: int,
-        rotation: float = 0.0,
-    ) -> None:
-        """An image or a video's texture, its center at ``x``, ``y``."""
+    def picture(self, picture: Any, box: Box, opacity: int, rotation: float = 0.0) -> None:
+        """An image or a video's texture, its center at the box's ``x``, ``y``."""
         kept, number = self._next("picture", id(picture))
         if number == len(kept):
             import pyglet
 
-            kept.append(pyglet.sprite.Sprite(picture, x, y))
+            kept.append(pyglet.sprite.Sprite(picture, box.x, box.y))
         sprite = kept[number]
         sprite.update(
-            x=x,
-            y=y,
+            x=box.x,
+            y=box.y,
             rotation=rotation,
-            scale_x=width / picture.width,
-            scale_y=height / picture.height,
+            scale_x=box.width / picture.width,
+            scale_y=box.height / picture.height,
         )
         if sprite.opacity != opacity:
             sprite.opacity = opacity
@@ -147,37 +116,70 @@ class Paint:
             for sprite in self._kept.pop(key):
                 sprite.delete()
 
-    def text(
-        self,
-        text: str,
-        x: int,
-        y: int,
-        size: int,
-        font: str | None,
-        anchor: str,
-        color: tuple[int, int, int, int],
-    ) -> None:
-        kept, number = self._next("text", font, size, anchor)
+    def text(self, text: str, x: int, y: int, lettering: Lettering) -> None:
+        kept, number = self._next("text", lettering.font, lettering.size, lettering.anchor)
         if number == len(kept):
-            import pyglet
+            kept.append(_label(text, x, y, lettering))
+        _relabeled(kept[number], text, (x, y), lettering.color)
 
-            kept.append(
-                pyglet.text.Label(
-                    text,
-                    font_name=font,
-                    font_size=size,
-                    x=x,
-                    y=y,
-                    anchor_x=anchor,          # type: ignore[arg-type]  # left, center or right
-                    anchor_y="center",
-                    color=color,
-                )
-            )
-        label = kept[number]
-        if label.text != text:
-            label.text = text
-        if tuple(label.color) != color:
-            label.color = color
-        if (label.x, label.y) != (x, y):
-            label.position = (x, y, 0)
-        label.draw()
+
+def _relabeled(label: Any, text: str, at: tuple[int, int], color: Color) -> None:
+    """A kept text, its words, color and place changed if they have, then drawn."""
+    if label.text != text:
+        label.text = text
+    if tuple(label.color) != color:
+        label.color = color
+    if (label.x, label.y) != at:
+        label.position = (*at, 0)
+    label.draw()
+
+
+def _changed(rectangle: Any, box: Box, color: Color) -> None:
+    """A kept rectangle, moved, sized and colored, then drawn."""
+    rectangle.position = (box.x, box.y)
+    if (rectangle.width, rectangle.height) != (box.width, box.height):
+        rectangle.width, rectangle.height = box.width, box.height
+    if tuple(rectangle.color) != color:
+        rectangle.color = color
+    rectangle.draw()
+
+
+def _radii(radius: float, corners: tuple[str, ...]) -> Corners:
+    bottom_left, top_left, top_right, bottom_right = (
+        radius if corner in corners else 0.0 for corner in CORNERS
+    )
+    return bottom_left, top_left, top_right, bottom_right
+
+
+def _rounded(box: Box, color: Color, radii: Corners) -> Any:
+    import pyglet
+
+    # pyglet's own count for a rounded corner, and one for a square one (none divides by 0)
+    bottom_left, top_left, top_right, bottom_right = (
+        max(14, int(max(radii) / 1.25)) if radius else 1 for radius in radii
+    )
+    segments = (bottom_left, top_left, top_right, bottom_right)
+    return pyglet.shapes.RoundedRectangle(
+        box.x,
+        box.y,
+        box.width,
+        box.height,
+        radii,
+        segments,
+        color=color,
+    )
+
+
+def _label(text: str, x: int, y: int, lettering: Lettering) -> Any:
+    import pyglet
+
+    return pyglet.text.Label(
+        text,
+        font_name=lettering.font,
+        font_size=lettering.size,
+        x=x,
+        y=y,
+        anchor_x=lettering.anchor,          # type: ignore[arg-type]  # left, center or right
+        anchor_y="center",
+        color=lettering.color,
+    )

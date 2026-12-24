@@ -21,6 +21,7 @@ from vukery.mc.app import (
     is_cursor_on,
     waiting_layout,
 )
+from vukery.mc.paint import Box
 from vukery.mc.state import MediaState
 from vukery.mc.video import VideoBook
 from vukery.media.fonts import families
@@ -233,23 +234,23 @@ def describe_the_waiting_screen():
         expect(families(LOGO_FONT)).to_equal([LOGO_FAMILY])
 
     def it_centers_vuk_and_the_cursor():
-        layout = waiting_layout(0, 0, 1920, 1080, logo_width=300)
+        layout = waiting_layout(Box(0, 0, 1920, 1080), logo_width=300)
         left, right = layout.logo_x, layout.cursor_x + layout.cursor_width
         expect((left + right) / 2).to_be_close_to(960)
         expect(layout.cursor_x).to_be_greater_than(left + 300)
 
     def it_puts_the_words_under_the_logo():
-        layout = waiting_layout(0, 0, 1920, 1080)
+        layout = waiting_layout(Box(0, 0, 1920, 1080))
         expect(layout.baseline).to_equal(540)
         expect(layout.words_top).to_be_less_than(layout.baseline)
 
     def it_shrinks_the_logo_on_a_narrow_display():
-        wide = waiting_layout(0, 0, 1920, 1080)
-        narrow = waiting_layout(0, 0, 400, 1080)
+        wide = waiting_layout(Box(0, 0, 1920, 1080))
+        narrow = waiting_layout(Box(0, 0, 400, 1080))
         expect(narrow.logo_size).to_be_less_than(wide.logo_size)
 
     def it_draws_in_the_display_pane():
-        layout = waiting_layout(100, 50, 640, 360)
+        layout = waiting_layout(Box(100, 50, 640, 360))
         expect(layout.center_x).to_equal(420)
         expect(layout.baseline).to_equal(230)
 

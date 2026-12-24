@@ -9,14 +9,51 @@ one that only plays sound. Run it by hand to restart a display, or with
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 
 def main(argv: list[str] | None = None) -> int:
-    from vukery.core.config import load_game_config
-    from vukery.core.errors import VukeryError
     from vukery.media import protocol
 
+    args = _parser().parse_args(argv)
+    config = _checked(args)
+    if config is None or (run := _runner()) is None:
+        return 1
+    port = int(config.section("media").get("port", protocol.DEFAULT_PORT))
+    displays = config.section("displays")
+    return run(port, {name: dict(entry or {}) for name, entry in displays.items()}, args)
+
+
+def _checked(args: argparse.Namespace) -> Any:
+    """The machine's config, if it has what it was asked to open (if not, it says why)."""
+    from vukery.core.config import load_game_config
+    from vukery.core.errors import VukeryError
+
+    try:
+        config = load_game_config(Path(args.game_dir).resolve())
+    except VukeryError as e:
+        return _fail(str(e))
+    if problem := _problem(config.section("displays"), args):
+        return _fail(problem)
+    return config
+
+
+def _runner() -> Callable[[int, dict[str, dict[str, Any]], argparse.Namespace], int] | None:
+    """What opens the windows, if pyglet's there."""
+    try:
+        from vukery.mc.app import Opening, run
+    except ImportError:
+        return _fail("pyglet is missing: install vukery again")
+    return lambda port, displays, args: run(
+        port,
+        displays,
+        Opening(args.display, args.windowed, args.audio),
+    )
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m vukery.mc",
         description="vukery's media controller",
@@ -33,38 +70,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="play the machine's sounds too (with no displays: only that)",
     )
-    args = parser.parse_args(argv)
-    try:
-        config = load_game_config(Path(args.game_dir).resolve())
-    except VukeryError as e:
-        print(f"vukery.mc: {e}", file=sys.stderr)
-        return 1
-    displays = config.section("displays")
+    return parser
+
+
+def _problem(displays: dict[str, Any], args: argparse.Namespace) -> str | None:
+    """What's wrong with what it was asked to open, if anything."""
     if not displays and not args.audio:
-        print(
-            "vukery.mc: this machine has no displays: section (use --audio to only play sound)",
-            file=sys.stderr,
-        )
-        return 1
+        return "this machine has no displays: section (use --audio to only play sound)"
     if args.display and args.display not in displays:
-        print(
-            f"vukery.mc: no display named {args.display!r} (displays: {', '.join(displays)})",
-            file=sys.stderr,
-        )
-        return 1
-    try:
-        from vukery.mc.app import run
-    except ImportError:
-        print("vukery.mc: pyglet is missing: install vukery again", file=sys.stderr)
-        return 1
-    port = int(config.section("media").get("port", protocol.DEFAULT_PORT))
-    return run(
-        port,
-        {name: dict(entry or {}) for name, entry in displays.items()},
-        args.display,
-        args.windowed,
-        args.audio,
-    )
+        return f"no display named {args.display!r} (displays: {', '.join(displays)})"
+    return None
+
+
+def _fail(problem: str) -> None:
+    """Say why it can't open the windows: then it opens none."""
+    print(f"vukery.mc: {problem}", file=sys.stderr)
 
 
 if __name__ == "__main__":

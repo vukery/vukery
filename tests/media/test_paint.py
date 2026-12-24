@@ -7,7 +7,7 @@ from typing import ClassVar
 
 import pytest
 
-from vukery.mc.paint import Paint
+from vukery.mc.paint import Box, Lettering, Paint
 from vukery.testing import expect
 
 
@@ -69,7 +69,7 @@ WHITE, CLEAR = (255, 255, 255, 255), (255, 255, 255, 0)
 
 
 def _text(paint, text, x=0, color=WHITE, size=20):
-    paint.text(text, x, 10, size, None, "left", color)
+    paint.text(text, x, 10, Lettering(size, None, "left", color))
 
 
 def describe_paint():
@@ -107,9 +107,9 @@ def describe_paint():
 
     def it_resizes_and_recolors_a_rectangle(paint):
         paint.start("main")
-        paint.rectangle(0, 0, 10, 10, WHITE)
+        paint.rectangle(Box(0, 0, 10, 10), WHITE)
         paint.start("main")
-        paint.rectangle(1, 2, 30, 40, CLEAR)
+        paint.rectangle(Box(1, 2, 30, 40), CLEAR)
         expect(len(Made.made)).to_equal(1)
         last = Made.drawn[1]
         expect((last["position"], last["width"], last["height"], last["color"])).to_equal(
@@ -118,19 +118,19 @@ def describe_paint():
 
     def it_rounds_the_corners_its_told_to(paint):
         paint.start("main")
-        paint.rectangle(0, 0, 100, 40, WHITE, 10, ("bottom_left",))
+        paint.rectangle(Box(0, 0, 100, 40), WHITE, 10, ("bottom_left",))
         expect(Made.drawn[0]["radius"]).to_equal((10, 0.0, 0.0, 0.0))   # pyglet's order: clockwise
         expect(Made.drawn[0]["segments"]).to_equal((14, 1, 1, 1))       # a square corner has one
 
     def it_rounds_no_more_than_half_its_height(paint):
         paint.start("main")
-        paint.rectangle(0, 0, 100, 40, WHITE, 50, ("top_right",))
+        paint.rectangle(Box(0, 0, 100, 40), WHITE, 50, ("top_right",))
         expect(Made.drawn[0]["radius"]).to_equal((0.0, 0.0, 20, 0.0))
 
     def it_makes_a_rounded_one_again_only_when_its_size_changes(paint):
         for x, width in ((0, 100), (5, 100), (5, 120)):
             paint.start("main")
-            paint.rectangle(x, 0, width, 40, WHITE, 10, ("bottom_left",))
+            paint.rectangle(Box(x, 0, width, 40), WHITE, 10, ("bottom_left",))
         expect(len(Made.made)).to_equal(2)
         expect(Made.made[0].deleted).to_equal(True)
 
@@ -138,7 +138,7 @@ def describe_paint():
         picture = SimpleNamespace(width=100, height=50)
         for opacity in (255, 128):
             paint.start("main")
-            paint.picture(picture, 5, 6, 200, 25, opacity, rotation=-30)
+            paint.picture(picture, Box(5, 6, 200, 25), opacity, rotation=-30)
         expect(len(Made.made)).to_equal(1)
         last = Made.drawn[1]
         expect((last["scale_x"], last["scale_y"], last["rotation"])).to_equal((2, 0.5, -30))
@@ -147,9 +147,9 @@ def describe_paint():
     def it_forgets_a_video_thats_over(paint):
         picture = SimpleNamespace(width=100, height=50)
         paint.start("main")
-        paint.picture(picture, 0, 0, 100, 50, 255)
+        paint.picture(picture, Box(0, 0, 100, 50), 255)
         paint.forget(picture)
         expect(Made.made[0].deleted).to_be_true()
         paint.start("main")
-        paint.picture(picture, 0, 0, 100, 50, 255)
+        paint.picture(picture, Box(0, 0, 100, 50), 255)
         expect(len(Made.made)).to_equal(2)
