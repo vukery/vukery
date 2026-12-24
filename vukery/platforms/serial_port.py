@@ -115,14 +115,23 @@ def usb_drivers(vid: int, pid: int, devices: Path = USB_DEVICES) -> set[str]:
     the device instead."""
     drivers: set[str] = set()
     for device in devices.glob("*") if devices.is_dir() else ():
-        try:
-            vendor = int((device / "idVendor").read_text(), 16)
-            product = int((device / "idProduct").read_text(), 16)
-        except (OSError, ValueError):
-            continue
-        if (vendor, product) != (vid, pid):
-            continue
-        for interface in devices.glob(f"{device.name}:*"):
-            if (interface / "driver").exists():
-                drivers.add((interface / "driver").resolve().name)
+        if _usb_ids(device) == (vid, pid):
+            drivers |= _interface_drivers(devices, device)
     return drivers
+
+
+def _usb_ids(device: Path) -> tuple[int, int] | None:
+    """A USB device's vendor and product IDs, or None for what isn't a device (an interface)."""
+    try:
+        vendor = int((device / "idVendor").read_text(), 16)
+        return vendor, int((device / "idProduct").read_text(), 16)
+    except (OSError, ValueError):
+        return None
+
+
+def _interface_drivers(devices: Path, device: Path) -> set[str]:
+    return {
+        (interface / "driver").resolve().name
+        for interface in devices.glob(f"{device.name}:*")
+        if (interface / "driver").exists()
+    }

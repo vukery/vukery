@@ -193,7 +193,10 @@ class FastNetNeuronCommunicator(FastSerialCommunicator):
             prior_sw += self.platform.io_boards[i].switch_count
             prior_drv += self.platform.io_boards[i].driver_count
 
-        self.platform.register_io_board(FastIoBoard(self, name, node_id, model, fw, sw, dr, prior_sw, prior_drv))
+        self.platform.register_io_board(FastIoBoard(
+            communicator=self, name=name, node_id=node_id, model=model, firmware_version=fw,
+            switch_count=sw, driver_count=dr, start_switch=prior_sw, start_driver=prior_drv,
+        ))
 
         self.log.info('Registered I/O Board %s: Model: %s, Firmware: %s, Switches: %s, Drivers: %s',
                       node_id, model, fw, sw, dr)

@@ -7,14 +7,12 @@ vukery/platforms/fast/communicators/base.py parse_incoming_raw_bytes function
 vukery/platforms/fast/communicators/base.py read function
 vukery/platforms/fast/communicators/base.py send_and_wait_for_response_processed function
 vukery/platforms/fast/communicators/base.py send_and_wait_for_response_processed parameters
-vukery/platforms/fast/communicators/exp.py query_exp_boards function
 vukery/platforms/fast/communicators/net_neuron.py FastNetNeuronCommunicator class
 vukery/platforms/fast/communicators/net_neuron.py __init__ function
 vukery/platforms/fast/communicators/net_neuron.py _process_nn function
 vukery/platforms/fast/communicators/net_neuron.py _process_sa function
 vukery/platforms/fast/communicators/net_neuron.py process_driver_config_msg function
 vukery/platforms/fast/communicators/net_neuron.py process_switch_config_msg function
-vukery/platforms/fast/config.py from_yaml function
 vukery/platforms/fast/fast.py FastHardwarePlatform class
 vukery/platforms/fast/fast.py __init__ function
 vukery/platforms/fast/fast.py _connect_to_hardware function
@@ -32,10 +30,3 @@ vukery/platforms/fast/fast_exp_board.py FastExpansionBoard class
 vukery/platforms/fast/fast_exp_board.py __init__ function
 vukery/platforms/fast/fast_exp_board.py update_leds function
 vukery/platforms/fast/fast_exp_board.py verify_hardware function
-vukery/platforms/fast/fast_io_board.py __init__ function
-vukery/platforms/fast/fast_io_board.py __init__ parameters
-vukery/platforms/fast/fast_led.py current_color function
-vukery/platforms/fast/fast_led.py get_fade_and_brightness function
-vukery/platforms/fast/fast_port_detector.py __init__ function
-vukery/platforms/fast/fast_port_detector.py _connect_task function
-vukery/platforms/serial_port.py usb_drivers function

@@ -39,20 +39,18 @@ class FASTRGBLED:
     @property
     def current_color(self):
         """Return current color."""
-        result = ""
         self.dirty = False
         current_time = self.host.now()
-        for index in [0, 1, 2]:
-            channel = self.channels[index]
-            if channel:
-                brightness, _, done = channel.get_fade_and_brightness(current_time)
-                result += f'{int(brightness * 255):02X}'
-                if not done:
-                    self.dirty = True
-            else:
-                result += "00"
+        return "".join(self._channel_color(channel, current_time) for channel in self.channels)
 
-        return result
+    def _channel_color(self, channel, current_time):
+        """One channel's two hex digits. It stays dirty while one is fading."""
+        if not channel:
+            return "00"
+        brightness, _, done = channel.get_fade_and_brightness(current_time)
+        if not done:
+            self.dirty = True
+        return f'{int(brightness * 255):02X}'
 
 
 class FASTLEDChannel(LightPlatformInterface):
@@ -83,32 +81,35 @@ class FASTLEDChannel(LightPlatformInterface):
         if self._last_brightness:
             return self._last_brightness, 0, True
         max_fade_ms = self.led.hardware_fade_ms
-        start_brightness, start_time, target_brightness, target_time = self._current_fade
+        target_time = self._current_fade[3]
         fade_ms = int((target_time - current_time) * 1000.0)
         if fade_ms > max_fade_ms >= 0:
-            fade_ms = max_fade_ms
-            ratio = ((current_time + (fade_ms / 1000.0) - start_time) /
-                     (target_time - start_time))
-            brightness = start_brightness + (target_brightness - start_brightness) * ratio
-            done = False
-        else:
-            if fade_ms < 0:
-                fade_ms = 0
-            brightness = target_brightness
-            self._last_brightness = brightness
-            done = True
+            brightness = self._partway(current_time, max_fade_ms)
+            return self._not_negative(brightness, current_time), max_fade_ms, False
+        self._last_brightness = self._current_fade[2]
+        return self._not_negative(self._last_brightness, current_time), max(fade_ms, 0), True
 
-        # There is a bug that can sometimes cause the start_time to be ahead of the current_time,
-        # resulting in a negative brightness value. This may be a floating-point rounding error,
-        # or maybe something else. I can't figure it out, so just floor the value to be non-negative.
-        if brightness < 0:
-            brightness = 0
-            self.led.log.warning("Calculated a negative brightness (%s) for led %s channel %s. current_time: %s "
-                                 "start_brightness: %s, start_time: %s, target_brightness: %s, target_time: %s",
-                                 brightness, self.led, self.channel, current_time, start_brightness, start_time,
-                                 target_brightness, target_time)
+    def _partway(self, current_time, fade_ms):
+        """The brightness ``fade_ms`` from now, on the way to the target."""
+        start_brightness, start_time, target_brightness, target_time = self._current_fade
+        ratio = ((current_time + (fade_ms / 1000.0) - start_time) /
+                 (target_time - start_time))
+        return start_brightness + (target_brightness - start_brightness) * ratio
 
-        return brightness, fade_ms, done
+    def _not_negative(self, brightness, current_time):
+        """There is a bug that can sometimes cause the start_time to be ahead of the current_time,
+        resulting in a negative brightness value. This may be a floating-point rounding error,
+        or maybe something else. I can't figure it out, so just floor the value to be
+        non-negative."""
+        if brightness >= 0:
+            return brightness
+        start_brightness, start_time, target_brightness, target_time = self._current_fade
+        brightness = 0
+        self.led.log.warning("Calculated a negative brightness (%s) for led %s channel %s. current_time: %s "
+                             "start_brightness: %s, start_time: %s, target_brightness: %s, target_time: %s",
+                             brightness, self.led, self.channel, current_time, start_brightness, start_time,
+                             target_brightness, target_time)
+        return brightness
 
 
     def get_successor_number(self):

@@ -59,31 +59,34 @@ class FastExpCommunicator(FastSerialCommunicator):
     async def query_exp_boards(self):
         """Query the EXP bus for connected boards."""
         for board_name, board_config in self.config['boards'].items():
-
-            # FP-eXp-0071-2 -> FP-EXP-0071
-            board_config['model'] = ('-').join(board_config['model'].split('-')[:3]).upper()
-
-            if board_config['address']:  # need to do it this way since valid config will have 'address' = None
-                board_address = board_config['address']
-            else:
-                board_address = EXPANSION_BOARD_FEATURES[board_config['model']]['default_address']
-
-            # Got an ID for a board that's already registered. This shouldn't happen?
-            if board_address in self.exp_boards_by_address:
-                raise AssertionError(f'Expansion Board at address {board_address} is already registered')
-
-            board_obj = FastExpansionBoard(board_name, self, board_address, board_config)
-            self.exp_boards_by_address[board_address] = board_obj  # registers with this EXP communicator
-            self.platform.register_expansion_board(board_obj)  # registers with the platform
-
-            self.active_board = board_address
-            await self.send_and_wait_for_response_processed(f'ID@{board_address}:', 'ID:')
-
-            for breakout_board in board_obj.breakouts.values():
-                self.active_board = breakout_board.address
-                await self.send_and_wait_for_response_processed(f'ID@{breakout_board.address}:', 'ID:')
-
+            board_obj = self._register(board_name, board_config)
+            await self._identify(board_obj)
             await board_obj.reset()
+
+    def _register(self, board_name, board_config):
+        """A board from the config, registered with this EXP communicator and the platform."""
+        # FP-eXp-0071-2 -> FP-EXP-0071
+        board_config['model'] = ('-').join(board_config['model'].split('-')[:3]).upper()
+
+        if board_config['address']:  # need to do it this way since valid config will have 'address' = None
+            board_address = board_config['address']
+        else:
+            board_address = EXPANSION_BOARD_FEATURES[board_config['model']]['default_address']
+
+        # Got an ID for a board that's already registered. This shouldn't happen?
+        if board_address in self.exp_boards_by_address:
+            raise AssertionError(f'Expansion Board at address {board_address} is already registered')
+
+        board_obj = FastExpansionBoard(board_name, self, board_address, board_config)
+        self.exp_boards_by_address[board_address] = board_obj  # registers with this EXP communicator
+        self.platform.register_expansion_board(board_obj)  # registers with the platform
+        return board_obj
+
+    async def _identify(self, board_obj):
+        """Ask the board, and each of its breakouts, for its ID."""
+        for address in (board_obj.address, *(b.address for b in board_obj.breakouts.values())):
+            self.active_board = address
+            await self.send_and_wait_for_response_processed(f'ID@{address}:', 'ID:')
 
     def _process_id(self, msg: str):
         self.exp_boards_by_address[self.active_board[:2]].verify_hardware(msg, self.active_board)

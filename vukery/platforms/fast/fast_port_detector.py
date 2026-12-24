@@ -28,15 +28,11 @@ class FastPortDetector:
 
         bauds: {processor: baud} for the processors being detected.
         """
-        self.platform = platform
-        self.host = platform.host
+        self.platform, self.host = platform, platform.host
         self.autodetect_processors = autodetect_processors
-        self.hardcoded_ports = hardcoded_ports
-        self.bauds = bauds
-        self.detected_fast_ports = list()  # tuples of (port, baud)
-        self.tasks = list()
-        self.open_ports = dict()  # task: open SerialPort
-        self.results = dict()  # dict of processor: port
+        self.hardcoded_ports, self.bauds = hardcoded_ports, bauds
+        self.detected_fast_ports, self.tasks = list(), list()  # tuples of (port, baud), and tasks
+        self.open_ports, self.results = dict(), dict()  # task: open SerialPort; processor: port
 
         self.platform.log.info("Auto-detecting ports for the following connections: %s", self.autodetect_processors)
         self._find_fast_devices()
@@ -79,31 +75,38 @@ class FastPortDetector:
         If an ID: response comes back that matches a processor we're looking for,
         it reports success and ends.
         """
-        try:
-            serial = await self.host.open_serial(port, baud)
-        except OSError as e:
-            self.platform.log.error("Could not connect to port %s (%s). Is another program using it?", port, e)
+        serial = await self._open(port, baud)
+        if serial is None:
             return
 
         self.platform.debug_log(" - success connecting to port %s", port)
         self.open_ports[asyncio.current_task()] = serial
-
         for _ in range(self.ATTEMPTS):
-            serial.write(b'ID:\r')
-
-            try:
-                data = await asyncio.wait_for(serial.read(100), timeout=self.TIMEOUT)
-            except asyncio.TimeoutError:
-                data = None
-
-            if data:
-                data = data.decode('utf-8', errors='ignore')
-                for processor in self.autodetect_processors:
-                    if processor not in self.results and processor.upper() in data:
-                        self._report_success(processor, port)
-                        return
+            if (processor := await self._identify(serial)) is not None:
+                self._report_success(processor, port)
+                return
 
         self.platform.debug_log("Unable to get ID: on port %s after %s retries.", port, self.ATTEMPTS)
+
+    async def _open(self, port, baud):
+        try:
+            return await self.host.open_serial(port, baud)
+        except OSError as e:
+            self.platform.log.error("Could not connect to port %s (%s). Is another program using it?", port, e)
+            return None
+
+    async def _identify(self, serial):
+        """Ask once: the processor that answered, if it's one we're looking for and haven't found."""
+        serial.write(b'ID:\r')
+        try:
+            data = await asyncio.wait_for(serial.read(100), timeout=self.TIMEOUT)
+        except asyncio.TimeoutError:
+            return None
+        if not data:
+            return None
+        data = data.decode('utf-8', errors='ignore')
+        wanted = (p for p in self.autodetect_processors if p not in self.results and p.upper() in data)
+        return next(wanted, None)
 
     def _report_success(self, processor, port):
         self.results[processor] = port

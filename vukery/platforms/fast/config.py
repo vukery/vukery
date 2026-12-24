@@ -87,26 +87,10 @@ class NetConfig:
     @classmethod
     def from_yaml(cls, data: dict[str, Any]) -> NetConfig:
         _known(data, NET_SETTINGS, "fast: net")
-        controller = str(data.get("controller", ""))
-        if controller not in CONTROLLERS:
-            raise ConfigError(
-                f"fast: net: controller must be one of {', '.join(CONTROLLERS)}, got {controller!r}"
-            )
-        io_loop: dict[str, IoBoardConfig] = {}
-        for name, board in mapping(data.get("io_loop"), "fast: net: io_loop").items():
-            _known(board, IO_BOARD_SETTINGS, f"fast: net: io_loop: {name}")
-            io_loop[str(name)] = IoBoardConfig(
-                name=str(name),
-                model=str(board["model"]),
-                order=int(board["order"]),
-            )
-        orders = sorted(board.order for board in io_loop.values())
-        if orders != list(range(1, len(orders) + 1)):
-            raise ConfigError("fast: net: io_loop order values must be sequential, starting at 1")
         return cls(
-            controller=controller,
+            controller=_controller(data),
             port=ports(data.get("port")),
-            io_loop=io_loop,
+            io_loop=_io_loop(data),
             baud=int(data.get("baud", 921600)),
             debug=bool(data.get("is_debugging", False)),
             watchdog=ms(data.get("watchdog", 1000)),
@@ -119,6 +103,31 @@ class NetConfig:
 
     def board_names_in_order(self) -> list[str]:
         return [b.name for b in sorted(self.io_loop.values(), key=lambda b: b.order)]
+
+
+def _controller(data: dict[str, Any]) -> str:
+    controller = str(data.get("controller", ""))
+    if controller not in CONTROLLERS:
+        raise ConfigError(
+            f"fast: net: controller must be one of {', '.join(CONTROLLERS)}, got {controller!r}"
+        )
+    return controller
+
+
+def _io_loop(data: dict[str, Any]) -> dict[str, IoBoardConfig]:
+    """The I/O boards, by name, numbered in order from 1."""
+    io_loop: dict[str, IoBoardConfig] = {}
+    for name, board in mapping(data.get("io_loop"), "fast: net: io_loop").items():
+        _known(board, IO_BOARD_SETTINGS, f"fast: net: io_loop: {name}")
+        io_loop[str(name)] = IoBoardConfig(
+            name=str(name),
+            model=str(board["model"]),
+            order=int(board["order"]),
+        )
+    orders = sorted(board.order for board in io_loop.values())
+    if orders != list(range(1, len(orders) + 1)):
+        raise ConfigError("fast: net: io_loop order values must be sequential, starting at 1")
+    return io_loop
 
 
 @dataclass(frozen=True)
