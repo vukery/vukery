@@ -62,18 +62,23 @@ class KeyboardInput:
         if key is None or symbol in self.held:   # not a binding, or the key repeating
             return
         self.held[symbol] = name
+        self._act(key)
+
+    def _act(self, key: dict[str, Any]) -> None:
+        """What a pressed key does: a switch pressed or toggled, or an event posted."""
         match key:
             case {"switch": str() as switch, "is_toggle": True}:
                 self._switch(switch, 0 if self.state.is_switch_active(switch) else 1)
             case {"switch": str() as switch}:
                 self._switch(switch, 0 if key.get("is_inverted") else 1)
             case {"event": str() as event}:
-                if self.state.layout.get("switch_input"):
-                    self.send(
-                        {"type": "event", "name": event, "params": dict(key.get("params") or {})}
-                    )
+                self._post(event, dict(key.get("params") or {}))
             case _:
                 pass
+
+    def _post(self, event: str, params: dict[str, Any]) -> None:
+        if self.state.layout.get("switch_input"):   # simulated platforms only
+            self.send({"type": "event", "name": event, "params": params})
 
     def release(self, symbol: int) -> None:
         key = self.keys.get(self.held.pop(symbol, ""))

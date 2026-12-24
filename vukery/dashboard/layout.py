@@ -12,7 +12,8 @@ sizes come from an ``Arrangement`` (``config/dashboard.yaml``):
 Text has a fixed size; the list scrolls instead of shrinking.
 """
 
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from typing import Any
 
 from vukery.media.arrangement import MAX_PLAYFIELD_PERCENT, Arrangement
@@ -95,33 +96,37 @@ class Edge:
 
 def edges(width: float, height: float, arrangement: Arrangement = DEFAULT) -> list[Edge]:
     """The draggable edges: between the middle column's panes, and the list's."""
-    reach = GRAB
     x1 = width * arrangement.x1 / 100
     x2 = width - playfield_width(width, height)
-    result: list[Edge] = []
+    return [
+        *_between_stacked(arrangement, (x1, x2), height),
+        Edge("x1", True, Rect(x1 - GRAB, 0, 2 * GRAB, height)),
+    ]
+
+
+def _between_stacked(
+    arrangement: Arrangement,
+    column: tuple[float, float],
+    height: float,
+) -> Iterator[Edge]:
+    """The edges between the middle column's panes, ``column`` its left and right."""
+    left, right = column
     top = 0.0
     for i, (_, percent) in enumerate(arrangement.stack[:-1], start=1):
         top += percent
         y = height * (1 - top / 100)
-        result.append(
-            Edge(f"y{i}", False, Rect(x1 + reach, y - reach, x2 - x1 - 2 * reach, 2 * reach))
-        )
-    result.append(Edge("x1", True, Rect(x1 - reach, 0, 2 * reach, height)))
-    return result
+        yield Edge(f"y{i}", False, Rect(left + GRAB, y - GRAB, right - left - 2 * GRAB, 2 * GRAB))
 
 
-def edge_at(
-    width: float,
-    height: float,
-    arrangement: Arrangement,
-    px: float,
-    py: float,
-) -> Edge | None:
-    return next((e for e in edges(width, height, arrangement) if e.grab.contains(px, py)), None)
+def edge_at(edges: list[Edge], px: float, py: float) -> Edge | None:
+    """Which of the ``edges`` the pointer can grab."""
+    return next((e for e in edges if e.grab.contains(px, py)), None)
 
 
-def edge_percent(edge: Edge, width: float, height: float, px: float, py: float) -> float:
-    """Where the pointer puts ``edge``: % from the left, or % from the top."""
+def edge_percent(edge: Edge, size: tuple[float, float], px: float, py: float) -> float:
+    """Where the pointer puts ``edge``, in a window of ``size``: % from the left, or % from the
+    top."""
+    width, height = size
     return px / width * 100 if edge.vertical else (height - py) / height * 100
 
 
@@ -163,45 +168,57 @@ def device_lines_needed(layout: dict[str, Any]) -> int:
     return max(halves(count), 1)
 
 
+SECTIONS = (    # the list's sections of switches and such: title, kind, and the layout's key
+    ("Modes", "mode", "modes"),
+    ("Switches", "switch", "switches"),
+    ("Lights", "light", "lights"),
+    ("Segment displays", "segment_display", "segment_displays"),
+    ("Coils", "coil", "coils"),
+)
+
+
 def list_rows(layout: dict[str, Any], line_height: float = 30) -> tuple[list[ListRow], float]:
     """The list's cells in order, and its total height. Every section's height is fixed."""
-    rows: list[ListRow] = []
-    top = 0.0
+    rows = _Rows(line_height)
+    rows.title("Game")
+    rows.text("game", game_lines_needed(layout))
+    for name, kind, key in SECTIONS:
+        rows.section(name, kind, [item["name"] for item in layout.get(key, [])])
+    rows.title("Devices")
+    rows.text("devices", device_lines_needed(layout))
+    return rows.rows, rows.top
 
-    def title(name: str) -> None:
-        nonlocal top
-        rows.append(ListRow("title", name, top, SECTION_TITLE))
-        top += SECTION_TITLE
 
-    def text(kind: str, lines: int) -> None:
-        nonlocal top
-        tall = lines * line_height
-        rows.extend(ListRow(kind, kind, top, tall, column) for column in range(COLUMNS))
-        top += tall + SECTION_GAP
+@dataclass
+class _Rows:
+    """The list's cells so far, and where the next goes, down from the top."""
 
-    title("Game")
-    text("game", game_lines_needed(layout))
-    for name, kind, key in (
-        ("Modes", "mode", "modes"),
-        ("Switches", "switch", "switches"),
-        ("Lights", "light", "lights"),
-        ("Segment displays", "segment_display", "segment_displays"),
-        ("Coils", "coil", "coils"),
-    ):
-        items = layout.get(key, [])
-        if kind == "segment_display" and not items:
-            continue          # most games have none
+    line_height: float
+    top: float = 0.0
+    rows: list[ListRow] = field(default_factory=list[ListRow])
 
-        title(name)
-        per_column = halves(len(items))
-        for i, item in enumerate(items):
-            rows.append(
-                ListRow(kind, item["name"], top + (i % per_column) * ROW, ROW, i // per_column)
-            )
-        top += per_column * ROW + SECTION_GAP
-    title("Devices")
-    text("devices", device_lines_needed(layout))
-    return rows, top
+    def title(self, name: str) -> None:
+        self.rows.append(ListRow("title", name, self.top, SECTION_TITLE))
+        self.top += SECTION_TITLE
+
+    def text(self, kind: str, lines: int) -> None:
+        """A block of text a column, ``lines`` tall."""
+        tall = lines * self.line_height
+        self.rows.extend(ListRow(kind, kind, self.top, tall, column) for column in range(COLUMNS))
+        self.top += tall + SECTION_GAP
+
+    def section(self, title: str, kind: str, names: list[str]) -> None:
+        if kind != "segment_display" or names:    # most games have no segment displays
+            self.title(title)
+            self.items(kind, names)
+
+    def items(self, kind: str, names: list[str]) -> None:
+        """A row for each, down the left column, then the right."""
+        per_column = halves(len(names))
+        for i, name in enumerate(names):
+            top = self.top + (i % per_column) * ROW
+            self.rows.append(ListRow(kind, name, top, ROW, i // per_column))
+        self.top += per_column * ROW + SECTION_GAP
 
 
 def scroll_limit(total: float, visible: float) -> float:

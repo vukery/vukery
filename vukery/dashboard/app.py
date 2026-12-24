@@ -29,7 +29,7 @@ import asyncio
 import math
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -92,6 +92,9 @@ FIXED_PANES = ("list", "backbox", "playfield")
 # width : height, kept however the panes are sized
 SHAPES = {"backbox": (1, 1), "playfield": (1, 2)}
 PLACE_TAGS = {"backbox": "bb", "playfield": "pf"}   # beside what's placed there, in the list
+MARK = 18               # a list row's mark: a light's disc, or a square
+MARKED = ("mode", "switch", "light", "segment_display", "coil")   # the list's rows with a mark
+CLICKABLE = ("mode", "switch", "light", "segment_display")
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -131,7 +134,7 @@ class _Carried:
     y: float
 
 
-def _scroll_group(view: DashboardView, order: int) -> Any:
+def _scroll_group(view: _Keeping, order: int) -> Any:
     """A group that clips to the list and moves it by the scroll amount."""
     import pyglet
     from pyglet import gl
@@ -167,50 +170,104 @@ def _scroll_group(view: DashboardView, order: int) -> Any:
     return ScrollGroup()
 
 
-class DashboardView:
-    """Builds the window's shapes once per layout, then updates colors and text each frame."""
+@dataclass(frozen=True)
+class _Look:
+    """How a label looks: its size in points and color, which of its edges ``y`` is, how wide it
+    wraps (None: one line), and the group it's drawn in (None: the text's)."""
 
-    def __init__(
-        self,
-        window: Any,
-        state: DashboardState,
-        send: Callable[[dict[str, Any]], None],
-        now: Callable[[], float] = time.monotonic,
-    ):
-        self.window = window
-        self.state = state
-        self.send = send          # send(message) to the engine
-        self.now = now
-        self.built_for: tuple[Any, ...] | None = None
-        self.layout_version = 0
-        self.arrangement = Arrangement()
-        self.positions: dict[str, dict[str, list[float]]] = {place: {} for place in PLACES}
-        self.placed_version = 0
-        self.scroll = 0.0
-        self.scrolling = False
-        self.list_total = 0.0
-        self.list_area = lay.Rect(0, 0, 0, 0)
-        self.track = lay.Rect(0, 0, 0, 0)
-        self.panes: dict[str, lay.Rect] = {}
-        self.dragging: lay.Edge | None = None
-        self.pending: _Pending | None = None
-        self.carried: _Carried | None = None
-        self.locked: set[str] = set()
-        self.fonts: FontBook | None = None   # made on the first draw: it needs pyglet
-        self.pictures = ImageBook()              # scenes' images (self.images is the artwork)
-        self.waiting = False                     # the machine's still loading them
-        self.releases: list[tuple[float, str]] = []   # (when, switch) for quick clicks
-        self.list_hits: list[tuple[lay.Rect, str, str]] = []   # (rect before scrolling, name, kind)
-        # (rect, name, kind) in the backbox and playfield
-        self.spot_hits: list[tuple[lay.Rect, str, str]] = []
-        # (display, digit, segment letter, shape) of the placed segment displays
-        self.segments: list[tuple[str, int, str, Any]] = []
-        self.hover: tuple[str, float, float] | None = None
-        self.images: dict[str, Any] = {}
-        self.take_layout()
+    size: int
+    color: Color
+    anchor_y: Literal["top", "center", "bottom"] = "center"
+    width: float | None = None
+    is_bold: bool = False
+    group: Any = None
 
-    # --- the layout
 
+@dataclass(frozen=True)
+class _RowNotes:
+    """What the list's rows say beside their names: where each is placed, each mode's priority,
+    the modes a click can't get to, and each section's hint."""
+
+    places: dict[str, str]
+    priorities: dict[str, str]
+    dimmed: set[str]
+    hints: dict[str, str]
+
+    def tag(self, row: lay.ListRow) -> str:
+        """A mode's priority, or where it's placed: bb (backbox) or pf (playfield)."""
+        return (self.priorities if row.kind == "mode" else self.places).get(row.name, "")
+
+
+def _shortened(label: Any, room: float) -> Any:
+    """A list name, shortened with … if it's wider than its column."""
+    short = label.text
+    while short and label.content_width > room:
+        short = short[:-1]
+        label.text = short + "…"
+    return label
+
+
+def _tag_width(tag: str) -> float:
+    """Room for a row's tag: about two thirds of its size a character."""
+    return SMALL * (0.7 * len(tag) + 1) if tag else 0
+
+
+def _spot_rect(area: lay.Rect, fx: float, fy: float) -> lay.Rect:
+    """What a click finds a placed switch or light by: its square, and a little more."""
+    x, y = area.at(fx, fy)
+    return lay.Rect(x - SPOT - 3, y - SPOT - 3, SPOT * 2 + 6, SPOT * 2 + 6)
+
+
+def _load_image(path: str) -> Any:
+    import pyglet
+
+    # opened here, so it's closed after: pyglet leaves a file it opens itself open
+    with open(path, "rb") as opened:
+        return pyglet.image.load(path, file=opened)
+
+
+class _Keeping:
+    """What the view keeps: the layout, what's under the pointer, and the shapes it draws."""
+
+    window: Any
+    state: DashboardState
+    send: Callable[[dict[str, Any]], None]      # send(message) to the engine
+    now: Callable[[], float]
+    built_for: tuple[Any, ...] | None = None
+    layout_version = 0
+    arrangement: Arrangement
+    positions: dict[str, dict[str, list[float]]]
+    placed_version = 0
+    scroll = 0.0
+    is_scrolling = False
+    list_total = 0.0
+    list_area = lay.Rect(0, 0, 0, 0)
+    track = lay.Rect(0, 0, 0, 0)
+    panes: dict[str, lay.Rect]
+    dragging: lay.Edge | None = None
+    pending: _Pending | None = None
+    carried: _Carried | None = None
+    locked: set[str]
+    fonts: FontBook | None = None    # made on the first draw: it needs pyglet
+    pictures: ImageBook              # scenes' images (images is the artwork)
+    waiting = False                  # the machine's still loading them
+    releases: list[tuple[float, str]]     # (when, switch) for quick clicks
+    list_hits: list[tuple[lay.Rect, str, str]]   # (rect before scrolling, name, kind)
+    spot_hits: list[tuple[lay.Rect, str, str]]   # (rect, name, kind) in the backbox and playfield
+    # (display, digit, segment letter, shape) of the placed segment displays
+    segments: list[tuple[str, int, str, Any]]
+    hover: tuple[str, float, float] | None = None
+    images: dict[str, Any]
+    batch: Any
+    groups: tuple[Any, ...]          # panes, backgrounds, marks, text
+    list_groups: tuple[Any, Any]     # the list's marks and text, scrolled
+    keep: list[Any]
+    marks: list[tuple[str, str, Any]]     # (name, kind, shape): recolored every frame
+    flippers: list[tuple[str, Any]]       # (coil, its flipper up)
+    text_labels: dict[str, list[Any]]     # the game's and the devices' text, a label a column
+
+
+class _Laying(_Keeping):
     def take_layout(self) -> None:
         """Take the configured sizes and places from the engine's welcome, and lay out the panes."""
         self.layout_version = self.state.layout_version
@@ -232,9 +289,13 @@ class DashboardView:
         self.track = lay.Rect(pane.x + pane.w - SCROLLBAR - 3, pane.y + 6, SCROLLBAR, pane.h - 12)
         rows, self.list_total = lay.list_rows(self.state.layout, LINE)
         self.scroll = min(self.scroll, lay.scroll_limit(self.list_total, self.list_area.h))
+        self.list_hits = self._list_hits(rows)
+        self.spot_hits = [hit for place in PLACES for hit in self._spots(place)]
+
+    def _list_hits(self, rows: list[lay.ListRow]) -> list[tuple[lay.Rect, str, str]]:
         top = self.list_area.y + self.list_area.h
-        width = self.list_area.w / lay.COLUMNS
-        self.list_hits = [
+        width = self.column_width()
+        return [
             (
                 lay.Rect(
                     self.list_area.x + row.column * width,
@@ -246,24 +307,22 @@ class DashboardView:
                 row.kind,
             )
             for row in rows
-            if row.kind in ("mode", "switch", "light", "segment_display")
+            if row.kind in CLICKABLE
         ]
+
+    def _spots(self, place: str) -> Iterator[tuple[lay.Rect, str, str]]:
+        area = self.area(place)
         switches = {s["name"] for s in self.state.layout.get("switches", [])}
         sizes = self.segment_display_sizes()
-        self.spot_hits = []
-        for place in PLACES:
-            area = self.area(place)
-            for name, (fx, fy) in self.positions[place].items():
-                x, y = area.at(fx, fy)
-                spot = lay.Rect(x - SPOT - 3, y - SPOT - 3, SPOT * 2 + 6, SPOT * 2 + 6)
-                match name:
-                    case _ if name in sizes:
-                        hit = (lay.segment_display_rect(area, fx, fy, sizes[name]), name)
-                        self.spot_hits.append((*hit, "segment_display"))
-                    case _ if name in switches:
-                        self.spot_hits.append((spot, name, "switch"))
-                    case _:
-                        self.spot_hits.append((spot, name, "light"))
+        for name, (fx, fy) in self.positions[place].items():
+            if name in sizes:
+                rect = lay.segment_display_rect(area, fx, fy, sizes[name])
+                yield rect, name, "segment_display"
+            else:
+                yield _spot_rect(area, fx, fy), name, "switch" if name in switches else "light"
+
+    def column_width(self) -> float:
+        return self.list_area.w / lay.COLUMNS
 
     def segment_display_sizes(self) -> dict[str, int]:
         """Each segment display's digits, by name."""
@@ -296,467 +355,9 @@ class DashboardView:
             self.placed_version,
         )
 
-    # --- building shapes
 
-    def _image(self, name: str) -> Any:
-        import pyglet
-        from pyglet.image.codecs import ImageDecodeException
-
-        file = str(
-            self.state.layout.get("artwork", {}).get(name, {}).get("file") or ASSETS / f"{name}.jpg"
-        )
-        def load(path: str) -> Any:
-            # opened here, so it's closed after: pyglet leaves a file it opens itself open
-            with open(path, "rb") as opened:
-                return pyglet.image.load(path, file=opened)
-
-        if file not in self.images:
-            try:
-                self.images[file] = load(file)
-            # a picture it can't read: draw vukery's, and say so
-            except OSError, ImageDecodeException:
-                log.warning("Can't load %s; drawing vukery's %s instead", file, name)
-                self.images[file] = load(str(ASSETS / f"{name}.jpg"))
-        return self.images[file]
-
-    def build(self) -> None:
-        import pyglet
-
-        if self.layout_version != self.state.layout_version:
-            self.take_layout()
-        else:
-            self.layout_panes()
-        self.batch = pyglet.graphics.Batch()
-        # panes, backgrounds, marks, text
-        self.groups = tuple(pyglet.graphics.Group(order=i) for i in range(4))
-        scroll = _scroll_group(self, 5)
-        self.list_groups = (
-            pyglet.graphics.Group(order=0, parent=scroll),
-            pyglet.graphics.Group(order=1, parent=scroll),
-        )
-        self.keep: list[Any] = []
-        self.marks: list[tuple[str, str, Any]] = []   # (name, kind, shape): recolored every frame
-        self.segments = []
-        self.flippers: list[tuple[str, Any]] = []
-        for name, rect in self.panes.items():
-            self.keep.append(
-                pyglet.shapes.Rectangle(
-                    rect.x,
-                    rect.y,
-                    rect.w,
-                    rect.h,
-                    color=PANE,
-                    batch=self.batch,
-                    group=self.groups[0],
-                )
-            )
-            if name != "list":
-                title = name.capitalize() if name in PLACES else f"Display: {name}"
-                self.keep.append(
-                    self._label(
-                        title,
-                        rect.x + 10,
-                        rect.y + rect.h - 8,
-                        PANE_TITLE,
-                        DIM,
-                        anchor_y="top",
-                    )
-                )
-        self._build_list()
-        for place in PLACES:
-            self._build_place(place)
-        self.built_for = self._key()
-
-    def _label(
-        self,
-        text: str,
-        x: float,
-        y: float,
-        size: int,
-        color: Color,
-        anchor_y: Literal["top", "center", "bottom"] = "center",
-        width: float | None = None,
-        group: Any = None,
-        bold: bool = False,
-    ) -> Any:
-        import pyglet
-
-        return pyglet.text.Label(
-            text,
-            x=int(x),
-            y=int(y),
-            font_size=size,
-            color=color,
-            anchor_y=anchor_y,
-            width=int(width) if width else None,
-            multiline=width is not None,
-            weight="bold" if bold else "normal",
-            batch=self.batch,
-            group=group or self.groups[3],
-        )
-
-    def _build_list(self) -> None:
-        import pyglet
-
-        rows, _ = lay.list_rows(self.state.layout, LINE)
-        marks_group, text_group = self.list_groups
-        top = self.list_area.y + self.list_area.h
-        column_width = self.list_area.w / lay.COLUMNS
-        place_of = {name: place for place in PLACES for name in self.positions[place]}
-        modes = self.state.layout.get("modes", [])
-        priorities = {str(mode["name"]): str(mode["priority"]) for mode in modes}
-        needs_cue = {str(mode["name"]) for mode in modes if mode.get("needs_cue")}
-        self.game_labels: list[Any] = []
-        self.devices_labels: list[Any] = []
-        hints = {
-            "Modes": (
-                "click to cue · dimmed: needs a cue"
-                if self.state.layout.get("switch_input")
-                else ""
-            ),
-            "Switches": (
-                "click: press · right-click: lock"
-                if self.state.layout.get("switch_input")
-                else "from the hardware"
-            )
-            + (" · drag to place" if self.can_change() else ""),
-            "Lights": "drag to place" if self.can_change() else "",
-            "Segment displays": "drag to place" if self.can_change() else "",
-        }
-        for row in rows:
-            y = top - row.top - row.height  # the row's bottom, before scrolling
-            x = self.list_area.x + 10 + row.column * column_width
-            match row.kind:
-                case "title":
-                    self.keep.append(
-                        self._label(
-                            row.name,
-                            x - 4,
-                            y + 10,
-                            TITLE,
-                            TEXT,
-                            anchor_y="bottom",
-                            group=text_group,
-                            bold=True,
-                        )
-                    )
-                    if hint := hints.get(row.name):
-                        self.keep.append(
-                            self._label(
-                                hint,
-                                x + TITLE * 6,
-                                y + 12,
-                                SMALL,
-                                DIM,
-                                anchor_y="bottom",
-                                group=text_group,
-                            )
-                        )
-                case "mode" | "switch" | "light" | "segment_display" | "coil":
-                    cy, size = y + row.height / 2, 18
-                    shape = (
-                        pyglet.shapes.Circle(
-                            x + size / 2,
-                            cy,
-                            size / 2,
-                            color=OFF,
-                            batch=self.batch,
-                            group=marks_group,
-                        )
-                        if row.kind == "light"
-                        else pyglet.shapes.Rectangle(
-                            x,
-                            cy - size / 2,
-                            size,
-                            size,
-                            color=OFF,
-                            batch=self.batch,
-                            group=marks_group,
-                        )
-                    )
-                    self.marks.append((row.name, row.kind, shape))
-                    # a mode's priority, or where it's placed: bb (backbox) or pf (playfield)
-                    place = PLACE_TAGS.get(place_of.get(row.name, ""), "")
-                    tag = priorities.get(row.name, "") if row.kind == "mode" else place
-                    # room for the tag: about two thirds of its size a character
-                    tag_width = SMALL * (0.7 * len(tag) + 1) if tag else 0
-                    room = column_width - size - 24 - tag_width
-                    # an elevated mode with no cue: a click can't get to it
-                    dimmed = row.kind == "mode" and row.name in needs_cue
-                    self._fitted_label(
-                        row.name,
-                        x + size + 10,
-                        cy,
-                        room,
-                        text_group,
-                        DIM if dimmed else TEXT,
-                    )
-                    if tag:
-                        self.keep.append(
-                            self._label(
-                                tag,
-                                x + column_width - tag_width - SMALL * 0.2,
-                                cy,
-                                SMALL,
-                                DIM,
-                                group=text_group,
-                            )
-                        )
-                case "game":
-                    self.game_labels.append(
-                        self._label(
-                            "",
-                            x,
-                            y + row.height,
-                            FONT,
-                            TEXT,
-                            anchor_y="top",
-                            width=column_width - 20,
-                            group=text_group,
-                        )
-                    )
-                case "devices":
-                    self.devices_labels.append(
-                        self._label(
-                            "",
-                            x,
-                            y + row.height,
-                            FONT,
-                            TEXT,
-                            anchor_y="top",
-                            width=column_width - 20,
-                            group=text_group,
-                        )
-                    )
-                case _:
-                    pass
-
-    def _fitted_label(
-        self,
-        text: str,
-        x: float,
-        y: float,
-        room: float,
-        group: Any,
-        color: Color = TEXT,
-    ) -> None:
-        """A list name, shortened with … if it's wider than its column."""
-        label = self._label(text, x, y, FONT, color, group=group)
-        if label.content_width > room:
-            short = text
-            while short and label.content_width > room:
-                short = short[:-1]
-                label.text = short + "…"
-        self.keep.append(label)
-
-    def _build_place(self, place: str) -> None:
-        import pyglet
-
-        area = self.area(place)
-        image = self._image(place)
-        sprite = pyglet.sprite.Sprite(
-            image,
-            x=area.x,
-            y=area.y,
-            batch=self.batch,
-            group=self.groups[1],
-        )
-        sprite.scale_x, sprite.scale_y = area.w / image.width, area.h / image.height
-        self.keep.append(sprite)
-        own_art = self.state.layout.get("artwork", {}).get(place, {}).get("own", False)
-        # vukery's art shows the flippers at rest; this is drawn while on
-        if place == "playfield" and not own_art:
-            length = area.w * lay.FLIPPER_LENGTH
-            for name, (fx, fy, direction) in lay.flipper_spots(self.state.layout).items():
-                x, y = area.at(fx, fy)
-                up = (
-                    x + direction * length * math.cos(lay.FLIPPER_UP),
-                    y + length * math.sin(lay.FLIPPER_UP),
-                )
-                up_line = pyglet.shapes.Line(
-                    x,
-                    y,
-                    *up,
-                    thickness=8,
-                    color=COIL_ON,
-                    batch=self.batch,
-                    group=self.groups[2],
-                )
-                coil = next(f["coil"] for f in self.state.layout["flippers"] if f["name"] == name)
-                self.flippers.append((coil, up_line))
-        for rect, name, kind in self.spot_hits:
-            if (
-                not area.contains(rect.x + rect.w / 2, rect.y + rect.h / 2)
-                or name not in self.positions[place]
-            ):
-                continue
-            if kind == "segment_display":
-                self._build_segment_display(name, rect)
-                continue
-            x, y = rect.x + rect.w / 2, rect.y + rect.h / 2
-            shape = (
-                pyglet.shapes.Rectangle(
-                    x - SPOT,
-                    y - SPOT,
-                    SPOT * 2,
-                    SPOT * 2,
-                    color=OFF,
-                    batch=self.batch,
-                    group=self.groups[2],
-                )
-                if kind == "switch"
-                else pyglet.shapes.Circle(
-                    x,
-                    y,
-                    SPOT,
-                    color=(*OFF, LIGHT_OPACITY),
-                    batch=self.batch,
-                    group=self.groups[2],
-                )
-            )
-            if kind == "light":
-                # a 1 px black ring, over the fill
-                ring = pyglet.shapes.Arc(
-                    x,
-                    y,
-                    SPOT,
-                    closed=True,
-                    color=(0, 0, 0),
-                    batch=self.batch,
-                    group=self.groups[3],
-                )
-                self.keep.append(ring)
-            self.marks.append((name, kind, shape))
-
-    def _build_segment_display(self, name: str, rect: lay.Rect) -> None:
-        """Its glass, and every digit's seven segments, unlit: ``draw`` lights them."""
-        import pyglet
-
-        glass = pyglet.shapes.Rectangle(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            color=_shade(self.segment_color(name), GLASS, floor=8),
-            batch=self.batch,
-            group=self.groups[2],
-        )
-        self.keep.append(glass)
-
-        cells = lay.digit_cells(rect, self.segment_display_sizes()[name])
-        for digit, cell in enumerate(cells):
-            for letter, bar in lay.segments(cell).items():
-                shape = pyglet.shapes.Rectangle(
-                    bar.x,
-                    bar.y,
-                    bar.w,
-                    bar.h,
-                    color=_shade(self.segment_color(name), UNLIT),
-                    batch=self.batch,
-                    group=self.groups[3],
-                )
-                self.segments.append((name, digit, letter, shape))
-
-    # --- drawing
-
-    def is_segment_lit(self, name: str, digit: int, letter: str) -> bool:
-        """Is this segment lit right now? A flashing display is dark every other ``FLASH``."""
-        digits, flashing = self.state.segment_display(name)
-        if flashing and int(self.now() / FLASH) % 2:
-            return False
-
-        shown = digits[digit] if digit < len(digits) else " "
-        return letter in lay.GLYPHS.get(shown, "")
-
-    def draw(self) -> None:
-        import pyglet
-
-        if self.built_for != self._key():
-            self.build()
-        self.tick()
-        state = self.state
-        for name, kind, shape in self.marks:
-            match kind:
-                case "mode":
-                    shape.color = MODE_ON if state.is_mode_running(name) else OFF
-                case "switch":
-                    shape.color = SWITCH_ON if state.is_switch_active(name) else OFF
-                case "light":
-                    shape.color = _light_color(state.light(name))
-                case "segment_display":
-                    showing = state.segment_display(name)[0].strip()
-                    shape.color = self.segment_color(name) if showing else OFF
-                case _:
-                    shape.color = COIL_ON if state.is_coil_on(name) else OFF
-        for name, digit, letter, shape in self.segments:
-            color = self.segment_color(name)
-            lit = self.is_segment_lit(name, digit, letter)
-            shape.color = color if lit else _shade(color, UNLIT)
-        for coil, up_line in self.flippers:
-            up_line.visible = state.is_coil_on(coil)
-        waiting: tuple[list[str], list[str]] = ([WAITING], [])
-        game = state.game_columns() if state.connected else waiting
-        devices = state.device_columns()
-        for labels, columns in ((self.game_labels, game), (self.devices_labels, devices)):
-            for label, lines in zip(labels, columns, strict=True):
-                text = "\n".join(lines)
-                if label.text != text:
-                    label.text = text
-
-        self.window.switch_to()
-        pyglet.gl.glClearColor(BACKGROUND[0] / 255, BACKGROUND[1] / 255, BACKGROUND[2] / 255, 1)
-        self.window.clear()
-        self.batch.draw()
-        self.fonts = self.fonts or FontBook()
-        for name, size in state.displays.items():
-            if name in self.panes:
-                screen = lay.fit(
-                    lay.content(self.panes[name]),
-                    int(size.get("width", 800)),
-                    int(size.get("height", 480)),
-                )
-                brushes = Brushes(
-                    self.fonts,
-                    self.pictures,
-                    pixel_ratio(self.window),
-                    self.waiting,
-                )
-                draw_scene(state, name, Box(screen.x, screen.y, screen.w, screen.h), brushes)
-        if self.list_total > self.list_area.h:
-            bar = lay.thumb(self.track, self.list_total, self.list_area.h, self.scroll)
-            pyglet.shapes.Rectangle(bar.x, bar.y, bar.w, bar.h, color=(90, 90, 100)).draw()
-        if self.carried:
-            c = self.carried
-            pyglet.shapes.Circle(c.x, c.y, SPOT + 2, color=DROP).draw()
-            pyglet.text.Label(
-                c.name,
-                x=int(c.x + 14),
-                y=int(c.y),
-                font_size=LABEL,
-                color=WHITE,
-                anchor_y="center",
-            ).draw()
-        elif self.hover:
-            name, hx, top = self.hover
-            label = pyglet.text.Label(
-                name,
-                x=int(hx),
-                y=int(top + 3),
-                font_size=LABEL,
-                color=WHITE,
-                anchor_x="center",
-                anchor_y="bottom",
-            )
-            pyglet.shapes.Rectangle(
-                label.x - label.content_width / 2 - 4,
-                label.y - 2,
-                label.content_width + 8,
-                label.content_height + 4,
-                color=(20, 20, 24),
-            ).draw()
-            label.draw()
-
-    # --- what's under the pointer
+class _Pointing(_Laying):
+    """What's under the pointer."""
 
     def needs_cue(self, mode: str) -> bool:
         """An elevated mode with no cue: clicking it does nothing."""
@@ -767,6 +368,10 @@ class DashboardView:
 
     def can_change(self) -> bool:
         return self.state.connected and not self.state.layout.get("is_arrangement_locked", False)
+
+    def is_clicking(self) -> bool:
+        """Switches and cues are clicked (on the simulated platforms only)."""
+        return bool(self.state.layout.get("switch_input"))
 
     def item_at(self, x: float, y: float) -> tuple[str, str] | None:
         """The switch, light or segment display (name, kind) under the pointer, in a pane or in
@@ -783,103 +388,17 @@ class DashboardView:
     def edge_at(self, x: float, y: float) -> lay.Edge | None:
         if not self.can_change():
             return None
-        return lay.edge_at(self.window.width, self.window.height, self.arrangement, x, y)
+        edges = lay.edges(self.window.width, self.window.height, self.arrangement)
+        return lay.edge_at(edges, x, y)
 
     def hover_at(self, x: float, y: float) -> None:
         spot = next(((rect, name) for rect, name, _ in self.spot_hits if rect.contains(x, y)), None)
         # its name goes above it
         self.hover = (spot[1], spot[0].x + spot[0].w / 2, spot[0].y + spot[0].h) if spot else None
 
-    # --- input
 
-    def press(self, x: float, y: float, right: bool = False) -> None:
-        item = self.item_at(x, y)
-        if right:
-            if item and item[1] == "switch" and self.state.layout.get("switch_input"):
-                name = item[0]
-                if name in self.locked:
-                    self.locked.discard(name)
-                    self.send({"type": "switch", "name": name, "state": 0})
-                else:
-                    self.locked.add(name)
-                    self.send({"type": "switch", "name": name, "state": 1})
-            return
-        if edge := self.edge_at(x, y):
-            self.dragging = edge
-        elif self.track.contains(x, y) and self.list_total > self.list_area.h:
-            self.scrolling = True
-            self.scroll_to(y)
-        elif item:
-            self.pending = _Pending(item[0], item[1], x, y, self.now())
-
-    def drag_to(self, x: float, y: float) -> None:
-        if self.dragging is not None:
-            percent = lay.edge_percent(self.dragging, self.window.width, self.window.height, x, y)
-            self.arrangement = self.arrangement.drag(self.dragging.name, percent)
-            self.layout_panes()
-        elif self.scrolling:
-            self.scroll_to(y)
-        elif self.carried is not None:
-            self.carried.x, self.carried.y = x, y
-        elif (
-            (p := self.pending)
-            and not p.pressed
-            and p.kind != "mode"            # modes aren't placed anywhere
-            and self.can_change()
-            and math.hypot(x - p.x, y - p.y) > DRAG_START
-        ):
-            self.carried = _Carried(p.name, x, y)
-            self.pending = None
-
-    def release(self, x: float = 0, y: float = 0) -> None:
-        if self.dragging is not None:
-            self.dragging = None
-            self.save()
-        elif self.scrolling:
-            self.scrolling = False
-        elif self.carried is not None:
-            self.drop(self.carried.name, x, y)
-            self.carried = None
-        elif (p := self.pending) is not None and p.kind == "mode":
-            self.pending = None
-            # let go on the same row: a cue (only on the simulated platforms)
-            if (
-                self.state.layout.get("switch_input")
-                and self.item_at(x, y) == (p.name, "mode")
-                and not self.needs_cue(p.name)
-            ):
-                self.send({"type": "cue", "mode": p.name})
-        elif (p := self.pending) is not None:
-            self.pending = None
-            if (
-                p.kind != "switch"
-                or not self.state.layout.get("switch_input")
-                or p.name in self.locked
-            ):
-                return
-            if p.pressed:
-                self.send({"type": "switch", "name": p.name, "state": 0})
-            else:  # a quick click: tap the switch
-                self.send({"type": "switch", "name": p.name, "state": 1})
-                self.releases.append((self.now() + TAP, p.name))
-
-    def tick(self) -> None:
-        """Send presses that waited long enough to be holds, and the ends of quick clicks."""
-        now = self.now()
-        p = self.pending
-        if (
-            p
-            and not p.pressed
-            and p.kind == "switch"
-            and now - p.since >= HOLD
-            and self.state.layout.get("switch_input")
-            and p.name not in self.locked
-        ):
-            p.pressed = True
-            self.send({"type": "switch", "name": p.name, "state": 1})
-        for when, name in [r for r in self.releases if r[0] <= now]:
-            self.releases.remove((when, name))
-            self.send({"type": "switch", "name": name, "state": 0})
+class _Moving(_Pointing):
+    """Scrolling the list, and placing what's dropped."""
 
     def scroll_by(self, x: float, y: float, amount: float) -> None:
         if self.list_area.contains(x, y):
@@ -923,6 +442,556 @@ class DashboardView:
             log.warning("Couldn't save the dashboard layout to %s: %s", path, e)
 
 
+class _Pressing(_Moving):
+    """The mouse's presses, drags and releases."""
+
+    def press(self, x: float, y: float, right: bool = False) -> None:
+        if right:
+            self._lock(self.item_at(x, y))
+        elif edge := self.edge_at(x, y):
+            self.dragging = edge
+        elif self.track.contains(x, y) and self.list_total > self.list_area.h:
+            self.is_scrolling = True
+            self.scroll_to(y)
+        elif item := self.item_at(x, y):
+            self.pending = _Pending(item[0], item[1], x, y, self.now())
+
+    def _lock(self, item: tuple[str, str] | None) -> None:
+        """A right-click locks a switch on, or off again."""
+        if item is None or item[1] != "switch" or not self.is_clicking():
+            return
+        self.locked ^= {item[0]}
+        self._switch(item[0], int(item[0] in self.locked))
+
+    def _switch(self, name: str, state: int) -> None:
+        self.send({"type": "switch", "name": name, "state": state})
+
+    def drag_to(self, x: float, y: float) -> None:
+        if self.dragging is not None:
+            self._drag_edge(self.dragging, x, y)
+        elif self.is_scrolling:
+            self.scroll_to(y)
+        elif self.carried is not None:
+            self.carried.x, self.carried.y = x, y
+        elif (pending := self._carried_off(x, y)) is not None:
+            self.carried = _Carried(pending.name, x, y)
+            self.pending = None
+
+    def _drag_edge(self, edge: lay.Edge, x: float, y: float) -> None:
+        percent = lay.edge_percent(edge, (self.window.width, self.window.height), x, y)
+        self.arrangement = self.arrangement.drag(edge.name, percent)
+        self.layout_panes()
+
+    def _carried_off(self, x: float, y: float) -> _Pending | None:
+        """The press, once it's moved far enough to be a drag (modes aren't placed anywhere)."""
+        p = self.pending
+        if (
+            p
+            and not p.pressed
+            and p.kind != "mode"
+            and self.can_change()
+            and math.hypot(x - p.x, y - p.y) > DRAG_START
+        ):
+            return p
+        return None
+
+    def release(self, x: float = 0, y: float = 0) -> None:
+        if self.dragging is not None:
+            self.dragging = None
+            self.save()
+        elif self.is_scrolling:
+            self.is_scrolling = False
+        elif self.carried is not None:
+            self.drop(self.carried.name, x, y)
+            self.carried = None
+        elif (pending := self.pending) is not None:
+            self._let_go(pending, x, y)
+
+    def _let_go(self, pending: _Pending, x: float, y: float) -> None:
+        self.pending = None
+        if pending.kind == "mode":
+            # let go on the same row: a cue
+            if self.item_at(x, y) == (pending.name, "mode") and not self.needs_cue(pending.name):
+                self._cue(pending.name)
+        elif pending.kind == "switch" and pending.name not in self.locked:
+            self._click(pending)
+
+    def _cue(self, mode: str) -> None:
+        if self.is_clicking():
+            self.send({"type": "cue", "mode": mode})
+
+    def _click(self, pending: _Pending) -> None:
+        if not self.is_clicking():
+            return
+        if pending.pressed:
+            self._switch(pending.name, 0)
+        else:  # a quick click: tap the switch
+            self._switch(pending.name, 1)
+            self.releases.append((self.now() + TAP, pending.name))
+
+    def tick(self) -> None:
+        """Send presses that waited long enough to be holds, and the ends of quick clicks."""
+        now = self.now()
+        p = self.pending
+        if (
+            p
+            and not p.pressed
+            and p.kind == "switch"
+            and now - p.since >= HOLD
+            and self.is_clicking()
+            and p.name not in self.locked
+        ):
+            p.pressed = True
+            self._switch(p.name, 1)
+        for when, name in [r for r in self.releases if r[0] <= now]:
+            self.releases.remove((when, name))
+            self._switch(name, 0)
+
+
+class _Shaping(_Pressing):
+    """What every shape is made with: the batch and its groups, labels, the panes and pictures."""
+
+    def _new_batch(self) -> None:
+        import pyglet
+
+        self.batch = pyglet.graphics.Batch()
+        self.groups = tuple(pyglet.graphics.Group(order=i) for i in range(4))
+        scroll = _scroll_group(self, 5)
+        self.list_groups = (
+            pyglet.graphics.Group(order=0, parent=scroll),
+            pyglet.graphics.Group(order=1, parent=scroll),
+        )
+
+    def _build_panes(self) -> None:
+        import pyglet
+
+        for name, rect in self.panes.items():
+            self.keep.append(
+                pyglet.shapes.Rectangle(
+                    rect.x,
+                    rect.y,
+                    rect.w,
+                    rect.h,
+                    color=PANE,
+                    batch=self.batch,
+                    group=self.groups[0],
+                )
+            )
+            if name != "list":
+                title = name.capitalize() if name in PLACES else f"Display: {name}"
+                look = _Look(PANE_TITLE, DIM, "top")
+                self.keep.append(self._label(title, rect.x + 10, rect.y + rect.h - 8, look))
+
+    def _label(self, text: str, x: float, y: float, look: _Look) -> Any:
+        import pyglet
+
+        return pyglet.text.Label(
+            text,
+            x=int(x),
+            y=int(y),
+            font_size=look.size,
+            color=look.color,
+            anchor_y=look.anchor_y,
+            width=int(look.width) if look.width else None,
+            multiline=look.width is not None,
+            weight="bold" if look.is_bold else "normal",
+            batch=self.batch,
+            group=look.group or self.groups[3],
+        )
+
+    def _image(self, name: str) -> Any:
+        from pyglet.image.codecs import ImageDecodeException
+
+        artwork = self.state.layout.get("artwork", {}).get(name, {})
+        file = str(artwork.get("file") or ASSETS / f"{name}.jpg")
+        if file not in self.images:
+            try:
+                self.images[file] = _load_image(file)
+            # a picture it can't read: draw vukery's, and say so
+            except OSError, ImageDecodeException:
+                log.warning("Can't load %s; drawing vukery's %s instead", file, name)
+                self.images[file] = _load_image(str(ASSETS / f"{name}.jpg"))
+        return self.images[file]
+
+    def _artwork(self, image: Any, area: lay.Rect) -> Any:
+        import pyglet
+
+        sprite = pyglet.sprite.Sprite(
+            image,
+            x=area.x,
+            y=area.y,
+            batch=self.batch,
+            group=self.groups[1],
+        )
+        sprite.scale_x, sprite.scale_y = area.w / image.width, area.h / image.height
+        return sprite
+
+
+class _Listing(_Shaping):
+    """The list's shapes and labels: a mark and a name for each switch, light, segment display
+    and coil, each section's title, and the game's and devices' text."""
+
+    def _build_list(self) -> None:
+        rows, _ = lay.list_rows(self.state.layout, LINE)
+        self.text_labels = {"game": [], "devices": []}
+        notes = self._notes()
+        for row in rows:
+            self._build_row(row, notes)
+
+    def _notes(self) -> _RowNotes:
+        modes = self.state.layout.get("modes", [])
+        return _RowNotes(
+            places={name: PLACE_TAGS[place] for place in PLACES for name in self.positions[place]},
+            priorities={str(mode["name"]): str(mode["priority"]) for mode in modes},
+            # an elevated mode with no cue: a click can't get to it
+            dimmed={str(mode["name"]) for mode in modes if mode.get("needs_cue")},
+            hints=self._hints(),
+        )
+
+    def _hints(self) -> dict[str, str]:
+        placing = " · drag to place" if self.can_change() else ""
+        pressing = "click: press · right-click: lock" if self.is_clicking() else "from the hardware"
+        return {
+            "Modes": "click to cue · dimmed: needs a cue" if self.is_clicking() else "",
+            "Switches": pressing + placing,
+            "Lights": placing.removeprefix(" · "),
+            "Segment displays": placing.removeprefix(" · "),
+        }
+
+    def _build_row(self, row: lay.ListRow, notes: _RowNotes) -> None:
+        top = self.list_area.y + self.list_area.h
+        x = self.list_area.x + 10 + row.column * self.column_width()
+        y = top - row.top - row.height  # the row's bottom, before scrolling
+        if row.kind == "title":
+            self._build_title(row.name, x, y, notes.hints.get(row.name, ""))
+        elif row.kind in MARKED:
+            self._build_item(row, (x, y + row.height / 2), notes)
+        else:   # the game's or the devices' text, filled in every frame
+            look = _Look(FONT, TEXT, "top", self.column_width() - 20, group=self.list_groups[1])
+            self.text_labels[row.kind].append(self._label("", x, y + row.height, look))
+
+    def _build_title(self, name: str, x: float, y: float, hint: str) -> None:
+        text = self.list_groups[1]
+        title = _Look(TITLE, TEXT, "bottom", is_bold=True, group=text)
+        self.keep.append(self._label(name, x - 4, y + 10, title))
+        if hint:
+            hint_look = _Look(SMALL, DIM, "bottom", group=text)
+            self.keep.append(self._label(hint, x + TITLE * 6, y + 12, hint_look))
+
+    def _build_item(self, row: lay.ListRow, at: tuple[float, float], notes: _RowNotes) -> None:
+        x, y = at
+        self.marks.append((row.name, row.kind, self._list_mark(row.kind, x, y)))
+        tag = notes.tag(row)
+        room = self.column_width() - MARK - 24 - _tag_width(tag)
+        color = DIM if row.kind == "mode" and row.name in notes.dimmed else TEXT
+        look = _Look(FONT, color, group=self.list_groups[1])
+        self.keep.append(_shortened(self._label(row.name, x + MARK + 10, y, look), room))
+        if tag:
+            self._build_tag(tag, x, y)
+
+    def _build_tag(self, tag: str, x: float, y: float) -> None:
+        """At the right of the row."""
+        tag_x = x + self.column_width() - _tag_width(tag) - SMALL * 0.2
+        look = _Look(SMALL, DIM, group=self.list_groups[1])
+        self.keep.append(self._label(tag, tag_x, y, look))
+
+    def _list_mark(self, kind: str, x: float, y: float) -> Any:
+        import pyglet
+
+        group = self.list_groups[0]
+        if kind == "light":
+            return pyglet.shapes.Circle(
+                x + MARK / 2,
+                y,
+                MARK / 2,
+                color=OFF,
+                batch=self.batch,
+                group=group,
+            )
+        return pyglet.shapes.Rectangle(
+            x,
+            y - MARK / 2,
+            MARK,
+            MARK,
+            color=OFF,
+            batch=self.batch,
+            group=group,
+        )
+
+
+class _Placing(_Listing):
+    """What's placed in the backbox and on the playfield: switches, lights, segment displays,
+    and the flippers, up while they're on."""
+
+    def _draws_flippers(self, place: str) -> bool:
+        """vukery's art shows the flippers at rest; they're drawn up while on."""
+        own_art = self.state.layout.get("artwork", {}).get(place, {}).get("own", False)
+        return place == "playfield" and not own_art
+
+    def _build_place(self, place: str) -> None:
+        area = self.area(place)
+        self.keep.append(self._artwork(self._image(place), area))
+        if self._draws_flippers(place):
+            self._build_flippers(area)
+        spots = [
+            (rect, name, kind)
+            for rect, name, kind in self.spot_hits
+            if area.contains(rect.x + rect.w / 2, rect.y + rect.h / 2)
+            and name in self.positions[place]
+        ]
+        for rect, name, kind in spots:
+            if kind == "segment_display":
+                self._build_segment_display(name, rect)
+            else:
+                self._build_spot(name, kind, rect)
+
+    def _build_flippers(self, area: lay.Rect) -> None:
+        import pyglet
+
+        length = area.w * lay.FLIPPER_LENGTH
+        flippers = self.state.layout.get("flippers", [])
+        coils = {flipper["name"]: flipper["coil"] for flipper in flippers}
+        for name, (fx, fy, direction) in lay.flipper_spots(self.state.layout).items():
+            x, y = area.at(fx, fy)
+            up_x = x + direction * length * math.cos(lay.FLIPPER_UP)
+            up_y = y + length * math.sin(lay.FLIPPER_UP)
+            up_line = pyglet.shapes.Line(
+                x,
+                y,
+                up_x,
+                up_y,
+                thickness=8,
+                color=COIL_ON,
+                batch=self.batch,
+                group=self.groups[2],
+            )
+            self.flippers.append((coils[name], up_line))
+
+    def _build_spot(self, name: str, kind: str, rect: lay.Rect) -> None:
+        import pyglet
+
+        x, y = rect.x + rect.w / 2, rect.y + rect.h / 2
+        if kind == "switch":
+            shape = pyglet.shapes.Rectangle(
+                x - SPOT,
+                y - SPOT,
+                SPOT * 2,
+                SPOT * 2,
+                color=OFF,
+                batch=self.batch,
+                group=self.groups[2],
+            )
+        else:
+            shape = pyglet.shapes.Circle(
+                x,
+                y,
+                SPOT,
+                color=(*OFF, LIGHT_OPACITY),
+                batch=self.batch,
+                group=self.groups[2],
+            )
+            # a 1 px black ring, over the fill
+            ring = pyglet.shapes.Arc(
+                x,
+                y,
+                SPOT,
+                closed=True,
+                color=(0, 0, 0),
+                batch=self.batch,
+                group=self.groups[3],
+            )
+            self.keep.append(ring)
+        self.marks.append((name, kind, shape))
+
+    def _build_segment_display(self, name: str, rect: lay.Rect) -> None:
+        """Its glass, and every digit's seven segments, unlit: ``draw`` lights them."""
+        import pyglet
+
+        glass = pyglet.shapes.Rectangle(
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            color=_shade(self.segment_color(name), GLASS, floor=8),
+            batch=self.batch,
+            group=self.groups[2],
+        )
+        self.keep.append(glass)
+
+        cells = lay.digit_cells(rect, self.segment_display_sizes()[name])
+        for digit, cell in enumerate(cells):
+            for letter, bar in lay.segments(cell).items():
+                shape = pyglet.shapes.Rectangle(
+                    bar.x,
+                    bar.y,
+                    bar.w,
+                    bar.h,
+                    color=_shade(self.segment_color(name), UNLIT),
+                    batch=self.batch,
+                    group=self.groups[3],
+                )
+                self.segments.append((name, digit, letter, shape))
+
+
+class _Drawing(_Placing):
+    """Every frame: the shapes recolored, the text filled in, and the displays' scenes drawn."""
+
+    def build(self) -> None:
+        if self.layout_version != self.state.layout_version:
+            self.take_layout()
+        else:
+            self.layout_panes()
+        self._new_batch()
+        self.keep, self.marks, self.segments, self.flippers = [], [], [], []
+        self._build_panes()
+        self._build_list()
+        for place in PLACES:
+            self._build_place(place)
+        self.built_for = self._key()
+
+    def is_segment_lit(self, name: str, digit: int, letter: str) -> bool:
+        """Is this segment lit right now? A flashing display is dark every other ``FLASH``."""
+        digits, flashing = self.state.segment_display(name)
+        if flashing and int(self.now() / FLASH) % 2:
+            return False
+
+        shown = digits[digit] if digit < len(digits) else " "
+        return letter in lay.GLYPHS.get(shown, "")
+
+    def draw(self) -> None:
+        if self.built_for != self._key():
+            self.build()
+        self.tick()
+        self._recolor()
+        self._fill_in()
+        self._clear()
+        self.batch.draw()
+        self._draw_displays()
+        self._draw_scrollbar()
+        self._draw_pointer()
+
+    def _recolor(self) -> None:
+        for name, kind, shape in self.marks:
+            shape.color = self._mark_color(name, kind)
+        for name, digit, letter, shape in self.segments:
+            color = self.segment_color(name)
+            lit = self.is_segment_lit(name, digit, letter)
+            shape.color = color if lit else _shade(color, UNLIT)
+        for coil, up_line in self.flippers:
+            up_line.visible = self.state.is_coil_on(coil)
+
+    def _mark_color(self, name: str, kind: str) -> tuple[int, int, int]:
+        state = self.state
+        if kind == "mode":
+            return MODE_ON if state.is_mode_running(name) else OFF
+        if kind == "switch":
+            return SWITCH_ON if state.is_switch_active(name) else OFF
+        if kind == "light":
+            return _light_color(state.light(name))
+        if kind == "segment_display":
+            return self.segment_color(name) if state.segment_display(name)[0].strip() else OFF
+        return COIL_ON if state.is_coil_on(name) else OFF
+
+    def _fill_in(self) -> None:
+        """The game's and devices' text, changed where it has."""
+        waiting: tuple[list[str], list[str]] = ([WAITING], [])
+        game = self.state.game_columns() if self.state.connected else waiting
+        columns = {"game": game, "devices": self.state.device_columns()}
+        for kind, labels in self.text_labels.items():
+            for label, lines in zip(labels, columns[kind], strict=True):
+                text = "\n".join(lines)
+                if label.text != text:
+                    label.text = text
+
+    def _clear(self) -> None:
+        import pyglet
+
+        self.window.switch_to()
+        pyglet.gl.glClearColor(BACKGROUND[0] / 255, BACKGROUND[1] / 255, BACKGROUND[2] / 255, 1)
+        self.window.clear()
+
+    def _draw_displays(self) -> None:
+        self.fonts = self.fonts or FontBook()
+        brushes = Brushes(self.fonts, self.pictures, pixel_ratio(self.window), self.waiting)
+        for name, size in self.state.displays.items():
+            if name in self.panes:
+                screen = lay.fit(
+                    lay.content(self.panes[name]),
+                    int(size.get("width", 800)),
+                    int(size.get("height", 480)),
+                )
+                draw_scene(self.state, name, Box(screen.x, screen.y, screen.w, screen.h), brushes)
+
+    def _draw_scrollbar(self) -> None:
+        import pyglet
+
+        if self.list_total > self.list_area.h:
+            bar = lay.thumb(self.track, self.list_total, self.list_area.h, self.scroll)
+            pyglet.shapes.Rectangle(bar.x, bar.y, bar.w, bar.h, color=(90, 90, 100)).draw()
+
+    def _draw_pointer(self) -> None:
+        """What's being dragged, or the name of what's under the pointer."""
+        if self.carried:
+            _draw_carried(self.carried)
+        elif self.hover:
+            _draw_hover(*self.hover)
+
+
+class DashboardView(_Drawing):
+    """Builds the window's shapes once per layout, then updates colors and text each frame."""
+
+    def __init__(
+        self,
+        window: Any,
+        state: DashboardState,
+        send: Callable[[dict[str, Any]], None],
+        now: Callable[[], float] = time.monotonic,
+    ):
+        self.window, self.state, self.send, self.now = window, state, send, now
+        self.arrangement = Arrangement()
+        self.positions = {place: {} for place in PLACES}
+        self.panes, self.locked, self.images = {}, set(), {}
+        self.pictures = ImageBook()
+        self.releases, self.list_hits, self.spot_hits, self.segments = [], [], [], []
+        self.take_layout()
+
+
+def _draw_carried(carried: _Carried) -> None:
+    import pyglet
+
+    pyglet.shapes.Circle(carried.x, carried.y, SPOT + 2, color=DROP).draw()
+    pyglet.text.Label(
+        carried.name,
+        x=int(carried.x + 14),
+        y=int(carried.y),
+        font_size=LABEL,
+        color=WHITE,
+        anchor_y="center",
+    ).draw()
+
+
+def _draw_hover(name: str, x: float, top: float) -> None:
+    import pyglet
+
+    label = pyglet.text.Label(
+        name,
+        x=int(x),
+        y=int(top + 3),
+        font_size=LABEL,
+        color=WHITE,
+        anchor_x="center",
+        anchor_y="bottom",
+    )
+    pyglet.shapes.Rectangle(
+        label.x - label.content_width / 2 - 4,
+        label.y - 2,
+        label.content_width + 8,
+        label.content_height + 4,
+        color=(20, 20, 24),
+    ).draw()
+    label.draw()
+
+
 def set_icon(window: Any) -> None:
     """Give the window vukery's icon, in place of Python's: in the Dock on macOS, in the taskbar
     elsewhere."""
@@ -936,88 +1005,90 @@ def run(port: int, size: tuple[int, int] = WINDOW, watch: Path | None = None) ->
     """Open the dashboard window until it's closed or the engine stops. It plays the machine's
     sounds. ``watch``: it watches a machine (``vuk me --from``), with this copy of its game's
     assets, silently: it shows, and sends nothing."""
-    import pyglet
-
-    from vukery.mc.audio import Audio
-
     state = DashboardState(audio=watch is None)
     wire = Wire([], is_audio=watch is None, is_dashboard=True, watch=watch)
-    caption = "vukery: vuk me" if watch is None else "vukery: vuk me, watching"
-    window = pyglet.window.Window(*size, caption=caption, resizable=True)
-    set_icon(window)
-
-    send = wire.tell
-    sound = Audio(state, send)
-    wire.on_sound = sound.frame
-    view = DashboardView(window, state, send)
-    cursors = {
-        True: window.get_system_mouse_cursor(window.CURSOR_SIZE_LEFT_RIGHT),
-        False: window.get_system_mouse_cursor(window.CURSOR_SIZE_UP_DOWN),
-    }
-
-    def on_mouse_press(x: int, y: int, button: int, modifiers: int) -> None:
-        view.press(x, y, right=button == RIGHT_BUTTON)
-
-    def on_mouse_release(x: int, y: int, button: int, modifiers: int) -> None:
-        view.release(x, y)
-
-    def on_mouse_drag(x: int, y: int, dx: int, dy: int, buttons: int, modifiers: int) -> None:
-        view.drag_to(x, y)
-
-    def on_mouse_motion(x: int, y: int, dx: int, dy: int) -> None:
-        edge = view.edge_at(x, y)
-        window.set_mouse_cursor(cursors[edge.vertical] if edge else None)
-        view.hover_at(x, y)
-
-    def on_mouse_scroll(x: int, y: int, scroll_x: float, scroll_y: float) -> None:
-        view.scroll_by(x, y, scroll_y)
-
-    keys = KeyboardInput(state, send)   # the machine's keyboard: section
-
-    def on_key_press(symbol: int, modifiers: int) -> None:
-        keys.press(symbol, key_name(symbol, modifiers))
-
-    def on_key_release(symbol: int, modifiers: int) -> None:
-        keys.release(symbol)
-
-    window.push_handlers(on_key_press=on_key_press, on_key_release=on_key_release)
-    window.push_handlers(
-        on_mouse_press=on_mouse_press,
-        on_mouse_release=on_mouse_release,
-        on_mouse_drag=on_mouse_drag,
-        on_mouse_motion=on_mouse_motion,
-        on_mouse_scroll=on_mouse_scroll,
-    )
-
-    # no 3 seconds of "brace for vukery…" here: just as long as it takes
-    boot = Boot(state, view.pictures, sound, send)
-    boot.at_least = 0.0
-
-    async def frames() -> None:
-        while not state.engine_stopped and not window.has_exit:
-            pyglet.clock.tick()
-            sound.frame()
-            keys.sync()
-            window.dispatch_events()
-            view.waiting = boot.waiting()
-            view.draw()
-            window.flip()
-            await asyncio.sleep(FRAME_SECONDS)
-
-    async def main() -> None:
-        connection = asyncio.create_task(connect(state, port, wire))
-        try:
-            await frames()
-        finally:
-            connection.cancel()
-            view.pictures.videos.close()
-            window.close()
-
+    dashboard = _Dashboard(_open_window(size, watch), state, wire)
     try:
-        asyncio.run(main())
+        asyncio.run(dashboard.main(port))
     except KeyboardInterrupt:
         pass
     return 0
+
+
+def _open_window(size: tuple[int, int], watch: Path | None) -> Any:
+    import pyglet
+
+    caption = "vukery: vuk me" if watch is None else "vukery: vuk me, watching"
+    window = pyglet.window.Window(*size, caption=caption, resizable=True)
+    set_icon(window)
+    return window
+
+
+class _Dashboard:
+    """The dashboard's window, its mouse and keys, and its frames, until it closes or the engine
+    stops."""
+
+    def __init__(self, window: Any, state: DashboardState, wire: Wire) -> None:
+        from vukery.mc.audio import Audio
+
+        self.window, self.state, self.wire = window, state, wire
+        self.sound = Audio(state, wire.tell)
+        wire.on_sound = self.sound.frame
+        self.view = DashboardView(window, state, wire.tell)
+        self.keys = KeyboardInput(state, wire.tell)   # the machine's keyboard: section
+        # no 3 seconds of "brace for vukery…" here: just as long as it takes
+        self.boot = Boot(state, self.view.pictures, self.sound, wire.tell)
+        self.boot.at_least = 0.0
+        self.cursors = {
+            True: window.get_system_mouse_cursor(window.CURSOR_SIZE_LEFT_RIGHT),
+            False: window.get_system_mouse_cursor(window.CURSOR_SIZE_UP_DOWN),
+        }
+        window.push_handlers(self)    # its on_ methods
+
+    def on_mouse_press(self, x: int, y: int, button: int, *_: int) -> None:
+        self.view.press(x, y, right=button == RIGHT_BUTTON)
+
+    def on_mouse_release(self, x: int, y: int, *_: int) -> None:
+        self.view.release(x, y)
+
+    def on_mouse_drag(self, x: int, y: int, *_: int) -> None:
+        self.view.drag_to(x, y)
+
+    def on_mouse_motion(self, x: int, y: int, *_: int) -> None:
+        edge = self.view.edge_at(x, y)
+        self.window.set_mouse_cursor(self.cursors[edge.vertical] if edge else None)
+        self.view.hover_at(x, y)
+
+    def on_mouse_scroll(self, x: int, y: int, _scroll_x: float, scroll_y: float) -> None:
+        self.view.scroll_by(x, y, scroll_y)
+
+    def on_key_press(self, symbol: int, modifiers: int) -> None:
+        self.keys.press(symbol, key_name(symbol, modifiers))
+
+    def on_key_release(self, symbol: int, *_: int) -> None:
+        self.keys.release(symbol)
+
+    async def main(self, port: int) -> None:
+        connection = asyncio.create_task(connect(self.state, port, self.wire))
+        try:
+            await self._frames()
+        finally:
+            connection.cancel()
+            self.view.pictures.videos.close()
+            self.window.close()
+
+    async def _frames(self) -> None:
+        import pyglet
+
+        while not self.state.engine_stopped and not self.window.has_exit:
+            pyglet.clock.tick()
+            self.sound.frame()
+            self.keys.sync()
+            self.window.dispatch_events()
+            self.view.waiting = self.boot.waiting()
+            self.view.draw()
+            self.window.flip()
+            await asyncio.sleep(FRAME_SECONDS)
 
 
 def main(argv: list[str]) -> int:
