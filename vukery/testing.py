@@ -30,10 +30,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+from vukery.core.balls_home import POWERED_ON_SECONDS
 from vukery.core.clock import VirtualClock, settle
 from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
-from vukery.core.machine import POWERED_ON_SECONDS, Machine
+from vukery.core.machine import Machine
 from vukery.core.modes import Mode
 from vukery.core.player import Player
 from vukery.core.serial_ports import GameSerialPort
