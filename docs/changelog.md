@@ -5,7 +5,15 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.19<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.20<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.20 (2026-12-24)
+
+- **A [mystery](modes/mystery.md)'s prize without a scene is MYSTERY,** in the game's font: on
+  the wheel as it spins, and what it lands on, up for 3 seconds like any prize's scene. The
+  word's scene is `<name>_mystery`.
+- **`vuk with` remembers what was typed at its prompt,** in the game's `data/vuk-with-history`:
+  up brings it back, in the next `vuk with` too.
 
 ## 0.2.19 (2026-12-24)
 

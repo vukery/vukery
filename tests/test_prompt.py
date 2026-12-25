@@ -252,3 +252,46 @@ def describe_sending():
     def it_says_when_the_game_stopped(capsys):
         expect(prompt.send(_Stream(), "1", prompt=False)).to_be_false()
         expect(capsys.readouterr().err).to_contain("the game stopped")
+
+
+def describe_its_history():
+    @pytest.fixture
+    def readline():
+        readline = pytest.importorskip("readline")
+        readline.clear_history()
+        yield readline
+        readline.clear_history()
+
+    def _typed(readline):
+        count = readline.get_current_history_length()
+        return [readline.get_history_item(i) for i in range(1, count + 1)]
+
+    def it_keeps_what_was_typed_for_next_time(readline, tmp_path):
+        history = prompt.history_path(tmp_path)
+        readline.add_history("machine.game.player.score")
+        prompt.Console(None, history).keep()
+
+        readline.clear_history()
+        prompt.Console(None, history).remember()
+        expect(_typed(readline)).to_equal(["machine.game.player.score"])
+
+    def it_starts_without_one(readline, tmp_path):
+        prompt.Console(None, prompt.history_path(tmp_path)).remember()
+        expect(readline.get_current_history_length()).to_equal(0)
+
+    def it_keeps_the_last_of_it(readline, tmp_path):
+        history = prompt.history_path(tmp_path)
+        for line in range(prompt.HISTORY_LENGTH + 5):
+            readline.add_history(f"x = {line}")
+        console = prompt.Console(None, history)
+        console.remember()
+        console.keep()
+
+        readline.clear_history()
+        console.remember()
+        expect(readline.get_current_history_length()).to_be_less_than(prompt.HISTORY_LENGTH + 1)
+
+    def it_is_the_games_own():
+        expect(prompt.history_path(Path("/games/combat"))).to_equal(
+            Path("/games/combat/data/vuk-with-history"),
+        )

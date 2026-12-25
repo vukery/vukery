@@ -4,7 +4,7 @@ The running game listens on a Unix socket in its ``data/`` folder, ``vuk-with.so
 whoever runs the game can open, in development and production (never in test). ``vuk with``
 connects to it: a prompt, or, given a file, runs that and says what it printed::
 
-    vuk with                      # a prompt: >>> machine.game.player.score
+    vuk with                      # a prompt: >>> machine.game.player.score (up: what was typed)
     vuk with scripts/rehearse.py  # a script, run in the game
 
 The code runs inside the game, between everything else it does, with ``machine`` (the running
@@ -16,6 +16,9 @@ it runs, as any of the game's own code would.
 
 It's the game's own code, so it can do anything the game can: on real hardware, a coil it pulses
 still keeps to its pulse and hold limits, as every coil does.
+
+What's typed at the prompt is kept in ``data/vuk-with-history`` (the last 1000 lines), so up
+brings back what was typed last time too.
 
 Messages are JSON, a line each::
 
@@ -49,6 +52,8 @@ if TYPE_CHECKING:
     from vukery.core.machine import Machine
 
 SOCKET = "vuk-with.sock"
+HISTORY = "vuk-with-history"  # what was typed at the prompt, the game's own, next to its socket
+HISTORY_LENGTH = 1000         # lines kept
 LONGEST_PATH = 100        # bytes: a Unix socket's path can't be much longer (104 on macOS)
 FILENAME = "<vuk with>"
 AWAIT = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
@@ -59,6 +64,10 @@ Stream = io.BufferedIOBase      # the connection, both ways
 
 def socket_path(game_dir: Path) -> Path:
     return game_dir / "data" / SOCKET
+
+
+def history_path(game_dir: Path) -> Path:
+    return game_dir / "data" / HISTORY
 
 
 # --- in the game
@@ -239,7 +248,7 @@ def main(game_dir: Path, file: str | None = None) -> int:
     if connection is None:
         return 1
     with connection, connection.makefile("rwb") as stream:
-        return _use(stream, file)
+        return _use(stream, file, history_path(game_dir.resolve()))
 
 
 def _failed(problem: str) -> int:
@@ -259,10 +268,10 @@ def _connected(path: Path, game_dir: Path) -> socket.socket | None:
     return connection
 
 
-def _use(stream: Stream, file: str | None) -> int:
-    """A prompt, or ``file`` run in the game."""
+def _use(stream: Stream, file: str | None, history: Path) -> int:
+    """A prompt (remembering what was typed at it), or ``file`` run in the game."""
     if file is None:
-        Console(stream).interact(banner=_banner(), exitmsg="")
+        Console(stream, history).interact(banner=_banner(), exitmsg="")
         return 0
     try:
         source = Path(file).read_text()
@@ -308,13 +317,36 @@ def _answered(message: Any) -> bool | None:
 class Console(code.InteractiveConsole):
     """Python's own prompt, running each statement in the game instead of here."""
 
-    def __init__(self, stream: Stream):
+    def __init__(self, stream: Stream, history: Path | None = None):
         super().__init__(filename=FILENAME)
-        self.stream = stream
+        self.stream, self.history = stream, history
         # await at the top level, as python -m asyncio's prompt has it
         self.compile.compiler.flags |= AWAIT
-        with contextlib.suppress(ImportError):   # history and editing, where there are
-            importlib.import_module("readline")
+        self.readline = _readline()
+
+    def interact(self, banner: str | None = None, exitmsg: str | None = None) -> None:
+        """Python's prompt, with what was typed at it last time a press of up away."""
+        self.remember()
+        try:
+            super().interact(banner=banner, exitmsg=exitmsg)
+        finally:
+            self.keep()
+
+    def remember(self) -> None:
+        """What was typed before, from its history file."""
+        if self.readline is None or self.history is None:
+            return
+        self.readline.set_history_length(HISTORY_LENGTH)
+        with contextlib.suppress(OSError):
+            self.readline.read_history_file(self.history)
+
+    def keep(self) -> None:
+        """What was typed, in its history file, for next time."""
+        if self.readline is None or self.history is None:
+            return
+        with contextlib.suppress(OSError):
+            self.history.parent.mkdir(parents=True, exist_ok=True)
+            self.readline.write_history_file(self.history)
 
     def runsource(self, source: str, filename: str = FILENAME, symbol: str = "single") -> bool:
         """Send a whole statement to the game; ask for more of one that isn't finished."""
@@ -330,3 +362,11 @@ class Console(code.InteractiveConsole):
         if not send(self.stream, source, prompt=True):
             self.resetbuffer()
         return False
+
+
+def _readline() -> Any:
+    """Line editing and history, where there are."""
+    try:
+        return importlib.import_module("readline")
+    except ImportError:
+        return None

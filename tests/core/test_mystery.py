@@ -121,12 +121,14 @@ def describe_a_mystery():
             expect(game).not_to_have_played("mystery_tick")
             game.advance(first_turn / 2)
             expect(game).to_have_played("mystery_tick", times=1)
-            expect(game.scene()).to_equal("big_points")
+            expect(game.scene()).to_equal("mystery_mystery")
 
         def it_turns_its_prizes_scenes_in_a_carousel(game):
             first_turn, _ = TURNS
             game.post("collect")
             game.advance(first_turn / 2 + 0.01)
+            expect(game.scene()).to_equal("mystery_mystery")
+            game.advance(first_turn)
             expect(game.scene()).to_equal("big_points")
             game.advance(first_turn)
             expect(game.scene()).to_equal("small_points")
@@ -156,7 +158,7 @@ def describe_a_mystery():
         def it_shows_the_word_mystery_when_its_prizes_have_none(game):
             game.post("collect_plain")
             game.advance(SLID)
-            expect(game.scene()).to_equal("plain_spinning")
+            expect(game.scene()).to_equal("plain_mystery")
             expect(game.screen()).to_contain("MYSTERY")
 
         def it_says_its_spinning(game):
@@ -209,6 +211,12 @@ def describe_a_mystery():
             expect(game).not_to_have_played("target_hit")
             game.advance(SLIDE)
             expect(game).to_have_played("target_hit")
+
+        def it_lands_on_mystery_for_a_prize_with_no_scene(game):
+            _spun(game, "mystery_light_lock")
+            game.advance(PRIZE_SECONDS - SLIDE - 0.3)
+            expect(game.scene()).to_equal("mystery_mystery")
+            expect(game.screen()).to_contain("MYSTERY")
 
         def it_keeps_the_prize_up_a_while(game):
             _spun(game, "mystery_big_points")

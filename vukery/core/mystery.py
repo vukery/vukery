@@ -27,12 +27,12 @@ can, in the order they're listed. Its event does the rest: the lock mode lights 
 **``spin()``** spins for ``spins_for`` seconds (5), then lands: nothing's awarded until then.
 It spins like a wheel, fast at first and slowing to a stop: the prizes' scenes turn in a
 carousel, each sliding in from the right and pushing out the one before (the word MYSTERY, in
-the game's font, when they have none), and ``sound`` ticks as each arrives (``mystery_tick``:
+the game's font, for those with none), and ``sound`` ticks as each arrives (``mystery_tick``:
 vukery's own, unless the game has a sound by that name). ``slows`` is how: ``"late"`` (fast
 for a couple of seconds, then it brakes), ``"evenly"``, ``"early"``, or a function of how far
 through its spin it is (0 to 1) giving how far it has slowed (0 to 1). A ``scene`` of its own
 shows instead; ``None`` for either leaves it out. When it lands, the
-prize's scene slides in and stays up for ``PRIZE_SECONDS`` (or the last slides out), the prize
+prize's scene (or MYSTERY) slides in and stays up for ``PRIZE_SECONDS``, the prize
 is paid, its sound plays as its scene arrives, and its event is posted. ``spins_for=0`` lands
 at once, with nothing to spin. ``is_repeatable=False``: never the same prize twice in a row
 (landing on the last one gives the next), unless it's the only one it can give.
@@ -101,25 +101,33 @@ class Mystery(Part["SpinningMystery"]):
     def scenes(self) -> tuple[SceneFunction, ...]:
         """The scene functions it shows, for its mode to define."""
         spinning = self.spinning_scenes() if self.spins_for > 0 else []
-        shown = [*spinning, *(prize.scene for prize in self.prizes)]
+        shown = [*spinning, *(self.landing_scene(prize) for prize in self.prizes)]
         return tuple(dict.fromkeys(function for function in shown if callable(function)))
 
     def sounds(self) -> tuple[str, ...]:
         return (self.sound,) if self.sound and self.spins_for > 0 else ()
 
     def spinning_scenes(self) -> list[SceneFunction | str]:
-        """What turns as it spins: its scene, or by default its prizes' (the word MYSTERY when
-        they have none)."""
+        """What turns as it spins: its scene, or by default its prizes' (the word MYSTERY for
+        those with none)."""
         if self.scene is None:
             return []
         if self.scene is not DEFAULT:
             return [self.scene]  # type: ignore[list-item]
-        prizes = list(dict.fromkeys(p.scene for p in self.prizes if p.scene is not None))
-        return prizes or [self._word()]
+        return list(dict.fromkeys(self._shown_for(prize) for prize in self.prizes))
+
+    def landing_scene(self, prize: Prize) -> SceneFunction | str | None:
+        """What it lands on for ``prize``: its scene, or, spun by default, the word MYSTERY."""
+        if self.scene is DEFAULT and self.spins_for > 0:
+            return self._shown_for(prize)
+        return prize.scene
+
+    def _shown_for(self, prize: Prize) -> SceneFunction | str:
+        return prize.scene if prize.scene is not None else self._word()
 
     def _word(self) -> SceneFunction:
         if self._spinning_scene is None:
-            self._spinning_scene = _word(f"{self.name}_spinning", "MYSTERY")
+            self._spinning_scene = _word(f"{self.name}_mystery", "MYSTERY")
         return self._spinning_scene
 
 
@@ -195,7 +203,7 @@ class SpinningMystery:
 
     def _land(self) -> None:
         prize = self.given_for(self._pick())
-        arrives_in = self._end_spin(prize.scene if prize else None)
+        arrives_in = self._end_spin(self.mystery.landing_scene(prize) if prize else None)
         if prize is None:
             self.mode.warning_log("%s: no prize can be awarded now", self.name)
             return

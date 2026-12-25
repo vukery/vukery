@@ -147,6 +147,8 @@ print(machine.game.player.score)
 
 - `machine` is the running machine, and `asyncio` is there too. Each `vuk with` keeps its own
   names.
+- Up and down go through what was typed at the prompt, last time too: the game's
+  `data/vuk-with-history` keeps its last 1,000 lines.
 - `await` works at the top level: while code waits, the game plays on. Code that doesn't wait
   holds the game up while it runs, as the game's own code does.
 - What the code prints comes back as it's printed, and at the prompt, an expression's value. An
@@ -163,7 +165,7 @@ print(machine.game.player.score)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.2.19<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.2.20<!--/version-->`) |
 
 ## Coming from MPF
 

@@ -76,8 +76,8 @@ middle. They're 0.03 seconds apart at first, a blur, and 1 second apart by the e
 | `"early"` | it brakes at once, then crawls to a stop |
 | a function | of how far through its spin it is, from 0 to 1, giving how far it has slowed, from 0 (fastest) to 1 (slowest): `slows=lambda done: done ** 2` |
 
-When it lands, the prize's scene slides in and stays up for 3 seconds (a prize with none lets
-the last one slide out). The prize is paid, its sound plays as its scene arrives, and its
+When it lands, the prize's scene slides in and stays up for 3 seconds: MYSTERY, for a prize
+with none. The prize is paid, its sound plays as its scene arrives, and its
 event is posted.
 A `spin()` while it's spinning changes nothing.
 
@@ -85,7 +85,7 @@ A `spin()` while it's spinning changes nothing.
 |---|---|---|
 | `spins_for` | `5.0` | seconds it spins. `0` lands at once, with nothing to spin |
 | `sound` | `"mystery_tick"` | plays on each tick as it spins: vukery's own, a prize wheel's peg, unless the game has a sound named `mystery_tick`. `None`: quiet |
-| `scene` | the prizes' scenes, in a carousel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), when no prize has a scene. A scene of its own shows instead, and `None` shows nothing |
+| `scene` | the prizes' scenes, in a carousel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), for each prize with no scene, and it's what lands for that prize too. A scene of its own shows instead, and `None` shows nothing |
 | `slows` | `"late"` | how it slows, above |
 | `is_repeatable` | `True` | `False`: never the same prize twice in a row: landing on the last one gives the next, unless it's the only one it can give |
 | `name` | the attribute's | its events |
