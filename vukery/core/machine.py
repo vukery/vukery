@@ -238,9 +238,7 @@ class Machine(_Made):
         self.shows.load(self.config.game_dir, list(self.modes.modes))
         for mode in self.modes.modes.values():
             self.shows.check_functions(sys.modules[type(mode).__module__])
-            if self.media is not None:
-                for function in mode.scene_functions():
-                    self.media.define(scene_name(function), build(function), mode.name, mode.font)
+            _media_of(self, mode)
 
     async def _serve(self) -> None:
         """The media server, vuk with's, and the recording vuk over plays: none in test."""
@@ -317,6 +315,14 @@ class Machine(_Made):
         return bool(
             self.config.section("maintenance").get("is_enabled", self.environment != "development")
         )
+
+
+def _media_of(machine: Machine, mode: Mode) -> None:
+    """A mode's scenes, on the displays, and vukery's own sounds its parts play."""
+    machine.sounds.use_own(*mode.sounds_of_parts())
+    if machine.media is not None:
+        for function in mode.scenes_to_define():
+            machine.media.define(scene_name(function), build(function), mode.name, mode.font)
 
 
 def _media(machine: Machine, dashboard: bool) -> tuple[Sounds, MediaServer | None]:

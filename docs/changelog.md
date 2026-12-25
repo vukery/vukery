@@ -5,7 +5,18 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.16<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.17<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.17 (2026-12-24)
+
+- **[Mystery awards](modes/mystery.md):** `Mystery(Prize(...), ...)` on a mode gives one of
+  its prizes by chance: each is what it adds to the player, its event, and the sound and scene
+  it plays. Prizes have weights; landing on one it can't give (`can_award`), or on the last one
+  when it can't repeat, gives the next in the list. `spin()` spins for 5 seconds first, like
+  a wheel, fast at first and slowing evenly to a stop: it ticks (vukery's own prize-wheel peg)
+  and the prizes' scenes slide past in a carousel (the word MYSTERY when they have none). It
+  awards once it lands (`spins_for=0`: at once). Specs fix the prize by its event, `game.random("mystery_big_points")`.
+- **vukery has a sound of its own,** `mystery_tick`; a game's file by that name plays instead.
 
 ## 0.2.16 (2026-12-24)
 

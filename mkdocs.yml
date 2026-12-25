@@ -50,6 +50,7 @@ nav:
       - Modes: modes/index.md
       - Scoring and blocking: modes/scoring.md
       - Groups, banks and ladders: modes/groups.md
+      - Mystery awards: modes/mystery.md
   - Built-in modes:
       - modes/built-in/index.md
       - Attract and game: modes/built-in/attract-and-game.md

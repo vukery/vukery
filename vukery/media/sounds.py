@@ -4,6 +4,8 @@
   without the extension (``assets/sounds/explosion.ogg`` is ``explosion``). In
   a folder named for a track, it plays on that track
   (``assets/sounds/music/theme.ogg``).
+- **vukery's own sounds** (``mystery_tick``) are there for a game that plays them (a mystery that
+  spins), unless it has a file by the same name.
 - **Numbered files are a pool:** ``rev1.ogg`` and ``rev2.ogg`` are the pool
   ``rev``, which plays one of them at random.
 - **``sounds:``** gives a sound settings, or a name of its own for a file
@@ -26,7 +28,7 @@ sound is.
 import random
 import re
 from collections.abc import Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,8 @@ from vukery.core.yaml_values import mapping, names
 NUMBERED = re.compile(r"(.*[^-_\d])[-_]?\d+")      # rev1, rev-1 or rev_1: one of the pool rev
 # without sound_system: tracks:, these. A sound plays on effects unless it says otherwise
 DEFAULT_TRACKS = ("music", "effects")
+# vukery's own sounds (a mystery's spin): a game has them too, unless it has its own by the name
+OWN_SOUNDS = Path(__file__).parents[1] / "assets" / "sounds"
 AUDIO_FILES = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".aac")
 MODE_END_ACTIONS = ("stop", "stop_looping")
 POOL_TYPES = ("random", "random_force_next", "random_force_all", "sequence")
@@ -167,6 +171,7 @@ class Sounds:
     tracks: dict[str, Track]
     sounds: dict[str, Sound]
     pools: dict[str, Pool]
+    own: dict[str, Sound] = field(default_factory=dict[str, Sound])   # vukery's, if it plays them
 
     @classmethod
     def load(
@@ -185,7 +190,7 @@ class Sounds:
         folder = game_dir / "assets" / "sounds"
         library = _Library(folder, _files(folder, tracks), tracks, default_track)
         found = library.sounds(sounds)
-        loaded = cls(tracks, found, _numbered(found))
+        loaded = cls(tracks, found, _numbered(found), _own(tracks[default_track]))
         for name, entry in pools.items():
             loaded.pools[str(name)] = _pool(
                 str(name),
@@ -193,6 +198,12 @@ class Sounds:
                 loaded,
             )
         return loaded
+
+    def use_own(self, *names: str) -> None:
+        """vukery's own sounds, for a game that plays them and has none by their names."""
+        for name in names:
+            if name not in self.sounds and name in self.own:
+                self.sounds[name] = self.own[name]
 
     def resolve(self, name: str, rng: random.Random, picked: dict[str, list[str]]) -> Sound:
         """The sound to play for ``name``: the sound itself, or a pool's pick. ``picked`` keeps
@@ -224,6 +235,14 @@ class Sounds:
                 for name, sound in self.sounds.items()
             },
         }
+
+
+def _own(track: Track) -> dict[str, Sound]:
+    """vukery's own sounds, on the default track."""
+    return {
+        name: Sound(name, str(path), track.name, ducking=track.ducking)
+        for name, path in _files(OWN_SOUNDS, {}).items()
+    }
 
 
 def _track(name: str, data: dict[str, Any]) -> Track:

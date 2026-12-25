@@ -1,0 +1,114 @@
+# Mystery awards
+
+!!! note "0.2.x"
+    Built: prizes by chance with weights, the next prize when one can't be given,
+    never the same twice in a row (if asked), a spin with vukery's own sound and the
+    prizes' scenes in a carousel (or the word MYSTERY), or none at all. Later: a fixed order, for competition play.
+
+A mystery gives one of its prizes, by chance. Each prize is what it adds to the
+player, its event, and what it plays and shows. It's declared on the mode where
+it's awarded, like a [bank or a ladder](groups.md):
+
+```python
+# modes/mystery_hole/mode.py
+from vukery import Award, Mode, Mystery, Prize, Score, on
+
+from .scenes import big_points
+
+
+def no_extra_ball_yet(mode):
+    return not mode.player.extra_balls
+
+
+class MysteryHole(Mode):
+    """The mystery hole gives one of these, at random."""
+
+    start_on = "ball_started"
+
+    mystery = Mystery(
+        Prize(Award(extra_balls=1), "mystery_extra_ball", sound="extra_ball", can_award=no_extra_ball_yet),
+        Prize(Score(50_000), "mystery_big_points", sound="big_points", scene=big_points),
+        Prize(None, "mystery_light_lock", sound="lock_lit", weight=2),
+        (5000, "mystery_small_points", "ding"),
+    )
+
+    @on.switch("s_mystery_hole")
+    def collect(self):
+        self.mystery.spin()
+```
+
+## Prizes
+
+`Prize(award, event, sound=None, scene=None, weight=1, can_award=None)`:
+
+| | |
+|---|---|
+| `award` | what it adds to the player, as in a mode's [`scoring`](scoring.md): points, `Score(...)`, `Award(...)`, a function of the mode, or a tuple of them. `None` adds nothing |
+| `event` | posted when it's the prize. Other modes react to it: the lock mode lights the lock on `mystery_light_lock` |
+| `sound` | plays when it's the prize |
+| `scene` | turns in the carousel as it spins, and slides in when it's the prize, for 2 seconds. A scene function needn't be listed in the mode's `scenes` |
+| `weight` | its tickets in the draw: a prize with `weight=2` comes up twice as often as one with 1 |
+| `can_award` | a function of the mode: when it says no, the prize can't be given (an extra ball when one's lit already), and landing on it gives the next one that can |
+
+A plain tuple is a prize too, in the same order: `(5000, "mystery_small_points", "ding")`.
+
+**The event does the work** for a prize that isn't points: a mode never reaches into
+another, so the mode the prize belongs to reacts to its event.
+
+**A prize it can't give passes to the next.** Landing on one, it gives the next prize in
+the list that it can, going round to the first after the last. The others keep their own
+chances, and the one listed after it gets its tickets too: list them in the order you'd
+want them given.
+
+## Spinning
+
+`spin()` spins for 5 seconds, then lands, and nothing's awarded until it has. It spins like
+a wheel, fast at first and slowing evenly to a stop:
+
+- **it ticks,** 0.04 seconds apart at first and 0.35 by the end;
+- **the prizes' scenes turn in a carousel,** each sliding in from the right and pushing out the
+  one before: 0.3 seconds each at first, 1.2 by the end.
+
+When it lands, the prize's scene slides in (a
+prize with none lets the last one slide out), the prize is paid, its sound plays, and its
+event is posted.
+A `spin()` while it's spinning changes nothing.
+
+| `Mystery(...)` | Default | |
+|---|---|---|
+| `spins_for` | `5.0` | seconds it spins. `0` lands at once, with nothing to spin |
+| `sound` | `"mystery_tick"` | plays on each tick as it spins: vukery's own, a prize wheel's peg, unless the game has a sound named `mystery_tick`. `None`: quiet |
+| `scene` | the prizes' scenes, in a carousel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), when no prize has a scene. A scene of its own shows instead, and `None` shows nothing |
+| `is_repeatable` | `True` | `False`: never the same prize twice in a row: landing on the last one gives the next, unless it's the only one it can give |
+| `name` | the attribute's | its events |
+
+**Its events:** `<name>_spinning` as it starts spinning, the prize's own event, then
+`<name>_awarded` (`prize`: the prize's event). A ball hold in the hole can release on
+`<name>_awarded`, so the ball waits for the prize.
+
+**A mystery that decides at once** (`spins_for=0`) is a weighted draw of events, with
+their sounds and points: Grand Prix's Racing Gods decide the car's fate this way.
+
+## Testing
+
+A spec fixes the prize by its event, as any pick by chance:
+
+```python
+def it_lights_the_lock(game):
+    game.start_game()
+    game.random("mystery_light_lock")
+    game.switch("s_mystery_hole")
+    game.advance(5.1)
+    expect(game.lights("l_lock")).to_be_on()
+```
+
+`self.mystery.draw()` is its tickets, a prize for each, and `self.mystery.given_for(prize)` what it
+gives when it lands on one.
+
+## Coming from MPF
+
+Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
+
+MPF has no mystery device: a game builds one from a `random_event_player` and
+`show_player`s and `sound_player`s on each of its events. In vukery it's one `Mystery` on
+the mode, and its picks are the machine's (`machine.random`), so specs can fix them.

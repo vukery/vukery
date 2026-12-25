@@ -117,6 +117,14 @@ class Part[R]:
     def bind(self, mode: Mode) -> R:
         raise NotImplementedError
 
+    def scenes(self) -> tuple[Any, ...]:
+        """The scene functions it shows itself, for its mode to define (a mystery's)."""
+        return ()
+
+    def sounds(self) -> tuple[str, ...]:
+        """The sounds it plays itself, for vukery's own to be there if the game has none."""
+        return ()
+
     def mode_started(self, mode: Mode) -> None:
         """Its mode has started."""
         cast(Any, self.__get__(mode, type(mode))).start()

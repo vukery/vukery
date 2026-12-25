@@ -1,0 +1,301 @@
+"""A mystery: one of its prizes, by chance, each with its event and what it plays and shows.
+
+Declared on a mode, like a bank or its music::
+
+    from vukery import Award, Mode, Mystery, Prize, Score, on
+
+    class MysteryHole(Mode):
+        mystery = Mystery(
+            Prize(Award(extra_balls=1), "mystery_extra_ball", sound="extra_ball"),
+            Prize(Score(50_000), "mystery_big_points", scene=big_points),
+            Prize(None, "mystery_light_lock", weight=2),
+        )
+
+        @on.switch("s_mystery_hole")
+        def collect(self):
+            self.mystery.spin()
+
+**A prize** is what it adds to the player (``Score``, ``Award``, points, a function of the mode,
+a tuple of them, as in a mode's ``scoring``; ``None``: nothing), its event, and what plays and
+shows when it's the one: a ``sound`` and a ``scene`` (shown for ``PRIZE_SECONDS``). A plain tuple
+works too: ``(Score(5000), "mystery_small_points", "ding")``. Its ``weight`` is how many tickets
+it has in the draw (1 each by default). ``can_award``, a function of the mode, says when it
+can't be given (an extra ball when one's already lit): landing on it gives the next prize that
+can, in the order they're listed. Its event does the rest: the lock mode lights the lock on
+``mystery_light_lock``.
+
+**``spin()``** spins for ``spins_for`` seconds (5), then lands: nothing's awarded until then.
+It spins like a wheel, fast at first and slowing evenly to a stop: ``sound`` plays on each tick
+(``mystery_tick``: vukery's own, unless the game has a sound by that name), and the prizes'
+scenes turn in a carousel, each sliding in from the right and pushing out the one before (the
+word MYSTERY, in the game's font, when they have none). A
+``scene`` of its own shows instead; ``None`` for either leaves it out. When it lands, the
+prize's scene slides in (or the last slides out), the prize is paid, its sound plays, and its
+event is posted. ``spins_for=0`` lands at once,
+with nothing to spin. ``is_repeatable=False``: never the same prize twice in a row (landing on
+the last one gives the next), unless it's the only one it can give.
+
+Events: ``<name>_spinning`` as it starts spinning, the prize's own, then ``<name>_awarded``
+(``prize``: its event). A spec fixes the prize by its event: ``game.random("mystery_big_points")``.
+"""
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+from vukery.core.groups import Part
+from vukery.core.scoring import Entry, entries, resolve
+from vukery.media.scenes import Scene, SceneFunction, Text, scene_name
+
+if TYPE_CHECKING:
+    from vukery.core.modes import Mode
+
+TICK = "mystery_tick"         # vukery's own (vukery/assets/sounds/); the game's, if it has one
+PRIZE_SECONDS = 2.0           # how long a prize's scene shows
+SPINS_FOR = 5.0
+# seconds apart, at first and by the end: the wheel slows evenly, as it spins
+TICKS = (0.04, 0.35)
+TURNS = (0.3, 1.2)            # the carousel's scenes; each slides in in half its turn
+SLIDE = 0.3                   # seconds the prize's scene takes to slide in
+DEFAULT = object()            # the prizes' scenes, in a carousel (or the word MYSTERY)
+
+
+class Prize(NamedTuple):
+    award: Entry | None
+    event: str
+    sound: str | None = None
+    scene: SceneFunction | str | None = None
+    weight: int = 1
+    can_award: Callable[[Any], bool] | None = None
+
+
+class Mystery(Part["SpinningMystery"]):
+    def __init__(  # smells fine: a game's words for a mystery, each by name
+        self,
+        *prizes: Prize | tuple[Any, ...],
+        spins_for: float = SPINS_FOR,
+        sound: str | None = TICK,
+        scene: SceneFunction | str | None | object = DEFAULT,
+        is_repeatable: bool = True,
+        name: str = "",
+    ):
+        if not prizes:
+            raise ValueError("A mystery needs at least one prize: Mystery(Prize(...), ...)")
+        self.prizes = tuple(p if isinstance(p, Prize) else Prize(*p) for p in prizes)
+        self.spins_for, self.sound, self.is_repeatable = spins_for, sound, is_repeatable
+        self.scene, self.name = scene, name
+        self._spinning_scene: SceneFunction | None = None
+
+    def bind(self, mode: Mode) -> SpinningMystery:
+        return SpinningMystery(self, mode)
+
+    def scenes(self) -> tuple[SceneFunction, ...]:
+        """The scene functions it shows, for its mode to define."""
+        spinning = self.spinning_scenes() if self.spins_for > 0 else []
+        shown = [*spinning, *(prize.scene for prize in self.prizes)]
+        return tuple(dict.fromkeys(function for function in shown if callable(function)))
+
+    def sounds(self) -> tuple[str, ...]:
+        return (self.sound,) if self.sound and self.spins_for > 0 else ()
+
+    def spinning_scenes(self) -> list[SceneFunction | str]:
+        """What turns as it spins: its scene, or by default its prizes' (the word MYSTERY when
+        they have none)."""
+        if self.scene is None:
+            return []
+        if self.scene is not DEFAULT:
+            return [self.scene]  # type: ignore[list-item]
+        prizes = list(dict.fromkeys(p.scene for p in self.prizes if p.scene is not None))
+        return prizes or [self._word()]
+
+    def _word(self) -> SceneFunction:
+        if self._spinning_scene is None:
+            self._spinning_scene = _word(f"{self.name}_spinning", "MYSTERY")
+        return self._spinning_scene
+
+
+def _word(name: str, word: str) -> SceneFunction:
+    """A scene of one word, big, in the game's font."""
+
+    def spinning() -> Scene:
+        return Scene(Text(word, size=0.3))
+
+    setattr(spinning, "scene_name", name)  # noqa: B010
+    return spinning
+
+
+class SpinningMystery:
+    """A mystery, on its running mode."""
+
+    def __init__(self, mystery: Mystery, mode: Mode):
+        self.mystery, self.mode, self.name = mystery, mode, mystery.name
+        self.is_spinning = False
+        self.last: str | None = None
+        self.carousel = _Carousel(_Slowing(mode, f"{mystery.name}_turns", TURNS))
+        self.ticks = _Slowing(mode, f"{mystery.name}_ticks", TICKS)
+
+    def __repr__(self) -> str:
+        return f"<Mystery {self.name}{' (spinning)' if self.is_spinning else ''}>"
+
+    def start(self) -> None:
+        self.is_spinning = False
+
+    def stop(self) -> None:
+        self.is_spinning = False       # the mode's delays, scenes and sounds end with it
+
+    def spin(self) -> None:
+        """Spin, then land on a prize; a spin already going goes on as it was."""
+        if self.is_spinning:
+            return
+        if self.mystery.spins_for <= 0:
+            self._land()
+            return
+
+        self.is_spinning = True
+        self._show_spinning()
+        self.mode.post(f"{self.name}_spinning")
+        self.mode.delay(f"{self.name}_spin", self.mystery.spins_for, self._land)
+
+    def draw(self) -> list[Prize]:
+        """Its tickets: each prize, once for each of its weight."""
+        return [prize for prize in self.mystery.prizes for _ in range(prize.weight)]
+
+    def given_for(self, prize: Prize) -> Prize | None:
+        """What it gives when it lands on ``prize``: that one, or the next it can give, in the
+        order they're listed (and round again). The last one again only if it's all it can."""
+        return self._next(prize, self._can_give) or self._next(prize, self._can_award)
+
+    def _next(self, prize: Prize, can: Callable[[Prize], bool]) -> Prize | None:
+        prizes = self.mystery.prizes
+        start = prizes.index(prize)
+        after = [prizes[(start + offset) % len(prizes)] for offset in range(len(prizes))]
+        return next((each for each in after if can(each)), None)
+
+    def _can_give(self, prize: Prize) -> bool:
+        return self._can_award(prize) and (self.mystery.is_repeatable or prize.event != self.last)
+
+    def _can_award(self, prize: Prize) -> bool:
+        return prize.can_award is None or bool(prize.can_award(self.mode))
+
+    def _show_spinning(self) -> None:
+        seconds = self.mystery.spins_for
+        if sound := self.mystery.sound:
+            self.ticks.start(seconds, lambda: self.mode.play_sound(sound))
+        self.carousel.turn(self.mystery.spinning_scenes(), seconds)
+
+    def _land(self) -> None:
+        prize = self.given_for(self._pick())
+        self._end_spin(prize.scene if prize else None)
+        if prize is None:
+            self.mode.warning_log("%s: no prize can be awarded now", self.name)
+            return
+
+        self.last = prize.event
+        _pay(self.mode, prize)
+        self.mode.post(prize.event)
+        self.mode.post(f"{self.name}_awarded", prize=prize.event)
+
+    def _pick(self) -> Prize:
+        tickets = self.draw()
+        event = self.mode.machine.random.choice([prize.event for prize in tickets])
+        return next(prize for prize in tickets if prize.event == event)
+
+    def _end_spin(self, scene: SceneFunction | str | None) -> None:
+        """The prize's scene slides in, in place of the carousel; with no spin, it's shown."""
+        if not self.is_spinning:
+            if scene is not None:
+                self.mode.show_scene(scene, seconds=PRIZE_SECONDS)
+            return
+
+        self.is_spinning = False
+        self.ticks.stop()
+        self.carousel.stop(scene)
+
+
+class _Slowing:
+    """A step, again and again until it's stopped: the fastest apart at first, slowing evenly
+    to the slowest apart over the seconds it's given."""
+
+    def __init__(self, mode: Mode, name: str, gaps: tuple[float, float]):
+        self.mode, self.name, self.gaps = mode, name, gaps
+        self.started, self.seconds = 0.0, 1.0
+        self.step: Callable[[], Any] = lambda: None
+
+    def start(self, seconds: float, step: Callable[[], Any]) -> None:
+        self.started, self.seconds, self.step = self.mode.machine.clock.now(), seconds, step
+        self._fire()
+
+    def stop(self) -> None:
+        self.mode.cancel_delay(self.name)
+
+    def gap(self) -> float:
+        """How far apart the steps are now."""
+        done = min(1.0, (self.mode.machine.clock.now() - self.started) / self.seconds)
+        fastest, slowest = self.gaps
+        return fastest + (slowest - fastest) * done
+
+    def _fire(self) -> None:
+        self.step()
+        self.mode.delay(self.name, self.gap(), self._fire)
+
+
+class _Carousel:
+    """Scenes sliding in from the right in turn, each pushing out the one before, slowing as it
+    goes, until it stops on the prize's (or the last slides out)."""
+
+    def __init__(self, turns: _Slowing):
+        self.turns, self.mode = turns, turns.mode
+        self.scenes: list[SceneFunction | str] = []
+        self.shown: SceneFunction | str | None = None
+        self.count = 0
+
+    def turn(self, scenes: list[SceneFunction | str], seconds: float) -> None:
+        self.scenes, self.count, self.shown = scenes, 0, None
+        if len(scenes) > 1:
+            self.turns.start(seconds, self._next)
+        elif scenes:
+            self._slide_in(scenes[0], SLIDE)
+
+    def stop(self, scene: SceneFunction | str | None) -> None:
+        self.turns.stop()
+        if scene is not None:
+            self._slide_in(scene, SLIDE, PRIZE_SECONDS)
+        elif self.shown is not None:
+            self.mode.remove_scene(self.shown, exits="left")
+        self.shown = None
+
+    def _next(self) -> None:
+        self.count += 1
+        scene = self.scenes[(self.count - 1) % len(self.scenes)]
+        self._slide_in(scene, self.turns.gap() / 2)
+
+    def _slide_in(
+        self,
+        scene: SceneFunction | str,
+        slide: float,
+        seconds: float | None = None,
+    ) -> None:
+        """In from the right, pushing out what's there; the one before goes, underneath."""
+        before, self.shown = self.shown, scene
+        self.mode.show_scene(scene, seconds=seconds, enters="right", enter_seconds=slide)
+        if before is not None and scene_name(before) != scene_name(scene):
+            self.mode.remove_scene(before)
+
+
+def _pay(mode: Mode, prize: Prize) -> None:
+    """What the prize adds, then what it plays."""
+    if prize.award is not None:
+        _add(mode, prize.award, prize.event)
+
+    if prize.sound:
+        mode.play_sound(prize.sound)
+
+
+def _add(mode: Mode, award: Entry, source: str) -> None:
+    """As a scoring table does: points through the score's adjusters, the rest added."""
+    player = mode.player
+    for variable, amount, _ in entries(award):
+        points = resolve(amount, mode)
+        if variable == "score":
+            mode.score(points, source)
+        elif player is not None:
+            player.put(variable, player.get(variable, 0) + points)

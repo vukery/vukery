@@ -744,6 +744,18 @@ class _Scoring(_Lighting):
         return handle
 
 
+    def scenes_to_define(self) -> tuple[SceneFunction, ...]:
+        """Its scenes, and the ones its parts show themselves (a mystery's), each once."""
+        shown = [function for part in self._part_objects() for function in part.scenes()]
+        return tuple(dict.fromkeys((*self.scene_functions(), *shown)))
+
+    def sounds_of_parts(self) -> tuple[str, ...]:
+        """The sounds its parts play themselves (a mystery's spin)."""
+        return tuple(sound for part in self._part_objects() for sound in part.sounds())
+
+    def _part_objects(self) -> list[Part[Any]]:
+        return [inspect.getattr_static(type(self), name) for name in self._parts()]
+
 
 class _Hooking(_Scoring):
     """Its methods hooked to their events and switches, as it starts."""

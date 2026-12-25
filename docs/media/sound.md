@@ -30,6 +30,10 @@ that configures no tracks has those two, `music` and `effects`.
 **Numbered files are a pool:** with `rev1.ogg`, `rev2.ogg` and `rev3.ogg`,
 `self.play_sound("rev")` plays one of them at random.
 
+**vukery has a sound of its own,** `mystery_tick`, a prize wheel's peg, which a
+[mystery](../modes/mystery.md) plays on each tick as it spins. A game's own file by that
+name plays in its place.
+
 So most sounds need no configuration at all.
 
 ## Playing a sound

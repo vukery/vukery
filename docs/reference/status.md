@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.16<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.17<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -33,6 +33,9 @@ sidebar: each part links to its page, and says what comes later.
 - **[Groups, banks and ladders](../modes/groups.md):** `switch_groups:` (`@on.switch`
   on a group, with `index`), light groups, `Bank` (lane change, in order) and
   `Ladder`, each kept per player. Later: ordering by playfield position.
+- **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, sounds
+  and scenes; a spin with vukery's own sound and the word MYSTERY, or at once. Later: a fixed
+  order, for competition play.
 - **Chance:** `machine.random`, the one source of chance for game code
   ([fixed in specs](../testing/writing-specs.md#fixing-what-chance-picks)).
 
