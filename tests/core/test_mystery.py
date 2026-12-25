@@ -38,7 +38,7 @@ class Hole(Mode):
     )
 
     lone = Mystery(Prize(100, "lone_points"), spins_for=0, is_repeatable=False)
-    plain = Mystery(Prize(100, "plain_points"), Prize(200, "plain_more"))
+    plain = Mystery(Prize(100, "plain_points"), Prize(200, "plain_more"), slows="evenly")
 
     @on.event("collect")
     def collect(self):
@@ -117,19 +117,33 @@ def describe_a_mystery():
         def it_ticks_as_each_scene_arrives(game):
             first_turn, _ = TURNS
             game.post("collect")
-            game.advance(first_turn / 2 - 0.02)
+            game.advance(first_turn / 4)
             expect(game).not_to_have_played("mystery_tick")
-            game.advance(0.04)
+            game.advance(first_turn / 2)
             expect(game).to_have_played("mystery_tick", times=1)
             expect(game.scene()).to_equal("big_points")
 
         def it_turns_its_prizes_scenes_in_a_carousel(game):
             first_turn, _ = TURNS
             game.post("collect")
-            game.advance(0.1)
+            game.advance(first_turn / 2 + 0.01)
             expect(game.scene()).to_equal("big_points")
             game.advance(first_turn)
             expect(game.scene()).to_equal("small_points")
+
+        def it_stays_fast_for_a_couple_of_seconds_then_brakes(game):
+            carousel = game.mode("hole").mystery.carousel
+            game.post("collect")
+            game.advance(2)
+            fast = carousel.count
+            game.advance(SPINS_FOR - 2.1)
+            expect(fast).to_be_greater_than(2 * (carousel.count - fast))
+
+        def it_slows_as_its_told(game):
+            turns = game.mode("hole").plain.carousel.turns
+            game.post("collect_plain")
+            game.advance(SPINS_FOR / 2)
+            expect(turns.gap()).to_be_close_to(sum(TURNS) / 2, 0.01)
 
         def it_turns_slower_and_slower(game):
             carousel = game.mode("hole").mystery.carousel
@@ -264,6 +278,10 @@ def describe_a_mystery():
         game.advance(SPINS_FOR)
         expect(game.times_played("mystery_tick")).to_equal(ticked)
         expect(game).not_to_have_posted("mystery_awarded")
+
+    def it_slows_one_of_its_ways():
+        with pytest.raises(ValueError, match="'late', 'evenly', 'early'"):
+            Mystery((None, "nothing"), slows="suddenly")
 
     def it_needs_a_prize():
         with pytest.raises(ValueError, match="at least one prize"):

@@ -25,11 +25,13 @@ can, in the order they're listed. Its event does the rest: the lock mode lights 
 ``mystery_light_lock``.
 
 **``spin()``** spins for ``spins_for`` seconds (5), then lands: nothing's awarded until then.
-It spins like a wheel, fast at first and slowing evenly to a stop: the prizes' scenes turn in a
+It spins like a wheel, fast at first and slowing to a stop: the prizes' scenes turn in a
 carousel, each sliding in from the right and pushing out the one before (the word MYSTERY, in
 the game's font, when they have none), and ``sound`` ticks as each arrives (``mystery_tick``:
-vukery's own, unless the game has a sound by that name). A
-``scene`` of its own shows instead; ``None`` for either leaves it out. When it lands, the
+vukery's own, unless the game has a sound by that name). ``slows`` is how: ``"late"`` (fast
+for a couple of seconds, then it brakes), ``"evenly"``, ``"early"``, or a function of how far
+through its spin it is (0 to 1) giving how far it has slowed (0 to 1). A ``scene`` of its own
+shows instead; ``None`` for either leaves it out. When it lands, the
 prize's scene slides in and stays up for ``PRIZE_SECONDS`` (or the last slides out), the prize
 is paid, its sound plays as its scene arrives, and its event is posted. ``spins_for=0`` lands
 at once, with nothing to spin. ``is_repeatable=False``: never the same prize twice in a row
@@ -54,7 +56,13 @@ PRIZE_SECONDS = 3.0           # how long a prize's scene stays up
 SPINS_FOR = 5.0
 # seconds between ticks, at first and by the end: the wheel slows evenly, as it spins. Each
 # tick is a scene arriving, after sliding in for half its turn
-TURNS = (0.15, 1.0)
+TURNS = (0.03, 1.0)            # as fast as a scene can slide in, at 60 frames a second
+# how far it has slowed (0 to 1), for how far through its spin it is (0 to 1)
+SLOWS: dict[str, Callable[[float], float]] = {
+    "late": lambda done: done**3,               # fast for a couple of seconds, then it brakes
+    "evenly": lambda done: done,
+    "early": lambda done: 1 - (1 - done) ** 3,  # it brakes at once, then crawls to a stop
+}
 SLIDE = 0.3                   # seconds the prize's scene takes to slide in
 DEFAULT = object()            # the prizes' scenes, in a carousel (or the word MYSTERY)
 
@@ -76,10 +84,12 @@ class Mystery(Part["SpinningMystery"]):
         sound: str | None = TICK,
         scene: SceneFunction | str | None | object = DEFAULT,
         is_repeatable: bool = True,
+        slows: str | Callable[[float], float] = "late",
         name: str = "",
     ):
         if not prizes:
             raise ValueError("A mystery needs at least one prize: Mystery(Prize(...), ...)")
+        self.slows = _slowing(slows)
         self.prizes = tuple(p if isinstance(p, Prize) else Prize(*p) for p in prizes)
         self.spins_for, self.sound, self.is_repeatable = spins_for, sound, is_repeatable
         self.scene, self.name = scene, name
@@ -130,7 +140,8 @@ class SpinningMystery:
         self.mystery, self.mode, self.name = mystery, mode, mystery.name
         self.is_spinning = False
         self.last: str | None = None
-        self.carousel = _Carousel(_Slowing(mode, f"{mystery.name}_turns", TURNS), self._tick)
+        turns = _Slowing(mode, f"{mystery.name}_turns", TURNS, mystery.slows)
+        self.carousel = _Carousel(turns, self._tick)
 
     def __repr__(self) -> str:
         return f"<Mystery {self.name}{' (spinning)' if self.is_spinning else ''}>"
@@ -211,12 +222,26 @@ class SpinningMystery:
         return 0.0
 
 
-class _Slowing:
-    """A step, again and again until it's stopped: the fastest apart at first, slowing evenly
-    to the slowest apart over the seconds it's given."""
+def _slowing(slows: str | Callable[[float], float]) -> Callable[[float], float]:
+    if callable(slows):
+        return slows
+    if slows not in SLOWS:
+        raise ValueError(f"A mystery slows {', '.join(map(repr, SLOWS))}, or as a function does")
+    return SLOWS[slows]
 
-    def __init__(self, mode: Mode, name: str, gaps: tuple[float, float]):
-        self.mode, self.name, self.gaps = mode, name, gaps
+
+class _Slowing:
+    """A step, again and again until it's stopped: the fastest apart at first, slowing (as
+    ``slows`` says) to the slowest apart over the seconds it's given."""
+
+    def __init__(
+        self,
+        mode: Mode,
+        name: str,
+        gaps: tuple[float, float],
+        slows: Callable[[float], float],
+    ):
+        self.mode, self.name, self.gaps, self.slows = mode, name, gaps, slows
         self.started, self.seconds = 0.0, 1.0
         self.step: Callable[[], Any] = lambda: None
 
@@ -231,7 +256,7 @@ class _Slowing:
         """How far apart the steps are now."""
         done = min(1.0, (self.mode.machine.clock.now() - self.started) / self.seconds)
         fastest, slowest = self.gaps
-        return fastest + (slowest - fastest) * done
+        return fastest + (slowest - fastest) * self.slows(done)
 
     def _fire(self) -> None:
         self.step()

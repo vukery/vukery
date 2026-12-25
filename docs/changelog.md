@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.18<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.19<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.19 (2026-12-24)
+
+- **A [mystery](modes/mystery.md) says how it slows,** with `slows=`: `"late"` (the default:
+  fast for a couple of seconds, then it brakes), `"evenly"`, `"early"`, or a function. It
+  starts a lot faster too, a scene each 0.03 seconds.
 
 ## 0.2.18 (2026-12-24)
 
