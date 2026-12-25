@@ -5,7 +5,14 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.17<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.18<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.18 (2026-12-24)
+
+- **A [mystery](modes/mystery.md)'s spin is in time with its sound:** each scene ticks as it
+  arrives in the middle of the display (0.15 seconds apart at first, slowing evenly to 1
+  second), and the prize's sound plays as its scene arrives. The prize's scene stays up for 3
+  seconds, not 2.
 
 ## 0.2.17 (2026-12-24)
 

@@ -46,7 +46,7 @@ class MysteryHole(Mode):
 | `award` | what it adds to the player, as in a mode's [`scoring`](scoring.md): points, `Score(...)`, `Award(...)`, a function of the mode, or a tuple of them. `None` adds nothing |
 | `event` | posted when it's the prize. Other modes react to it: the lock mode lights the lock on `mystery_light_lock` |
 | `sound` | plays when it's the prize |
-| `scene` | turns in the carousel as it spins, and slides in when it's the prize, for 2 seconds. A scene function needn't be listed in the mode's `scenes` |
+| `scene` | turns in the carousel as it spins, and slides in when it's the prize, staying up for 3 seconds. A scene function needn't be listed in the mode's `scenes` |
 | `weight` | its tickets in the draw: a prize with `weight=2` comes up twice as often as one with 1 |
 | `can_award` | a function of the mode: when it says no, the prize can't be given (an extra ball when one's lit already), and landing on it gives the next one that can |
 
@@ -63,14 +63,12 @@ want them given.
 ## Spinning
 
 `spin()` spins for 5 seconds, then lands, and nothing's awarded until it has. It spins like
-a wheel, fast at first and slowing evenly to a stop:
+a wheel, fast at first and slowing evenly to a stop: the prizes' scenes turn in a carousel,
+each sliding in from the right and pushing out the one before, and it ticks as each arrives in
+the middle. They're 0.15 seconds apart at first, and 1 second apart by the end.
 
-- **it ticks,** 0.04 seconds apart at first and 0.35 by the end;
-- **the prizes' scenes turn in a carousel,** each sliding in from the right and pushing out the
-  one before: 0.3 seconds each at first, 1.2 by the end.
-
-When it lands, the prize's scene slides in (a
-prize with none lets the last one slide out), the prize is paid, its sound plays, and its
+When it lands, the prize's scene slides in and stays up for 3 seconds (a prize with none lets
+the last one slide out). The prize is paid, its sound plays as its scene arrives, and its
 event is posted.
 A `spin()` while it's spinning changes nothing.
 

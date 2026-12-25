@@ -6,7 +6,7 @@ import pytest
 
 from tests.helpers import basic_machine
 from vukery import Mystery
-from vukery.core.mystery import PRIZE_SECONDS, SPINS_FOR, TURNS
+from vukery.core.mystery import PRIZE_SECONDS, SLIDE, SPINS_FOR, TURNS
 from vukery.media.sounds import OWN_SOUNDS
 from vukery.testing import GameRig, expect
 
@@ -89,9 +89,10 @@ def game(folder):
 
 
 def _spun(game, prize):
+    """It has spun, and landed on ``prize``, whose scene has slid in."""
     game.random(prize)
     game.post("collect")
-    game.advance(SPINS_FOR + 0.1)
+    game.advance(SPINS_FOR + SLIDE + 0.1)
 
 
 def describe_a_mystery():
@@ -110,8 +111,17 @@ def describe_a_mystery():
             game.advance(0.9)
             last = game.times_played("mystery_tick") - before_the_last
 
-            expect(first).to_be_greater_than(3 * last)
-            expect(last).to_be_greater_than(1)
+            expect(first).to_be_greater_than(2 * last)
+            expect(last).to_be_greater_than(0)
+
+        def it_ticks_as_each_scene_arrives(game):
+            first_turn, _ = TURNS
+            game.post("collect")
+            game.advance(first_turn / 2 - 0.02)
+            expect(game).not_to_have_played("mystery_tick")
+            game.advance(0.04)
+            expect(game).to_have_played("mystery_tick", times=1)
+            expect(game.scene()).to_equal("big_points")
 
         def it_turns_its_prizes_scenes_in_a_carousel(game):
             first_turn, _ = TURNS
@@ -176,6 +186,19 @@ def describe_a_mystery():
         def it_plays_and_shows_the_prize(game):
             _spun(game, "mystery_big_points")
             expect(game).to_have_played("target_hit")
+            expect(game.scene()).to_equal("big_points")
+
+        def it_plays_the_prizes_sound_as_its_scene_arrives(game):
+            game.random("mystery_big_points")
+            game.post("collect")
+            game.advance(SPINS_FOR + 0.1)
+            expect(game).not_to_have_played("target_hit")
+            game.advance(SLIDE)
+            expect(game).to_have_played("target_hit")
+
+        def it_keeps_the_prize_up_a_while(game):
+            _spun(game, "mystery_big_points")
+            game.advance(PRIZE_SECONDS - SLIDE - 0.3)
             expect(game.scene()).to_equal("big_points")
 
         def it_shows_the_prize_for_a_moment(game):
