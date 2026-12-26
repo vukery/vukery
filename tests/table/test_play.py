@@ -93,6 +93,28 @@ def describe_the_devices():
         play.plunge(0.5)
         expect(play.table.balls[0].vy).to_equal(play.setup.plunges / 2)
 
+    def it_launches_a_shooter_lanes_ball_the_game_ejects_with_its_coil():
+        from dataclasses import replace
+
+        for is_auto, launched in ((True, True), (False, False)):
+            play = _play(devices=_devices(replace(LANE, is_auto_launch=is_auto)))
+            play.update(_state(bd_lane=1))
+            play.update(_state(bd_lane=0))
+            expect(play.table.balls[0].vy > 0).to_equal(launched)
+
+    def it_launches_only_a_lane_with_a_coil_unless_its_section_says():
+        from vukery.table.setup import setup
+
+        def lane(coil, settings):
+            device = {"name": "bd_lane", "switches": ["s_lane"], "is_mechanical_eject": True,
+                      "eject_coil": coil}
+            layout = {"ball_devices": [device], "positions": {"playfield": {"s_lane": [0.9, 0.1]}}}
+            return setup({"devices": {"bd_lane": settings}}, layout, 2.0).devices["bd_lane"]
+
+        expect(lane("c_auto_kicker", {}).is_auto_launch).to_be_true()
+        expect(lane("", {}).is_auto_launch).to_be_false()
+        expect(lane("c_auto_kicker", {"is_auto_launch": False}).is_auto_launch).to_be_false()
+
     def it_puts_a_ball_already_in_a_shooter_lane_on_the_table():
         play = _play(devices=_devices(LANE))
         play.update(_state(bd_lane=1))

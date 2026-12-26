@@ -82,6 +82,7 @@ class Device:
     mouth: Spot | None = None
     eject: Eject | None = None
     rests: Spot | None = None     # a mechanical one's ball, kept on the table here
+    is_auto_launch: bool = False  # a shooter lane its coil launches: ejected, its ball goes
 
 
 @dataclass
@@ -186,8 +187,15 @@ def _device(device: dict[str, Any], section: dict[str, Any], where: _Where) -> D
 
     mouth = Spot(name, *xy, float(settings.get("radius", MOUTH)), _level(settings))
     if device.get("is_mechanical_eject") and switches:
-        return replace(base, rests=replace(mouth, name=switches[0]))
+        return replace(base, rests=replace(mouth, name=switches[0]),
+                       is_auto_launch=_is_auto_launch(device, settings))
     return replace(base, mouth=mouth, eject=_eject(device, settings, where, mouth))
+
+
+def _is_auto_launch(device: dict[str, Any], settings: dict[str, Any]) -> bool:
+    """Whether a shooter lane's ball goes by itself once the game ejects it: as the section says,
+    or if the lane has a coil to launch it (an auto-kicker); without, only the plunger shoots."""
+    return bool(settings.get("is_auto_launch", bool(device.get("eject_coil"))))
 
 
 def _level(settings: dict[str, Any]) -> str:
@@ -226,11 +234,12 @@ def _switches(
 def _on(layout: dict[str, Any], section: dict[str, Any], devices: dict[str, Device],
         made: Parts) -> set[str]:
     """The machine's switches a ball closes by rolling over: all but those ``_off`` says, those
-    the section says aren't on the table, and the drop targets'."""
+    the section says aren't on the table, and the drop targets' (a bank's, both its switches)."""
     known = {str(mapping(s).get("name")) for s in layout.get("switches", [])}
     switches = mapping(section.get("switches"))
     not_on = {name for name, settings in switches.items() if settings is False}
-    return known - _off(layout, devices) - not_on - {target.name for target in made.targets}
+    targets = {target.name for target in made.targets} | {b.all_down for b in made.banks.values()}
+    return known - _off(layout, devices) - not_on - targets
 
 
 def _off(layout: dict[str, Any], devices: dict[str, Device]) -> set[str]:

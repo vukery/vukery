@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 from vukery.table.config import PLAYFIELD
 
-RADIUS = 0.0135 / 0.514       # a 1 1/16 inch ball, on a 20 1/4 inch wide playfield (in widths)
+RADIUS = 0.022                # widths: a little under a 1 1/16 inch ball on a 45 inch long
+                              # playfield, the table's two widths (0.0236), which looks too big
 FASTEST = 10.0                # widths a second: no ball goes faster, whatever hits it
 STILL = 0.02                  # widths a second into a wall: slower, and it stops bouncing
 

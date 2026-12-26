@@ -85,7 +85,9 @@ assets/table/ramp_over.png
   - **magenta** (255, 0, 255) is a drop target, as wide and at whatever angle it's painted: a
     wall while it's up, floor once it's down. It belongs to the drop target whose switch is
     placed nearest; a ball knocks it down, and its reset and knockdown coils raise and drop it.
-    A drop target with no magenta keeps the `angle` and `width` its section gives it.
+    A drop target with no magenta keeps the `angle` and `width` its section gives it. Its face
+    is the front of the paint, on the side with the more floor, so paint it where the target
+    stands and the wall behind it black.
   - **cyan** (0, 255, 255) is a rollover: floor, and a ball rolling over it closes the nearest
     other switch. Paint a lane's, an inlane's or a star rollover's patch where its wire is.
   - **green alone** (0, 255, 0), with no red touching it, is a spinner: floor, painted as its
@@ -149,6 +151,8 @@ dashboard:
       s_coin: false
     drop_targets:
       dt_left: {angle: 270, width: 0.05}
+    banks:                        # drop targets with one switch for them all
+      s_bombs: {targets: 5, all_down: s_bombs_down, reset_coil: c_bombs_reset}
     gates:                        # gates a coil opens: a place near the painted gate
       c_loop_gate: [0.73, 0.47]
       c_diverter: {at: [0.4, 0.8], level: ramp}
@@ -163,18 +167,20 @@ The balls roll and the flippers swing as they would on a real table, but `vuk me
 play it at real time.
 
 Places are `[x, y]`: fractions of the playfield from its bottom left, as the dashboard's
-positions are. Sizes are in playfield widths. Angles are in degrees, counterclockwise from
+positions are. Sizes are in playfield widths: the ball is 0.044 across, a little under a
+1 1/16 inch ball on a 45 inch playfield (which the table's two widths long stand for). Angles are in degrees, counterclockwise from
 pointing right, so 90 is up the table. A switch, flipper, device or drop target is on the
 playfield unless it says `level:`.
 
 | Part | What it does |
 |---|---|
 | **Flippers** | Each follows the machine's flipper by its name, or `follows:` another name, so several can flip on one button. `pivot`, `length`, `base` and `tip` (its radii), `rest` and `up` (its angles). |
-| **Devices** | A ball device's **mouth** is where its first switch is placed, unless it says (`mouth`, `radius`). A ball rolling in closes its next switch, or taps its entrance switch. One that ejects to the playfield puts the ball out at its mouth (or `eject: at`), going `angle` at `speed` (by default 270, down the table, at 1 width a second: drag its arrow with F3 to aim it). |
+| **Devices** | A ball device's **mouth** is where its first switch is placed, unless it says (`mouth`, `radius`). A ball rolling in closes its next switch, or taps its entrance switch. One that ejects to the playfield puts the ball out at its mouth (or `eject: at`), going `angle` at `speed` (by default 270, down the table, at 1 width a second: drag its arrow with F3 to aim it). A shooter lane's ball waits for the plunger; one with an `eject_coil` (an auto-kicker) launches it too when the game ejects it, unless it says `is_auto_launch: false`. |
 | **Switches** | Every switch placed on the playfield closes as a ball rolls over it, within `radius`. Flipper buttons and the start, tilt, coin and service switches don't, and nor does one that says `false`. |
 | **Slingshots and pop bumpers** | An autofire coil's switch is a rubber. Paint its kicking face blue in your map, and place the switch nearest it: a ball against the blue closes it. Without blue for it, a ball against any wall within the switch's `radius` closes it. While the game has the coil on, the ball's kicked off at `kick` widths a second, as the coil's hardware rule would, without waiting for the game. |
 | **Spinners** | painted green alone, or `is_spinner: true` on a switch with no paint. A ball going through spins it, its switch closing once a spin as it slows to a stop. The faster the ball, the faster and longer it spins. |
 | **Drop targets** | Where its switch is placed, a wall while it's up, its face looking `angle` (270: down the table), `width` across. A ball knocks it down and closes its switch. Its reset coils (its own, its bank's) raise it, and its knockdown coil drops it. Pressing its switch in vuk me drops it too. |
+| **Banks with one switch** | Some older games' banks ([COMBAT](https://github.com/deathsave/combat)'s B.O.M.B.S.) have one switch for all their targets, under `banks:`. Each patch of magenta painted nearest that switch is a target, or one long patch is cut into `targets` side by side (without paint, they stand where the switch is placed, each `width` across, facing `angle`). Each target that drops closes the switch a moment; the last closes `all_down`, until `reset_coil` raises them. If the game's reset is an autofire coil on `all_down`, the bank rises by itself, as the coil's hardware rule would. |
 | **Gates a coil opens** | The painted gate nearest the place under its coil's name in `gates:` (on its `level:`) is open both ways while the coil's on, and shut, as painted, while it's off. |
 | **Portals** | A ball that comes into one on level `from` (default: playfield), going within 90 degrees of `heading` (if it has one), carries on from `out` (default: `at`) on level `to`. A ramp's entrance takes balls going up onto it. Another takes one that rolls back down, and its end puts the ball back on the playfield. |
 

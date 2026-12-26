@@ -7,8 +7,8 @@ from vukery.core.errors import ConfigError
 from vukery.core.yaml_values import mapping
 
 SECTIONS = frozenset(
-    {"levels", "portals", "flippers", "devices", "switches", "drop_targets", "plunger", "keys",
-     "gates", "pace"},
+    {"levels", "portals", "flippers", "devices", "switches", "drop_targets", "banks", "plunger",
+     "keys", "gates", "pace"},
 )
 SLOPE = 6.5                   # degrees: a playfield's usual pitch
 PLAYFIELD = "playfield"       # the bottom level, that every table has
@@ -22,9 +22,24 @@ def check(data: Any) -> dict[str, Any]:
     _check_levels(mapping(section.get("levels"), "dashboard: table: levels"))
     portals = mapping(section.get("portals"), "dashboard: table: portals")
     _check_portals(portals, set(slopes(section)))
+    _check_parts(section)
+    return section
+
+
+def _check_parts(section: dict[str, Any]) -> None:
+    """Its gates and banks."""
     for coil, settings in mapping(section.get("gates"), "dashboard: table: gates").items():
         gate_place(coil, settings, set(slopes(section)))
-    return section
+    for name, settings in mapping(section.get("banks"), "dashboard: table: banks").items():
+        _check_bank(name, mapping(settings, f"dashboard: table: banks: {name}"))
+
+
+def _check_bank(name: str, settings: dict[str, Any]) -> None:
+    match settings.get("targets"):
+        case int() as count if count >= 1:
+            pass
+        case _:
+            raise ConfigError(f"dashboard: table: banks: {name}: targets: how many, 1 or more")
 
 
 def gate_place(coil: str, settings: Any, levels: set[str]) -> tuple[str, float, float]:

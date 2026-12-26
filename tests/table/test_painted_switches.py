@@ -9,7 +9,7 @@ from vukery.table.painted import found, owners, shape
 from vukery.table.play import shaped, spinning
 from vukery.table.setup import Setup
 from vukery.table.table import Level, Spot, Table
-from vukery.table.target import DropTarget
+from vukery.table.target import THICK, DropTarget
 from vukery.testing import expect
 
 ACROSS, DOWN = 400, 800
@@ -131,6 +131,28 @@ def describe_a_painted_drop_target():
         made = shaped([left, right], {"playfield": found(image)}, {"playfield": level})
         expect([round(t.x, 2) for t in made]).to_equal([0.25, 0.75])
         expect(round(made[1].width, 2)).to_be_greater_than(0.25)
+
+    def it_faces_the_floor_not_the_wall_behind_it():
+        for wall, facing in (((150, 404, 250, 460), 90), ((150, 340, 250, 396), 270)):
+            def against(draw, wall=wall):
+                draw.rectangle(wall, fill="black")
+                draw.rectangle((150, 396, 250, 404), fill=MAGENTA)
+            image = _drops(against)
+            level = Level(Field.from_image(image))
+            (made,) = shaped([DropTarget("s_drop", 0.5, 1.0)], {"playfield": found(image)},
+                             {"playfield": level})
+            expect(round(made.angle) % 360).to_equal(facing)
+
+    def it_puts_its_face_at_the_front_of_the_paint():
+        def thick(draw):
+            draw.rectangle((150, 404, 250, 460), fill="black")
+            draw.rectangle((150, 380, 250, 404), fill=MAGENTA)     # 24 pixels deep
+        image = _drops(thick)
+        level = Level(Field.from_image(image))
+        (made,) = shaped([DropTarget("s_drop", 0.5, 1.0)], {"playfield": found(image)},
+                         {"playfield": level})
+        edge = (800 - 380) / 400                    # its front, in widths
+        expect(abs(made.y + THICK - edge)).to_be_less_than(0.003)   # its front face there
 
     def it_leaves_a_drop_target_with_no_paint_as_configured():
         image = _drops(lambda d: None)

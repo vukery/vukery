@@ -93,11 +93,23 @@ def _table_section(machine: Machine, settings: DashboardConfig) -> dict[str, Any
 
 
 def _with_coils(machine: Machine, section: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The table's section, each gate it opens with a coil a coil the machine has."""
+    """The table's section, each gate it opens with a coil a coil the machine has, and each bank's
+    switches and coil the machine's."""
     for coil in mapping(section).get("gates", {}) if section else ():
         if coil not in machine.coils:
             raise ConfigError(f"dashboard: table: gates: {coil}: no coil named {coil}")
+    for name, bank in mapping(mapping(section).get("banks")).items():
+        _check_bank(machine, str(name), mapping(bank))
     return section
+
+
+def _check_bank(machine: Machine, name: str, bank: dict[str, Any]) -> None:
+    where = f"dashboard: table: banks: {name}"
+    for switch in (name, bank.get("all_down")):
+        if switch and switch not in machine.switches.switches:
+            raise ConfigError(f"{where}: no switch named {switch}")
+    if (coil := bank.get("reset_coil")) and coil not in machine.coils:
+        raise ConfigError(f"{where}: reset_coil: no coil named {coil}")
 
 
 def _where(machine: Machine) -> str:
@@ -164,6 +176,7 @@ def layout(machine: Machine) -> dict[str, Any]:
                 "tags": list(d.config.tags),
                 "eject_targets": list(d.config.eject_targets),
                 "is_mechanical_eject": d.config.is_mechanical_eject,
+                "eject_coil": d.config.eject_coil or "",
             }
             for name, d in machine.ball_devices.items()
         ],

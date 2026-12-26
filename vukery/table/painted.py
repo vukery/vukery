@@ -122,3 +122,13 @@ def shape(patch: list[Pixel], size: tuple[int, int]) -> tuple[float, float, floa
     along = long_way(points, (mx, my))
     reach = [(x - mx) * math.cos(along) + (y - my) * math.sin(along) for x, y in points]
     return mx, my, math.degrees(along) + 90, max(reach) - min(reach) + 1 / width
+
+
+def front(patch: list[Pixel], size: tuple[int, int], middle: tuple[float, float],
+          angle: float) -> float:
+    """How far a patch's front reaches from its ``middle``, the way ``angle`` (degrees) looks,
+    in widths."""
+    width, height = size
+    nx, ny = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return max(((c + 0.5) / width - middle[0]) * nx + ((height - r - 0.5) / width - middle[1]) * ny
+               for c, r in patch)

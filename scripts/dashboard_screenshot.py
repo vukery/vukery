@@ -8,7 +8,8 @@ dashboard with its own drawing code into a PNG, as ``vuk me`` shows it.
         [--font Quicksand-Regular.ttf] [--ball 0.5,0.4]
 
 ``--hold`` closes a switch for the picture (shown green); ``--tap`` hits one
-once, after the game starts; ``--seconds`` is how long the game runs before
+once, after the game starts (a number waits that many seconds: ``--tap s_pit_fuel --tap 7``);
+``--seconds`` is how long the game runs before
 the picture; ``--font`` adds a font file the machine has installed and this
 computer doesn't (for this run only: nothing is installed); ``--ball`` puts a ball on the
 table there (fractions of the playfield, as its places are), for a game with balls on its
@@ -46,8 +47,11 @@ def _play(game: GameRig, taps: list[str], holds: list[str], seconds: float) -> N
         game.plunge()
 
     for name in taps:
-        game.switch(name)
-        game.advance(0.5)
+        if name.replace(".", "", 1).isdigit():
+            game.advance(float(name))
+        else:
+            game.switch(name)
+            game.advance(0.5)
     game.advance(seconds)
     for name in holds:
         game.switch(name, state="active")

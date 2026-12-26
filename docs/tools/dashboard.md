@@ -14,15 +14,15 @@ with vukery's `v_` as its icon in the Dock or taskbar. It draws an even 60 frame
 the game and its displays full screen, with no dashboard. See
 [The vuk command](cli.md).
 
-![The dashboard: modes, switches, a DMD and a playfield](../images/dashboard/combat.webp)
+![The dashboard: modes, switches, a backbox, a DMD and a playfield with balls on it](../images/dashboard/combat.webp)
 
-*[COMBAT](https://github.com/deathsave/combat) on ball 1: its modes by priority, the switches
-(the ball's in the trough's second slot), its DMD, and its playfield with the lights lit.*
+*[COMBAT](https://github.com/deathsave/combat) mid-game: its modes by priority, the switches, its
+backglass, its DMD, and its playfield with the lights lit and three balls on its table.*
 
 ![The dashboard: modes, a backbox, an apron display and a playfield](../images/dashboard/grand-prix.webp)
 
-*[Grand Prix](https://github.com/deathsave/grand-prix) on ball 1, with its own backbox and
-playfield art, its apron display, and two balls in play on its table.*
+*[Grand Prix](https://github.com/deathsave/grand-prix) mid-race, with its own backbox and
+playfield art, its apron display, and three balls in play on its table.*
 
 ## What's on it
 

@@ -21,7 +21,9 @@ dashboard:
       upper_left: {follows: left_flipper, pivot: [0.08, 0.6], length: 0.1, rest: -20, up: 30}
     devices:                      # a ball device's mouth: where its first switch is placed (default)
       bd_trough: {mouth: [0.48, 0.04], radius: 0.06}      # the drain
-      bd_plunger: {mouth: [0.85, 0.5]}                    # mechanical: its ball waits here for the plunger
+      bd_plunger: {mouth: [0.85, 0.5], is_auto_launch: false}   # mechanical: its ball waits here for
+                                  # the plunger; is_auto_launch: the ball goes once the game ejects
+                                  # it (default: true if it has an eject_coil, an auto-kicker)
       bd_kicker: {mouth: [0.3, 0.75], eject: {angle: 300, speed: 1.0}}   # going 300 degrees (90: up;
                                   # default: 270, down the table, at 1)
       bd_lock: {mouth: [0.7, 0.8], radius: 0.04, eject: {at: [0.7, 0.77], angle: 250, speed: 1.2}}
@@ -33,6 +35,13 @@ dashboard:
       s_spinner: {is_spinner: true}             # its switch closes once a spin, as a ball goes through
     drop_targets:                 # each a wall while it's up, where its switch is placed
       dt_left: {angle: 270, width: 0.05}        # the way its face looks (270: down the table); widths
+    banks:                        # drop targets with one switch for them all: the magenta nearest it
+      s_bombs:                    # (each patch a target, or one cut into them), or where it's placed
+        targets: 3                # required: how many
+        all_down: s_bombs_down    # closed once they're all down (default: none)
+        reset_coil: c_bombs_reset # raises them (default: none)
+        angle: 270                # with no paint: the way their faces look (default: 270)
+        width: 0.05               # each one's, across (default: 0.05)
     gates:                        # a coil's: the painted gate nearest here, open while it's on
       c_diverter: [0.6, 0.7]      # or {at: [x, y], level: ramp} (default level: playfield)
     plunger:

@@ -16,18 +16,20 @@ from PIL import Image
 
 from vukery.core.yaml_values import mapping
 from vukery.table.ball import RADIUS, Ball
+from vukery.table.bank import Bank, cut
 from vukery.table.config import PLAYFIELD, SLOPE, gate_place
 from vukery.table.field import Field, sized
 from vukery.table.gate import Gate, Pixel, gates, wired
-from vukery.table.painted import SPINNER, Patches, found, owners, shape
+from vukery.table.painted import SPINNER, Patches, found, front, owners, shape
 from vukery.table.parts import Message, Moving, switch
 from vukery.table.setup import Device, Setup, setup, vukerys_own
 from vukery.table.table import Level, Spot, Table
-from vukery.table.target import DropTarget
+from vukery.table.target import THICK, DropTarget
 
 NUDGE = 0.25                  # widths a second a nudge gives every ball
 NUDGES_WITHIN = 1.0           # seconds: two nudges this close, and the tilt bob swings
 LANE = 0.2                    # widths under a shooter lane's switch the plunger reaches
+FACING = 0.06                 # widths in front of a painted drop target, looked at for floor
 TAP = 0.05                    # seconds an entrance switch is closed for, a ball going by
 
 def from_layout(layout: dict[str, Any]) -> Play:
@@ -39,7 +41,7 @@ def from_layout(layout: dict[str, Any]) -> Play:
     levels = {name: _with_painted(level, paint[name], made.switches, name)
               for name, level in wire(levels, gate_spots(section, made.length)).items()}
     switches = [_painted(spot, levels) for spot in made.switches]
-    targets = shaped(made.parts.targets, paint, levels)
+    targets = shaped(made.parts.targets, paint, levels, made.parts.banks)
     devices = made.devices.values()
     rests = [d.rests for d in devices if d.rests]
     table = Table(levels, made.flippers, [*switches, *rests], [d.mouth for d in devices if d.mouth],
@@ -94,26 +96,54 @@ def spinning(made: Setup, paint: dict[str, Patches], levels: dict[str, Level]) -
     return dataclasses.replace(made, parts=parts)
 
 
-def shaped(targets: list[DropTarget], paint: dict[str, Patches],
-            levels: dict[str, Level]) -> list[DropTarget]:
+def shaped(targets: list[DropTarget], paint: dict[str, Patches], levels: dict[str, Level],
+           banks: dict[str, Bank] | None = None) -> list[DropTarget]:
     """The drop targets, each shaped as the magenta on its level painted nearest its switch, if
-    there's some (its biggest patch)."""
+    there's some (its biggest patch); a bank's, as its targets (``_shapes_of``)."""
     owned: dict[tuple[str, Pixel], str] = {}
     for name, level in levels.items():
         spots = {t.name: (t.x, t.y) for t in targets if t.level == name}
         found_here = owners(paint[name]["magenta"], spots, level.size)
         owned.update({(name, pixel): owner for pixel, owner in found_here.items()})
-    return [_shape_of(t, paint[t.level]["magenta"], owned, levels[t.level].size) for t in targets]
+    return [made for t in targets
+            for made in _shapes_of(t, _mine(t, paint[t.level]["magenta"], owned),
+                                   levels[t.level], (banks or {}).get(t.name))]
 
 
-def _shape_of(target: DropTarget, patches: list[list[Pixel]],
-              owned: dict[tuple[str, Pixel], str], size: tuple[int, int]) -> DropTarget:
-    """``target``, shaped as its biggest patch of magenta, if it has one."""
-    mine = [p for p in patches if owned.get((target.level, p[0])) == target.name]
-    if not mine:
-        return target
-    x, y, angle, width = shape(max(mine, key=len), size)
-    return dataclasses.replace(target, x=x, y=y, angle=angle, width=width)
+def _mine(target: DropTarget, patches: list[list[Pixel]],
+          owned: dict[tuple[str, Pixel], str]) -> list[list[Pixel]]:
+    """``target``'s patches of magenta, the biggest first."""
+    return sorted((p for p in patches if owned.get((target.level, p[0])) == target.name),
+                  key=len, reverse=True)
+
+
+def _shapes_of(target: DropTarget, mine: list[list[Pixel]], level: Level,
+               bank: Bank | None) -> list[DropTarget]:
+    """``target``, shaped as its biggest patch of magenta (``mine``), if it has one; a bank, as
+    each of its patches, or its one cut into its targets."""
+    if bank and len(mine) > 1:
+        return [_shape_of(target, patch, level) for patch in mine]
+    one = _shape_of(target, mine[0], level) if mine else target
+    return cut(one, bank.targets) if bank else [one]
+
+
+def _shape_of(target: DropTarget, patch: list[Pixel], level: Level) -> DropTarget:
+    """``target``, shaped as ``patch``, facing the open side, its face at the patch's front."""
+    x, y, angle, width = shape(patch, level.size)
+    angle = _facing(level, x, y, angle)
+    ahead = front(patch, level.size, (x, y), angle) - THICK
+    face = math.radians(angle)
+    return dataclasses.replace(target, x=x + math.cos(face) * ahead,
+                               y=y + math.sin(face) * ahead, angle=angle, width=width)
+
+
+def _facing(level: Level, x: float, y: float, angle: float) -> float:
+    """``angle`` (degrees), or the other way, whichever looks out on more floor."""
+    def room(way: float) -> float:
+        return level.field.distance(x + math.cos(way) * FACING, y + math.sin(way) * FACING)
+
+    face = math.radians(angle)
+    return angle if room(face) >= room(face + math.pi) else (angle + 180) % 360
 
 
 def _painted(spot: Spot, levels: dict[str, Level]) -> Spot:
@@ -251,7 +281,7 @@ class Play:
             self._ejected(device)
 
     def _ejected(self, device: Device) -> None:
-        if device.rests and (balls := self._in_lane(device.rests)):
+        if device.rests and device.is_auto_launch and (balls := self._in_lane(device.rests)):
             balls[0].vy = self.setup.plunges
         elif device.eject:
             ball = self.table.add(*device.eject.at)

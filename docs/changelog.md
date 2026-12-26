@@ -5,7 +5,20 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.24<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.25<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.25 (2026-12-25)
+
+- **Banks of drop targets with one switch for them all** ([COMBAT](https://github.com/deathsave/combat)'s B.O.M.B.S.), under the table
+  section's `banks:`: each patch of magenta painted nearest the switch a target, or one long
+  patch cut into `targets`. Each that drops closes the switch a moment, the last closes
+  `all_down`, and `reset_coil` raises them, by itself if it's an autofire coil's.
+- **A painted drop target comes back up** when its reset coil fires (it stayed down), and faces
+  the floor, its face at the front of its paint.
+- **A shooter lane launches its ball only with an auto-kicker** (an `eject_coil`), or if its
+  device says `is_auto_launch: true`; without, only the plunger shoots it.
+- **The ball is smaller:** 0.044 widths across, from 0.0525.
+- The dashboard's pictures of [COMBAT](https://github.com/deathsave/combat) and Grand Prix, mid-game, with balls on their tables.
 
 ## 0.2.24 (2026-12-25)
 

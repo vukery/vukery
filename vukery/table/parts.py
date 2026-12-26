@@ -18,7 +18,8 @@ and pop bumpers, spinners and drop targets.
   green alone, in the map; else its whole speed), and slows to a stop, its switch closing once a
   spin: a hard shot spins it many times, a soft one once or twice.
 - **A drop target** is a wall while it's up. A ball knocks it down and closes its switch; its
-  reset coils (its own, its bank's) raise it, and its knockdown coil drops it.
+  reset coils (its own, its bank's) raise it, and its knockdown coil drops it. A bank with one
+  switch for all its targets is :mod:`vukery.table.bank`'s.
 """
 
 import math
@@ -26,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from vukery.core.yaml_values import mapping
+from vukery.table.bank import Bank, banks, whole
 from vukery.table.config import PLAYFIELD
 from vukery.table.portal import Portal
 from vukery.table.table import Change, Table
@@ -37,6 +39,8 @@ SPINS = 5.0                   # spins a second a spinner starts at, for each wid
 SPIN_DOWN = 12.5              # spins a second it slows by, each second: as many spins as the
                               # square of the ball's speed
 TURNS = 0.25                  # widths a second a ball must cross a blade at to turn it
+RISES = 0.15                  # seconds after its last target's down that a bank's rule raises it
+KNOCKED = 0.05                # seconds a bank's switch is closed for, as each target drops
 CLOSED = 0.01                 # seconds its switch is closed for, at the least, each spin
 
 Message = dict[str, Any]
@@ -55,6 +59,7 @@ class Parts:
     targets: list[DropTarget] = field(default_factory=list[DropTarget])
     resets: dict[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     knockdowns: dict[str, str] = field(default_factory=dict[str, str])
+    banks: dict[str, Bank] = field(default_factory=dict[str, Bank])
     portals: list[Portal] = field(default_factory=list[Portal])
 
 
@@ -66,15 +71,18 @@ def parts(section: dict[str, Any], layout: dict[str, Any],
         str(name): mapping(s) for name, s in mapping(section.get("switches")).items() if s
     }   # false: not on the table
     targets = [mapping(t) for t in layout.get("drop_targets", [])]
+    banked = banks(section)
     return Parts(
         kicks=_kicks(layout, switches),
         spinners=frozenset(name for name, s in switches.items() if s.get("is_spinner")),
-        targets=_targets(targets, mapping(section.get("drop_targets")), placed),
-        resets=_resets(targets),
+        targets=_targets(targets, mapping(section.get("drop_targets")), placed)
+        + [whole(bank, section, placed[name]) for name, bank in banked.items() if name in placed],
+        resets=_resets(targets, banked),
         knockdowns={str(t["knockdown_coil"]): str(t["switch"]) for t in targets
                     if t.get("knockdown_coil")},
         portals=[_portal(str(name), mapping(p), length)
                  for name, p in mapping(section.get("portals")).items()],
+        banks=banked,
     )
 
 
@@ -115,12 +123,14 @@ def _targets(targets: list[dict[str, Any]], section: dict[str, Any],
     return made
 
 
-def _resets(targets: list[dict[str, Any]]) -> dict[str, tuple[str, ...]]:
-    """Each reset coil, and the switches of the targets it raises."""
+def _resets(targets: list[dict[str, Any]], banked: dict[str, Bank]) -> dict[str, tuple[str, ...]]:
+    """Each reset coil, and the switches of the targets it raises (a bank's, its one)."""
     resets: dict[str, list[str]] = {}
     for target in targets:
         for coil in target.get("reset_coils", ()):
             resets.setdefault(str(coil), []).append(str(target["switch"]))
+    for name, bank in ((n, b) for n, b in banked.items() if b.reset_coil):
+        resets.setdefault(bank.reset_coil, []).append(name)
     return {coil: tuple(switches) for coil, switches in resets.items()}
 
 
@@ -131,11 +141,14 @@ class Moving:
         self.parts, self.table = parts, table
         self.pulses: dict[str, int] = {}
         self.closed: dict[str, int] | None = None    # the game's switches, once it's said
+        self.rising: dict[str, float] = {}  # a reset coil a hardware rule fires, and when
 
     def switched(self, change: Change, rules: dict[str, bool], now: float) -> Timed | None:
         """A switch the table closed or opened: what's said of it, if not just that."""
         if change.name in self.parts.spinners:
             return _spins(change, now, self.parts.blades.get(change.name)) if change.state else []
+        if change.name in self.parts.banks:
+            return self._knocked(self.parts.banks[change.name], rules, now)
         rule, speed = self.parts.kicks.get(change.name, ("", 0.0))
         if change.state and rules.get(rule):
             self.table.kick(change.name, speed)
@@ -146,11 +159,12 @@ class Moving:
         switch it's told of (pressed in vuk me)."""
         closed = {k: int(v) for k, v in dict(state.get("switches", {})).items()}
         was = closed if self.closed is None else self.closed
-        for target in self.parts.targets:
+        for target in (t for t in self.table.targets if t.name not in self.parts.banks):
             if closed.get(target.name, 0) != was.get(target.name, 0):
                 target.is_up = not closed.get(target.name)
         self.closed = closed
-        return [(now, message) for message in self._fired(dict(state.get("coils", {})))]
+        fired = self._fired(dict(state.get("coils", {}))) + self._risen(now)
+        return [(now, message) for message in fired]
 
     def _fired(self, coils: dict[str, Any]) -> list[Message]:
         messages: list[Message] = []
@@ -161,15 +175,34 @@ class Moving:
             self.pulses[name] = pulses
         return messages
 
+    def _knocked(self, bank: Bank, rules: dict[str, bool], now: float) -> Timed:
+        """A bank's target down: its switch closed a moment, and the bank's all down switch, if
+        that was the last; its reset coil fired soon after, if a hardware rule does that (an
+        autofire coil's, on the all down switch), as the machine's board would."""
+        timed = [(now, switch(bank.switch, 1)), (now + KNOCKED, switch(bank.switch, 0))]
+        if any(t.is_up for t in self.table.targets if t.name == bank.switch) or not bank.all_down:
+            return timed
+        if rules.get(self.parts.kicks.get(bank.all_down, ("", 0.0))[0]) and bank.reset_coil:
+            self.rising[bank.reset_coil] = now + RISES
+        return [*timed, (now, switch(bank.all_down, 1))]
+
+    def _risen(self, now: float) -> list[Message]:
+        """The banks their hardware rules have raised by ``now``."""
+        due = [coil for coil, at in self.rising.items() if at <= now]
+        for coil in due:
+            del self.rising[coil]
+        return [message for coil in due for message in self._raised(coil)]
+
     def _raised(self, coil: str) -> list[Message]:
-        raised = [t for t in self.parts.targets if t.name in self.parts.resets.get(coil, ())]
-        for target in raised:
+        names = self.parts.resets.get(coil, ())
+        for target in (t for t in self.table.targets if t.name in names):
             target.is_up = True
-        return [switch(target.name, 0) for target in raised]
+        downs = [self.parts.banks[n].all_down for n in names if n in self.parts.banks]
+        return [switch(name, 0) for name in [*names, *filter(None, downs)]]
 
     def _dropped(self, coil: str) -> list[Message]:
         name = self.parts.knockdowns.get(coil)
-        for target in self.parts.targets:
+        for target in self.table.targets:
             target.is_up = target.is_up and target.name != name
         return [switch(name, 1)] if name else []
 
