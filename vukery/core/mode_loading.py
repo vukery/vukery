@@ -15,7 +15,7 @@ from vukery.core.modes import Mode
 from vukery.core.shows import seconds
 from vukery.modes.attract import Attract
 from vukery.modes.bonus import Bonus
-from vukery.modes.built_in import BuiltInMode, resolve
+from vukery.modes.built_in import BuiltIn, resolve
 from vukery.modes.credits import Credits
 from vukery.modes.final_scores import FinalScores
 from vukery.modes.game import Game
@@ -28,9 +28,9 @@ from vukery.modes.tilt import Tilt
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
 
-BUILT_IN_MODES: tuple[type[BuiltInMode], ...] = (Attract, FinalScores, Game)   # always loaded
+BUILT_IN_MODES: tuple[type[BuiltIn], ...] = (Attract, FinalScores, Game)   # always loaded
 # when listed in modes:
-OPTIONAL_MODES: dict[str, type[BuiltInMode]] = {
+OPTIONAL_MODES: dict[str, type[BuiltIn]] = {
     mode.name: mode for mode in (Bonus, Credits, HighScore, Match, Replay, Tilt)
 }
 

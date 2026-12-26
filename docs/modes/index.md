@@ -240,7 +240,6 @@ from vukery import Mode, Multiball
 
 class Grooveline(Mode):
     start_on = "grooveline_lit"
-    stop_on = "multiball_grooveline_ended"
 
     multiball = Multiball(balls=2, shoot_again=10)
 ```

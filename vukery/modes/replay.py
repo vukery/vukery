@@ -51,7 +51,7 @@ from vukery.core.modes import on
 from vukery.core.shows import Show
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 
 REPLAY_AUTO = Setting(
     "replay_auto",
@@ -110,7 +110,7 @@ def _growth_problem(growth: Replay.Growth) -> str | None:
     return None
 
 
-class _Adjusting(BuiltInMode, built_in=True):
+class _Adjusting(BuiltIn, built_in=True):
     """The replay score, adjusted as each game ends: by the share of players who earned one, or
     by the scores that did."""
 

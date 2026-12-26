@@ -73,7 +73,7 @@ from vukery.devices.coil import NORMAL, Coil
 from vukery.devices.light import Light, LightConfig
 from vukery.media.fonts import DEFAULT
 from vukery.media.scenes import Scene, SceneFunction, Text, scene, scene_name
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 from vukery.modes.credits import Credits, earnings_lines
 from vukery.modes.high_score import HighScore
 
@@ -221,7 +221,7 @@ UP: dict[str, str] = {
 }
 
 
-class _Sizing(BuiltInMode, built_in=True):
+class _Sizing(BuiltIn, built_in=True):
     """Its pages: the menus, and each test's grid, sized to the first display."""
 
     look: ClassVar[Any]

@@ -41,6 +41,7 @@ Run it before you commit. An LLM working on your machine should too: the
 | **Classes doing too much**, **Functions doing too much**, **Too many parameters** | [Sandi Metz's rules](https://thoughtbot.com/blog/sandi-metz-rules-for-developers), for Python: a class over 100 lines of code, a function over 10 steps, and more than 4 parameters. See below |
 | **Modes doing too much** | a mode that names five other modes or more, and one that imports from another mode |
 | **Modes vuk me can't cue** | an [elevated](../modes/index.md#elevated-modes) mode with no `cue`, so `vuk me` and `game.cue` can't get to it |
+| **Names that say Mode** | a class called something-`Mode` (`MultiballMode`): every mode is one. Name it for what it is; an overridden built-in, for the game (`CombatTilt`) |
 | **Chance specs can't fix** | `import random`, where `self.machine.random` can be [fixed in a spec](../testing/writing-specs.md#fixing-what-chance-picks) |
 
 A name the code builds counts as used: `f"l_lane_{n}"` is every `l_lane_`

@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 
 if TYPE_CHECKING:
     from vukery.core.player import Player
@@ -63,7 +63,7 @@ class Moment:
     sound: str | None = None
 
 
-class _Tilting(BuiltInMode, built_in=True):
+class _Tilting(BuiltIn, built_in=True):
     """Tilting a ball, collecting its balls and clearing it once the bob is still, and how a
     warning or the tilt looks."""
 

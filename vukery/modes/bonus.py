@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.player import Player
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 
 if TYPE_CHECKING:
     from vukery.modes.game import Game
@@ -78,7 +78,7 @@ def bonus() -> Scene:
     )
 
 
-class _Counting(BuiltInMode, built_in=True):
+class _Counting(BuiltIn, built_in=True):
     """The bonus counted out, entry by entry, multiplied, and added to the score."""
 
     entries: ClassVar[tuple[Entry, ...]]

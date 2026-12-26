@@ -11,11 +11,11 @@ again as maintenance closes. After a game, it starts once the final scores have 
 from typing import Any
 
 from vukery.core.modes import on
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 from vukery.modes.maintenance import Maintenance
 
 
-class Attract(BuiltInMode, built_in=True):
+class Attract(BuiltIn, built_in=True):
     """Core: a game can't replace it, only change it with a subclass."""
 
     priority = 10

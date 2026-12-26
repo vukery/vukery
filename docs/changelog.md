@@ -5,7 +5,14 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.26<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.27<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.27 (2026-12-26)
+
+- **A mode's multiball stops it as it ends,** so a multiball mode needs no
+  `stop_on = "multiball_<name>_ended"`; `Multiball(..., will_stop_mode=False)` keeps one going.
+- **No class is called something-`Mode`:** `vuk what smells` lists one (every mode is a mode).
+  vukery's `BuiltInMode` is `BuiltIn`.
 
 ## 0.2.26 (2026-12-26)
 

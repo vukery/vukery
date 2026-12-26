@@ -754,6 +754,20 @@ def own_chance(game: Game) -> Iterator[Smell]:
             )
 
 
+def mode_names(game: Game) -> Iterator[Smell]:
+    """A class called something-``Mode``: every mode is one, so it says nothing."""
+    for source in game.sources:
+        classes = [node for node in ast.walk(source.tree) if isinstance(node, ast.ClassDef)]
+        for node in classes:
+            if node.name.removesuffix("Mode") not in ("", node.name):
+                yield Smell(
+                    "Names that say Mode",
+                    game.where(source.path, node.lineno),
+                    f"{node.name}: name it for what it is, without Mode (an overridden built-in"
+                    " for the game: CombatTilt)",
+                )
+
+
 CHECKS = (
     misspelled,
     unposted,
@@ -767,6 +781,7 @@ CHECKS = (
     tangled_modes,
     cueless,
     own_chance,
+    mode_names,
 )
 
 

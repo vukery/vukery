@@ -214,6 +214,15 @@ def mode_start(self):
         files["modes/hunt/mode.py"] = "from random import random\n" + files["modes/hunt/mode.py"]
         expect(len(_about(sniff(files), "game.random"))).to_equal(1)
 
+    def it_finds_a_class_that_says_mode(sniff):
+        files = _hunt("pass")
+        files["modes/hunt/mode.py"] += "\n\nclass HuntMode(Mode):\n    pass\n"
+        expect(_about(sniff(files), "HuntMode")).to_equal([(
+            "modes/hunt/mode.py:10: HuntMode: name it for what it is, without Mode (an overridden"
+            " built-in for the game: CombatTilt)"
+        )])
+
+
 
 def _steps(count):
     return "\n".join(f'    self.post("step_{n}")' for n in range(count))

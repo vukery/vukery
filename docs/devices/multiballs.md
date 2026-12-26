@@ -19,13 +19,13 @@ from vukery import Mode, Multiball
 
 class Grooveline(Mode):
     start_on = "grooveline_lit"
-    stop_on = "multiball_grooveline_ended"
 
     multiball = Multiball(balls=2, shoot_again=10)
 ```
 
 It starts as the mode does, and stops giving balls back as it stops; `will_start_with_mode=False` leaves
-that to the mode. It's named after the mode (give a second one a `name=`),
+that to the mode. **When it ends, so does the mode,** unless `will_stop_mode=False`: a mode that
+goes on with one ball (a wizard mode's last stage, say) says so. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.
 
@@ -40,7 +40,6 @@ from vukery import Mode, Multiball, MultiballLock
 
 class Jailbreak(Mode):
     start_on = "jailbreak_lit"
-    stop_on = "multiball_jailbreak_ended"
 
     lock = MultiballLock("bd_jail", balls=2, reset_on="mode_jailbreak_started")
     multiball = Multiball(balls=3, ball_locks="bd_jail", will_start_with_mode=False)
@@ -134,6 +133,10 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 
 As with [ball holds](ball-holds.md#coming-from-mpf), vukery's config is the
 machine's: name the mode's events where MPF relied on the mode running.
+
+| MPF | vukery | Why |
+|---|---|---|
+| the mode's `stop_events: multiball_<name>_ended` | (nothing: a mode's multiball stops it as it ends) | every multiball mode said it; `will_stop_mode=False` for one that goes on |
 
 ### Locks
 

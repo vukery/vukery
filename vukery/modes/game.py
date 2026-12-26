@@ -31,7 +31,7 @@ from typing import Any, ClassVar
 
 from vukery.core.modes import on
 from vukery.core.player import Player
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 
 
 def _initial_value(spec: Any) -> Any:
@@ -45,7 +45,7 @@ def _initial_value(spec: Any) -> Any:
             return value
 
 
-class _Players(BuiltInMode, built_in=True):
+class _Players(BuiltIn, built_in=True):
     """The players: who's up, and adding one with start during the first ball."""
 
     players: list[Player]
@@ -246,7 +246,7 @@ class Game(_Turns, built_in=True):
     """Core: a game can't replace it, only change it with a subclass (balls and players are in the
     game: section)."""
 
-    renamed_state: ClassVar[dict[str, str]] = BuiltInMode.renamed_state | {
+    renamed_state: ClassVar[dict[str, str]] = BuiltIn.renamed_state | {
         "tilted": "is_tilted",
         "slam_tilted": "is_slam_tilted",
         "ending": "is_ending",

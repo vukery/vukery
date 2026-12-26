@@ -58,6 +58,8 @@ class SpinnerFrenzy(Mode):
 
 - **It starts by saying what the rule is,** as you'd tell a player.
 - **Numbers have names,** at the top of the file: `LASTS = 15`.
+- **A class is named for what it is,** never something-`Mode`: every mode is one. A change to one
+  of vukery's built-ins is named for the game (`CombatTilt`).
 - **What it scores is its [`scoring`](../modes/scoring.md) table,** unless the
   points depend on what just happened.
 - **A method takes only the arguments it uses:** `def start_clock(self)`, not
@@ -162,7 +164,7 @@ rotate is a `Bank`.
 ### A multiball
 
 What a multiball adds, its balls, ball save and music, it declares, and they
-end with it:
+end with it. It ends as its multiball does:
 
 ```python
 # modes/hunt/mode.py
@@ -176,7 +178,6 @@ JACKPOT = 50_000
 class Hunt(Mode):
     priority = 300
     start_on = "hunt_lit"
-    stop_on = "multiball_hunt_ended"
 
     multiball = Multiball(balls=2, shoot_again=15)   # 15 seconds of ball save
     music = Music("hunt")                                  # over the base's, while it runs

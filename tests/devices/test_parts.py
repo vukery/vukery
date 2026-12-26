@@ -12,7 +12,7 @@ MODE = """
 
     class Frenzy(Mode):
         start_on = "frenzy"
-        stop_on = ("multiball_frenzy_ended", "frenzy_over")
+        stop_on = "frenzy_over"
         player_vars = {{"frenzies": 3}}
 
         {parts}
@@ -53,6 +53,24 @@ def describe_a_multiball():
         _start(game)
         game.post("frenzy_over")
         expect(game.machine.multiballs["frenzy"].is_shooting_again).to_be_false()
+        game.stop()
+
+    def it_stops_its_mode_as_it_ends(tmp_path):
+        game = _rig(tmp_path, "multiball = Multiball(balls=2)")
+        _start(game)
+        game.advance(10)
+        game.drain()
+        expect(game).to_have_posted("multiball_frenzy_ended")
+        expect(game.mode("frenzy").is_running()).to_be_false()
+        game.stop()
+
+    def it_can_leave_its_mode_running(tmp_path):
+        game = _rig(tmp_path, "multiball = Multiball(balls=2, will_stop_mode=False)")
+        _start(game)
+        game.advance(10)
+        game.drain()
+        expect(game).to_have_posted("multiball_frenzy_ended")
+        expect(game.mode("frenzy").is_running()).to_be_true()
         game.stop()
 
     def it_can_wait_for_the_mode_to_start_it(tmp_path):

@@ -30,11 +30,11 @@ from vukery.core.errors import ConfigError
 from vukery.core.modes import Mode
 
 
-class BuiltInMode(Mode):
+class BuiltIn(Mode):
     """Base class for vukery's own modes. ``built_in=True`` marks vukery's classes."""
 
     is_optional: ClassVar[bool] = False
-    built_in_class: ClassVar[type[BuiltInMode]]   # the vukery class a game's subclass changes
+    built_in_class: ClassVar[type[BuiltIn]]   # the vukery class a game's subclass changes
 
     def __init_subclass__(cls, built_in: bool = False, **kwargs: Any) -> None:
         if built_in:
@@ -60,7 +60,7 @@ def _is_vukerys_private(base: type, name: str) -> bool:
     return any(name in vars(parent) for parent in base.__mro__)
 
 
-def resolve(built_in: type[BuiltInMode], game_class: type[Mode]) -> type[Mode]:
+def resolve(built_in: type[BuiltIn], game_class: type[Mode]) -> type[Mode]:
     """What runs as a built-in mode when the game has a mode of the same name."""
     if issubclass(game_class, built_in):
         return game_class   # customized

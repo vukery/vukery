@@ -11,7 +11,6 @@ from vukery import Mode, Multiball, Score
 class CometStorm(Mode):
     priority = 200
     start_on = "comet_storm_lit"
-    stop_on = "multiball_comet_storm_ended"
 
     multiball = Multiball(balls=2, shoot_again=10)
 

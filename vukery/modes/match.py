@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from vukery.core.errors import ConfigError
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 
 if TYPE_CHECKING:
     from vukery.modes.game import Game
@@ -64,7 +64,7 @@ def match() -> Scene:
     )
 
 
-class Match(BuiltInMode, built_in=True):
+class Match(BuiltIn, built_in=True):
     is_optional = True
     # below high score: it starts on game_ending once the high scores are done
     priority = 400

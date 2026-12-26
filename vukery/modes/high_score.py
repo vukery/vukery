@@ -47,7 +47,7 @@ from vukery.core.errors import ConfigError
 from vukery.core.modes import on
 from vukery.core.variables import read_yaml, write_yaml
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 
 if TYPE_CHECKING:
     from vukery.core.player import Player
@@ -140,7 +140,7 @@ class Award:
     value: int
 
 
-class _Tables(BuiltInMode, built_in=True):
+class _Tables(BuiltIn, built_in=True):
     """The high score tables: kept, reset, published for scenes, and who beat them."""
 
     @dataclass(frozen=True)

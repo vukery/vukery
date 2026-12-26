@@ -31,6 +31,7 @@ argument or method name fails as any unknown one does, and state read by its old
 | `BallSave(…)` | `auto_launch` | `is_auto_launch` |
 | `BallHold(…)` | `balls_to_hold` | `balls` |
 | `Multiball(…)`, `BallSave(…)`, `BallHold(…)`, `MultiballLock(…)` | (none) | `will_start_with_mode` |
+| `Multiball(…)` | the mode's `stop_events: multiball_<name>_ended` | (none: it stops its mode), `will_stop_mode=False` |
 | `Bank(…)` | `sequence_shots:` | `is_in_order` |
 | `Bank(…)` | `reset_on_complete` | `will_reset_on_complete` |
 | `Bank(…)`, `Ladder(…)`, `Counter(…)` | (none) | `is_persistent` |

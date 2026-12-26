@@ -9,11 +9,11 @@ from tests.helpers import basic_machine
 from vukery import Mode, on
 from vukery.core.errors import ConfigError
 from vukery.modes import Attract
-from vukery.modes.built_in import BuiltInMode, resolve
+from vukery.modes.built_in import BuiltIn, resolve
 from vukery.testing import GameRig, expect
 
 
-class Lottery(BuiltInMode, built_in=True):   # an optional built-in, for these specs
+class Lottery(BuiltIn, built_in=True):   # an optional built-in, for these specs
     is_optional = True
     odds: ClassVar[int] = 10
     look: ClassVar[str] = "plain"

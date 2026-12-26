@@ -52,7 +52,7 @@ from vukery.core.modes import on
 from vukery.core.variables import FREE_PLAY, Setting, read_yaml, write_yaml
 from vukery.core.yaml_values import mapping
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 from vukery.modes.tilt import Moment
 
 PRICING = "credits_pricing"                # the operator setting, with several pricings
@@ -138,7 +138,7 @@ def _tiers_problem(tiers: Tiers) -> str | None:
     return None
 
 
-class _Pricing(BuiltInMode, built_in=True):
+class _Pricing(BuiltIn, built_in=True):
     """The credits there are, in units of the pricing in use, and what coins buy."""
 
     coins: ClassVar[tuple[Coin, ...]]

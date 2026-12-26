@@ -3,7 +3,7 @@ public steps."""
 
 from vukery.modes.attract import Attract
 from vukery.modes.bonus import Bonus, Entry
-from vukery.modes.built_in import BuiltInMode
+from vukery.modes.built_in import BuiltIn
 from vukery.modes.credits import Coin, Credits
 from vukery.modes.final_scores import FinalScores
 from vukery.modes.game import Game
@@ -16,7 +16,7 @@ from vukery.modes.tilt import Moment, Tilt
 __all__ = [
     "Attract",
     "Bonus",
-    "BuiltInMode",
+    "BuiltIn",
     "Coin",
     "Credits",
     "Entry",

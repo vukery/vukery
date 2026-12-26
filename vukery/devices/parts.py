@@ -54,7 +54,8 @@ def _names(names: str | tuple[str, ...]) -> tuple[str, ...]:
 
 class Multiball(Part[MultiballDevice]):
     """``balls`` in play (or that many more, with ``will_add=True``). A drained one comes
-    back for ``shoot_again`` seconds, and it ends with one ball left."""
+    back for ``shoot_again`` seconds, and it ends with one ball left: so does its mode, unless
+    ``will_stop_mode=False``."""
 
     def __init__(  # smells fine: a game's words for a multiball, each by name
         self,
@@ -65,6 +66,7 @@ class Multiball(Part[MultiballDevice]):
         will_add: bool = False,
         ball_locks: str | tuple[str, ...] = (),
         will_start_with_mode: bool = True,
+        will_stop_mode: bool = True,
         name: str = "",
     ) -> None:
         self.settings = {
@@ -78,12 +80,20 @@ class Multiball(Part[MultiballDevice]):
             "disable_events": [],
         }
         self.will_start_with_mode = will_start_with_mode
+        self.will_stop_mode = will_stop_mode
         self.device_name = name
 
     def bind(self, mode: Mode) -> MultiballDevice:
         machine = mode.machine
         name = self.device_name or mode.name
         config = MultiballConfig.from_yaml(name, self.settings, machine.ball_devices)
+        if self.will_stop_mode:
+
+            def ended(**_: Any) -> None:
+                if mode.is_running():
+                    mode.stop()
+
+            machine.events.add_handler(f"multiball_{name}_ended", ended)
         return _add(machine.multiballs, name, MultiballDevice(config, machine), "multiball")
 
     def mode_started(self, mode: Mode) -> None:
