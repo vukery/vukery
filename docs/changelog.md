@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.30<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.31<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.31 (2026-12-26)
+
+- **Passing a high score mid-game:** the high score mode posts `high_score_passed` (`category`,
+  `place`, `label`, `name`, `value`, `player_num`) when a player gets past a place on a table as
+  it stood when the game started: once a place, the best of several at once, never on a tie.
 
 ## 0.2.30 (2026-12-26)
 

@@ -140,6 +140,62 @@ def describe_high_score():
         )
 
 
+def describe_passing_one_mid_game():
+    def _score(game, points, player=0):
+        game.game.players[player].score = points
+        game.advance(0.1)
+
+    def it_posts_the_place_passed(game):
+        game.start_game()
+        _score(game, 15_000)
+        expect(game.last_posted("high_score_passed")).to_equal({
+            "category": "score",
+            "place": 5,
+            "label": "HIGH SCORE 4",
+            "name": "LZZ",
+            "value": 10_000,
+            "player_num": 1,
+        })
+
+    def it_posts_each_place_once(game):
+        game.start_game()
+        _score(game, 15_000)
+        _score(game, 16_000)
+        expect(game).to_have_posted("high_score_passed", times=1)
+        _score(game, 25_000)
+        expect(game).to_have_posted("high_score_passed", times=2)
+        expect(game.last_posted("high_score_passed")["place"]).to_equal(4)
+
+    def it_posts_the_best_of_several_at_once(game):
+        game.start_game()
+        _score(game, 45_000)
+        expect(game).to_have_posted("high_score_passed", times=1)
+        expect(game.last_posted("high_score_passed")["name"]).to_equal("ERY")
+
+    def it_doesnt_pass_on_a_tie(game):
+        game.start_game()
+        _score(game, 10_000)
+        expect(game).not_to_have_posted("high_score_passed")
+
+    def it_is_each_players_own(game):
+        game.start_game(players=2)
+        _score(game, 15_000, player=0)
+        _score(game, 15_000, player=1)
+        expect(game).to_have_posted("high_score_passed", times=2)
+        expect(game.last_posted("high_score_passed")["player_num"]).to_equal(2)
+
+    def it_goes_the_right_way_where_the_lowest_wins(tmp_path):
+        rig = _rig(tmp_path, files={"modes/high_score/mode.py": LOWEST_WINS})
+        try:
+            rig.start_game()
+            _score(rig, 6_000)
+            expect(rig).not_to_have_posted("high_score_passed")
+            _score(rig, 2_000)
+            expect(rig.last_posted("high_score_passed")["name"]).to_equal("ZAC")
+        finally:
+            rig.stop()
+
+
 def describe_initials():
     def it_wraps_around_the_letters():
         initials = Initials()

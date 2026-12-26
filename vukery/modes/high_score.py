@@ -35,9 +35,13 @@ Or replaces it (a game's own ``high_score`` mode that isn't a subclass).
 
 **Mid-game,** ``machine.modes["high_score"].entries("score")`` is a table's places, best
 first: each an ``Entry`` with its ``label``, ``name`` and ``value`` (passing a high score, a lap
-record to beat).
+record to beat). **Passing one:** a player whose score (or any category's variable) gets past a
+place, on the table as it stood when the game started, posts ``high_score_passed`` (vukery's):
+``category``, ``place`` (1 is the best), ``label``, ``name``, ``value`` and ``player_num``. Once
+for each place a player passes; several at once post the best of them. A tie doesn't pass.
 """
 
+import functools
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
@@ -268,6 +272,42 @@ class _Tables(BuiltIn, built_in=True):
         ]
 
 
+class _Passing:
+    """Mid-game: a player's value past a place on a table, as it stood when the game started."""
+
+    def __init__(self, tables: _Tables):
+        self.tables, self.events = tables, tables.machine.events
+        self._standing: dict[str, list[_Tables.Entry]] = {}
+        self._passed: dict[tuple[str, int], int] = {}     # (category, player): places passed
+        self.events.add_handler("game_started", self._started)
+        for category in tables.categories:
+            changed = functools.partial(self._changed, category)
+            self.events.add_handler(f"player_{category}", changed)
+
+    def _started(self, **_: Any) -> None:
+        tables = self.tables
+        self._standing = {category: tables.entries(category) for category in tables.categories}
+        self._passed = {}
+
+    def _changed(self, category: str, value: int = 0, player_num: int = 0, **_: Any) -> None:
+        standing = self._standing.get(category, [])
+        better = functools.partial(self.tables.better, category)
+        beaten = [entry for entry in standing if value and better(value) < better(entry.value)]
+        if len(beaten) <= self._passed.get((category, player_num), 0):
+            return
+        self._passed[category, player_num] = len(beaten)
+        best = beaten[0]
+        self.events.post(
+            "high_score_passed",
+            category=category,
+            place=standing.index(best) + 1,
+            label=best.label,
+            name=best.name,
+            value=best.value,
+            player_num=player_num,
+        )
+
+
 class _Recording(_Tables, built_in=True):
     """The awards put in the tables, saved, and each one shown."""
 
@@ -356,6 +396,7 @@ class HighScore(_Recording, built_in=True):
         self._awards: list[Award] = []
         self._initials: Initials | None = None
         self._publish_tables()   # for scenes any time, as MPF's machine variables are
+        self._passing = _Passing(self)
 
     def scene_functions(self) -> tuple[SceneFunction, ...]:
         return (self.look.enter_initials, self.look.award)

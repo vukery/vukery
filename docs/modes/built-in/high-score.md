@@ -118,9 +118,30 @@ for entry in self.machine.modes["high_score"].entries("score"):
     ...                     # entry.label: GRAND CHAMPION, entry.name: VUK, entry.value: 50000
 ```
 
+**Passing one:** when a player's score (or any category's player variable) gets past a place
+on a table, as the table stood when the game started, it posts `high_score_passed`:
+
+| | |
+|---|---|
+| `category` | the table: `score`, `best_lap`… |
+| `place` | 1 is the best |
+| `label`, `name`, `value` | the place passed |
+| `player_num` | who passed it |
+
+Each player passes each place once, and several at once post only the best of them. A tie
+doesn't pass, as it doesn't beat the place at the end; where the lowest wins (`reverse_sort`), a
+lower value passes.
+
+```python
+@on.event("high_score_passed")
+def passed(self, place, player_num, **entry):
+    self.publish(name=entry["name"], player=player_num)
+    self.show_scene(passed_them, seconds=2)
+```
+
 Events, with MPF's names: `high_score_enter_initials` (`player_num`,
 `award`), `high_score_award_display` (`player_name`, `award`, `value`),
-`high_score_complete`.
+`high_score_complete`. vukery's: `high_score_passed`.
 
 ## Its steps
 
