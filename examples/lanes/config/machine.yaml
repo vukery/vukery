@@ -26,10 +26,13 @@ switches:
     tags: right_flipper
   s_lane_a:
     number: 6
+    tags: playfield_active     # a ball hit it: it is in play
   s_lane_b:
     number: 7
+    tags: playfield_active
   s_lane_c:
     number: 8
+    tags: playfield_active
 
 switch_groups:                   # switches in order: index 0 is the leftmost lane
   lanes:

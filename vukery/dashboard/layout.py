@@ -240,6 +240,18 @@ FLIPPER_REST = 0.6      # radians below level, as the background art's flippers 
 FLIPPER_UP = 0.35       # radians above level, while the coil is on
 
 
+def has_balls(layout: dict[str, Any]) -> bool:
+    """Whether balls roll on the playfield: it has a table, and its switches can be pressed
+    (it's not a real machine, watched)."""
+    return bool(layout.get("table")) and bool(layout.get("switch_input"))
+
+
+def drawn_flippers(layout: dict[str, Any]) -> dict[str, tuple[float, float, float]]:
+    """The flippers the dashboard draws raised while their coils are on: none with balls on the
+    playfield, whose table draws its own."""
+    return {} if has_balls(layout) else flipper_spots(layout)
+
+
 def flipper_spots(layout: dict[str, Any]) -> dict[str, tuple[float, float, float]]:
     """Each flipper's pivot (fractions of the playfield) and which way it points (+1 right, -1
     left).

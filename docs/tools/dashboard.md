@@ -31,7 +31,7 @@ playfield art, and its apron display.*
 | **List** (left, full height, up to half the window) | **Game**: whose turn it is, the ball and every player's score. **Modes**: every mode, highest priority first, with its priority, lit while it runs; click one to [cue it](#cueing-a-mode) (dimmed: it needs a cue first). Then every **switch** (green while active), **light** (in its current color), [**segment display**](../devices/segment-displays.md) (lit while it shows something, if the game has any), **coil** (orange while held, or for a moment after a pulse) and **device** (balls in each trough; whether each flipper and autofire coil is enabled). Each section is in two columns, in large text that stays one size: scroll with the wheel or the scrollbar. |
 | **Backbox** | A virtual backbox, with any switches, lights and segment displays you've placed in it |
 | **One pane per display** | What each of the game's displays shows, drawn just as `vuk us` draws it, keeping the display's shape |
-| **Playfield** | A virtual playfield with the switches and lights you've placed on it. A switch is a square, green while active; a light is a circle in its current color, half see-through so the artwork shows under it, with a thin black ring. A flipper is drawn raised, in orange, while its coil is on. |
+| **Playfield** | A virtual playfield with the switches and lights you've placed on it. A switch is a square, green while active; a light is a circle in its current color, half see-through so the artwork shows under it, with a thin black ring. A flipper is drawn raised, in orange, while its coil is on; with [balls on the playfield](table.md), the table's own flippers are drawn instead. |
 
 The backbox and playfield are drawn on backgrounds that come with vukery,
 and keep their shape: the backbox is square and the playfield twice as tall
@@ -39,6 +39,9 @@ as it's wide. The playfield pane is as wide as that shape needs at full
 height, but never more than a third of the window; the backbox and displays
 take whatever width is left.
 Point at a switch, light or segment display on them to see its name.
+
+**[Balls on the playfield](table.md)** roll on it, flipped by the flipper keys, when the game
+has a map of its playfield, or is on vukery's own picture.
 
 ## Playing with switches
 
@@ -193,6 +196,7 @@ everything you've placed:
 
 dashboard:
   is_arrangement_locked: false  # true: vuk me can't change the layout
+  is_full_screen: false  # true: vuk me opens full screen (F11 toggles it)
   # Pane sizes, as a % of the window. The playfield is as wide as its 1:2 shape
   # needs (at most 33%); the backbox and displays take the rest.
   panes:
@@ -210,6 +214,9 @@ dashboard:
 
 - **Set `is_arrangement_locked: true`** once the layout is right. Then panes
   can't be resized, and nothing can be placed or moved.
+- **Set `is_full_screen: true`** for `vuk me` to open full screen. F11 (fn+F11
+  on a Mac) goes full screen or back while it's open. On a Mac it's the green
+  button's full screen, a desktop of its own you can swipe away from.
 - **Each display has a pane named after it** (`main` and `apron` above).
 - **If you edit sizes by hand,** the list's width is 5 to 50, and the
   heights of the backbox and display panes add up to 100. vukery says what

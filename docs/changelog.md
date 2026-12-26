@@ -5,7 +5,36 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.20<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.21<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.21 (2026-12-25)
+
+- **[Balls on the playfield](tools/table.md) in `vuk me`.** A game with a map for each level in
+  `assets/table/` has balls that roll on its picture: flippers that hit like flippers, the
+  plunger (enter), nudges (the arrow keys) and the tilt bob, balls dragged and thrown with the
+  mouse, a shift-click for a new one. They close the switches they roll over and drain into the
+  trough, so a whole game plays with the flipper keys.
+  - **Levels and plastics:** a ramp or an upper playfield is a level of its own, with portals
+    between them; `<level>_over.png` is drawn over that level's balls.
+  - **Painted in the map:** black walls; green beside red a one-way gate, red alone a gate shut
+    both ways; blue a rubber that kicks (slingshots, pop bumpers); yellow a stand-up target;
+    magenta a drop target; cyan a rollover. Each patch belongs to the switch placed nearest.
+  - **Gates a coil opens** (`gates:`): a loop gate or diverter, open both ways while its coil's
+    on.
+  - **The `table:` section** lives in `config/environments/development.yaml`: specs play it too,
+    and production's config may not have one. A section that places no flippers gets vukery's
+    two, to drag into place.
+  - **F2** shows each level's map over the picture, **F5** the map as it's painted, half
+    see-through, to drag each switch onto its paint, **F4** hides the plastics, and **F3**
+    edits the table: flippers, ejects and gates, saved as you let go.
+  - **`pace`:** `vuk me` plays the table at 0.8 of real time by default, which a screen can
+    follow.
+- **[Comet Chasers](getting-started/examples.md#examplescomets)** (`examples/comets`): a whole
+  table to play with balls, its art and maps drawn by one script, every paint in its map, a ramp
+  a level up, a multiball, a ladder and a timed mode.
+- **`vuk me` opens full screen** with `is_full_screen: true` in `config/dashboard.yaml`, and
+  F11 goes full screen or back; on a Mac, as the green button does, a desktop of its own.
+- **`vuk me` draws an even 60 frames a second.**
 
 ## 0.2.20 (2026-12-24)
 

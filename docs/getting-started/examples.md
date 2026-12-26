@@ -15,6 +15,7 @@ cp -r vukery/examples/basic my_game
 | Example | Displays | Shows |
 |---|---|---|
 | [`basic`](https://github.com/vukery/vukery/tree/main/examples/basic) | none | the game engine, modes, scoring tables, priority and blocking, tests |
+| [`comets`](https://github.com/vukery/vukery/tree/main/examples/comets) | none | a whole table to play in `vuk me` with balls: its own art and maps, a ramp a level up, painted slingshots, pops, targets, drop targets, rollovers and a gate; a multiball, a ladder and a timed mode |
 | [`display`](https://github.com/vukery/vukery/tree/main/examples/display) | one | scenes with live values, an image, an entrance and a blink; a sound; a hurry-up counting down; a switch group's scoring |
 | [`dual_display`](https://github.com/vukery/vukery/tree/main/examples/dual_display) | two | a media controller per display, scenes per display, a move and a fade |
 | [`lanes`](https://github.com/vukery/vukery/tree/main/examples/lanes) | none | switch and light groups, a bank with lane change, a ladder, each kept per player |
@@ -62,6 +63,43 @@ The files:
 | [`modes/base/mode.py`](https://github.com/vukery/vukery/blob/main/examples/basic/modes/base/mode.py) | the scoring table, and lighting Frenzy |
 | [`modes/frenzy/mode.py`](https://github.com/vukery/vukery/blob/main/examples/basic/modes/frenzy/mode.py) | priority, `Score(will_block=True)`, a timed mode, a light |
 | [`tests/test_basic.py`](https://github.com/vukery/vukery/blob/main/examples/basic/tests/test_basic.py) | the specs |
+
+## `examples/comets`
+
+[Browse it on GitHub](https://github.com/vukery/vukery/tree/main/examples/comets)
+
+Comet Chasers: a whole table, with [balls on the playfield](../tools/table.md) in `vuk me`.
+Plunge, flip with left and right shift, and nudge with the arrow keys. Its rules:
+
+- the three top lanes score 10,000 together, and the flipper buttons move the lit ones;
+- knocking down the three meteors (drop targets) lights the comet and opens the scope's
+  shutter, and the scope then starts **Comet Storm**, a two-ball multiball: every ramp and the star target are
+  jackpots;
+- each ramp up the observatory lights an arrow; with all three lit, the next starts **Super
+  Spinner**: 20 seconds of the spinner scoring 1,000 a spin.
+
+Its table is drawn by one script, `scripts/draw_table.py`, from one set of places, so the art
+and the maps always line up. Its map uses every paint: blue slingshots and pop bumpers, a
+yellow star target, magenta meteors, cyan rollovers in the top lanes, a green-and-red gate at
+the top of the shooter lane, and the scope's shutter in red, a gate its coil opens.
+
+Its specs play each rule with switches, and its table with balls: a plunge round the top, a
+ramp up and over, a meteor knocked down, the scope catching a ball and kicking it out, the
+gate, and a ball drained from anywhere.
+
+```console
+cd examples/comets
+uv run vuk me          # enter plunges; F2 shows the maps, F3 edits the table, F4 hides the plastics
+uv run vuk you
+uv run python scripts/draw_table.py   # draw its pictures and maps again
+```
+
+| File | What's in it |
+|---|---|
+| [`config/machine.yaml`](https://github.com/vukery/vukery/blob/main/examples/comets/config/machine.yaml) | the machine: drop targets and their bank, autofire coils, a saucer, a shooter lane |
+| [`config/environments/development.yaml`](https://github.com/vukery/vukery/blob/main/examples/comets/config/environments/development.yaml) | the `table:` section: levels, portals, flippers, devices |
+| [`modes/`](https://github.com/vukery/vukery/tree/main/examples/comets/modes) | one small mode for each rule: `Multiball`, `Ladder`, `Bank`, `stop_after` |
+| [`tests/test_the_table.py`](https://github.com/vukery/vukery/blob/main/examples/comets/tests/test_the_table.py) | specs that play the table with balls |
 
 ## `examples/display`
 

@@ -18,7 +18,7 @@ import pytest
 
 from vukery.core import auditor, log, serial_ports, switches, variables
 from vukery.core import config as core_config
-from vukery.core.config import load_game_config
+from vukery.core.config import deep_merge, load_game_config
 from vukery.devices import ball_device, ball_hold, ball_save, ball_search, drop_target, multiball
 from vukery.devices.coil import CoilConfig
 from vukery.devices.light import LightConfig
@@ -30,6 +30,7 @@ from vukery.platforms.cobrapin import coils as cobrapin_coils
 from vukery.platforms.cobrapin import config as cobrapin_config
 from vukery.platforms.fast import config as fast_config
 from vukery.platforms.fast.fast import COIL_PLATFORM_SETTINGS, SWITCH_PLATFORM_SETTINGS
+from vukery.table import config as table_config
 from vukery.testing import GameRig, expect
 
 GAME = Path(__file__).parents[1]
@@ -75,6 +76,7 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("keyboard", EACH): set(keyboard.SETTINGS),
     ("logging",): set(log.SETTINGS),
     ("dashboard",): set(dashboard.SETTINGS),
+    ("dashboard", "table"): set(table_config.SECTIONS),
     ("fast",): set(fast_config.SETTINGS),
     ("fast", "net"): set(fast_config.NET_SETTINGS),
     ("fast", "net", "io_loop", EACH): set(fast_config.IO_BOARD_SETTINGS),
@@ -104,8 +106,10 @@ CHOICES: dict[str, tuple[str, ...]] = {
 
 @pytest.fixture(scope="module")
 def merged() -> dict[str, Any]:
-    """Everything the reference sets: the shared config with production's on top."""
-    return load_game_config(GAME, env="production").data
+    """Everything the reference sets: the shared config with production's on top, and
+    development's (vuk me's table)."""
+    data = load_game_config(GAME, env="production").data
+    return deep_merge(data, load_game_config(GAME, env="development").data)
 
 
 @pytest.fixture(scope="module")

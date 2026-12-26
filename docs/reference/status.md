@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.20<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.21<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -157,6 +157,10 @@ sidebar: each part links to its page, and says what comes later.
   a pane per display and the playfield, with your own pictures; MPF's `keyboard:`
   keys; dragging things into place, saved to `config/dashboard.yaml`. It never fires
   coils. `vuk me --from` watches a running machine over ssh.
+  **[Balls on the playfield](../tools/table.md):** levels, plastics and portals; flippers,
+  devices, and rollovers, targets, drop targets, slingshots, pop bumpers and gates painted in
+  its map, gates opening with their coils; spinners; the plunger, nudging, dragging balls, and
+  editing the table in vuk me. Later: magnets, rising posts, VUKs and kickbacks.
 - **[Replaying a game](../tools/over.md) (`vuk over`)**,
   **[what smells](../tools/smells.md)**, **[what survives](../tools/survives.md)** and
   **[what it weighs](../tools/weighs.md).**

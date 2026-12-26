@@ -1,0 +1,226 @@
+# examples/comets: Comet Chasers, a whole table to play in vuk me, with balls.
+#
+# Three top lanes and three pop bumpers, two slingshots, the telescope's spinner in front of the
+# scope (a saucer), a bank of three meteor drop targets, the star (a stand-up target), and the
+# observatory: a ramp a level up, over the top of the playfield. The rules are in modes/, and what they are in the README.
+# The table (its pictures and maps) is drawn by scripts/draw_table.py, and placed in
+# config/dashboard.yaml.
+
+modes: []
+
+switches:
+  s_start:
+    number: 0
+    tags: start
+  s_trough1:
+    number: 1
+  s_trough2:
+    number: 2
+  s_trough3:
+    number: 3
+  s_plunger:
+    number: 4                  # the shooter lane: a ball waiting for the plunger
+  s_left_flipper:
+    number: 5
+    tags: left_flipper
+  s_right_flipper:
+    number: 6
+    tags: right_flipper
+  s_lane_1:
+    number: 7
+    tags: playfield_active
+  s_lane_2:
+    number: 8
+    tags: playfield_active
+  s_lane_3:
+    number: 9
+    tags: playfield_active
+  s_pop_left:
+    number: 10
+  s_pop_right:
+    number: 11
+  s_pop_top:
+    number: 12
+  s_left_sling:
+    number: 13
+  s_right_sling:
+    number: 14
+  s_spinner:
+    number: 15
+    tags: playfield_active
+  s_saucer:
+    number: 16                 # the scope
+  s_meteor_1:
+    number: 17
+  s_meteor_2:
+    number: 18
+  s_meteor_3:
+    number: 19
+  s_ramp_made:
+    number: 20                 # at the top of the observatory
+    tags: playfield_active
+  s_left_inlane:
+    number: 21
+    tags: playfield_active
+  s_right_inlane:
+    number: 22
+    tags: playfield_active
+  s_left_outlane:
+    number: 23
+    tags: playfield_active
+  s_right_outlane:
+    number: 24
+    tags: playfield_active
+  s_star:
+    number: 25                 # a stand-up target, beside the observatory's entrance
+    tags: playfield_active
+
+switch_groups:
+  lanes:
+    - s_lane_1
+    - s_lane_2
+    - s_lane_3
+  pops:
+    - s_pop_left
+    - s_pop_right
+    - s_pop_top
+  slings:
+    - s_left_sling
+    - s_right_sling
+  inlanes:
+    - s_left_inlane
+    - s_right_inlane
+  outlanes:
+    - s_left_outlane
+    - s_right_outlane
+
+coils:
+  c_trough_eject:
+    number: 0
+    default_pulse_ms: 20
+  c_left_flipper:
+    number: 1
+    default_pulse_ms: 30
+    default_hold_power: 0.125
+  c_right_flipper:
+    number: 2
+    default_pulse_ms: 30
+    default_hold_power: 0.125
+  c_left_sling:
+    number: 3
+  c_right_sling:
+    number: 4
+  c_pop_left:
+    number: 5
+  c_pop_right:
+    number: 6
+  c_pop_top:
+    number: 7
+  c_saucer:
+    number: 8
+  c_meteor_reset:
+    number: 9
+  c_shutter:
+    number: 10                 # the scope's shutter: held open while the comet's lit
+    can_enable: true
+
+lights:
+  l_lane_1:
+    number: 0
+  l_lane_2:
+    number: 1
+  l_lane_3:
+    number: 2
+  l_meteor_1:
+    number: 3
+  l_meteor_2:
+    number: 4
+  l_meteor_3:
+    number: 5
+  l_comet:
+    number: 6                  # in front of the scope: lit, it starts Comet Storm
+  l_ramp_1:
+    number: 7
+  l_ramp_2:
+    number: 8
+  l_ramp_3:
+    number: 9
+  l_shoot_again:
+    number: 10
+
+light_groups:
+  l_lanes:
+    - l_lane_1
+    - l_lane_2
+    - l_lane_3
+  l_ramps:                     # a ladder, bottom step first
+    - l_ramp_1
+    - l_ramp_2
+    - l_ramp_3
+
+ball_devices:
+  bd_trough:
+    ball_switches: s_trough1, s_trough2, s_trough3
+    eject_coil: c_trough_eject
+    eject_targets: bd_plunger
+    tags: trough, home, drain
+  bd_plunger:
+    ball_switches: s_plunger
+    is_mechanical_eject: true
+    eject_targets: playfield
+  bd_saucer:
+    ball_switches: s_saucer
+    eject_coil: c_saucer
+    eject_timeouts: 2s
+
+flippers:
+  left_flipper:
+    main_coil: c_left_flipper
+    activation_switch: s_left_flipper
+  right_flipper:
+    main_coil: c_right_flipper
+    activation_switch: s_right_flipper
+
+autofire_coils:
+  left_sling:
+    coil: c_left_sling
+    switch: s_left_sling
+  right_sling:
+    coil: c_right_sling
+    switch: s_right_sling
+  pop_left:
+    coil: c_pop_left
+    switch: s_pop_left
+  pop_right:
+    coil: c_pop_right
+    switch: s_pop_right
+  pop_top:
+    coil: c_pop_top
+    switch: s_pop_top
+
+drop_targets:
+  dt_meteor_1:
+    switch: s_meteor_1
+  dt_meteor_2:
+    switch: s_meteor_2
+  dt_meteor_3:
+    switch: s_meteor_3
+
+drop_target_banks:
+  meteors:
+    drop_targets: dt_meteor_1, dt_meteor_2, dt_meteor_3
+    reset_coil: c_meteor_reset
+    reset_events:
+      drop_target_bank_meteors_down: 1s   # a second after the last one drops
+      ball_starting: 0
+
+game:
+  balls_per_game: 3
+
+keyboard:
+  s:
+    switch: s_start
+  z:
+    switch: s_left_flipper
+  "/":
+    switch: s_right_flipper

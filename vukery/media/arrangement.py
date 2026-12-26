@@ -178,11 +178,13 @@ def _lines(
 ) -> list[str]:
     """``dashboard.yaml``'s own lines: the lock, the panes, and what's placed."""
     is_locked = "true" if dashboard.get("is_arrangement_locked") else "false"
+    is_full = "true" if dashboard.get("is_full_screen") else "false"
 
     lines = [
         HEADER,
         "dashboard:",
         f"  is_arrangement_locked: {is_locked}  # true: vuk me can't change the layout",
+        f"  is_full_screen: {is_full}  # true: vuk me opens full screen (F11 toggles it)",
         "  # Pane sizes, as a % of the window. The playfield is as wide as its 1:2 shape",
         "  # needs (at most 33%); the backbox and displays take the rest.",
         "  panes:",
@@ -194,7 +196,15 @@ def _lines(
             positions.get(place, {}) if positions is not None else mapping(dashboard.get(place))
         )
         lines += _placed_lines(place, placed)
-    return lines
+    return lines + _table_lines(dashboard)
+
+
+def _table_lines(dashboard: dict[str, Any]) -> list[str]:
+    """Balls on the playfield: the ``table:`` section, kept as it was written."""
+    if "table" not in dashboard:
+        return []
+    table = yaml.safe_dump({"table": dashboard["table"]}, sort_keys=False, default_flow_style=None)
+    return [f"  {line}" for line in table.splitlines()]
 
 
 def write_config(
@@ -203,7 +213,8 @@ def write_config(
     positions: Mapping[str, Mapping[str, Sequence[float]]] | None = None,
 ) -> None:
     """Save the panes, and ``positions`` if given, to ``config/dashboard.yaml``, keeping its
-    other settings."""
+    other settings (a ``table:`` written there by hand, too: vuk me saves its own elsewhere,
+    see ``vukery.media.table_file``)."""
     data = mapping(parse_yaml(path.read_text()) if path.is_file() else None, str(path))
     dashboard = mapping(data.pop("dashboard", None), f"{path}: dashboard")
     text = "\n".join(_lines(arrangement, dashboard, positions)) + "\n"

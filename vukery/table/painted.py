@@ -1,0 +1,107 @@
+"""Switches painted in a level's map: a ball against one (or, a rollover, over one) closes the
+switch placed nearest that patch of paint.
+
+- **Blue** (0, 0, 255): a rubber, the face of a slingshot or a pop bumper that kicks. Its patch
+  belongs to the nearest autofire coil's switch, and a ball against it is kicked off it while
+  the game has the coil on. A ball against a slingshot's black sides closes nothing.
+- **Yellow** (255, 255, 0): a target, a stand-up target as wide and at whatever angle it's
+  painted. Its patch belongs to the nearest other switch; a ball bounces off it as off any wall.
+- **Magenta** (255, 0, 255): a drop target, as wide and at whatever angle it's painted: a wall
+  while it's up, floor once it's down. Its patch belongs to the drop target whose switch is
+  placed nearest, which a ball knocks down and its coils raise and drop.
+- **Cyan** (0, 255, 255): a rollover, floor that a ball rolling over closes the nearest other
+  switch: a lane's, an inlane's, a star rollover's.
+
+A rubber switch with no blue painted for it closes, as before, for a ball against any wall
+within its ``radius``.
+"""
+
+import math
+from collections.abc import Iterable
+
+from PIL import Image
+
+from vukery.table.ball import Ball
+from vukery.table.gate import BRIGHT, DIM, Pixel, as_rgb, long_way, patches, rgb_pixels
+
+PAINTS = {                    # which channels are bright (the rest dark): the paint
+    (False, False, True): "blue", (True, True, False): "yellow", (True, False, True): "magenta",
+    (False, True, True): "cyan",
+}
+WALLS = frozenset({"blue", "yellow"})   # the paints that are walls: the rest roll
+FEEL = 1.5                    # pixels into the wall a ball's touch is looked for
+
+Painted = dict[Pixel, str]    # each painted pixel, and the switch it closes
+Patches = dict[str, list[list[Pixel]]]   # "blue" and "yellow": each patch of that paint
+
+
+def paint(red: int, green: int, blue: int) -> str:
+    """``"blue"``, ``"yellow"`` or ``"magenta"`` for a painted switch's pixel, else ``""``."""
+    channels = (red, green, blue)
+    if any(DIM <= channel < BRIGHT for channel in channels):
+        return ""                     # in between: a soft edge, or another colour
+    return PAINTS.get((red >= BRIGHT, green >= BRIGHT, blue >= BRIGHT), "")
+
+
+def found(image: Image.Image) -> Patches:
+    """Each patch of each paint in a map, a pixel to ``1 / image.width`` widths."""
+    rgb = as_rgb(image)
+    width = rgb.width
+    pixels = {
+        (index % width, index // width): name
+        for index, pixel in enumerate(rgb_pixels(rgb))
+        if (name := paint(*pixel))
+    }
+    return {
+        name: list(patches({p: n for p, n in pixels.items() if n == name}))
+        for name in PAINTS.values()
+    }
+
+
+def owners(found: Iterable[list[Pixel]], spots: dict[str, tuple[float, float]],
+           size: tuple[int, int]) -> Painted:
+    """Each patch, the switch placed nearest it (``spots``: where each one is, in widths);
+    ``size``: the map's, in pixels."""
+    width, height = size
+    owned: Painted = {}
+    for patch in found:
+        if not spots:
+            break
+        cx = sum(c for c, _ in patch) / len(patch) / width
+        cy = (height - sum(r for _, r in patch) / len(patch)) / width
+        nearest = min(spots, key=lambda name: math.dist(spots[name], (cx, cy)))
+        owned.update(dict.fromkeys(patch, nearest))
+    return owned
+
+
+def touched(owned: Painted, ball: Ball, distance: float, size: tuple[int, int]) -> str | None:
+    """The switch of the painted wall ``ball`` is against, if it is: ``distance`` from it."""
+    if not owned or ball.against is None:
+        return None
+    width, height = size
+    into = distance + FEEL / width
+    x, y = ball.x - ball.against[0] * into, ball.y - ball.against[1] * into
+    column, row = math.floor(x * width), math.floor(height - y * width)
+    near = ((column + dc, row + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1))
+    return next((owned[pixel] for pixel in near if pixel in owned), None)
+
+
+def over(owned: Painted, ball: Ball, size: tuple[int, int]) -> str | None:
+    """The switch of the rollover ``ball`` is over, if it is."""
+    if not owned:
+        return None
+    width, height = size
+    column, row = math.floor(ball.x * width), math.floor(height - ball.y * width)
+    near = ((column + dc, row + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1))
+    return next((owned[pixel] for pixel in near if pixel in owned), None)
+
+
+def shape(patch: list[Pixel], size: tuple[int, int]) -> tuple[float, float, float, float]:
+    """A painted drop target's middle (x, y), the way its face looks (degrees) and how wide it
+    is, in widths: across the patch's long way."""
+    width, height = size
+    points = [((c + 0.5) / width, (height - r - 0.5) / width) for c, r in patch]
+    mx, my = (sum(p[i] for p in points) / len(points) for i in (0, 1))
+    along = long_way(points, (mx, my))
+    reach = [(x - mx) * math.cos(along) + (y - my) * math.sin(along) for x, y in points]
+    return mx, my, math.degrees(along) + 90, max(reach) - min(reach) + 1 / width

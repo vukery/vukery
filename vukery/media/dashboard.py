@@ -16,18 +16,26 @@ simulated platforms. There's no message for coils, so it can never fire one.
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from vukery.core.assets import ARTWORK, artwork
+from vukery.core.config import load_game_config
 from vukery.core.errors import ConfigError
 from vukery.core.yaml_values import mapping
 from vukery.media.arrangement import PLACES, Arrangement
+from vukery.media.table_file import ENVIRONMENT, table_file
+from vukery.table import config as table_config
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
 
 
-SETTINGS = frozenset({*PLACES, "panes", "is_arrangement_locked"})   # dashboard:
+SETTINGS = frozenset(                     # dashboard:'s
+    {*PLACES, "panes", "is_arrangement_locked", "is_full_screen", "table"},
+)
+VUKERYS_TABLE = Path(__file__).parents[1] / "assets" / "table"   # its map, for vukery's picture
+SPRITES = ("ball", "ball_shadow", "flipper")      # what balls and flippers are drawn with
 
 
 @dataclass(frozen=True)
@@ -36,15 +44,19 @@ class DashboardConfig:
 
     - ``panes:``: each pane's size;
     - ``is_arrangement_locked:``: true stops vuk me from changing the layout;
+    - ``is_full_screen:``: true opens vuk me's window full screen (F11 toggles it);
     - ``backbox:`` and ``playfield:``: switches, lights and segment displays
       placed in those panes, as ``[x, y]`` fractions from the pane's
       bottom-left corner (a segment display's middle).
       Anything not placed is only in the list.
+    - ``table:``: balls on the playfield (``vukery.table.setup``); None without one.
     """
 
     positions: dict[str, dict[str, tuple[float, float]]]
     arrangement: Arrangement = field(default_factory=Arrangement)
     is_arrangement_locked: bool = False
+    table: dict[str, Any] | None = None
+    is_full_screen: bool = False
 
     @classmethod
     def from_yaml(cls, data: dict[str, Any], displays: Sequence[str] = ()) -> DashboardConfig:
@@ -56,19 +68,47 @@ class DashboardConfig:
             raise ConfigError(
                 f"dashboard: {', '.join(both)} can be in the backbox or on the playfield, not both"
             )
-        lock = _is_locked(data)
+        lock = _yes_or_no(data, "is_arrangement_locked")
         arrangement = Arrangement.from_panes(
             mapping(data.get("panes"), "dashboard: panes"),
             displays,
         )
-        return cls(positions, arrangement, lock)
+        table = table_config.check(data["table"]) if "table" in data else None
+        return cls(positions, arrangement, lock, table, _yes_or_no(data, "is_full_screen"))
 
 
-def _is_locked(data: dict[str, Any]) -> bool:
-    lock = data.get("is_arrangement_locked", False)
-    if not isinstance(lock, bool):
-        raise ConfigError(f"dashboard: is_arrangement_locked: use true or false, got {lock!r}")
-    return lock
+def _table_section(machine: Machine, settings: DashboardConfig) -> dict[str, Any] | None:
+    """The ``table:`` section, written once, in the development environment's config: specs
+    (test) play it as vuk me does, and production, a real machine, never has one."""
+    environment = machine.config.environment
+    if environment == "production":
+        if settings.table is not None:
+            raise ConfigError(f"dashboard: table: goes in {_where(machine)}, not in production's")
+        return None
+    if environment == ENVIRONMENT:
+        return settings.table
+    development = load_game_config(machine.config.game_dir, ENVIRONMENT).data
+    table = mapping(development.get("dashboard")).get("table")
+    return table_config.check(table) if table is not None else None
+
+
+def _with_coils(machine: Machine, section: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The table's section, each gate it opens with a coil a coil the machine has."""
+    for coil in mapping(section).get("gates", {}) if section else ():
+        if coil not in machine.coils:
+            raise ConfigError(f"dashboard: table: gates: {coil}: no coil named {coil}")
+    return section
+
+
+def _where(machine: Machine) -> str:
+    return str(table_file(machine.config.game_dir).relative_to(machine.config.game_dir))
+
+
+def _yes_or_no(data: dict[str, Any], name: str) -> bool:
+    value = data.get(name, False)
+    if not isinstance(value, bool):
+        raise ConfigError(f"dashboard: {name}: use true or false, got {value!r}")
+    return value
 
 
 def _positions(place: str, placed: Any) -> dict[str, tuple[float, float]]:
@@ -117,7 +157,14 @@ def layout(machine: Machine) -> dict[str, Any]:
         ],
         "coils": [{"name": name} for name in machine.coils],
         "ball_devices": [
-            {"name": name, "switches": list(d.config.ball_switches)}
+            {
+                "name": name,
+                "switches": list(d.config.ball_switches),
+                "entrance": d.config.entrance_switch[0] if d.config.entrance_switch else "",
+                "tags": list(d.config.tags),
+                "eject_targets": list(d.config.eject_targets),
+                "is_mechanical_eject": d.config.is_mechanical_eject,
+            }
             for name, d in machine.ball_devices.items()
         ],
         "flippers": [
@@ -128,6 +175,7 @@ def layout(machine: Machine) -> dict[str, Any]:
             {"name": name, "coil": a.coil.name, "switch": a.switch.name}
             for name, a in machine.autofire_coils.items()
         ],
+        "drop_targets": [_drop_target(target) for target in machine.drop_targets.values()],
         # highest priority first, as they stack
         # needs_cue: elevated, with no cue to get to it, so a click can't (vukery.core.cue)
         "modes": [
@@ -145,8 +193,10 @@ def layout(machine: Machine) -> dict[str, Any]:
         },
         "panes": settings.arrangement.to_panes(),
         "is_arrangement_locked": settings.is_arrangement_locked,
+        "is_full_screen": settings.is_full_screen,
         # where vuk me saves the layout
         "config_file": str(machine.config.game_dir / "config" / "dashboard.yaml"),
+        "table_file": str(table_file(machine.config.game_dir)),   # and where F3 saves the table
         "switch_input": machine.is_platform_simulated(),
         # keys that press switches
         "keyboard": {name: key.to_data() for name, key in machine.keyboard.items()},
@@ -156,6 +206,68 @@ def layout(machine: Machine) -> dict[str, Any]:
             for name in ARTWORK
             for path, own in [artwork(machine.config.game_dir, name)]
         },
+        "table": table(
+            machine.config.game_dir,
+            _with_coils(machine, _table_section(machine, settings)),
+            machine.data_dir,
+        ),
+    }
+
+
+def table(
+    game_dir: Path,
+    section: dict[str, Any] | None,
+    data_dir: Path,
+) -> dict[str, Any] | None:
+    """Balls on the playfield: each level's map, slope and plastics (drawn over its balls), and
+    the ``table:`` section. None without a map for each: a game's own
+    (``assets/table/<level>.png``, its plastics ``<level>_over.png``), or, on vukery's own
+    playfield picture, vukery's; with vukery's flippers and drain if there's no section."""
+    is_vukerys_picture = not artwork(game_dir, "playfield")[1]
+    slopes = table_config.slopes(section or {})
+    maps = {name: _map(game_dir, name, is_vukerys_picture) for name in slopes}
+    if missing := [name for name, found in maps.items() if found is None]:
+        if section is not None:
+            raise ConfigError(f"dashboard: table: no map for {', '.join(missing)}: draw "
+                              f"assets/table/{missing[0]}.png")
+        return None
+    return {
+        "section": section or {},
+        "is_vukerys": section is None and is_vukerys_picture,
+        "levels": {name: _level(game_dir, maps[name], slopes[name]) for name in slopes},
+        "cache": str(data_dir / "table"),      # the maps' fields, worked out once
+        "sprites": {name: str(_own_or_vukerys(game_dir, name)) for name in SPRITES},
+    }
+
+
+def _own_or_vukerys(game_dir: Path, name: str) -> Path:
+    own = game_dir / "assets" / "table" / f"{name}.png"
+    return own if own.is_file() else VUKERYS_TABLE / f"{name}.png"
+
+
+def _level(game_dir: Path, map_: Path | None, slope: float) -> dict[str, Any]:
+    over = game_dir / "assets" / "table" / f"{map_.stem if map_ else ''}_over.png"
+    return {"map": str(map_), "slope": slope, "over": str(over) if over.is_file() else ""}
+
+
+def _map(game_dir: Path, level: str, is_vukerys_picture: bool) -> Path | None:
+    own = game_dir / "assets" / "table" / f"{level}.png"
+    if own.is_file():
+        return own
+    is_vukerys = is_vukerys_picture and level == table_config.PLAYFIELD
+    return VUKERYS_TABLE / f"{level}.png" if is_vukerys else None
+
+
+def _drop_target(target: Any) -> dict[str, Any]:
+    """A drop target, for the table: its switch, the coils that raise it (its own, its banks')
+    and the one that drops it."""
+    own = [target.reset_coil] if target.reset_coil else []
+    raising = [*own, *(coil for bank in target.banks for coil in bank.reset_coils)]
+    return {
+        "name": target.name,
+        "switch": target.switch.name,
+        "reset_coils": list(dict.fromkeys(coil.name for coil in raising)),
+        "knockdown_coil": target.knockdown_coil.name if target.knockdown_coil else "",
     }
 
 

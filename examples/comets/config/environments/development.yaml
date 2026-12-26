@@ -1,0 +1,30 @@
+# Merged over config/machine.yaml when VUK_ENV=development (the default).
+# development runs on a simulated machine: troughs start full, and an ejected
+# ball leaves the trough by itself. Play it with `uv run vuk me`.
+logging:
+  level: info        # VUK_LOG=debug overrides this for one run
+
+dashboard:
+  table:  # balls on the playfield in vuk me, which saves this when you edit it (F3)
+    levels:
+      playfield: {slope: 6.5}
+      observatory: {slope: 12}      # the ramp, a level up: steep, it takes a good shot
+    portals:
+      ramp_up: {at: [0.16, 0.56], to: observatory, heading: 90}
+      ramp_down: {from: observatory, at: [0.16, 0.48], to: playfield, out: [0.16, 0.45], heading: 270}
+      ramp_off: {from: observatory, at: [0.76, 0.42], to: playfield, out: [0.77, 0.34]}
+      left_outlane_drain: {at: [0.06, 0.03], to: playfield, out: [0.45, 0.03], radius: 0.04}
+      right_outlane_drain: {at: [0.84, 0.03], to: playfield, out: [0.45, 0.03], radius: 0.04}
+    flippers:
+      left_flipper: {pivot: [0.27, 0.11], length: 0.15, rest: -30, up: 30}
+      right_flipper: {pivot: [0.63, 0.11], length: 0.15, rest: 210, up: 150}
+    devices:
+      bd_trough: {radius: 0.08}
+      bd_saucer: {radius: 0.03, eject: {angle: 250, speed: 1.5}}
+    switches:                     # the pops, slings, star and meteors are painted in the map
+      s_spinner: {is_spinner: true}
+      s_ramp_made: {level: observatory, radius: 0.04}
+      s_left_inlane: {radius: 0.03}
+      s_right_inlane: {radius: 0.03}
+    gates:                        # the painted gate nearest here opens while its coil's on
+      c_shutter: [0.45, 0.46]

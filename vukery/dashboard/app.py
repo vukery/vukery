@@ -36,8 +36,12 @@ from typing import Any, Literal
 
 from vukery.core.log import get_logger
 from vukery.dashboard import layout as lay
+from vukery.dashboard.balls import Balls
+from vukery.dashboard.full_screen import is_full, make_full
 from vukery.dashboard.keys import KeyboardInput, key_name
 from vukery.dashboard.state import DashboardState
+from vukery.dashboard.table_editing import TableEditing
+from vukery.dashboard.table_keys import TableKeys
 from vukery.mc.app import (
     FRAME_SECONDS,
     WAITING,
@@ -53,11 +57,13 @@ from vukery.mc.app import (
 from vukery.mc.paint import Box
 from vukery.media import protocol
 from vukery.media.arrangement import PLACES, Arrangement, write_config
+from vukery.media.table_file import write_table
 
 log = get_logger("dashboard")
 ASSETS = Path(__file__).parents[1] / "assets"
 ICON = Path(__file__).parent / "icon.png"   # docs/images/favicon.svg, with macOS's margin
 WINDOW = (1280, 800)    # in points: pyglet doubles it on a Retina display
+FULL_SCREEN_KEY = "f11"   # full screen, or back
 
 Color = tuple[int, int, int, int]
 BACKGROUND = (18, 18, 22)
@@ -235,9 +241,10 @@ class _Keeping:
     now: Callable[[], float]
     built_for: tuple[Any, ...] | None = None
     layout_version = 0
+    is_full_screen_set = False            # what the config said last: windows open not full
     arrangement: Arrangement
     positions: dict[str, dict[str, list[float]]]
-    placed_version = 0
+    placed_version: int = 0
     scroll = 0.0
     is_scrolling = False
     list_total = 0.0
@@ -272,6 +279,7 @@ class _Laying(_Keeping):
         """Take the configured sizes and places from the engine's welcome, and lay out the panes."""
         self.layout_version = self.state.layout_version
         layout = self.state.layout
+        self.fill_screen(bool(layout.get("is_full_screen", False)))
         panes = layout.get("panes", {})
         displays = [name for name in panes if name not in FIXED_PANES]
         self.arrangement = Arrangement.from_panes(panes, displays)
@@ -279,6 +287,13 @@ class _Laying(_Keeping):
             place: dict(layout.get("positions", {}).get(place, {})) for place in PLACES
         }
         self.layout_panes()
+
+    def fill_screen(self, is_full: bool) -> None:
+        """Full screen, or not, as the config says: once it says, so F11 isn't undone by a
+        welcome again (the engine restarted)."""
+        if is_full != self.is_full_screen_set:
+            self.is_full_screen_set = is_full
+            make_full(self.window, is_full)
 
     def layout_panes(self) -> None:
         """Where the panes, the list and its scrollbar are, for the current window size and
@@ -430,16 +445,23 @@ class _Moving(_Pointing):
         self.layout_panes()
         self.save()
 
-    def save(self) -> None:
-        """Write the panes and places to config/dashboard.yaml."""
-        path = self.state.layout.get("config_file")
+    def save(self, table: dict[str, Any] | None = None) -> None:
+        """Write the panes and places to config/dashboard.yaml, or, given the ``table``
+        section, that to the development environment's config."""
+        path = self.state.layout.get("config_file" if table is None else "table_file")
         if not path:
             return
         try:
-            write_config(Path(path), self.arrangement, self.positions)
+            self._write(Path(path), table)
             log.info("Saved the dashboard layout to %s", path)
         except OSError as e:
             log.warning("Couldn't save the dashboard layout to %s: %s", path, e)
+
+    def _write(self, path: Path, table: dict[str, Any] | None) -> None:
+        if table is None:
+            write_config(path, self.arrangement, self.positions)
+        else:
+            write_table(path, table)
 
 
 class _Pressing(_Moving):
@@ -474,8 +496,14 @@ class _Pressing(_Moving):
         elif self.carried is not None:
             self.carried.x, self.carried.y = x, y
         elif (pending := self._carried_off(x, y)) is not None:
-            self.carried = _Carried(pending.name, x, y)
-            self.pending = None
+            self._carry(pending, x, y)
+
+    def _carry(self, pending: _Pending, x: float, y: float) -> None:
+        """A press become a drag: what was pressed, carried (a switch held a moment first, let
+        go of)."""
+        if pending.pressed:
+            self._switch(pending.name, 0)
+        self.carried, self.pending = _Carried(pending.name, x, y), None
 
     def _drag_edge(self, edge: lay.Edge, x: float, y: float) -> None:
         percent = lay.edge_percent(edge, (self.window.width, self.window.height), x, y)
@@ -483,11 +511,11 @@ class _Pressing(_Moving):
         self.layout_panes()
 
     def _carried_off(self, x: float, y: float) -> _Pending | None:
-        """The press, once it's moved far enough to be a drag (modes aren't placed anywhere)."""
+        """The press, once it's moved far enough to be a drag (modes aren't placed anywhere),
+        even after a moment held still."""
         p = self.pending
         if (
             p
-            and not p.pressed
             and p.kind != "mode"
             and self.can_change()
             and math.hypot(x - p.x, y - p.y) > DRAG_START
@@ -555,6 +583,8 @@ class _Shaping(_Pressing):
         import pyglet
 
         self.batch = pyglet.graphics.Batch()
+        self.marked = pyglet.graphics.Batch()   # the playfield's marks, over its table
+        self.into = self.batch
         self.groups = tuple(pyglet.graphics.Group(order=i) for i in range(4))
         scroll = _scroll_group(self, 5)
         self.list_groups = (
@@ -739,6 +769,7 @@ class _Placing(_Listing):
             if area.contains(rect.x + rect.w / 2, rect.y + rect.h / 2)
             and name in self.positions[place]
         ]
+        self.into = self.marked if place == "playfield" else self.batch
         for rect, name, kind in spots:
             if kind == "segment_display":
                 self._build_segment_display(name, rect)
@@ -751,7 +782,7 @@ class _Placing(_Listing):
         length = area.w * lay.FLIPPER_LENGTH
         flippers = self.state.layout.get("flippers", [])
         coils = {flipper["name"]: flipper["coil"] for flipper in flippers}
-        for name, (fx, fy, direction) in lay.flipper_spots(self.state.layout).items():
+        for name, (fx, fy, direction) in lay.drawn_flippers(self.state.layout).items():
             x, y = area.at(fx, fy)
             up_x = x + direction * length * math.cos(lay.FLIPPER_UP)
             up_y = y + length * math.sin(lay.FLIPPER_UP)
@@ -778,7 +809,7 @@ class _Placing(_Listing):
                 SPOT * 2,
                 SPOT * 2,
                 color=OFF,
-                batch=self.batch,
+                batch=self.into,
                 group=self.groups[2],
             )
         else:
@@ -787,7 +818,7 @@ class _Placing(_Listing):
                 y,
                 SPOT,
                 color=(*OFF, LIGHT_OPACITY),
-                batch=self.batch,
+                batch=self.into,
                 group=self.groups[2],
             )
             # a 1 px black ring, over the fill
@@ -797,7 +828,7 @@ class _Placing(_Listing):
                 SPOT,
                 closed=True,
                 color=(0, 0, 0),
-                batch=self.batch,
+                batch=self.into,
                 group=self.groups[3],
             )
             self.keep.append(ring)
@@ -813,7 +844,7 @@ class _Placing(_Listing):
             rect.w,
             rect.h,
             color=_shade(self.segment_color(name), GLASS, floor=8),
-            batch=self.batch,
+            batch=self.into,
             group=self.groups[2],
         )
         self.keep.append(glass)
@@ -827,7 +858,7 @@ class _Placing(_Listing):
                     bar.w,
                     bar.h,
                     color=_shade(self.segment_color(name), UNLIT),
-                    batch=self.batch,
+                    batch=self.into,
                     group=self.groups[3],
                 )
                 self.segments.append((name, digit, letter, shape))
@@ -858,17 +889,26 @@ class _Drawing(_Placing):
         shown = digits[digit] if digit < len(digits) else " "
         return letter in lay.GLYPHS.get(shown, "")
 
-    def draw(self) -> None:
+    def draw(self, between: Callable[[], None] | None = None) -> None:
+        """Everything; ``between`` draws over the playfield's picture, under its marks (the
+        table, with balls on it)."""
+        self._ready()
+        self.batch.draw()
+        if between is not None:
+            between()
+        self.marked.draw()
+        self._draw_displays()
+        self._draw_scrollbar()
+        self._draw_pointer()
+
+    def _ready(self) -> None:
+        """Built for what's there now, recoloured and filled in, on a clear window."""
         if self.built_for != self._key():
             self.build()
         self.tick()
         self._recolor()
         self._fill_in()
         self._clear()
-        self.batch.draw()
-        self._draw_displays()
-        self._draw_scrollbar()
-        self._draw_pointer()
 
     def _recolor(self) -> None:
         for name, kind, shape in self.marks:
@@ -1019,7 +1059,9 @@ def _open_window(size: tuple[int, int], watch: Path | None) -> Any:
     import pyglet
 
     caption = "vukery: vuk me" if watch is None else "vukery: vuk me, watching"
-    window = pyglet.window.Window(*size, caption=caption, resizable=True)
+    # vsync off: the frames are paced here, evenly (macOS's compositor keeps a window from
+    # tearing); waiting for the screen as well made them uneven, and the flippers jump
+    window = pyglet.window.Window(*size, caption=caption, resizable=True, vsync=False)
     set_icon(window)
     return window
 
@@ -1031,28 +1073,34 @@ class _Dashboard:
     def __init__(self, window: Any, state: DashboardState, wire: Wire) -> None:
         from vukery.mc.audio import Audio
 
-        self.window, self.state, self.wire = window, state, wire
+        self.window, self.state, self.wire, self.cursors = window, state, wire, _cursors(window)
         self.sound = Audio(state, wire.tell)
         wire.on_sound = self.sound.frame
-        self.view = DashboardView(window, state, wire.tell)
-        self.keys = KeyboardInput(state, wire.tell)   # the machine's keyboard: section
-        # no 3 seconds of "brace for vukery…" here: just as long as it takes
-        self.boot = Boot(state, self.view.pictures, self.sound, wire.tell)
-        self.boot.at_least = 0.0
-        self.cursors = {
-            True: window.get_system_mouse_cursor(window.CURSOR_SIZE_LEFT_RIGHT),
-            False: window.get_system_mouse_cursor(window.CURSOR_SIZE_UP_DOWN),
-        }
+        self.balls = Balls(state, wire.tell)          # on the playfield, with a table
+        self.view = DashboardView(window, state, self.balls.tell)
+        # the table's handles (F3), and its keys: the plunger, nudges, flips
+        self.editing, self.table_keys = TableEditing(self.balls, self.view), TableKeys(self.balls)
+        self.keys = KeyboardInput(state, self.balls.tell)   # the machine's keyboard: section
+        self.boot = _boot(state, self.view, self.sound, wire.tell)
         window.push_handlers(self)    # its on_ methods
 
-    def on_mouse_press(self, x: int, y: int, button: int, *_: int) -> None:
-        self.view.press(x, y, right=button == RIGHT_BUTTON)
+    def on_mouse_press(self, x: int, y: int, button: int, modifiers: int) -> None:
+        is_left = button != RIGHT_BUTTON
+        if not (is_left and self._pressed_on_table(x, y, modifiers)):
+            self.view.press(x, y, right=not is_left)
 
     def on_mouse_release(self, x: int, y: int, *_: int) -> None:
-        self.view.release(x, y)
+        if not (self.editing.release() or self.balls.release()):
+            self.view.release(x, y)
 
     def on_mouse_drag(self, x: int, y: int, *_: int) -> None:
-        self.view.drag_to(x, y)
+        if not (self.editing.drag(x, y) or self.balls.drag(x, y, self.view.area("playfield"))):
+            self.view.drag_to(x, y)
+
+    def _pressed_on_table(self, x: int, y: int, modifiers: int) -> bool:
+        """A press for the table: a handle, while it's edited; else a ball."""
+        area = self.view.area("playfield")
+        return self.editing.press(x, y, modifiers) or self.balls.press(x, y, modifiers, area)
 
     def on_mouse_motion(self, x: int, y: int, *_: int) -> None:
         edge = self.view.edge_at(x, y)
@@ -1063,10 +1111,15 @@ class _Dashboard:
         self.view.scroll_by(x, y, scroll_y)
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
-        self.keys.press(symbol, key_name(symbol, modifiers))
+        name = key_name(symbol, modifiers)
+        if name == FULL_SCREEN_KEY:
+            make_full(self.window, not is_full(self.window))
+        elif not (self.editing.key_press(name) or self.table_keys.press(name)):
+            self.keys.press(symbol, name)
 
-    def on_key_release(self, symbol: int, *_: int) -> None:
-        self.keys.release(symbol)
+    def on_key_release(self, symbol: int, modifiers: int) -> None:
+        if not self.table_keys.release(key_name(symbol, modifiers)):
+            self.keys.release(symbol)
 
     async def main(self, port: int) -> None:
         connection = asyncio.create_task(connect(self.state, port, self.wire))
@@ -1080,15 +1133,53 @@ class _Dashboard:
     async def _frames(self) -> None:
         import pyglet
 
+        due = time.perf_counter()
         while not self.state.engine_stopped and not self.window.has_exit:
             pyglet.clock.tick()
-            self.sound.frame()
-            self.keys.sync()
-            self.window.dispatch_events()
-            self.view.waiting = self.boot.waiting()
-            self.view.draw()
-            self.window.flip()
-            await asyncio.sleep(FRAME_SECONDS)
+            self._frame()
+            due = max(due + FRAME_SECONDS, time.perf_counter() - FRAME_SECONDS)   # behind: catch up
+            await asyncio.sleep(max(0.0, due - time.perf_counter()))
+
+    def _frame(self) -> None:
+        """One frame: sounds, keys, events, and the window drawn."""
+        self.sound.frame()
+        self.keys.sync()
+        self.window.dispatch_events()
+        self.view.waiting = self.boot.waiting()
+        self._draw()
+        self.window.flip()
+
+
+    def _draw(self) -> None:
+        """The dashboard, the balls on its playfield under its marks, and the table's handles
+        while it's edited."""
+        self.view.draw(between=self._table)
+        self.editing.draw()
+
+    def _table(self) -> None:
+        """The table, made again if its switches were dragged, played on and drawn."""
+        self.balls.placed(self.view.positions, self.view.placed_version)
+        self.balls.frame(self.view.area("playfield"))
+
+
+def _cursors(window: Any) -> dict[bool, Any]:
+    """The mouse over a pane's edge: left and right on an upright one, up and down otherwise."""
+    return {
+        True: window.get_system_mouse_cursor(window.CURSOR_SIZE_LEFT_RIGHT),
+        False: window.get_system_mouse_cursor(window.CURSOR_SIZE_UP_DOWN),
+    }
+
+
+def _boot(
+    state: DashboardState,
+    view: DashboardView,
+    sound: Any,
+    tell: Callable[[dict[str, Any]], None],
+) -> Boot:
+    """No 3 seconds of "brace for vukery…" here: just as long as it takes."""
+    boot = Boot(state, view.pictures, sound, tell)
+    boot.at_least = 0.0
+    return boot
 
 
 def main(argv: list[str]) -> int:

@@ -1,0 +1,47 @@
+# Merged over config/ when VUK_ENV=development (the default): what only a simulated machine has.
+# vuk me plays it.
+
+dashboard:
+  table:                          # balls on the playfield in vuk me, which saves this when you edit it (F3)
+                                  # (default: none, or vukery's own on its picture)
+    levels:                       # heights a ball rolls on, from the bottom up (default: just playfield)
+      playfield:                  # its map, assets/table/playfield.png: white rolls, black is a wall
+        slope: 6.5                # degrees (default: 6.5); its plastics, assets/table/playfield_over.png,
+                                  # are drawn over its balls (vukery's own map, on vukery's own picture)
+      ramp: {slope: 6.5}          # a level up: assets/table/ramp.png (a lane, up and to the left)
+    portals:                      # where a ball goes from one level to another (with levels: playfield, ramp)
+      ramp_up: {at: [0.3, 0.55], to: ramp, heading: 90}   # (from: playfield, the default) a ball going
+                                  # within 90 degrees of heading (90: up the table; default: any way)
+      ramp_down: {from: ramp, at: [0.3, 0.54], to: playfield, heading: 270}   # one that rolls back
+      ramp_off: {from: ramp, at: [0.1, 0.85], to: playfield, out: [0.08, 0.4], radius: 0.03}
+                                  # out: where it carries on (default: at); radius in widths (default: 0.03)
+    flippers:                     # each follows the machine's flipper by its name, or follows:
+      left_flipper: {pivot: [0.24, 0.215], length: 0.17, base: 0.028, tip: 0.014, rest: -34, up: 28}
+      right_flipper: {pivot: [0.72, 0.215], length: 0.17, rest: 214, up: 152}   # widths; degrees
+      upper_left: {follows: left_flipper, pivot: [0.08, 0.6], length: 0.1, rest: -20, up: 30}
+    devices:                      # a ball device's mouth: where its first switch is placed (default)
+      bd_trough: {mouth: [0.48, 0.04], radius: 0.06}      # the drain
+      bd_plunger: {mouth: [0.85, 0.5]}                    # mechanical: its ball waits here for the plunger
+      bd_kicker: {mouth: [0.3, 0.75], eject: {angle: 300, speed: 1.0}}   # going 300 degrees (90: up;
+                                  # default: 270, down the table, at 1)
+      bd_lock: {mouth: [0.7, 0.8], radius: 0.04, eject: {at: [0.7, 0.77], angle: 250, speed: 1.2}}
+    switches:                     # every switch placed on the playfield is one a ball closes, but
+      s_target: {radius: 0.03}    # flipper buttons, start, tilt and coin switches; false: not this one
+      s_ramp_enter: {level: ramp} # on a level up (default: playfield); so are a flipper's, device's, target's
+      s_left_sling: {radius: 0.07, kick: 3.0}   # an autofire coil's: a ball against the wall (a rubber)
+                                  # closes it, and is kicked off it at 3 widths a second (the defaults)
+      s_spinner: {is_spinner: true}             # its switch closes once a spin, as a ball goes through
+    drop_targets:                 # each a wall while it's up, where its switch is placed
+      dt_left: {angle: 270, width: 0.05}        # the way its face looks (270: down the table); widths
+    gates:                        # a coil's: the painted gate nearest here, open while it's on
+      c_diverter: [0.6, 0.7]      # or {at: [x, y], level: ramp} (default level: playfield)
+    plunger:
+      speed: 4.5                  # widths a second, pulled all the way back (default: 4.5)
+    pace: 0.8                     # of real time vuk me plays the table at (default: 0.8)
+    keys:                         # the table's keys in vuk me, and F2 shows the map
+      plunger: enter              # held to pull it back further (default: enter)
+      nudge_left: left            # (default: left); twice in a second swings the tilt bob
+      nudge_right: right          # (default: right)
+      nudge_up: up                # (default: up)
+      flip_left: lshift           # the flipper buttons, if keyboard: gives them no key (default: lshift)
+      flip_right: rshift          # (default: rshift)

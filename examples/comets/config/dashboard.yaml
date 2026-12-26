@@ -1,0 +1,46 @@
+# vuk me's dashboard. vuk me rewrites this file when you resize a pane or drag
+# a switch or light into place, unless is_arrangement_locked is true. Hand edits are
+# fine, too.
+
+dashboard:
+  is_arrangement_locked: false  # true: vuk me can't change the layout
+  panes:
+    list:
+      width: 40.0
+    backbox:
+      height: 100.0
+  playfield:  # switches and lights placed in the playfield: [x, y], each 0 to 1
+    s_plunger: [0.93, 0.06]
+    s_trough1: [0.45, 0.025]
+    s_trough2: [0.39, 0.012]
+    s_trough3: [0.51, 0.012]
+    s_lane_1: [0.33, 0.79]
+    s_lane_2: [0.45, 0.79]
+    s_lane_3: [0.57, 0.79]
+    s_pop_left: [0.33, 0.69]
+    s_pop_right: [0.57, 0.69]
+    s_pop_top: [0.45, 0.635]
+    s_left_sling: [0.21, 0.25]
+    s_right_sling: [0.69, 0.25]
+    s_spinner: [0.45, 0.52]
+    s_saucer: [0.45, 0.565]
+    s_meteor_1: [0.58, 0.47]
+    s_meteor_2: [0.65, 0.47]
+    s_meteor_3: [0.72, 0.47]
+    s_ramp_made: [0.45, 0.9]
+    s_left_inlane: [0.13, 0.3]
+    s_right_inlane: [0.77, 0.3]
+    s_left_outlane: [0.06, 0.3]
+    s_right_outlane: [0.84, 0.3]
+    s_star: [0.27, 0.51]
+    l_lane_1: [0.33, 0.74]
+    l_lane_2: [0.45, 0.74]
+    l_lane_3: [0.57, 0.74]
+    l_meteor_1: [0.58, 0.43]
+    l_meteor_2: [0.65, 0.43]
+    l_meteor_3: [0.72, 0.43]
+    l_comet: [0.45, 0.455]
+    l_ramp_1: [0.16, 0.34]
+    l_ramp_2: [0.16, 0.37]
+    l_ramp_3: [0.16, 0.4]
+    l_shoot_again: [0.45, 0.17]

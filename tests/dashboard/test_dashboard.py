@@ -276,6 +276,14 @@ def describe_the_dashboard_config():
         with pytest.raises(ConfigError, match="no switch, light or segment display named s_targte"):
             GameRig(game)
 
+    def it_needs_a_true_or_false_full_screen():
+        with pytest.raises(ConfigError, match="is_full_screen"):
+            DashboardConfig.from_yaml({"is_full_screen": 1})
+
+    def it_says_whether_vuk_me_opens_full_screen():
+        expect(DashboardConfig.from_yaml({}).is_full_screen).to_equal(False)
+        expect(DashboardConfig.from_yaml({"is_full_screen": True}).is_full_screen).to_equal(True)
+
     def it_needs_a_true_or_false_lock():
         with pytest.raises(ConfigError, match="is_arrangement_locked"):
             DashboardConfig.from_yaml({"is_arrangement_locked": "yes"})
@@ -449,6 +457,13 @@ def describe_config_dashboard_yaml():
         expect(config.positions["backbox"]).to_equal({"l_frenzy": (0.25, 0.5)})
         expect(path.read_text()).to_contain("    list:\n      width: 33.3\n")
 
+    def it_keeps_full_screen_when_it_saves(tmp_path):
+        path = tmp_path / "dashboard.yaml"
+        path.write_text("dashboard:\n  is_full_screen: true\n")
+        write_config(path, Arrangement(), None)
+        config = DashboardConfig.from_yaml(yaml.safe_load(path.read_text())["dashboard"])
+        expect(config.is_full_screen).to_equal(True)
+
     def it_is_where_the_examples_keep_their_dashboard(rig):
         expect(
             rig.dashboard.layout["config_file"].endswith("examples/basic/config/dashboard.yaml")
@@ -459,6 +474,10 @@ def describe_config_dashboard_yaml():
 
 class _Window:  # what the view needs from a pyglet window, for specs
     width, height = 1000, 800
+    fullscreen = False
+
+    def set_fullscreen(self, is_full):
+        self.fullscreen = is_full
 
 
 def describe_the_dashboard_window():
@@ -577,6 +596,17 @@ def describe_the_dashboard_window():
         expect(sent).to_equal([])  # placing it never presses it
         expect(_saved(tmp_path)["playfield"]).to_equal({"s_target": [0.5, 0.25]})
 
+    def it_places_a_switch_held_a_moment_before_its_dragged(tmp_path):
+        view, sent, clock = _view(tmp_path)
+        field = view.area("playfield")
+        view.press(*_row(view, "s_target"))
+        clock["now"] = 0.3
+        view.tick()                                     # held still: pressed
+        view.drag_to(field.x + field.w / 2, field.y + field.h / 4)
+        view.release(field.x + field.w / 2, field.y + field.h / 4)
+        expect([m["state"] for m in sent]).to_equal([1, 0])   # let go as it's carried
+        expect(_saved(tmp_path)["playfield"]).to_equal({"s_target": [0.5, 0.25]})
+
     def it_moves_a_light_from_the_playfield_to_the_backbox(tmp_path):
         view, _, _ = _view(
             tmp_path,
@@ -677,3 +707,59 @@ def describe_the_dashboard_window():
         expect(view.scroll).to_equal(100.0)
         view.scroll_by(100, 400, 5)
         expect(view.scroll).to_equal(0.0)
+
+
+def describe_full_screen():
+    def _welcomed(state, is_full):
+        state.apply({"type": "welcome", "displays": {}, "slides": {}, "showing": {},
+                     "players": {}, "state": {},
+                     "dashboard": {"panes": Arrangement().to_panes(), "is_full_screen": is_full}})
+
+    def it_opens_full_screen_when_the_config_says():
+        from vukery.dashboard.app import DashboardView
+
+        state, window = DashboardState(), _Window()
+        _welcomed(state, True)
+        DashboardView(window, state, [].append).take_layout()
+        expect(window.fullscreen).to_equal(True)
+
+    def it_isnt_undone_by_the_engine_welcoming_it_again():
+        from vukery.dashboard.app import DashboardView
+
+        state, window = DashboardState(), _Window()
+        view = DashboardView(window, state, [].append)
+        _welcomed(state, True)
+        view.take_layout()
+        window.set_fullscreen(False)          # F11
+        _welcomed(state, True)                # the engine, restarted
+        view.take_layout()
+        expect(window.fullscreen).to_equal(False)
+
+
+def describe_a_macs_full_screen():
+    class _Mac:                       # a Mac window's: the green button's full screen
+        def __init__(self):
+            self.style = 0
+
+        def styleMask(self):
+            return self.style
+
+        def toggleFullScreen_(self, _sender):
+            self.style ^= 1 << 14
+
+    def it_is_the_green_buttons_a_desktop_of_its_own():
+        from vukery.dashboard.full_screen import is_full, make_full
+
+        window = _Window()
+        window._nswindow = _Mac()
+        make_full(window, True)
+        expect((is_full(window), window.fullscreen)).to_equal((True, False))
+
+    def it_knows_when_the_green_button_did_it():
+        from vukery.dashboard.full_screen import is_full, make_full
+
+        window = _Window()
+        window._nswindow = _Mac()
+        window._nswindow.toggleFullScreen_(None)        # clicked
+        make_full(window, True)                         # and the config says so too
+        expect(is_full(window)).to_equal(True)
