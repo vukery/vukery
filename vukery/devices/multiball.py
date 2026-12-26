@@ -25,9 +25,16 @@ disabled on ``ball_will_end`` unless its ``enable_events`` and
 
 From code: ``machine.multiballs["multi_bombs"].start()``.
 
+**Add-a-ball:** ``add_a_ball()`` (or an ``add_a_ball_events`` event), while it's running, puts one
+more ball in play; if shoot again is over, drained balls come back again for
+``add_a_ball_shoot_again`` (5s), with its ``add_a_ball_hurry_up_time`` and
+``add_a_ball_grace_period``. ``balls_added`` (vukery's): how many each time, 1 by default.
+``start_or_add_a_ball()`` does whichever fits.
+
 Events (MPF's): ``multiball_<name>_started`` (``balls``), ``_shoot_again``
 (``balls``), ``_hurry_up``, ``_grace_period``, ``_shoot_again_ended``,
-``_ball_lost``, ``_ended``; ``ball_save_<name>_timer_start``.
+``_ball_lost``, ``_ended``; ``ball_save_<name>_timer_start`` and
+``_add_a_ball_timer_start``. vukery's: ``multiball_<name>_ball_added`` (``balls``: in play now).
 """
 
 from dataclasses import dataclass
@@ -58,6 +65,12 @@ SETTINGS = frozenset(
         "reset_events",
         "start_events",
         "stop_events",
+        "add_a_ball_events",
+        "add_a_ball_shoot_again",
+        "add_a_ball_hurry_up_time",
+        "add_a_ball_grace_period",
+        "start_or_add_a_ball_events",
+        "balls_added",
         "is_debugging",
     }
 )
@@ -66,11 +79,6 @@ LATER = frozenset(
         "replace_balls_in_play",
         "source_playfield",
         "restart_grace_period",
-        "add_a_ball_events",
-        "add_a_ball_shoot_again",
-        "add_a_ball_hurry_up_time",
-        "add_a_ball_grace_period",
-        "start_or_add_a_ball_events",
     }
 )
 
@@ -89,6 +97,12 @@ class MultiballConfig:
     reset_events: TimedEvents = (("machine_reset_phase_3", 0.0), ("ball_starting", 0.0))
     start_events: TimedEvents = ()
     stop_events: TimedEvents = ()
+    add_a_ball_events: TimedEvents = ()
+    start_or_add_a_ball_events: TimedEvents = ()
+    add_a_ball_shoot_again: float = 5.0
+    add_a_ball_hurry_up_time: float = 0.0
+    add_a_ball_grace_period: float = 0.0
+    balls_added: int = 1                  # each add-a-ball (vukery's)
 
     @classmethod
     def from_yaml(
@@ -108,19 +122,28 @@ class MultiballConfig:
         def timed(key: str, default: TimedEvents = ()) -> TimedEvents:
             return timed_events(data[key], f"{where}: {key}") if key in data else default
 
+        def seconds(key: str, default: str | int) -> float:
+            return ms_time(data.get(key, default), f"{where}: {key}")
+
         return cls(
             name=name,
             balls=count,
             will_add=will_add,
-            shoot_again=ms_time(data.get("shoot_again", "10s"), f"{where}: shoot_again"),
-            hurry_up_time=ms_time(data.get("hurry_up_time", 0), f"{where}: hurry_up_time"),
-            grace_period=ms_time(data.get("grace_period", 0), f"{where}: grace_period"),
+            shoot_again=seconds("shoot_again", "10s"),
+            hurry_up_time=seconds("hurry_up_time", 0),
+            grace_period=seconds("grace_period", 0),
             ball_locks=locks,
             enable_events=timed("enable_events", cls.enable_events),
             disable_events=timed("disable_events", cls.disable_events),
             reset_events=timed("reset_events", cls.reset_events),
             start_events=timed("start_events"),
             stop_events=timed("stop_events"),
+            add_a_ball_events=timed("add_a_ball_events"),
+            start_or_add_a_ball_events=timed("start_or_add_a_ball_events"),
+            add_a_ball_shoot_again=seconds("add_a_ball_shoot_again", "5s"),
+            add_a_ball_hurry_up_time=seconds("add_a_ball_hurry_up_time", 0),
+            add_a_ball_grace_period=seconds("add_a_ball_grace_period", 0),
+            balls_added=int(data.get("balls_added", 1)),
         )
 
 
@@ -165,21 +188,21 @@ class _ShootingAgain(RenamedState, Logs):
         if self.config.shoot_again <= 0:
             self.stop()
             return
+        self._give_balls_back()
+        self.machine.events.post(f"ball_save_{self.name}_timer_start")
+        config = self.config
+        self._start_timers(config.shoot_again, config.grace_period, config.hurry_up_time)
+
+    def _give_balls_back(self) -> None:
+        self.is_shooting_again = True
         self._shoot_again_handler = self.machine.events.add_handler(
             "ball_drain",
             self._give_back,
             priority=1000,
         )
-        self._start_timers()
 
-    def _start_timers(self) -> None:
-        self.machine.events.post(f"ball_save_{self.name}_timer_start")
+    def _start_timers(self, shoot_again: float, grace: float, hurry: float) -> None:
         later = self.machine.clock.call_later
-        shoot_again, grace, hurry = (
-            self.config.shoot_again,
-            self.config.grace_period,
-            self.config.hurry_up_time,
-        )
         self._timers["stop"] = later(shoot_again + grace, self.stop)
         if grace > 0:
             self._timers["grace_period"] = later(shoot_again, self._grace_period)
@@ -250,7 +273,39 @@ class _ShootingAgain(RenamedState, Logs):
         self.machine.events.post(f"multiball_{self.name}_ended")
 
 
-class Multiball(_ShootingAgain):
+class _AddingABall(_ShootingAgain):
+    """More balls while it's running (MPF's add-a-ball)."""
+
+    def add_a_ball(self, balls: int | None = None) -> None:
+        """``balls`` more (``balls_added``: 1), while it's running; drained balls come back again
+        if they'd stopped."""
+        balls = self.config.balls_added if balls is None else balls
+        game = self.machine.game
+        if game is None or self.balls_live_target <= 0 or balls <= 0:
+            return
+        self._count_in_more(game, balls)
+        self.machine.playfield.add_ball(balls)
+        self.machine.events.post(f"multiball_{self.name}_ball_added", balls=game.balls_in_play)
+        if not self.is_shooting_again and self.config.add_a_ball_shoot_again > 0:
+            self._shoot_again_for_a_ball()
+
+    def _count_in_more(self, game: Game, balls: int) -> None:
+        self.balls_live_target += balls
+        self.balls_added_live += balls
+        game.balls_in_play += balls
+
+    def _shoot_again_for_a_ball(self) -> None:
+        self._give_balls_back()
+        self.machine.events.post(f"ball_save_{self.name}_add_a_ball_timer_start")
+        config = self.config
+        self._start_timers(
+            config.add_a_ball_shoot_again,
+            config.add_a_ball_grace_period,
+            config.add_a_ball_hurry_up_time,
+        )
+
+
+class Multiball(_AddingABall):
 
     def __init__(self, config: MultiballConfig, machine: Machine):
         self.config, self.name, self.machine = config, config.name, machine
@@ -268,6 +323,8 @@ class Multiball(_ShootingAgain):
         on_events(machine, config.reset_events, self.reset)
         on_events(machine, config.start_events, self.start)
         on_events(machine, config.stop_events, self.stop)
+        on_events(machine, config.add_a_ball_events, self.add_a_ball)
+        on_events(machine, config.start_or_add_a_ball_events, self.start_or_add_a_ball)
 
     def __repr__(self) -> str:
         return f"<Multiball {self.name}>"
@@ -304,6 +361,13 @@ class Multiball(_ShootingAgain):
         self._serve(self.balls_added_live)
         self._shoot_again()
         self.machine.events.post(f"multiball_{self.name}_started", balls=self.balls_live_target)
+
+    def start_or_add_a_ball(self) -> None:
+        """Start it, or add a ball if it's running."""
+        if self.balls_live_target > 0:
+            self.add_a_ball()
+        else:
+            self.start()
 
     def _count_in(self, game: Game) -> None:
         """Its balls, or that many more, are in play now, and come back as they drain."""

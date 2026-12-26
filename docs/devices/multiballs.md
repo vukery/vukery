@@ -29,6 +29,34 @@ goes on with one ball (a wizard mode's last stage, say) says so. It's named afte
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.
 
+## Add-a-ball
+
+While it's running, a multiball can take more balls:
+
+```python
+from vukery import AddABall, Mode, Multiball
+
+
+class Grooveline(Mode):
+    start_on = "grooveline_lit"
+
+    multiball = Multiball(
+        balls=2,
+        add_a_ball=AddABall(on="s_ramp_made_active", balls=1, shoot_again=5),
+    )
+```
+
+- **`on`:** the events that add one (default: none). From code, `self.multiball.add_a_ball()`,
+  or `add_a_ball(2)`.
+- **`balls`:** how many each time (1).
+- **`shoot_again`** (5), **`hurry_up_time`** and **`grace_period`** (0): if its own shoot again
+  is over, drained balls come back again for this long. While it's still on, it simply goes on.
+- Before it starts, and after it ends, nothing's added. `start_or_add_a_ball()` starts it, or adds a
+  ball if it's running.
+
+It posts `multiball_<name>_ball_added` (`balls`: in play now), for a callout, and
+`ball_save_<name>_add_a_ball_timer_start` when its shoot again starts again.
+
 ## Locks
 
 A multiball lock (MPF's `multiball_locks:`) is a [ball hold](ball-holds.md)
@@ -120,12 +148,18 @@ self.machine.multiballs["multi_bombs"].start()
 | `enable_events` | `ball_started` | |
 | `disable_events` | `ball_will_end` | |
 | `reset_events` | `machine_reset_phase_3, ball_starting` | |
+| `add_a_ball_events` | | a ball more, while it's running |
+| `start_or_add_a_ball_events` | | start it, or a ball more if it's running |
+| `balls_added` | `1` | each add-a-ball (vukery's) |
+| `add_a_ball_shoot_again` | `5s` | drained balls back again, if shoot again was over |
+| `add_a_ball_hurry_up_time`, `add_a_ball_grace_period` | `0` | as `hurry_up_time` and `grace_period` |
 
 ## Events
 
 MPF's: `multiball_<name>_started` (`balls`), `_shoot_again` (`balls`),
 `_hurry_up`, `_grace_period`, `_shoot_again_ended`, `_ball_lost`, `_ended`,
-and `ball_save_<name>_timer_start`.
+`ball_save_<name>_timer_start` and `ball_save_<name>_add_a_ball_timer_start`. vukery's:
+`multiball_<name>_ball_added` (`balls`, in play now).
 
 ## Coming from MPF
 
@@ -137,6 +171,9 @@ machine's: name the mode's events where MPF relied on the mode running.
 | MPF | vukery | Why |
 |---|---|---|
 | the mode's `stop_events: multiball_<name>_ended` | (nothing: a mode's multiball stops it as it ends) | every multiball mode said it; `will_stop_mode=False` for one that goes on |
+| `add_a_ball_events`, `add_a_ball_shoot_again`… on a mode's multiball | `AddABall(on=…, shoot_again=…)` | one setting on `Multiball` for what only add-a-ball uses |
+| one ball each add-a-ball | `balls_added` (`AddABall(balls=…)`) | a game that adds two at once says so |
+| (nothing when a ball's added) | `multiball_<name>_ball_added` | something for a callout to wait for |
 
 ### Locks
 

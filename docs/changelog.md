@@ -5,7 +5,17 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.27<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.28<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.28 (2026-12-26)
+
+- **Add-a-ball:** a running multiball takes more balls, on `add_a_ball_events` or
+  `self.multiball.add_a_ball()`, with MPF's `add_a_ball_shoot_again` (5s), hurry-up and grace
+  period; on a mode, `Multiball(add_a_ball=AddABall(on=…, balls=…, shoot_again=…))`.
+  `balls_added` says how many each time, and `multiball_<name>_ball_added` is posted.
+  `start_or_add_a_ball_events` too.
+- **The status page says "Not yet:"** for what comes later, and that `vuk me` is a window, not a
+  browser page.
 
 ## 0.2.27 (2026-12-26)
 

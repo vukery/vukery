@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.27<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.28<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -33,11 +33,11 @@ sidebar: each part links to its page, and says what comes later.
 - **[Groups, banks and ladders](../modes/groups.md):** `switch_groups:` (`@on.switch`
   on a group, with `index`), light groups, `Bank` (lane change, in order), `Ladder`
   (up or down, lighting or putting out) and `Counter`, each kept per player, with named
-  steps and a game's own look. Later: ordering by playfield position.
+  steps and a game's own look. **Not yet:** ordering by playfield position.
 - **[Skill shots](../modes/skill-shots.md):** lit by the ball's launch, or a window before
   it, hit or missed, blocking, a show while lit.
 - **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, sounds
-  and scenes; a spin with vukery's own sound and the word MYSTERY, or at once. Later: a fixed
+  and scenes; a spin with vukery's own sound and the word MYSTERY, or at once. **Not yet:** a fixed
   order, for competition play.
 - **Chance:** `machine.random`, the one source of chance for game code
   ([fixed in specs](../testing/writing-specs.md#fixing-what-chance-picks)).
@@ -53,7 +53,7 @@ sidebar: each part links to its page, and says what comes later.
   default; private names are refused); it replaces only the optional ones.
 - **[Credits](../modes/built-in/credits.md):** coin switches, pricing with deals, a
   credit for each player, credits for matches, replays and whatever a game awards, a
-  maximum, earnings. Tried in specs, not with a coin mech yet. Later: MPF's
+  maximum, earnings. Tried in specs, not with a coin mech yet. **Not yet:** MPF's
   expiration times, coin lockout output, service credit switch and tokens.
 - **[Maintenance](../modes/built-in/maintenance.md):** any time (it ends a game going
   on), from start + both flippers or service buttons: the switch, coil and light
@@ -65,19 +65,19 @@ sidebar: each part links to its page, and says what comes later.
 
 - **[Shows](../media/shows.md):** `@show` functions in Python, as steps or a frames
   grid; lights, coils and events; MPF's `show_player` options, YAML shows, tokens and
-  built-in shows. Later: sounds, scenes and shows inside a show.
+  built-in shows. **Not yet:** sounds, scenes and shows inside a show.
 - **[Scenes](../media/scenes.md):** texts, outlined texts, images (PNG and JPEG,
   crossfading when their name changes), videos (MP4 and MOV, without their sound)
   and nested scenes, on any number of displays; priorities, overlays, rounded
   corners, scenes that push each other out, entrances and exits, moves and blinks,
   live player values, numbers that count, fonts; attract waits until every display
-  has loaded; the media protocol (version 3). Later: sprite sheets, and sound in
+  has loaded; the media protocol (version 3). **Not yet:** sprite sheets, and sound in
   scenes.
 - **[Sound](../media/sound.md):** sounds from `assets/sounds/` (a folder for each
   track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks;
   `play_sound` with MPF's `sound_player` options; a mode's `sounds` table and its
   `Music`; priorities, queueing, stealing, loops, fades, crossfades and ducking;
-  events as a sound starts and ends. Later: markers, and sounds in shows.
+  events as a sound starts and ends. **Not yet:** markers, and sounds in shows.
 
 ## Devices
 
@@ -90,7 +90,7 @@ sidebar: each part links to its page, and says what comes later.
 - **[Segment displays](../devices/segment-displays.md):** `number`, `size` and
   `default_color`, the text stack, texts from a mode that end with it, flashing, an
   event as what shows changes (for a game's own board), drawn in `vuk me`. vukery
-  drives no segment display board itself. Later: colors per text or digit,
+  drives no segment display board itself. **Not yet:** colors per text or digit,
   transitions, flash masks, dots and commas.
 - **[Coils](../devices/coils.md):** MPF's settings, limits enforced in the engine,
   and an operator's strength for each.
@@ -99,15 +99,15 @@ sidebar: each part links to its page, and says what comes later.
   is logged.
 - **[Drop targets](../devices/drop-targets.md):** targets and banks, reset and
   knockdown coils and their retries, keep up, self-dropping targets, ball search.
-  Later: MPF's coil queueing (`*_max_wait_ms`).
+  **Not yet:** MPF's coil queueing (`*_max_wait_ms`).
 - **[Ball devices](../devices/ball-devices.md):** troughs, plunger lanes, kickers and
   locks, counted by ball switches or an entrance switch; eject confirmation, retries,
-  jams, missing and unexpected balls, chained ejects, collecting balls. Later:
+  jams, missing and unexpected balls, chained ejects, collecting balls. **Not yet:**
   hold-coil ejectors and `confirm_eject_type`.
 - **[Ball holds](../devices/ball-holds.md), [multiballs](../devices/multiballs.md) and
   [ball saves](../devices/ball-saves.md):** declared on their mode, or as MPF's
-  devices, and multiball locks (`MultiballLock`, each player's count). Later: add-a-ball, and
-  `multiball_locks:` in the config.
+  devices; multiball locks (`MultiballLock`, each player's count) and add-a-ball (`AddABall`).
+  **Not yet:** `multiball_locks:` in the config.
 - **[Ball search](../devices/ball-search.md):** MPF's three phases, with every kind
   of device that can free a ball, giving up, and lost balls found again.
 
@@ -124,14 +124,14 @@ sidebar: each part links to its page, and says what comes later.
   rules, firmware checks, reboots) and the RGB port (LEDs), tested against MPF's
   mock boards, with port auto-detection. Runs
   [COMBAT](https://github.com/deathsave/combat)'s Nano and three I/O boards at the
-  shop. Later: FAST Neuron and EXP boards.
+  shop. **Not yet:** FAST Neuron and EXP boards.
 - **[CobraPin and legacy OPP boards](../hardware/cobrapin.md):** switches, coils,
   hardware rules, LEDs and lamps, tested against mock boards that answer as a real
   machine's did. Runs [Grand Prix](https://github.com/deathsave/grand-prix)'s four
-  legacy boards and a CobraPin; not every coil and lamp has been checked. Later:
+  legacy boards and a CobraPin; not every coil and lamp has been checked. **Not yet:**
   matrixes, servos and delayed pulses.
 - **[Serial ports](../hardware/serial-ports.md):** a game's own boards, written to
-  from a mode, by device or found by USB ID. Later: reading what a board sends.
+  from a mode, by device or found by USB ID. **Not yet:** reading what a board sends.
 
 ## Running a machine
 
@@ -154,9 +154,10 @@ sidebar: each part links to its page, and says what comes later.
 
 - **[The `vuk` command](../tools/cli.md):** `vuk it`, `vuk me`, `vuk us`, `vuk you`,
   `vuk on`, `vuk off`, `vuk update`, `vuk in`, `vuk over`, `vuk what` and `vuk with`
-  work. Later: `vuk up`, `vuk around`, `vuk this`, `vuk knows` and `vuk that`, which
+  work. **Not yet:** `vuk up`, `vuk around`, `vuk this`, `vuk knows` and `vuk that`, which
   say they aren't built yet.
-- **[The dashboard](../tools/dashboard.md) (`vuk me`):** the game's modes,
+- **[The dashboard](../tools/dashboard.md) (`vuk me`):** a window on your computer (not a
+  browser page), with the game's modes,
   switches, lights, segment displays, coils and devices; cueing a mode; the backbox,
   a pane per display and the playfield, with your own pictures; MPF's `keyboard:`
   keys; dragging things into place, saved to `config/dashboard.yaml`. It never fires
@@ -164,7 +165,7 @@ sidebar: each part links to its page, and says what comes later.
   **[Balls on the playfield](../tools/table.md):** levels, plastics and portals; flippers,
   devices, and rollovers, targets, drop targets, slingshots, pop bumpers and gates painted in
   its map, gates opening with their coils; spinners; the plunger, nudging, dragging balls, and
-  editing the table in vuk me. Later: magnets, rising posts, VUKs and kickbacks.
+  editing the table in vuk me. **Not yet:** magnets, rising posts, VUKs and kickbacks.
 - **[Replaying a game](../tools/over.md) (`vuk over`)**,
   **[what smells](../tools/smells.md)**, **[what survives](../tools/survives.md)** and
   **[what it weighs](../tools/weighs.md).**

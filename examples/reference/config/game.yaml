@@ -32,6 +32,12 @@ multiballs:
     start_events: ball_hold_lock_full
     stop_events: stop_shoot_again # end shoot again now (default: none)
     reset_events: ball_starting   # default: machine_reset_phase_3, ball_starting
+    add_a_ball_events: s_ramp_made_active   # a ball more while it runs (default: none)
+    start_or_add_a_ball_events: two_ball_more   # start it, or a ball more if it's running (default: none)
+    balls_added: 1                # each add-a-ball (vukery's; default: 1)
+    add_a_ball_shoot_again: 5s    # drained balls back again this long, if they'd stopped (default: 5s)
+    add_a_ball_hurry_up_time: 0   # as hurry_up_time, for add-a-ball's (default: 0)
+    add_a_ball_grace_period: 0    # as grace_period, for add-a-ball's (default: 0)
     is_debugging: false           # MPF's; vukery logs it under devices.multiball.<name>
 
 ball_saves:

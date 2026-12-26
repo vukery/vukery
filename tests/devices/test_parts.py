@@ -7,7 +7,7 @@ from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
 MODE = """
-    from vukery import BallHold, BallSave, Mode, Multiball, MultiballLock
+    from vukery import AddABall, BallHold, BallSave, Mode, Multiball, MultiballLock
 
 
     class Frenzy(Mode):
@@ -71,6 +71,16 @@ def describe_a_multiball():
         game.drain()
         expect(game).to_have_posted("multiball_frenzy_ended")
         expect(game.mode("frenzy").is_running()).to_be_true()
+        game.stop()
+
+    def it_adds_a_ball_on_its_events(tmp_path):
+        parts = 'multiball = Multiball(balls=2, add_a_ball=AddABall(on="frenzy_more", balls=2))'
+        game = _rig(tmp_path, parts)
+        _start(game)
+        game.post("frenzy_more")
+        expect(game.game.balls_in_play).to_equal(4)
+        game.mode("frenzy").multiball.add_a_ball(1)
+        expect(game.game.balls_in_play).to_equal(5)
         game.stop()
 
     def it_can_wait_for_the_mode_to_start_it(tmp_path):

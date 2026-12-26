@@ -24,6 +24,7 @@ Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``bal
 """
 
 import functools
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from vukery.core.errors import ConfigError
@@ -52,10 +53,32 @@ def _names(names: str | tuple[str, ...]) -> tuple[str, ...]:
     return (names,) if isinstance(names, str) else tuple(names)
 
 
+@dataclass(frozen=True)
+class AddABall:
+    """How a mode's multiball takes more balls (MPF's add-a-ball): ``balls`` more on each of the
+    events ``on`` (or ``self.multiball.add_a_ball()``), while it's running. If its shoot again is
+    over, drained balls come back again for ``shoot_again`` seconds."""
+
+    on: str | tuple[str, ...] = ()
+    balls: int = 1
+    shoot_again: float = 5.0
+    hurry_up_time: float = 0.0
+    grace_period: float = 0.0
+
+    def settings(self) -> dict[str, Any]:
+        return {
+            "add_a_ball_events": list(_names(self.on)),
+            "balls_added": self.balls,
+            "add_a_ball_shoot_again": f"{self.shoot_again}s",
+            "add_a_ball_hurry_up_time": f"{self.hurry_up_time}s",
+            "add_a_ball_grace_period": f"{self.grace_period}s",
+        }
+
+
 class Multiball(Part[MultiballDevice]):
     """``balls`` in play (or that many more, with ``will_add=True``). A drained one comes
     back for ``shoot_again`` seconds, and it ends with one ball left: so does its mode, unless
-    ``will_stop_mode=False``."""
+    ``will_stop_mode=False``. ``add_a_ball``: an :class:`AddABall`, for more while it runs."""
 
     def __init__(  # smells fine: a game's words for a multiball, each by name
         self,
@@ -67,6 +90,7 @@ class Multiball(Part[MultiballDevice]):
         ball_locks: str | tuple[str, ...] = (),
         will_start_with_mode: bool = True,
         will_stop_mode: bool = True,
+        add_a_ball: AddABall = AddABall(),
         name: str = "",
     ) -> None:
         self.settings = {
@@ -78,6 +102,7 @@ class Multiball(Part[MultiballDevice]):
             "ball_locks": list(_names(ball_locks)),
             "enable_events": [],
             "disable_events": [],
+            **add_a_ball.settings(),
         }
         self.will_start_with_mode = will_start_with_mode
         self.will_stop_mode = will_stop_mode

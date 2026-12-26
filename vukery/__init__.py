@@ -18,7 +18,7 @@ from vukery.core.music import Music
 from vukery.core.mystery import Mystery, Prize
 from vukery.core.scoring import Award, Score
 from vukery.core.skill_shot import SkillShot
-from vukery.devices.parts import BallHold, BallSave, Multiball, MultiballLock
+from vukery.devices.parts import AddABall, BallHold, BallSave, Multiball, MultiballLock
 
 
 def _version(here: Path | None = None) -> str:
@@ -55,6 +55,7 @@ __version__ = _version()
 
 __all__ = [
     "BLOCK",
+    "AddABall",
     "Award",
     "BallHold",
     "BallSave",

@@ -34,7 +34,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.2.27<!--/version-->.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.2.28<!--/version-->.** A game engine, scoring, displays, sound and the
 > FAST Nano, CobraPin and legacy OPP boards are in, with four example games.
 > Two real machines play on it: [COMBAT](https://github.com/deathsave/combat)
 > and [Grand Prix](https://github.com/deathsave/grand-prix) (see
@@ -85,7 +85,7 @@ vukery is one of three open projects, each MIT licensed, that together make a
 machine:
 
 - **[vukery](https://github.com/vukery/vukery)**: the framework. Write the game
-  in Python, play it on your computer with `vuk me`, and spec it on virtual time.
+  in Python, play it in a window on your computer with `vuk me`, and spec it on virtual time.
 - **[vukery-os](https://github.com/vukery/vukery-os)**: a USB installer for the
   cabinet PC. Debian with only what a game needs, booting straight into the game,
   with updates that roll back if they don't boot. It runs both machines. See
