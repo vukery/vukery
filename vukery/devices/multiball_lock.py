@@ -10,8 +10,10 @@ toward the player's lock: ``player.<name>_locked``. Each ball locked is replaced
 play on, from the trough (MPF's ``balls_to_replace``). Once the player has ``balls`` locked it's
 full, and holds no more for them.
 
-The count is the player's, not the balls': the hold lets its balls go as the ball ends (a ball
-hold's ``reset_events``), and the player's are still locked. ``Multiball(ball_locks=...)``, given
+The count is the player's, not the balls': with more than one player, the hold lets its balls
+go as the ball ends (a ball hold's ``reset_events``), and the player's are still locked. With
+one, the next ball is theirs too, so it keeps them, until the game's last ball ends
+(``will_keep_balls=False``: let them go each ball). ``Multiball(ball_locks=...)``, given
 the lock's devices, takes the balls it holds first, then the rest from the trough.
 ``reset_count()``, or ``reset_on``'s events, start the player's count over.
 
@@ -20,6 +22,7 @@ Events (MPF's): ``multiball_lock_<name>_locked_ball`` (``balls_locked``: the pla
 ``multiball_lock_<name>_full`` (``balls``).
 """
 
+import dataclasses
 from typing import TYPE_CHECKING, Any
 
 from vukery.devices.ball_hold import BallHold, BallHoldConfig
@@ -30,11 +33,51 @@ if TYPE_CHECKING:
     from vukery.devices.ball_device import BallDevice
 
 
+BALL_RESETS = frozenset({"ball_starting", "ball_will_end"})     # one player's, kept
+
+
 class MultiballLock(BallHold):
-    def __init__(self, config: BallHoldConfig, machine: Machine, reset_on: tuple[str, ...] = ()):
+    def __init__(
+        self,
+        config: BallHoldConfig,
+        machine: Machine,
+        reset_on: tuple[str, ...] = (),
+        will_keep_balls: bool = True,
+    ):
+        self.will_keep_balls = will_keep_balls
+        self._is_between_balls = False
+        if will_keep_balls:
+            kept = tuple(timed for timed in config.reset_events if timed[0] not in BALL_RESETS)
+            config = dataclasses.replace(config, reset_events=kept)
         super().__init__(config, machine)
+        self._keep_between_balls()
         self.configure_logging(f"devices.multiball_lock.{self.name}")
         on_events(machine, tuple((event, 0.0) for event in reset_on), self.reset_count)
+
+    def _keep_between_balls(self) -> None:
+        if self.will_keep_balls:
+            self.machine.events.add_handler("ball_will_end", self._ball_will_end)
+            self.machine.events.add_handler("ball_starting", self._ball_starting)
+
+    def is_keeping(self) -> bool:
+        """It keeps its balls as the ball ends: one player, whose next ball it is."""
+        game = self.machine.game
+        player = game.player if game is not None else None
+        if not (self.will_keep_balls and self._is_between_balls and game and player):
+            return False
+        is_last = player.ball >= game.balls_per_game and not player.extra_balls
+        return len(game.players) == 1 and not (is_last or game.is_slam_tilted or game.is_ending)
+
+    def _ball_will_end(self, **_: Any) -> None:
+        self._is_between_balls = True
+        if not self.is_keeping():
+            self.reset()
+
+    def _ball_starting(self, **_: Any) -> None:
+        self._is_between_balls = False
+        game = self.machine.game
+        if game is None or len(game.players) != 1:
+            self.reset()
 
     def __repr__(self) -> str:
         return f"<MultiballLock {self.name}: {self.locked}/{self.config.balls} locked>"

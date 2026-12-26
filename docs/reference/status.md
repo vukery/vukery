@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.31<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.32<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -110,7 +110,6 @@ sidebar: each part links to its page, and says what comes later.
 - **[Ball holds](../devices/ball-holds.md), [multiballs](../devices/multiballs.md) and
   [ball saves](../devices/ball-saves.md):** declared on their mode, or as MPF's
   devices; multiball locks (`MultiballLock`, each player's count) and add-a-ball (`AddABall`).
-  **Not yet:** `multiball_locks:` in the config.
 - **[Ball search](../devices/ball-search.md):** MPF's three phases, with every kind
   of device that can free a ball, giving up, and lost balls found again.
 

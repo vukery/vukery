@@ -195,6 +195,69 @@ def describe_a_multiball_lock():
         game.stop()
 
 
+def _end_the_ball(game):
+    game.drain()
+    game.advance(3)
+
+
+def describe_a_multiball_locks_balls_between_balls():
+    def it_keeps_them_for_one_player(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock")')
+        _start(game)
+        _lock_a_ball(game)
+        _end_the_ball(game)
+        expect(game.player.ball).to_equal(2)
+        expect(game.machine.ball_devices["bd_lock"].balls).to_equal(1)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(0)
+        game.stop()
+
+    def it_gives_them_to_the_multiball_on_a_later_ball(tmp_path):
+        parts = """lock = MultiballLock("bd_lock", name="lock")
+        multiball = Multiball(balls=2, ball_locks="bd_lock", will_start_with_mode=False)"""
+        game = _rig(tmp_path, parts)
+        _start(game)
+        _lock_a_ball(game)
+        _end_the_ball(game)
+        game.post("frenzy")
+        game.mode("frenzy").multiball.start()
+        game.advance(3)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+        expect(game.game.balls_in_play).to_equal(2)
+        game.stop()
+
+    def it_lets_them_go_as_the_last_ball_ends(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock")')
+        _start(game)
+        _end_the_ball(game)
+        _end_the_ball(game)
+        game.post("frenzy")
+        _lock_a_ball(game)
+        _end_the_ball(game)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+        game.stop()
+
+    def it_lets_them_go_each_ball_with_more_players(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock")')
+        game.start_game(players=2)
+        game.settle()
+        game.post("frenzy")
+        _lock_a_ball(game)
+        _end_the_ball(game)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+
+        _end_the_ball(game)              # the ball it let go
+        expect(game.game.player.number).to_equal(2)
+        game.stop()
+
+    def it_lets_them_go_each_ball_when_told_to(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock", will_keep_balls=False)')
+        _start(game)
+        _lock_a_ball(game)
+        _end_the_ball(game)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+        game.stop()
+
+
 def describe_a_ball_hold():
     def it_lets_its_balls_go_with_its_mode(tmp_path):
         game = _rig(tmp_path, 'hold = BallHold("bd_lock")')

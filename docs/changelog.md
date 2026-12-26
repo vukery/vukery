@@ -5,7 +5,14 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.31<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.32<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.32 (2026-12-26)
+
+- **Multiball locks keep their balls in a game of one,** from ball to ball, until the last ball
+  ends, as MPF's do; with more players they let them go as each ball ends, as before.
+  `MultiballLock(will_keep_balls=False)` lets them go each ball. `multiball_locks:` in the config
+  is off the list: a mode's config is its class.
 
 ## 0.2.31 (2026-12-26)
 

@@ -269,7 +269,8 @@ class BallHold(Part[BallHoldDevice]):
 class MultiballLock(BallHold):
     """A ball hold that counts the player's balls locked, up to ``balls``, replacing each with
     another to play on (``vukery.devices.multiball_lock``). ``reset_on``: events that start the
-    player's count over (its multiball's start)."""
+    player's count over (its multiball's start). ``will_keep_balls``: in a one-player game, the
+    balls stay locked from ball to ball (with more players, they're let go as each ball ends)."""
 
     def __init__(  # smells fine: a game's words for a lock, each by name
         self,
@@ -278,18 +279,27 @@ class MultiballLock(BallHold):
         reset_on: str | tuple[str, ...] = (),
         will_start_with_mode: bool = True,
         name: str = "",
+        will_keep_balls: bool = True,
     ) -> None:
         super().__init__(lock_devices, balls, will_start_with_mode=will_start_with_mode, name=name)
         self.reset_on = _names(reset_on)
+        self.will_keep_balls = will_keep_balls
 
     def bind(self, mode: Mode) -> MultiballLockDevice:
         machine = mode.machine
         name = self.device_name or mode.name
         config = BallHoldConfig.from_yaml(name, dict(self.settings), machine.ball_devices)
-        lock = MultiballLockDevice(config, machine, self.reset_on)
+        lock = MultiballLockDevice(config, machine, self.reset_on, self.will_keep_balls)
         _add(machine.ball_holds, name, lock, "ball hold")
         return lock
 
     def mode_started(self, mode: Mode) -> None:
         cast(MultiballLockDevice, self.__get__(mode, type(mode))).count_from_none()
         super().mode_started(mode)
+
+    def mode_stopped(self, mode: Mode) -> None:
+        lock = cast(MultiballLockDevice, self.__get__(mode, type(mode)))
+        if lock.is_keeping():
+            lock.disable()
+        else:
+            super().mode_stopped(mode)
