@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.29<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.30<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.30 (2026-12-26)
+
+- **Extra balls** (MPF's `extra_balls:`): `ExtraBall(lit_on=…, collected_by=…, max_per_game=1)`
+  on a mode, lit for each player until it's collected, `light()`, `collect()` and `award()`,
+  with MPF's events.
 
 ## 0.2.29 (2026-12-26)
 

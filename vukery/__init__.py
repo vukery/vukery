@@ -12,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 from vukery.core.events import BLOCK
+from vukery.core.extra_ball import ExtraBall
 from vukery.core.groups import Bank, Counter, Ladder
 from vukery.core.modes import Mode, on
 from vukery.core.music import Music
@@ -61,6 +62,7 @@ __all__ = [
     "BallSave",
     "Bank",
     "Counter",
+    "ExtraBall",
     "Ladder",
     "Mode",
     "Multiball",
