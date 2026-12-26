@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.28<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.29<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.29 (2026-12-26)
+
+- **Info lights**, an optional built-in mode (MPF's `info_lights:`): the backglass's lights for
+  the ball, the players, whose turn it is (`up_<n>`), shoot again, tilt, game over and the match.
+  A game's own look in `show_game_over`, `show_tilt` and `show_tilt_warning`.
 
 ## 0.2.28 (2026-12-26)
 

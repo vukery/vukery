@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.28<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.29<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -46,7 +46,8 @@ sidebar: each part links to its page, and says what comes later.
 
 - **[Attract and game](../modes/built-in/attract-and-game.md)** (core),
   **[bonus](../modes/built-in/bonus.md)**, **[high score](../modes/built-in/high-score.md)**,
-  **[match](../modes/built-in/match.md)**, **[replay](../modes/built-in/replay.md)**
+  **[info lights](../modes/built-in/info-lights.md)** (the backglass's ball, players, tilt, game
+  over and match), **[match](../modes/built-in/match.md)**, **[replay](../modes/built-in/replay.md)**
   (levels, adjusting by the share of players who earn one or by the scores that do)
   and **[tilt](../modes/built-in/tilt.md)** (optional). A game changes one with a
   subclass: its settings and look, and its public steps (`super()` keeps the

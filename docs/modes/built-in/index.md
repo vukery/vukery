@@ -1,7 +1,7 @@
 # Built-in modes
 
 vukery ships the modes every pinball machine needs. Today that's **[attract](attract-and-game.md)**,
-**[game](attract-and-game.md)**, **[final scores](attract-and-game.md#final-scores)**, **[bonus](bonus.md)**, **[credits](credits.md)**, **[high score](high-score.md)**, **[match](match.md)**,
+**[game](attract-and-game.md)**, **[final scores](attract-and-game.md#final-scores)**, **[bonus](bonus.md)**, **[credits](credits.md)**, **[high score](high-score.md)**, **[info lights](info-lights.md)**, **[match](match.md)**,
 **[replay](replay.md)**, **[tilt](tilt.md)** and **[maintenance](maintenance.md)** (turned on
 with `maintenance: enabled`, not `modes:`). (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;

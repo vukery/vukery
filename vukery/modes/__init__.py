@@ -8,6 +8,7 @@ from vukery.modes.credits import Coin, Credits
 from vukery.modes.final_scores import FinalScores
 from vukery.modes.game import Game
 from vukery.modes.high_score import HighScore
+from vukery.modes.info_lights import InfoLights
 from vukery.modes.maintenance import Maintenance, MenuItem
 from vukery.modes.match import Match
 from vukery.modes.replay import Replay
@@ -23,6 +24,7 @@ __all__ = [
     "FinalScores",
     "Game",
     "HighScore",
+    "InfoLights",
     "Maintenance",
     "Match",
     "MenuItem",

@@ -45,6 +45,7 @@ SUPPORTED_SECTIONS = {
     "media",
     "dashboard",
     "light_groups",
+    "info_lights",
     "switch_groups",
     "sound_system",
     "sounds",
@@ -72,7 +73,7 @@ CONFIG_FILES: dict[str, tuple[str, str]] = {
         "modes machine maintenance settings machine_vars auditor logging",
     ),
     "switches.yaml": ("switches and switch groups", "switches switch_groups"),
-    "lights.yaml": ("lights and light groups", "lights light_groups"),
+    "lights.yaml": ("lights, light groups and info lights", "lights light_groups info_lights"),
     "coils.yaml": (
         "coils, and the hardware rules that fire them: flippers and autofire coils",
         "coils flippers autofire_coils",

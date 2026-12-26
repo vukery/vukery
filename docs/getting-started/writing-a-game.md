@@ -38,7 +38,7 @@ A section works in any file, but by convention each has its own:
 |---|---|---|
 | `machine.yaml` | The machine as a whole: its optional modes, balls, maintenance, settings and audits | `modes`, `machine`, `maintenance`, `settings`, `machine_vars`, `auditor`, `logging` |
 | `switches.yaml` | Switches and switch groups | `switches`, `switch_groups` |
-| `lights.yaml` | Lights and light groups | `lights`, `light_groups` |
+| `lights.yaml` | Lights, light groups and info lights | `lights`, `light_groups`, `info_lights` |
 | `coils.yaml` | Coils, and the hardware rules that fire them: flippers and autofire coils | `coils`, `flippers`, `autofire_coils` |
 | `playfield.yaml` | The playfield and what balls go through: ball devices and drop targets | `playfields`, `ball_devices`, `drop_targets`, `drop_target_banks` |
 | `game.yaml` | The game: balls, players, ball saves, ball holds and multiballs | `game`, `player_vars`, `ball_saves`, `ball_holds`, `multiballs` |

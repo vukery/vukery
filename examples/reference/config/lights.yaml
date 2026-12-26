@@ -38,3 +38,12 @@ light_groups:                     # lights in order, for chases and fills: a lis
     - l_lane_a
     - l_lane_b
     - l_lane_c
+
+info_lights:                      # the backglass's, for the info_lights mode (MPF's keys, and vukery's up_ and shoot_again)
+  ball_1: {light: l_lane_a}       # the ball in play: ball_1, ball_2… (MPF's form)
+  player_1: l_lane_b              # each player in the game: player_1… (or just the light)
+  up_1: l_lane_c                  # whose turn it is: up_1… (vukery's)
+  shoot_again: l_shoot_again      # the player has an extra ball (vukery's)
+  tilt: l_custom                  # from a tilt until the next ball
+  game_over: l_ramp               # flashing between games
+  match_00: l_custom              # the match number drawn: match_00, match_10…

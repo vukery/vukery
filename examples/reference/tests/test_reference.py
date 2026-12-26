@@ -86,7 +86,8 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("serial_ports", EACH): set(serial_ports.SETTINGS),
 }
 # sections that are lists, with no settings of their own
-LISTS = {"modes", "light_groups", "switch_groups"}
+# sections of names, not settings: lists, and info_lights (a key and its light)
+LISTS = {"modes", "light_groups", "switch_groups", "info_lights"}
 # a section's own settings beside its entries
 SECTION_SETTINGS = {("keyboard",): set(keyboard.SECTION_SETTINGS)}
 
