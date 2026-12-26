@@ -6,13 +6,15 @@ from PIL import Image, ImageDraw
 
 from vukery.table.field import Field
 from vukery.table.painted import found, owners, shape
-from vukery.table.play import shaped
+from vukery.table.play import shaped, spinning
+from vukery.table.setup import Setup
 from vukery.table.table import Level, Spot, Table
 from vukery.table.target import DropTarget
 from vukery.testing import expect
 
 ACROSS, DOWN = 400, 800
 BLUE, YELLOW, MAGENTA = (0, 0, 255), (255, 255, 0), (255, 0, 255)
+GREEN, RED = (0, 255, 0), (255, 0, 0)
 
 
 def _table(draw_on, switches, paint="blue"):
@@ -178,3 +180,31 @@ def describe_a_painted_rollover():
         spots = {"s_left": (0.2, 1.1), "s_right": (0.8, 1.1)}
         owned = owners(found(image)["cyan"], spots, image.size)
         expect(sorted(set(owned.values()))).to_equal(["s_left", "s_right"])
+
+
+def _spinner(draw):
+    """A lane's spinner: its blade across it, green alone."""
+    draw.rectangle((180, 396, 220, 404), fill=GREEN)
+
+
+def describe_a_painted_spinner():
+    def it_is_green_alone_and_floor_in_the_map():
+        table = _table(_spinner, {"s_spinner": (0.5, 1.0)}, paint="spinner")
+        expect(table.levels["playfield"].field.distance(0.5, 1.0)).to_be_greater_than(0.0)
+
+    def it_is_a_gate_not_a_spinner_with_red_beside_it():
+        image = Image.new("RGB", (ACROSS, DOWN), "white")
+        draw = ImageDraw.Draw(image)
+        _spinner(draw)
+        draw.rectangle((180, 405, 220, 412), fill=RED)
+        expect(found(image)["spinner"]).to_equal([])
+
+    def it_makes_the_switch_placed_nearest_a_spinner_its_blade_the_way_its_painted():
+        image = Image.new("RGB", (ACROSS, DOWN), "white")
+        _spinner(ImageDraw.Draw(image))
+        level = Level(Field.from_image(image), slope=0.0)
+        level = Level(level.field, 0.0,
+                      rolled=owners(found(image)["spinner"], {"s_spinner": (0.5, 1.0)}, level.size))
+        made = spinning(Setup(), {"playfield": found(image)}, {"playfield": level})
+        expect(made.parts.spinners).to_equal(frozenset({"s_spinner"}))
+        expect(round(made.parts.blades["s_spinner"]) % 180).to_equal(90)

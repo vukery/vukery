@@ -52,7 +52,8 @@ is fine.
 ![Comet Chasers' playfield art beside its map](../images/table/painted.webp){ width="480" }
 
 *Comet Chasers' art, and its map: black walls, blue slingshots and pop bumpers, a yellow star
-target, magenta meteors (drop targets), cyan rollovers in the top lanes, a one-way gate at
+target, magenta meteors (drop targets), cyan rollovers in the top lanes, the scope's spinner
+in green alone, a one-way gate at
 the top of the shooter lane, through from green to red, and the scope's shutter in red alone,
 which its coil opens while the comet's lit. `examples/comets/scripts/draw_table.py`
 draws both.*
@@ -73,7 +74,7 @@ assets/table/ramp_over.png
   gate, a diverter) is painted as it is while shut, and the section's `gates:` names its coil
   and a place near it. While the coil's on, the gate lets a ball through both ways.
 - **Switches** are painted too, and each patch of paint closes the switch placed nearest it.
-  Blue and yellow are walls; magenta and cyan roll:
+  Blue and yellow are walls; magenta, cyan and green alone roll:
   - **blue** (0, 0, 255) is a rubber that kicks: a slingshot's kicking face, or a pop bumper.
     It belongs to the nearest slingshot or pop bumper (an autofire coil's switch), and a ball
     against it is kicked straight off it. A ball against a slingshot's black sides closes
@@ -87,6 +88,16 @@ assets/table/ramp_over.png
     A drop target with no magenta keeps the `angle` and `width` its section gives it.
   - **cyan** (0, 255, 255) is a rollover: floor, and a ball rolling over it closes the nearest
     other switch. Paint a lane's, an inlane's or a star rollover's patch where its wire is.
+  - **green alone** (0, 255, 0), with no red touching it, is a spinner: floor, painted as its
+    blade lies across the lane. It belongs to the nearest other switch, and a ball going
+    through spins it as fast as it crosses the blade (a glancing ball, slower), slowing to a
+    stop: its switch closes once a spin, each a little later than the last. A hard shot spins
+    it twenty-five times or so, a soft one once or twice, and a ball rolling back down spins it
+    again. Green beside red is still a one-way gate.
+
+  Those are every colour with each channel all on or all off: black, white, red, green, blue,
+  yellow, magenta and cyan. Anything in between is a soft edge: a wall if it's dark, floor
+  if it's light.
 
   Paint at full opacity, a few pixels thick. F2 shows them in their colours.
 - **Levels** are the heights a ball rolls on: the playfield, then a ramp, a habitrail or an
@@ -162,7 +173,7 @@ playfield unless it says `level:`.
 | **Devices** | A ball device's **mouth** is where its first switch is placed, unless it says (`mouth`, `radius`). A ball rolling in closes its next switch, or taps its entrance switch. One that ejects to the playfield puts the ball out at its mouth (or `eject: at`), going `angle` at `speed` (by default 270, down the table, at 1 width a second: drag its arrow with F3 to aim it). |
 | **Switches** | Every switch placed on the playfield closes as a ball rolls over it, within `radius`. Flipper buttons and the start, tilt, coin and service switches don't, and nor does one that says `false`. |
 | **Slingshots and pop bumpers** | An autofire coil's switch is a rubber. Paint its kicking face blue in your map, and place the switch nearest it: a ball against the blue closes it. Without blue for it, a ball against any wall within the switch's `radius` closes it. While the game has the coil on, the ball's kicked off at `kick` widths a second, as the coil's hardware rule would, without waiting for the game. |
-| **Spinners** | `is_spinner: true`. A ball going through spins it, its switch closing once a spin. The faster the ball, the more spins. |
+| **Spinners** | painted green alone, or `is_spinner: true` on a switch with no paint. A ball going through spins it, its switch closing once a spin as it slows to a stop. The faster the ball, the faster and longer it spins. |
 | **Drop targets** | Where its switch is placed, a wall while it's up, its face looking `angle` (270: down the table), `width` across. A ball knocks it down and closes its switch. Its reset coils (its own, its bank's) raise it, and its knockdown coil drops it. Pressing its switch in vuk me drops it too. |
 | **Gates a coil opens** | The painted gate nearest the place under its coil's name in `gates:` (on its `level:`) is open both ways while the coil's on, and shut, as painted, while it's off. |
 | **Portals** | A ball that comes into one on level `from` (default: playfield), going within 90 degrees of `heading` (if it has one), carries on from `out` (default: `at`) on level `to`. A ramp's entrance takes balls going up onto it. Another takes one that rolls back down, and its end puts the ball back on the playfield. |

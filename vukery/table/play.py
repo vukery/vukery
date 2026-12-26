@@ -19,7 +19,7 @@ from vukery.table.ball import RADIUS, Ball
 from vukery.table.config import PLAYFIELD, SLOPE, gate_place
 from vukery.table.field import Field, sized
 from vukery.table.gate import Gate, Pixel, gates, wired
-from vukery.table.painted import Patches, found, owners, shape
+from vukery.table.painted import SPINNER, Patches, found, owners, shape
 from vukery.table.parts import Message, Moving, switch
 from vukery.table.setup import Device, Setup, setup, vukerys_own
 from vukery.table.table import Level, Spot, Table
@@ -44,7 +44,7 @@ def from_layout(layout: dict[str, Any]) -> Play:
     rests = [d.rests for d in devices if d.rests]
     table = Table(levels, made.flippers, [*switches, *rests], [d.mouth for d in devices if d.mouth],
                   targets, made.parts.portals)
-    return Play(table, made, gate_spots(section, made.length))
+    return Play(table, spinning(made, paint, levels), gate_spots(section, made.length))
 
 
 def gate_spots(section: dict[str, Any], length: float) -> dict[str, tuple[str, float, float]]:
@@ -70,14 +70,28 @@ def wire(levels: dict[str, Level],
 
 def _with_painted(level: Level, paint: Patches, spots: list[Spot], name: str) -> Level:
     """The level, each patch of blue the rubber of the rubber switch on it placed nearest, and
-    each of yellow (a target) and cyan (a rollover) the nearest other switch's."""
+    each of yellow (a target), cyan (a rollover) and green alone (a spinner) the nearest other
+    switch's."""
     on = [s for s in spots if s.level == name]
     rubbers = {s.name: (s.x, s.y) for s in on if s.is_rubber}
     targets = {s.name: (s.x, s.y) for s in on if not s.is_rubber}
     owned = {**owners(paint["blue"], rubbers, level.size),
              **owners(paint["yellow"], targets, level.size)}
-    rolled = owners(paint["cyan"], targets, level.size)
+    rolled = {**owners(paint["cyan"], targets, level.size),
+              **owners(paint[SPINNER], targets, level.size)}
     return dataclasses.replace(level, painted=owned, rolled=rolled)
+
+
+def spinning(made: Setup, paint: dict[str, Patches], levels: dict[str, Level]) -> Setup:
+    """``made``, each switch with green alone painted for it a spinner, its blade the way it's
+    painted across the lane."""
+    blades = {
+        levels[name].rolled[patch[0]]: shape(patch, levels[name].size)[2]
+        for name in levels for patch in paint[name][SPINNER] if patch[0] in levels[name].rolled
+    }
+    parts = dataclasses.replace(made.parts, spinners=made.parts.spinners | blades.keys(),
+                                blades=blades)
+    return dataclasses.replace(made, parts=parts)
 
 
 def shaped(targets: list[DropTarget], paint: dict[str, Patches],

@@ -21,8 +21,7 @@ dashboard:
     devices:
       bd_trough: {radius: 0.08}
       bd_saucer: {radius: 0.03, eject: {angle: 250, speed: 1.5}}
-    switches:                     # the pops, slings, star and meteors are painted in the map
-      s_spinner: {is_spinner: true}
+    switches:                     # the pops, slings, star, meteors and spinner are painted in the map
       s_ramp_made: {level: observatory, radius: 0.04}
       s_left_inlane: {radius: 0.03}
       s_right_inlane: {radius: 0.03}

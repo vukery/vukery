@@ -131,3 +131,19 @@ def describe_the_table():
         played.ball(x, 0.6)
         played.on(25.0)
         expect(played.play.table.balls).to_equal([])
+
+
+def describe_the_spinner():
+    def _spins(vy, seconds):
+        played = Played()
+        played.on(0.2)
+        played.ball(0.45, 0.51, vy=vy)        # over the shutter, under the blade
+        played.on(seconds)
+        played.rig.stop()
+        return played.closed.count("s_spinner")
+
+    def it_spins_many_times_for_a_hard_shot_up_the_scope():
+        expect(_spins(4.0, 2.0)).to_be_greater_than(10)
+
+    def it_spins_once_for_a_soft_one():
+        expect(_spins(0.8, 0.5)).to_equal(1)

@@ -5,7 +5,15 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.23<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.24<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.24 (2026-12-25)
+
+- **Spinners are painted green alone** in a table's map (green beside red is still a one-way
+  gate): the nearest switch becomes a spinner, no `is_spinner` needed. A ball through it spins
+  it as fast as it crosses the blade, slowing to a stop, its switch closing once a spin: a hard
+  shot about 25 times, a soft one once, and a crawling ball not at all. Comet Chasers' scope
+  has one.
 
 ## 0.2.23 (2026-12-25)
 

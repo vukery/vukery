@@ -1,10 +1,13 @@
 """Slingshots and pop bumpers, spinners and drop targets, played as vuk me plays them."""
 
+import itertools
+
 from tests.table.drawn import table
-from vukery.table.parts import Parts, parts
+from vukery.table.ball import Ball
+from vukery.table.parts import Moving, Parts, parts
 from vukery.table.play import Play
 from vukery.table.setup import Setup
-from vukery.table.table import Spot
+from vukery.table.table import Change, Spot
 from vukery.table.target import DropTarget
 from vukery.testing import expect
 
@@ -63,7 +66,7 @@ def describe_slingshots_and_pop_bumpers():
 def describe_spinners():
     def it_spins_more_the_faster_the_ball_goes():
         spins = []
-        for speed in (1.0, 2.5):
+        for speed in (2.0, 4.0):
             made = Parts(spinners=frozenset({"s_spinner"}))
             play = _played(made, switches=[Spot("s_spinner", 0.5, 1.0)])
             ball = play.table.add(0.5, 0.95)
@@ -72,6 +75,39 @@ def describe_spinners():
             spins.append(len([m for m in said if m["state"]]))
         expect(spins[0]).to_be_greater_than(2)
         expect(spins[1]).to_be_greater_than(spins[0] + 4)
+
+
+def _spun(speed, face=None, vx=0.0):
+    """When a spinner's switch closed, a ball through it at ``speed`` up (and ``vx`` across), its
+    blade facing ``face``."""
+    made = Parts(spinners=frozenset({"s_spinner"}), blades={"s_spinner": face} if face else {})
+    moving = Moving(made, table())
+    ball = Ball(0.5, 1.0)
+    ball.vx, ball.vy = vx, speed
+    timed = moving.switched(Change("switch", "s_spinner", 1, ball), {}, 0.0) or []
+    return [at for at, message in timed if message["state"]]
+
+
+def describe_a_spinners_spin():
+    def it_spins_many_times_for_a_hard_shot_and_once_for_a_soft_one():
+        expect(len(_spun(5.0))).to_be_greater_than(20)
+        expect(len(_spun(5.0))).to_be_less_than(30)
+        expect(len(_spun(1.2))).to_equal(1)
+
+    def it_slows_down_each_spin_taking_longer():
+        closes = _spun(5.0)
+        spins = [after - before for before, after in itertools.pairwise(closes)]
+        expect(spins).to_equal(sorted(spins))
+        expect(spins[-1]).to_be_greater_than(spins[0] * 3)
+
+    def it_doesnt_turn_for_a_ball_crawling_against_it():
+        expect(_spun(0.1)).to_equal([])
+
+    def it_spins_as_fast_as_the_ball_crosses_its_blade():
+        straight = _spun(2.0, face=90.0)
+        glancing = _spun(0.5, face=90.0, vx=2.0)
+        expect(len(straight)).to_equal(len(_spun(2.0)))
+        expect(len(glancing)).to_equal(1)
 
 
 def describe_drop_targets():

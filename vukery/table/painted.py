@@ -11,6 +11,10 @@ switch placed nearest that patch of paint.
   placed nearest, which a ball knocks down and its coils raise and drop.
 - **Cyan** (0, 255, 255): a rollover, floor that a ball rolling over closes the nearest other
   switch: a lane's, an inlane's, a star rollover's.
+- **Green alone** (0, 255, 0), with no red beside it (green beside red is a one-way gate): a
+  spinner, painted as its blade lies across the lane. A ball going through spins the nearest
+  other switch's, as fast as it crosses the blade, its switch closing once a spin as it slows to
+  a stop.
 
 A rubber switch with no blue painted for it closes, as before, for a ball against any wall
 within its ``radius``.
@@ -22,21 +26,22 @@ from collections.abc import Iterable
 from PIL import Image
 
 from vukery.table.ball import Ball
-from vukery.table.gate import BRIGHT, DIM, Pixel, as_rgb, long_way, patches, rgb_pixels
+from vukery.table.gate import BRIGHT, DIM, Pixel, as_rgb, colour, long_way, patches, rgb_pixels
 
 PAINTS = {                    # which channels are bright (the rest dark): the paint
     (False, False, True): "blue", (True, True, False): "yellow", (True, False, True): "magenta",
     (False, True, True): "cyan",
 }
+SPINNER = "spinner"           # green alone: a spinner's blade
 WALLS = frozenset({"blue", "yellow"})   # the paints that are walls: the rest roll
 FEEL = 1.5                    # pixels into the wall a ball's touch is looked for
 
 Painted = dict[Pixel, str]    # each painted pixel, and the switch it closes
-Patches = dict[str, list[list[Pixel]]]   # "blue" and "yellow": each patch of that paint
+Patches = dict[str, list[list[Pixel]]]   # each paint's name: each patch of that paint
 
 
 def paint(red: int, green: int, blue: int) -> str:
-    """``"blue"``, ``"yellow"`` or ``"magenta"`` for a painted switch's pixel, else ``""``."""
+    """The paint of a painted switch's pixel (``"blue"``, ``"yellow"``…), else ``""``."""
     channels = (red, green, blue)
     if any(DIM <= channel < BRIGHT for channel in channels):
         return ""                     # in between: a soft edge, or another colour
@@ -52,10 +57,22 @@ def found(image: Image.Image) -> Patches:
         for index, pixel in enumerate(rgb_pixels(rgb))
         if (name := paint(*pixel))
     }
-    return {
+    painted = {
         name: list(patches({p: n for p, n in pixels.items() if n == name}))
         for name in PAINTS.values()
     }
+    return {**painted, SPINNER: _spinners(rgb)}
+
+
+def _spinners(rgb: Image.Image) -> list[list[Pixel]]:
+    """Each patch of green with no red beside it (with, it's a gate)."""
+    width = rgb.width
+    coloured = {
+        (index % width, index // width): name
+        for index, pixel in enumerate(rgb_pixels(rgb))
+        if (name := colour(*pixel))
+    }
+    return [patch for patch in patches(coloured) if all(coloured[p] == "green" for p in patch)]
 
 
 def owners(found: Iterable[list[Pixel]], spots: dict[str, tuple[float, float]],

@@ -6,9 +6,9 @@ vuk me, all from the one set of places below, so they line up.
 - ``assets/images/playfield.png`` and ``backbox.png``: what vuk me shows.
 - ``assets/table/playfield.png``: the playfield's map: white rolls and black is a wall; blue
   kicks (the slingshots and pop bumpers), yellow is a target (the star), magenta a drop target
-  (the meteors), cyan a rollover (the top lanes), green beside red a one-way gate (the
-  shooter lane's), and red alone a gate shut both ways (the scope's shutter, which its coil
-  opens).
+  (the meteors), cyan a rollover (the top lanes), green alone a spinner (the scope's), green
+  beside red a one-way gate (the shooter lane's), and red alone a gate shut both ways (the
+  scope's shutter, which its coil opens).
 - ``assets/table/observatory.png``: the observatory ramp's, a level up.
 - ``assets/table/playfield_over.png``: the ramp's clear plastic, over the playfield's balls.
 
@@ -74,6 +74,7 @@ METEOR = (0.055, 0.007)       # a meteor's width, and half its height (of the le
 STAR = (0.24, 0.47, 0.252, 0.55)   # the star target, on the observatory entrance's right wall
 GATE = ((0.87, 0.787), (0.99, 0.84))   # the shooter lane's gate: from the lane wall's top up
 SHUTTER = ((0.405, 0.49), (0.495, 0.49))    # across the bottom of the scope's channel
+SPINNER = (0.41, 0.537, 0.49, 0.543)         # the spinner's blade, across the channel
 GATE_THICK = 0.008            # widths of green, and of red: through from the lane, not back
 NIGHT = ((8, 10, 32), (40, 14, 60))   # the sky, bottom to top
 METAL = (52, 58, 78)
@@ -120,6 +121,7 @@ def _walls(width):
     for corners in _wires():
         draw.rectangle(_box(corners, width), fill=ROLLOVER)
     draw.line([_pixel(end, width) for end in SHUTTER], fill=RED, width=max(3, width // 100))
+    draw.rectangle(_box(SPINNER, width), fill=GREEN)
     for colour, side in ((GREEN, -1), (RED, 1)):
         draw.polygon(_corners(_gate_side(side), width), fill=colour)
     return image

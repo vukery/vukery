@@ -14,12 +14,14 @@ and pop bumpers, spinners and drop targets.
   it is: a ball against that wall, within the switch's ``radius``, closes it, and while the game
   has the coil on, the ball's kicked off the wall at ``kick`` widths a second, as a hardware rule
   fires the coil, without waiting for the game.
-- **A spinner** spins as a ball goes through it, its switch closing once a spin, more spins the
-  faster the ball.
+- **A spinner** spins as a ball goes through it, as fast as the ball crosses its blade (painted
+  green alone, in the map; else its whole speed), and slows to a stop, its switch closing once a
+  spin: a hard shot spins it many times, a soft one once or twice.
 - **A drop target** is a wall while it's up. A ball knocks it down and closes its switch; its
   reset coils (its own, its bank's) raise it, and its knockdown coil drops it.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,8 +33,11 @@ from vukery.table.target import DropTarget
 
 KICKS = 3.0                   # widths a second: a sling's or a pop's kick
 RUBBER = 0.07                 # widths: a rubber switch's reach, from where it's placed
-SPINS = 6                     # spins for each width a second the ball's going
-SPIN = 0.02                   # seconds the first spin takes; each after, a little longer
+SPINS = 5.0                   # spins a second a spinner starts at, for each width a second
+SPIN_DOWN = 12.5              # spins a second it slows by, each second: as many spins as the
+                              # square of the ball's speed
+TURNS = 0.25                  # widths a second a ball must cross a blade at to turn it
+CLOSED = 0.01                 # seconds its switch is closed for, at the least, each spin
 
 Message = dict[str, Any]
 Timed = list[tuple[float, Message]]     # messages, each with when it's due
@@ -46,6 +51,7 @@ def switch(name: str, state: int) -> Message:
 class Parts:
     kicks: dict[str, tuple[str, float]] = field(default_factory=dict[str, tuple[str, float]])
     spinners: frozenset[str] = frozenset()
+    blades: dict[str, float] = field(default_factory=dict[str, float])   # each painted one's
     targets: list[DropTarget] = field(default_factory=list[DropTarget])
     resets: dict[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     knockdowns: dict[str, str] = field(default_factory=dict[str, str])
@@ -129,7 +135,7 @@ class Moving:
     def switched(self, change: Change, rules: dict[str, bool], now: float) -> Timed | None:
         """A switch the table closed or opened: what's said of it, if not just that."""
         if change.name in self.parts.spinners:
-            return _spins(change, now) if change.state else []
+            return _spins(change, now, self.parts.blades.get(change.name)) if change.state else []
         rule, speed = self.parts.kicks.get(change.name, ("", 0.0))
         if change.state and rules.get(rule):
             self.table.kick(change.name, speed)
@@ -168,12 +174,34 @@ class Moving:
         return [switch(name, 1)] if name else []
 
 
-def _spins(change: Change, now: float) -> Timed:
-    """A spinner a ball went through: its switch closing once a spin, each spin slower."""
-    count = max(1, round((change.ball.speed() if change.ball else 0.0) * SPINS))
-    timed: Timed = []
-    for spin in range(count):
-        lasts = SPIN / (1 - spin / (count + 1))
-        timed += [(now, switch(change.name, 1)), (now + lasts / 2, switch(change.name, 0))]
-        now += lasts
-    return timed
+def _spins(change: Change, now: float, face: float | None) -> Timed:
+    """A spinner a ball went through, its blade facing ``face`` (degrees, None: any way): its
+    switch closing once a spin, as it slows from as fast as the ball crossed it to a stop."""
+    across = _across(change, face)
+    if across < TURNS:
+        return []
+    rate = across * SPINS
+    count = max(1, math.floor(rate * rate / (2 * SPIN_DOWN)))
+    return [said for spin in range(count) for said in _spin(change.name, now, rate, spin)]
+
+
+def _spin(name: str, now: float, rate: float, spin: int) -> Timed:
+    """A spinner's switch closing for its ``spin``-th spin, and opening halfway round."""
+    start, end = _spun(rate, spin), _spun(rate, spin + 1)
+    closed = max(CLOSED, (end - start) / 2)
+    return [(now + start, switch(name, 1)), (now + start + closed, switch(name, 0))]
+
+
+def _across(change: Change, face: float | None) -> float:
+    """Widths a second the ball crossed a blade facing ``face`` at (None: its whole speed)."""
+    ball = change.ball
+    if ball is None:
+        return 0.0
+    if face is None:
+        return ball.speed()
+    return abs(ball.vx * math.cos(math.radians(face)) + ball.vy * math.sin(math.radians(face)))
+
+
+def _spun(rate: float, spins: int) -> float:
+    """Seconds a spinner started at ``rate`` spins a second takes to spin ``spins`` times."""
+    return (rate - math.sqrt(max(0.0, rate * rate - 2 * SPIN_DOWN * spins))) / SPIN_DOWN
