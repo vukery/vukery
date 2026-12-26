@@ -26,10 +26,10 @@ pointing right (90 is up the table).
 - **A flipper** follows the machine's flipper by its name, or ``follows``: up while its button's
   held and the game has it on. Several can follow one.
 - **A ball device's mouth** is where its first switch is placed, unless it says; a ball rolling
-  in closes its next switch. One that ejects to the playfield puts a ball out at its mouth (or
+  in makes its next switch active. One that ejects to the playfield puts a ball out at its mouth (or
   ``eject: at``), going ``angle`` at ``speed``. A mechanical one (a shooter lane) keeps its ball
   on the table, where its switch is placed, for the plunger.
-- **Every other switch placed on the playfield** is closed by a ball over it, but flipper
+- **Every other switch placed on the playfield** is hit by a ball over it, but flipper
   buttons and the start, tilt and coin switches. Slingshots, pop bumpers, spinners and drop
   targets: :mod:`vukery.table.parts`.
 """
@@ -94,7 +94,7 @@ class Setup:
     follows: dict[str, str] = field(default_factory=dict[str, str])   # flipper: the machine's
     devices: dict[str, Device] = field(default_factory=dict[str, Device])
     switches: list[Spot] = field(default_factory=list[Spot])
-    tilt_bob: str = ""            # the tilt_warning switch, that a nudge too many closes
+    tilt_bob: str = ""            # the tilt_warning switch, that a nudge too many makes active
     plunges: float = PLUNGES
     pace: float = PACE
     keys: dict[str, str] = field(default_factory=lambda: dict(KEYS))
@@ -220,7 +220,7 @@ def _switches(
     made: Parts,
     on: set[str],
 ) -> list[Spot]:
-    """The switches placed on the playfield that a ball closes (those ``on``): a rubber's only
+    """The switches placed on the playfield that a ball hits (those ``on``): a rubber's only
     with the ball against it."""
     spots: list[Spot] = []
     for name in (name for name in placed if name in on):
@@ -233,7 +233,7 @@ def _switches(
 
 def _on(layout: dict[str, Any], section: dict[str, Any], devices: dict[str, Device],
         made: Parts) -> set[str]:
-    """The machine's switches a ball closes by rolling over: all but those ``_off`` says, those
+    """The machine's switches a ball hits by rolling over: all but those ``_off`` says, those
     the section says aren't on the table, and the drop targets' (a bank's, both its switches)."""
     known = {str(mapping(s).get("name")) for s in layout.get("switches", [])}
     switches = mapping(section.get("switches"))
@@ -243,7 +243,7 @@ def _on(layout: dict[str, Any], section: dict[str, Any], devices: dict[str, Devi
 
 
 def _off(layout: dict[str, Any], devices: dict[str, Device]) -> set[str]:
-    """Switches a ball never closes on the table: buttons, tilts, coins; and the devices', which
+    """Switches a ball never hits on the table: buttons, tilts, coins; and the devices', which
     their mouths stand for."""
     switches = [mapping(s) for s in layout.get("switches", [])]
     off = {str(s.get("name")) for s in switches if OFF_TABLE & set(s.get("tags", ()))}

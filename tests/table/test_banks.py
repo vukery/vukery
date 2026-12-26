@@ -1,6 +1,6 @@
 """A bank of drop targets with one switch for them all (COMBAT's B.O.M.B.S.), played as vuk me
-plays it: each target closes the switch a moment as it drops, the last closes the bank's all down
-switch, and its reset coil raises them all."""
+plays it: each target makes the switch active a moment as it drops, the last makes the bank's
+all down switch active, and its reset coil raises them all."""
 
 from dataclasses import replace
 from types import SimpleNamespace

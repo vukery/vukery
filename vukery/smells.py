@@ -375,6 +375,21 @@ def _gather_event(node: ast.AST, exact: set[str], patterns: set[str]) -> None:
             pass
 
 
+def _owners(game: Game) -> set[str]:
+    """What a game's own events can start with: the names it assigns, and the ``name=`` it gives
+    a part (a skill shot named ``off_the_line`` posts ``off_the_line_hit``)."""
+    owners: set[str] = set()
+    for node in (node for source in game.sources for node in ast.walk(source.tree)):
+        match node:
+            case ast.Name(ctx=ast.Store(), id=name):
+                owners.add(name)
+            case ast.keyword(arg="name", value=ast.Constant(value=str() as name)):
+                owners.add(name)
+            case _:
+                pass
+    return owners
+
+
 def unposted(game: Game) -> Iterator[Smell]:
     """Events something waits for that nothing posts."""
     exact, patterns = _engine_events()
@@ -386,12 +401,7 @@ def unposted(game: Game) -> Iterator[Smell]:
         for entry in game.config.section("switches").values()
         for tag in _tags(entry)
     }
-    attributes = {use.name for use in game.uses if not use.reads} | {
-        node.id
-        for source in game.sources
-        for node in ast.walk(source.tree)
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
-    }
+    attributes = {use.name for use in game.uses if not use.reads} | _owners(game)
 
     def is_known(event: str) -> bool:
         name = event.partition("{")[0].partition("|")[0].strip()

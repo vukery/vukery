@@ -127,7 +127,7 @@ them out.
 **MPF's audits,** from `game_starting` to `game_ended`:
 
 - **switches:** how many times each one went active, and how many games each
-  has gone without closing. A switch that hasn't closed in a while is often a
+  has gone without going active. A switch that hasn't gone active in a while is often a
   broken one.
 - **events:** how many times each event in `events:` was posted
   (`game_started` and `game_ended` by default).
@@ -163,7 +163,7 @@ switches. A mode can count its own things with
 name)` reads one.
 
 **Reading them:** `vuk what audits`, in the machine folder, prints the
-counts, the best and average scores, and the switches that haven't closed in
+counts, the best and average scores, and the switches that haven't gone active in
 `missing_switch_min_games` games (10 by default):
 
 ```console
@@ -171,7 +171,7 @@ $ vuk what audits
 Events:
         30  ball_started
 ...
-Switches that haven't closed in 10 games or more (broken? stuck?):
+Switches that haven't gone active in 10 games or more (broken? stuck?):
         14  s_left_sling
 ```
 

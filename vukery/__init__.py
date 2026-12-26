@@ -12,12 +12,13 @@ import tomllib
 from pathlib import Path
 
 from vukery.core.events import BLOCK
-from vukery.core.groups import Bank, Ladder
+from vukery.core.groups import Bank, Counter, Ladder
 from vukery.core.modes import Mode, on
 from vukery.core.music import Music
 from vukery.core.mystery import Mystery, Prize
 from vukery.core.scoring import Award, Score
-from vukery.devices.parts import BallHold, BallSave, Multiball
+from vukery.core.skill_shot import SkillShot
+from vukery.devices.parts import BallHold, BallSave, Multiball, MultiballLock
 
 
 def _version(here: Path | None = None) -> str:
@@ -58,13 +59,16 @@ __all__ = [
     "BallHold",
     "BallSave",
     "Bank",
+    "Counter",
     "Ladder",
     "Mode",
     "Multiball",
+    "MultiballLock",
     "Music",
     "Mystery",
     "Prize",
     "Score",
+    "SkillShot",
     "__version__",
     "on",
 ]

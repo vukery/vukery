@@ -241,7 +241,7 @@ FLIPPER_UP = 0.35       # radians above level, while the coil is on
 
 
 def has_balls(layout: dict[str, Any]) -> bool:
-    """Whether balls roll on the playfield: it has a table, and its switches can be pressed
+    """Whether balls roll on the playfield: it has a table, and its switches can be tapped
     (it's not a real machine, watched)."""
     return bool(layout.get("table")) and bool(layout.get("switch_input"))
 

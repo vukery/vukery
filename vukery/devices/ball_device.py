@@ -4,10 +4,10 @@ As MPF's ball device, written for vukery: same settings, events and
 outcomes, as one class with an eject loop instead of MPF's handlers.
 
 **Counting.** With ``ball_switches``, a device counts the switches that are
-active, once each has been still for ``entrance_count_delay`` (closed) or
-``exit_count_delay`` (open), 500ms each by default. A ``jam_switch`` counts as
+active, once each has been still for ``entrance_count_delay`` (active) or
+``exit_count_delay`` (inactive), 500ms each by default. A ``jam_switch`` counts as
 a ball too. With an ``entrance_switch`` and a ``ball_capacity`` instead, each
-time the switch closes is one more ball, and an eject is one less.
+time the switch goes active is one more ball, and an eject is one less.
 
 **A new ball** is expected (one a device sent here: its eject is confirmed),
 or unexpected: captured from the playfield. Either way
@@ -345,7 +345,7 @@ class _SwitchCounter:
 
 
 class _EntranceCounter:
-    """An ``entrance_switch`` and a ``ball_capacity``: each time the switch closes is one more
+    """An ``entrance_switch`` and a ``ball_capacity``: each time the switch goes active is one more
     ball."""
 
     _settle: Any = None
@@ -386,7 +386,7 @@ class _EntranceCounter:
         return self._balls
 
     def known(self) -> int | None:
-        """Each time the switch closes is a ball, at once (MPF)."""
+        """Each time the switch goes active is a ball, at once (MPF)."""
         return self._balls
 
     def is_jammed(self) -> bool:

@@ -42,17 +42,17 @@ Point at a switch, light or segment display on them to see its name.
 
 **[Balls on the playfield](table.md)** roll on it, flipped by the flipper keys, when the game
 has a map of its playfield, or is on vukery's own picture: plunge with enter, nudge with the
-arrow keys, and drag a ball anywhere. They close the switches they roll over, so a whole game
+arrow keys, and drag a ball anywhere. They hit the switches they roll over, so a whole game
 plays without a click.
 
 ## Playing with switches
 
-- **Click a switch**, in the list, the backbox or on the playfield, to press
-  it. A quick click taps it; holding the button holds it.
+- **Click a switch**, in the list, the backbox or on the playfield: a quick
+  click taps it, and a long click holds it until you let go.
 - **Right-click to lock it on** (a ball sitting in a trough or a hole);
   right-click again to release it.
 
-Switches can only be pressed on the simulated platforms (`development` and
+Switches can only be tapped and held on the simulated platforms (`development` and
 `test`). With `--hardware`, the dashboard just shows what the real switches
 do.
 
@@ -79,8 +79,8 @@ Then clicking Frenzy plays three targets, and Frenzy starts as it would in a
 game, with the score to match. See [cues](../modes/index.md#cues) for the steps
 a cue can take. Specs run the same cue with `game.cue("frenzy")`.
 
-Cues run on the simulated platforms only, one at a time, since they press
-switches. A mode that's already running isn't cued again, and the log says so
+Cues run on the simulated platforms only, one at a time, since they tap and
+hold switches. A mode that's already running isn't cued again, and the log says so
 when a cue ends without its mode running: its cue needs more.
 
 A mode that starts on the game's own events is
@@ -253,7 +253,7 @@ dashboard:
 `vuk me --from` opens the dashboard on a machine that's running, from your
 computer, instead of running the game itself. It shows the machine's switches,
 coils, lights, modes and displays as they are, live: to see which switches
-close while you play, or a ball's way through the playfield, without getting
+go active while you play, or a ball's way through the playfield, without getting
 into [maintenance](../modes/built-in/maintenance.md).
 
 ![A laptop watching Grand Prix '86 while it's played: the same modes, switches, backbox, apron and playfield, live](../images/dashboard/watching.webp)
@@ -278,7 +278,7 @@ vuk me --from 192.168.1.87          # or its address
   machine's release for them to match. A file missing from it is a missing
   picture, nothing worse.
 - **There are no balls on its playfield:** the machine has real ones. Its switches light as
-  the real balls close them, and the table's keys (F2 to F5, the plunger, the nudges) do
+  the real balls hit them, and the table's keys (F2 to F5, the plunger, the nudges) do
   nothing.
 - Closing the window stops it; the machine plays on. If the machine restarts,
   the dashboard connects again once it's back.

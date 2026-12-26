@@ -1,5 +1,5 @@
 """Switches painted in the map, as walls: blue rubbers (a slingshot's kicking face, a pop
-bumper's ring) and yellow targets. A ball against the paint closes the switch placed nearest it;
+bumper's ring) and yellow targets. A ball against the paint hits the switch placed nearest it;
 against black, nothing."""
 
 from PIL import Image, ImageDraw
@@ -60,7 +60,7 @@ def describe_a_painted_rubber():
         ball = table.add(0.5, 1.2)
         ball.vy = -1.0
         while "s_sling" not in [c.name for c in table.step(0.001)]:
-            pass                                        # until it closes, as the coil fires
+            pass                                        # until it's hit, as the coil fires
         table.kick("s_sling", 3.0)
         expect(ball.vy).to_be_greater_than(2.5)
 

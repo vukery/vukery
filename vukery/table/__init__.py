@@ -10,6 +10,6 @@ map, 2 long), from its bottom left, so y goes up the table, as the dashboard's p
   and dragged (:mod:`vukery.table.ball`).
 - **Flippers** (:mod:`vukery.table.flipper`) swing up while they're up and back when they're
   not, and hit the ball with the speed of the part that meets it.
-- **The table** (:mod:`vukery.table.table`) steps them all, and says which switches a ball
-  closed or opened, and which ball device took one.
+- **The table** (:mod:`vukery.table.table`) steps them all, and says which switches went active or
+  inactive, and which ball device took one.
 """

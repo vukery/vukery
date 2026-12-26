@@ -282,7 +282,7 @@ def describe_a_kicker():   # MPF: test_BallDeviceSingle, entrance switch countin
         rig = _rig(tmp_path, _devices, two_balls)
         try:
             rig.start_game()
-            rig.switch("s_kicker", state="active")       # stays closed: another ball may follow
+            rig.switch("s_kicker", state="active")       # stays active: another ball may follow
             rig.advance(1.9)
             expect(rig.machine.coils["c_kicker"].pulses).to_equal(0)
             rig.advance(0.2)                              # MPF's settle time: 2s

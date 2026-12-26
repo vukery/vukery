@@ -51,7 +51,7 @@ still applies.
   the game's modes stop and `game_ended` is posted, with no bonus, high scores
   or match. The scores are in the log. Its balls stay where they are: leaving
   maintenance, attract brings them home before the next game.
-- If the combo doesn't open it, check the log: each button that closes is
+- If the combo doesn't open it, check the log: each button that goes active is
   there (`<<<<<<< s_flipper1 active >>>>>>>`). Start with only one flipper down
   starts a game, or says `A game can't start right now` while balls are
   missing.
@@ -98,16 +98,16 @@ maintenance:
 
 ![The switch test: two trough switches closed, one missing](../../images/maintenance/switches.png)
 
-*The switch test: the trough's two balls hold their switches closed (green),
-and `s_rollover_top_6` hasn't closed in 223 games (red).*
+*The switch test: the trough's two balls hold their switches active (green),
+and `s_rollover_top_6` hasn't gone active in 223 games (red).*
 
-- **Switches:** a cell is white while its switch is open, **green** while
-  it's closed, and **red** when it hasn't closed in
+- **Switches:** a cell is white while its switch is inactive, **green** while
+  it's active, and **red** when it hasn't gone active in
   [`missing_switch_min_games`](../../running/settings-and-audits.md#the-auditor)
   games: check it. Close any switch on the
   playfield and its cell turns green. With more than 36 switches, a flipper
   turns the page. With a [`switch_sound`](#its-settings), each switch that
-  closes plays it, so you hear it from the playfield without watching the
+  goes active plays it, so you hear it from the playfield without watching the
   display.
 - **Coils:** a flipper moves to the next or previous coil (yellow), and
   start pulses it with its own pulse. The engine's
@@ -197,7 +197,7 @@ for every machine, unless `auditor: enabled: false`):
 
 - each audited event and its count;
 - each audited player variable's best value, average and players counted;
-- the switches that haven't closed in `missing_switch_min_games` games
+- the switches that haven't gone active in `missing_switch_min_games` games
   (broken? stuck?);
 
 Last, **RESET AUDITS:** start, then start again, starts them all over (the
@@ -206,7 +206,7 @@ once the cash box is emptied.
 
 ![A missing switch in the audits](../../images/maintenance/audits_missing.png)
 
-*A switch that hasn't closed in 223 games, from the audits MPF kept: check
+*A switch that hasn't gone active in 223 games, from the audits MPF kept: check
 it.*
 
 ## Restart
@@ -294,7 +294,7 @@ from vukery.modes import Maintenance
 class CombatMaintenance(Maintenance):
     message_seconds = 3
     font = "DejaVu Sans"
-    switch_sound = "bullet_ping_pool"   # the switch test plays it as each switch closes
+    switch_sound = "bullet_ping_pool"   # the switch test plays it as each switch goes active
 ```
 
 Its `look` has the seven screens (`menu`, `switches`, `coils`, `lights`,
@@ -318,7 +318,7 @@ Override any of these in the mode's subclass (see [changing a built-in mode](ind
 |---|---|
 | `exit()` | the menu's EXIT, or the door closing: maintenance stops |
 | `start_update()` | the Update page's start: the game, then vukery-os, unless one is running |
-| `switch_changed(name, state)` | a switch changes inside: the switch test shows it (and plays `switch_sound` as it closes) |
+| `switch_changed(name, state)` | a switch changes inside: the switch test shows it (and plays `switch_sound` as it goes active) |
 | `cue(cue)` | a [cue](../index.md#cues) asks for it: it starts, with no game on |
 
 | Decision | Returns |

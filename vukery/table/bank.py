@@ -1,6 +1,6 @@
 """A bank of drop targets with one switch for them all, as some older games have (COMBAT's
-B.O.M.B.S.): each target that drops closes it for a moment, and once they're all down its
-``all_down`` switch closes, until its ``reset_coil`` raises them.
+B.O.M.B.S.): each target that drops makes it active for a moment, and once they're all down its
+``all_down`` switch goes active, until its ``reset_coil`` raises them.
 
 ::
 

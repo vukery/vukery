@@ -315,7 +315,7 @@ def describe_vuk_what_audits():
         out = capsys.readouterr().out
         expect(out).to_contain("      30  ball_started")   # 10 games of 3 balls
         expect(out).to_contain("score: best 1,000, 1,000, average 1,000, over 10 players")
-        expect(out).to_contain("haven't closed in 10 games or more")
+        expect(out).to_contain("haven't gone active in 10 games or more")
         expect(out).to_contain("      10  s_left_sling")
 
     def it_says_when_there_are_none(tmp_path, capsys):

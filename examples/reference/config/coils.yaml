@@ -71,7 +71,7 @@ flippers:
     eos_switch: s_left_flipper_eos
     will_use_eos: true                      # the EOS switch ends the power stroke (default: false: timed)
     will_repulse_on_eos_open: true          # re-pulse if the ball knocks the flipper down (default: false)
-    eos_active_ms_before_repulse: 20        # how long the EOS must be closed first (default: 500)
+    eos_active_ms_before_repulse: 20        # how long the EOS must be active first (default: 500)
     enable_events: ball_started             # default: ball_started
     disable_events: ball_will_end, service_mode_entered   # default: these two
     label: Left flipper           # what vuk me shows

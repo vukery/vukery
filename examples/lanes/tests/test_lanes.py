@@ -70,7 +70,7 @@ def describe_bonus_x():
         expect(game.player.bonus_x).to_equal(1)
         expect(game.lights("l_2x")).to_have_color("orange")
         expect(game.lights("l_3x")).to_be_off()
-        expect(game.last_posted("bonus_x_advanced")).to_equal({"step": 1})
+        expect(game.last_posted("bonus_x_advanced")).to_equal({"step": 1, "left": 3})
 
     def it_stops_at_the_top(game):
         for _ in range(5):

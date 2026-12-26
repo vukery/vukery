@@ -28,10 +28,10 @@ def _played(made, *walls, switches=()):
     return Play(table(*walls, switches=switches, targets=made.targets), Setup(parts=made))
 
 
-def _state(pulses=0, closed=None, is_on=True):
+def _state(pulses=0, active=None, is_on=True):
     return {
         "rules": {"pop": is_on},
-        "switches": closed or {},
+        "switches": active or {},
         "coils": {"c_bank": {"pulses": pulses}, "c_knock": {"pulses": pulses}},
     }
 
@@ -78,8 +78,8 @@ def describe_spinners():
 
 
 def _spun(speed, face=None, vx=0.0):
-    """When a spinner's switch closed, a ball through it at ``speed`` up (and ``vx`` across), its
-    blade facing ``face``."""
+    """When a spinner's switch went active, a ball through it at ``speed`` up (and ``vx``
+    across), its blade facing ``face``."""
     made = Parts(spinners=frozenset({"s_spinner"}), blades={"s_spinner": face} if face else {})
     moving = Moving(made, table())
     ball = Ball(0.5, 1.0)
@@ -144,5 +144,5 @@ def describe_drop_targets():
         made = parts({}, LAYOUT, PLACED, 2.0)
         play = _played(made)
         play.update(_state())
-        play.update(_state(closed={"s_dt_left": 1}))
+        play.update(_state(active={"s_dt_left": 1}))
         expect([t.is_up for t in made.targets]).to_equal([False, True])

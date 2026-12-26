@@ -31,7 +31,7 @@ switches:
   s_target:
     number: 9
     tags: playfield_active        # playfield_active: a ball hit it (ball search starts its timer over)
-    events_when_activated: target_down        # posted when it closes (default: none)
+    events_when_activated: target_down        # posted when it goes active (default: none)
     events_when_deactivated: target_up        # posted when it opens (default: none)
     platform_settings:            # FAST only: per-switch debounce, in ms (default: from debounce:)
       debounce_open: 3
@@ -67,7 +67,7 @@ switches:
                                   # boards never hear of it. number: can wait, its name stands in
   s_bombs:                        # a bank of drop targets with one switch for them all (vuk me's
     is_wired: false               # table: dashboard: table: banks:)
-  s_bombs_down:                   # closed once they're all down
+  s_bombs_down:                   # active once they're all down
     is_wired: false
 
 switch_groups:                    # switches in order, acting as one: @on.switch("dt_switches") gets index

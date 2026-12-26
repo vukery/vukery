@@ -7,7 +7,7 @@ from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
 MODE = """
-    from vukery import BallHold, BallSave, Mode, Multiball
+    from vukery import BallHold, BallSave, Mode, Multiball, MultiballLock
 
 
     class Frenzy(Mode):
@@ -99,6 +99,71 @@ def describe_a_ball_save():
         game = _rig(tmp_path, "save = BallSave(active_time=5, will_start_with_mode=False)")
         _start(game)
         expect(game.mode("frenzy").save.is_enabled).to_be_false()
+        game.stop()
+
+
+def _lock_a_ball(game):
+    game.switch("s_lock", state="active")
+    game.advance(1)
+
+
+def describe_a_multiball_lock():
+    def it_counts_the_players_balls_locked(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock", balls=2)')
+        _start(game)
+        _lock_a_ball(game)
+        expect(game.player.frenzy_locked).to_equal(1)
+        expect(game.last_posted("multiball_lock_frenzy_locked_ball")).to_equal({"balls_locked": 1})
+        expect(game.mode("frenzy").lock.balls_held).to_equal(1)
+        game.stop()
+
+    def it_gives_another_ball_to_play_on(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock")')
+        _start(game)
+        before = game.machine.ball_devices["bd_trough"].balls
+        _lock_a_ball(game)
+        game.advance(3)
+        expect(game.machine.ball_devices["bd_trough"].balls).to_equal(before - 1)
+        game.stop()
+
+    def it_is_full_at_its_balls(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock")')
+        _start(game)
+        _lock_a_ball(game)
+        expect(game).to_have_posted("multiball_lock_frenzy_full")
+        expect(game.mode("frenzy").lock.is_lock_full()).to_be_true()
+        game.stop()
+
+    def it_keeps_the_count_when_it_lets_the_balls_go(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock")')
+        _start(game)
+        _lock_a_ball(game)
+        game.post("frenzy_over")
+        game.advance(3)
+        expect(game.player.frenzy_locked).to_equal(1)
+
+        game.post("frenzy")                  # full: it holds no more
+        expect(game.mode("frenzy").lock.is_enabled).to_be_false()
+        game.stop()
+
+    def it_starts_the_count_over_on_its_reset_events(tmp_path):
+        game = _rig(tmp_path, 'lock = MultiballLock("bd_lock", reset_on="jailbreak")')
+        _start(game)
+        _lock_a_ball(game)
+        game.post("jailbreak")
+        expect(game.player.frenzy_locked).to_equal(0)
+        game.stop()
+
+    def it_gives_its_balls_to_a_multiball(tmp_path):
+        parts = """lock = MultiballLock("bd_lock", name="lock")
+        multiball = Multiball(balls=2, ball_locks="bd_lock", will_start_with_mode=False)"""
+        game = _rig(tmp_path, parts)
+        _start(game)
+        _lock_a_ball(game)
+        game.mode("frenzy").multiball.start()
+        game.advance(3)
+        expect(game.machine.ball_holds["lock"].balls_held).to_equal(0)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
         game.stop()
 
 

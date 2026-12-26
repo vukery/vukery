@@ -12,7 +12,7 @@ TARGETS = 0.3                 # how bouncy a target is: it gives as it drops
 
 @dataclass
 class DropTarget:
-    """``name`` is its switch's, closed while it's down. ``angle`` is the way its face looks,
+    """``name`` is its switch's, active while it's down. ``angle`` is the way its face looks,
     in degrees (270: down the table); ``width`` is across its face, in widths."""
 
     name: str

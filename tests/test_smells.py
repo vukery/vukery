@@ -70,6 +70,18 @@ def note(self):
         ])
 
 
+    def it_takes_the_events_of_a_part_given_a_name(sniff):
+        files = _hunt("""
+shot = SkillShot("s_target", name="sharp")      # posts sharp_hit and sharp_missed
+
+@on.event("sharp_missed")
+def note(self):
+    pass
+""")
+        mode = files["modes/hunt/mode.py"]
+        files["modes/hunt/mode.py"] = mode.replace("Mode, on", "Mode, SkillShot, on")
+        expect(_about(sniff(files), "sharp_missed")).to_equal([])
+
 def describe_what_nothing_uses():
     def it_finds_devices(sniff):
         def edit(config):

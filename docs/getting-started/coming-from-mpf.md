@@ -30,10 +30,16 @@ argument or method name fails as any unknown one does, and state read by its old
 | `BallSave(…)` | `only_last_ball` | `is_last_ball_only` |
 | `BallSave(…)` | `auto_launch` | `is_auto_launch` |
 | `BallHold(…)` | `balls_to_hold` | `balls` |
-| `Multiball(…)`, `BallSave(…)`, `BallHold(…)` | (none) | `will_start_with_mode` |
+| `Multiball(…)`, `BallSave(…)`, `BallHold(…)`, `MultiballLock(…)` | (none) | `will_start_with_mode` |
 | `Bank(…)` | `sequence_shots:` | `is_in_order` |
 | `Bank(…)` | `reset_on_complete` | `will_reset_on_complete` |
-| `Bank(…)`, `Ladder(…)` | (none) | `is_persistent` |
+| `Bank(…)`, `Ladder(…)`, `Counter(…)` | (none) | `is_persistent` |
+| `Counter(…)`, `Ladder(…)` | `count_complete_value` | its `steps` |
+| `Counter(…)`, `Ladder(…)` | `count_interval` | `advance(steps)` |
+| `MultiballLock(…)` | `balls_to_lock` | `balls` |
+| `MultiballLock(…)` | `reset_count_for_current_player_events` | `reset_on` |
+| `multiball_lock_<name>_locked_ball` | `total_balls_locked` | `balls_locked` |
+| `SkillShot(…)` | (none: a timer and a state machine) | `lasts`, `hit_by`, `lit_on`, `hits_before` |
 | `Score(…)`, `Award(…)` | `\|block` | `will_block` |
 | `self.light(…)` | (none) | `is_exact` |
 | `self.show_scene(…)` | a widget | `is_overlay` |

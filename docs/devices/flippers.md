@@ -8,7 +8,7 @@
     ball search come later.
 
 Flippers use MPF's `flippers:` section. The controller drives them itself,
-through hardware rules, the moment the button closes: vukery only switches
+through hardware rules, the moment the button goes active: vukery only switches
 the rules on (at `ball_started`) and off (at `ball_will_end` and
 `service_mode_entered`), MPF's defaults.
 
@@ -26,10 +26,10 @@ flippers:
 
 | Flipper | Main coil | Hold coil |
 |---|---|---|
-| single-wound | pulses, then holds, until the button opens | |
-| dual-wound | pulses until the button opens | pulses, then holds, until the button opens |
-| dual-wound, `will_use_eos` | pulses until the button opens or EOS closes | pulses, then holds, until it opens |
-| single-wound, `will_use_eos` | pulses, then holds; EOS closing cuts it to hold | |
+| single-wound | pulses, then holds, until it's let go | |
+| dual-wound | pulses until it's let go | pulses, then holds, until it's let go |
+| dual-wound, `will_use_eos` | pulses until it's let go or EOS goes active | pulses, then holds, until it's let go |
+| single-wound, `will_use_eos` | pulses, then holds; EOS going active cuts it to hold | |
 
 Each coil fires with its own settings from `coils:` (`default_pulse_ms`,
 `default_hold_power`), within its [limits](coils.md#limits-are-enforced). A
@@ -44,7 +44,7 @@ hold coil must be allowed to stay on: give it `default_hold_power`,
 | `hold_coil` | none | a dual-wound flipper's hold winding |
 | `activation_switch` | (required) | the button |
 | `eos_switch` | none | the end-of-stroke switch |
-| `will_use_eos` | `false` | cut the main coil (or drop a single-wound coil to hold) when EOS closes |
+| `will_use_eos` | `false` | cut the main coil (or drop a single-wound coil to hold) when EOS goes active |
 | `will_repulse_on_eos_open` | `false` | pulse again if EOS opens while the button is held (the ball knocked it down) |
 | `eos_active_ms_before_repulse` | `500` | |
 | `enable_events` | `ball_started` | |
@@ -96,7 +96,7 @@ it.
 ## In `vuk me`
 
 The dashboard shows which coils the rules are driving: while the button is
-held, the hold coil, and the main coil until EOS closes. On the simulated
+held, the hold coil, and the main coil until EOS goes active. On the simulated
 platforms nothing moves the EOS switch by itself; press it to see the cut.
 
 ## Coming from MPF

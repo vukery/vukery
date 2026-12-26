@@ -116,7 +116,7 @@ class Balls:
     # --- inside
 
     def _sync(self) -> None:
-        """A new layout: a new table, if it has one and its switches can be pressed."""
+        """A new layout: a new table, if it has one and its switches can be tapped."""
         if self.version == self.state.layout_version:
             return
         self.version, self.held, self.drawn = self.state.layout_version, None, None
@@ -155,7 +155,7 @@ def _pyglets(described: dict[str, Any]) -> Any:
 
 
 def _played(layout: dict[str, Any]) -> Play | None:
-    """The layout's table, if it has one and its switches can be pressed (not watching a real
+    """The layout's table, if it has one and its switches can be tapped (not watching a real
     machine)."""
     if not lay.has_balls(layout):
         return None

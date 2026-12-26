@@ -1,7 +1,7 @@
 """Flippers (MPF: ``flippers:``) and autofire coils (MPF: ``autofire_coils:``).
 
 Both are hardware rules: the controller fires the coil when the switch
-closes, without waiting for vukery. They're switched on at ``ball_started``
+goes active, without waiting for vukery. They're switched on at ``ball_started``
 and off at ``ball_will_end`` and ``service_mode_entered``, MPF's defaults.
 
 Flippers: single- and dual-wound, with or without an EOS switch, as MPF's.
@@ -118,7 +118,7 @@ class _Rule(RenamedState, Logs):
 
 
 class AutofireCoil(_Rule):
-    """Fires its coil whenever its switch closes (slingshots, pop bumpers)."""
+    """Fires its coil whenever its switch goes active (slingshots, pop bumpers)."""
 
     kind = "autofire"
     SETTINGS = frozenset(
@@ -266,7 +266,7 @@ class _Flipping(_Rule):
 
     def driven(self) -> set[str]:
         """The coils its rules hold on right now (for vuk me): the hold coil while the button is
-        down, and the main coil until EOS closes."""
+        down, and the main coil until EOS goes active."""
         if not (self.is_enabled and self.switch.state):
             return set()
         on: set[str] = {self.hold_coil.name} if self.hold_coil is not None else set()
@@ -285,10 +285,10 @@ class Flipper(_Flipping):
 
     | Flipper | Main coil | Hold coil |
     |---|---|---|
-    | single-wound | pulse, then hold, until the button opens | |
-    | dual-wound | pulse until the button opens | pulse, then hold, until the button opens |
-    | dual-wound, ``will_use_eos`` | pulse until the button opens or EOS closes | pulse, then hold |
-    | single-wound, ``will_use_eos`` | pulse, then hold; EOS closing cuts it to hold | |
+    | single-wound | pulse, then hold, until it's let go | |
+    | dual-wound | pulse until it's let go | pulse, then hold, until it's let go |
+    | dual-wound, ``will_use_eos`` | pulse until it's let go or EOS goes active | pulse, then hold |
+    | single-wound, ``will_use_eos`` | pulse, then hold; EOS going active cuts it to hold | |
 
     ``will_repulse_on_eos_open`` (with ``eos_active_ms_before_repulse``) pulses the
     main coil again when EOS opens while the button is held: the ball knocked
@@ -373,8 +373,8 @@ class Flipper(_Flipping):
         self.machine.events.add_handler(f"{self.switch.name}_inactive", self._let_go)
 
     def _pressed(self, **_: Any) -> None:
-        """The button closed: whether anything fires, how soon after the last press, and what the
-        boards were told to do."""
+        """The button went active: whether anything fires, how soon after the last press, and
+        what the boards were told to do."""
         pressed_at = self.switch.last_change
         self._pressed_at = pressed_at
         if not self.is_enabled:

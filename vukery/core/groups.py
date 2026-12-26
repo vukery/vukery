@@ -27,10 +27,20 @@ Events: ``<name>_hit`` (``index``, ``switch``, ``lit``: whether the hit lit
 it), ``<name>_lit`` (``index``) and ``<name>_complete``. Once complete, it
 starts over unlit (``will_reset_on_complete``).
 
-**A ladder** is a light group lit from the bottom up, one step at a time
-(bonus X, a mystery ladder). ``advance()`` lights the next step and posts
-``<name>_advanced`` (``step``, counting from 1); the top step posts
-``<name>_complete``, and further advances do nothing until ``reset()``.
+**A ladder** counts steps on a light group, one light a step (bonus X, a
+mystery ladder, a countdown). ``advance()`` takes the next step and posts
+``<name>_advanced`` (``step``, counting from 1, and ``left``); the last step
+posts ``<name>_complete``, and further advances do nothing until ``reset()``.
+It goes up the group, first light first, unless ``is_going_down``; and each
+step lights its light, unless ``will_unlight``: then they all start lit, and
+each step puts one out. ``steps`` names them, a name for each light (tiers, say:
+``["50", "50", "500", …]``), for the events and for a ladder of the game's own
+(a subclass) to light its own way: its ``color_of(step, name, ladder)`` gives a
+step's color, ``color`` unless it says otherwise.
+
+**A counter** is a ladder with no lights: ``Counter(5)``, or a name for each
+step. A game's own counter or ladder (a subclass) shows how far it's got its
+way, in ``shown(counter)``, after each change.
 
 **Each player keeps their own:** the state is the player variable named
 after the bank or ladder (``player.lanes`` is ``"x.x"``, lit and unlit;
@@ -58,7 +68,7 @@ Names = str | Sequence[str]
 LIT, UNLIT = "x", "."
 
 
-def _events(mode: Mode, names: Names) -> list[str]:
+def events_named(mode: Mode, names: Names) -> list[str]:
     """Switch names become their ``_active`` events; anything else is an event."""
     listed = [names] if isinstance(names, str) else list(names)
     return [f"{name}_active" if name in mode.machine.switches.switches else name for name in listed]
@@ -221,9 +231,9 @@ class RunningBank(Running):
         super().start()
         for index, switch in enumerate(self.switches):
             self._on(f"{switch}_active", partial(self._event, self.hit, index))
-        for event in _events(self.mode, self.bank.rotate_left_on):
+        for event in events_named(self.mode, self.bank.rotate_left_on):
             self._on(event, partial(self._event, self.rotate, -1))
-        for event in _events(self.mode, self.bank.rotate_right_on):
+        for event in events_named(self.mode, self.bank.rotate_right_on):
             self._on(event, partial(self._event, self.rotate, 1))
 
     @staticmethod
@@ -288,51 +298,96 @@ class RunningBank(Running):
         return self.lights
 
 
-# --- ladders
+# --- counters and ladders
 
 
+@dataclass(eq=False)
+class Counter(Part["RunningCounter"]):
+    """``steps``: how many, or a name for each (``["B", "O", "M", "B", "S"]``). ``name``: its
+    events and player variable (default: the attribute's name)."""
+
+    steps: int | Sequence[str]
+    _: KW_ONLY
+    is_persistent: bool = True
+    name: str = ""
+
+    def bind(self, mode: Mode) -> RunningCounter:
+        return RunningCounter(self, mode, _steps(self.steps))
+
+    def shown(self, counter: RunningCounter) -> None:
+        """After every change, and as it starts: a game's own counter shows it its way here (a
+        slide, a sound). ``counter.step``, ``counter.left`` and ``counter.name_of(step)`` say
+        how far it's got."""
+
+
+def _steps(steps: int | Sequence[str]) -> list[str]:
+    """A name for each step: "" for each of a number of them."""
+    return [""] * steps if isinstance(steps, int) else list(steps)
+
+
+@dataclass(eq=False)
 class Ladder(Part["RunningLadder"]):
-    def __init__(
-        self,
-        lights: Names,
-        *,
-        color: Any = "white",
-        is_persistent: bool = True,
-        name: str = "",
-    ):
-        """``lights``: a light group or names, bottom step first."""
-        self.lights, self.color, self.is_persistent = lights, color, is_persistent
-        self.name = name
+    """A counter shown on lights. ``lights``: a light group or names, bottom step first, one a
+    step. ``steps``: a name for each, in the same order. ``is_going_down``: the steps take them
+    from the last to the first. ``will_unlight``: they start lit, and each step puts one out."""
+
+    lights: Names
+    _: KW_ONLY
+    color: Any = "white"
+    steps: Sequence[str] = ()
+    is_going_down: bool = False
+    will_unlight: bool = False
+    is_persistent: bool = True
+    name: str = ""
 
     def bind(self, mode: Mode) -> RunningLadder:
         return RunningLadder(self, mode)
 
+    def color_of(self, step: int, name: str, ladder: RunningLadder) -> Any:
+        """The color step ``step`` (from 1, named ``name``, or "") is lit in, while ``ladder``
+        has got as far as ``ladder.step``: a game's own ladder says otherwise."""
+        return self.color
 
-class RunningLadder(Running):
-    def __init__(self, ladder: Ladder, mode: Mode):
-        super().__init__(mode, ladder.name)
-        self.ladder = ladder
-        self.lights = lights_named(mode, ladder.lights, f"{type(mode).__name__}.{ladder.attribute}")
-        self.step = 0
+    def shown(self, counter: RunningCounter) -> None:
+        """As a counter's: after every change, besides its lights."""
+
+
+class RunningCounter(Running):
+    def __init__(self, part: Counter | Ladder, mode: Mode, names: list[str]):
+        super().__init__(mode, part.name)
+        self.part, self.names, self.step = part, names, 0
 
     def __repr__(self) -> str:
-        return f"<Ladder {self.name}: {self.step} of {len(self.lights)}>"
+        return f"<{type(self.part).__name__} {self.name}: {self.step} of {len(self.names)}>"
 
     @property
     def is_complete(self) -> bool:
-        return self.step >= len(self.lights)
+        return self.step >= len(self.names)
+
+    @property
+    def left(self) -> int:
+        """The steps still to go."""
+        return len(self.names) - self.step
+
+    def name_of(self, step: int) -> str:
+        """Step ``step``'s name (from 1), or "" if its steps aren't named."""
+        return self.names[step - 1] if 0 < step <= len(self.names) else ""
 
     def advance(self, steps: int = 1) -> None:
-        """Light the next ``steps`` steps, posting ``<name>_advanced`` for each, and
-        ``<name>_complete`` at the top."""
+        """Take the next ``steps`` steps, posting ``<name>_advanced`` for each, and
+        ``<name>_complete`` with the last."""
         for _ in range(steps):
             if self.is_complete:
                 break
             self.step += 1
-            self.mode.post(f"{self.name}_advanced", step=self.step)
+            self.mode.post(self.name + "_advanced", **self._told())
             if self.is_complete:
                 self.mode.post(f"{self.name}_complete")
         self._save()
+
+    def _told(self) -> dict[str, Any]:
+        told: dict[str, Any] = {"step": self.step, "left": self.left}
+        return told | {"step_name": self.name_of(self.step)} if any(self.names) else told
 
     def reset(self) -> None:
         self.step = 0
@@ -340,22 +395,53 @@ class RunningLadder(Running):
 
     def _save(self) -> None:
         player = self.mode.player
-        if self.ladder.is_persistent and player is not None:
+        if self.part.is_persistent and player is not None:
             player.put(self.name, self.step)
         self._show()
 
+    def start(self) -> None:
+        if self.part.is_persistent:
+            self._on(f"player_{self.name}", self._changed)
+        super().start()
+
+    def _changed(self, value: Any = None, player_num: int = 0, **_: Any) -> None:
+        """Its player variable, set by something else (a spec, a cue): it's the count."""
+        player = self.mode.player
+        if player is not None and player_num == player.number and value != self.step:
+            self._load()
+
     def _load(self) -> None:
         player = self.mode.player
-        saved = player.get(self.name) if self.ladder.is_persistent and player is not None else None
-        self.step = min(saved, len(self.lights)) if isinstance(saved, int) and saved >= 0 else 0
+        saved = player.get(self.name) if self.part.is_persistent and player is not None else None
+        self.step = min(saved, len(self.names)) if isinstance(saved, int) and saved >= 0 else 0
         self._show()
 
     def _show(self) -> None:
-        for number, light in enumerate(self.lights, start=1):
-            if number <= self.step:
-                light.color(self.ladder.color, priority=self.mode.priority, key=self.key)
+        self.part.shown(self)
+
+    def _lights(self) -> list[Light]:
+        return []
+
+
+class RunningLadder(RunningCounter):
+    def __init__(self, ladder: Ladder, mode: Mode):
+        where = f"{type(mode).__name__}.{ladder.attribute}"
+        lights = lights_named(mode, ladder.lights, where)
+        if ladder.steps and len(ladder.steps) != len(lights):
+            raise ConfigError(f"{where}: {len(ladder.steps)} steps for {len(lights)} lights")
+        super().__init__(ladder, mode, list(ladder.steps) or [""] * len(lights))
+        self.ladder, self.lights = ladder, lights
+
+    def _show(self) -> None:
+        ladder = self.ladder
+        steps = reversed(self.lights) if ladder.is_going_down else self.lights
+        for number, light in enumerate(steps, start=1):
+            if (number <= self.step) != ladder.will_unlight:
+                color = ladder.color_of(number, self.name_of(number), self)
+                light.color(color, priority=self.mode.priority, key=self.key)
             else:
                 light.remove(self.key)
+        ladder.shown(self)
 
     def _lights(self) -> list[Light]:
         return self.lights

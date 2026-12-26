@@ -2,7 +2,7 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/opp/opp_coil.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""Coils, and the rules that let a board fire one by itself when a switch closes.
+"""Coils, and the rules that let a board fire one by itself when a switch goes active.
 
 Changes from MPF:
 - One class, built from its ``Board``. No delayed pulses (kickbacks) and no timed enable.

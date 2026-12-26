@@ -27,8 +27,8 @@ off without it (``vuk it``'s production config says so).
   big as fit them all on a page (up to twice 480 by
   80 pixels), or, with more than fit, cells of about 480 by 80 (4 by 9 on
   1920x720), a page at a time. ``maintenance: columns`` and ``rows`` fix it.
-  - **Switches:** white while open, green while closed, red when it hasn't
-    closed in the auditor's ``missing_switch_min_games`` games (check it).
+  - **Switches:** white while inactive, green while active, red when it hasn't
+    gone active in the auditor's ``missing_switch_min_games`` games (check it).
     The flippers turn the pages. A game's ``switch_sound`` plays as each one
     closes, to hear it from the playfield.
   - **Coils:** the flippers pick one (yellow), start pulses it with its own
@@ -52,7 +52,7 @@ off without it (``vuk it``'s production config says so).
   STRENGTHS (start twice) puts them all back to NORMAL.
 - **Audits:** the totals (games and balls played, play time, the average
   game), the high scores, then the auditor's events, players and switches
-  that haven't closed in a while (unless ``auditor: enabled: false``); the
+  that haven't gone active in a while (unless ``auditor: enabled: false``); the
   last line resets them (start twice).
 - Ball search is off while it runs.
 
@@ -87,8 +87,8 @@ WHITE, BLACK = "ffffff", "000000"
 
 # a test's cell: (background, text)
 OPEN = (WHITE, BLACK)                      # a switch, open
-CLOSED = ("00c000", BLACK)                 # a switch, closed
-MISSING = ("c00000", WHITE)                # a switch that hasn't closed in a while
+CLOSED = ("00c000", BLACK)                 # a switch, active
+MISSING = ("c00000", WHITE)                # a switch that hasn't gone active in a while
 PLAIN = ("202020", WHITE)                  # a coil or a light
 PICKED = (TITLE, BLACK)                    # the coil or light the flippers are on
 EMPTY = (BLACK, WHITE)
@@ -496,7 +496,7 @@ class _Grids(_Lines, built_in=True):
 
     def switch_changed(self, name: str, state: int) -> None:
         """The door saw a switch change: the switch test shows it (and plays ``switch_sound`` as
-        one closes)."""
+        one goes active)."""
         if not (self.is_inside and self.page == "switches"):
             return
 
@@ -907,7 +907,7 @@ class Maintenance(_Picking, built_in=True):
 
     message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
     items: ClassVar[tuple[MenuItem, ...]] = ()     # the game's own menu items, after vukery's
-    # the switch test plays it as each switch closes (a sound or a pool), to hear it from the
+    # the switch test plays it as each switch goes active (a sound or a pool), to hear it from the
     # playfield
     switch_sound: ClassVar[str | None] = None
     look: ClassVar[Look] = Look()

@@ -1,4 +1,4 @@
-"""The ``keyboard:`` section (MPF's): keys that press switches or post events in ``vuk me``.
+"""The ``keyboard:`` section (MPF's): keys that hold switches or post events in ``vuk me``.
 
 Keys work while the dashboard window has focus, on the simulated platforms
 only (as clicking does), so they can never touch real hardware::
@@ -93,7 +93,7 @@ def load(section: dict[str, Any], switches: set[str]) -> dict[str, Key]:
 
 
 def _key(raw: Any, entry: Any, switches: set[str]) -> Key:
-    """One key's entry: the switch it presses, or the event it posts."""
+    """One key's entry: the switch it holds, or the event it posts."""
     name, where = key_name(raw), f"keyboard: {raw}"
     data = mapping(entry, where)
     unknown = sorted(set(data) - SETTINGS)
@@ -116,7 +116,7 @@ def _check_does(where: str, switch: Any, event: Any, switches: set[str]) -> None
         case None, None:
             raise ConfigError(f"{where}: give it a switch or an event")
         case str(), str():
-            raise ConfigError(f"{where}: a key presses a switch or posts an event, not both")
+            raise ConfigError(f"{where}: a key holds a switch or posts an event, not both")
         case str(), None if switch not in switches:
             raise ConfigError(f"{where}: no switch named {switch!r}")
         case _:

@@ -108,6 +108,22 @@ class SpinnerFrenzy(Mode):
   clicked in `vuk me` and its specs start with `game.cue("name")`.
   [`vuk what smells`](../tools/smells.md) lists the ones without.
 
+### Words for switches
+
+The same few words, in code, docs, specs and comments, in vukery and the games:
+
+| Word | For | |
+|---|---|---|
+| **hit** | the ball, or the game: a target, a lane, a shot | `<bank>_hit`, a skill shot's `hit_by`; "hit the lit lane" |
+| **tap** | a switch active a moment, then inactive | `game.switch("s_target")`, a cue's `cue.switch(...)`, a quick click in `vuk me` |
+| **hold** | a switch kept active until it's let go | `game.switch("s_hole", state="active")`, a long click, a key in `vuk me` |
+| **press** | a person's button or key, as in everyday English | start, the flipper buttons, a key |
+| **active**, **inactive** | the switch's state, and its events | `s_target_active`, `is_active` |
+
+A switch goes **active**; it doesn't "close". An NC switch (an opto) opens when a ball's there, and
+vukery inverts it, so only "active" is true of both. "Closed" and "open" are kept for the contact
+itself, as a board reads it.
+
 ## Common patterns
 
 Most of a game is made of a few patterns. Each has its page; this is how each

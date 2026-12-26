@@ -1,4 +1,4 @@
-"""The table: the switches a ball closes, and the devices that take one."""
+"""The table: the switches a ball hits, and the devices that take one."""
 
 from vukery.table.table import Spot
 from vukery.table.target import DropTarget

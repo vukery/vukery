@@ -427,8 +427,8 @@ def _what_weighs(game_dir: Path, is_trimming: bool) -> int:
 
 
 def _what_audits(game_dir: Path) -> int:
-    """vuk what audits: the auditor's counts, best scores, and switches that haven't closed in a
-    while."""
+    """vuk what audits: the auditor's counts, best scores, and switches that haven't gone active
+    in a while."""
     from vukery.core.variables import read_yaml
 
     file = game_dir / "data" / "audits.yaml"
@@ -498,14 +498,14 @@ def _print_missing(game_dir: Path, audits: dict[str, Any]) -> None:
 
     least = _least_games(game_dir)
     if missing := missing_switches(audits, least):
-        print(f"Switches that haven't closed in {least} games or more (broken? stuck?):")
+        print(f"Switches that haven't gone active in {least} games or more (broken? stuck?):")
         print("\n".join(f"  {games:>8}  {name}" for name, games in missing))
     else:
-        print(f"Every audited switch has closed in the last {least} games.")
+        print(f"Every audited switch has gone active in the last {least} games.")
 
 
 def _least_games(game_dir: Path) -> int:
-    """How many games a switch can go without closing before it seems broken."""
+    """How many games a switch can go without going active before it seems broken."""
     from contextlib import suppress
 
     least = 10

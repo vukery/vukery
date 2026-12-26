@@ -211,7 +211,7 @@ def layout(machine: Machine) -> dict[str, Any]:
         "config_file": str(machine.config.game_dir / "config" / "dashboard.yaml"),
         "table_file": str(table_file(machine.config.game_dir)),   # and where F3 saves the table
         "switch_input": machine.is_platform_simulated(),
-        # keys that press switches
+        # keys that hold switches
         "keyboard": {name: key.to_data() for name, key in machine.keyboard.items()},
         # the machine's assets/images/playfield.png and backbox.png, or vukery's own
         "artwork": {

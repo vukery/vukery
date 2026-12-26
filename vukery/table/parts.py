@@ -11,13 +11,13 @@ and pop bumpers, spinners and drop targets.
         dt_left: {angle: 270, width: 0.05}        # where its switch is placed
 
 - **A slingshot or pop bumper** is a wall in the map and an autofire coil's switch, placed where
-  it is: a ball against that wall, within the switch's ``radius``, closes it, and while the game
+  it is: a ball against that wall, within the switch's ``radius``, hits it, and while the game
   has the coil on, the ball's kicked off the wall at ``kick`` widths a second, as a hardware rule
   fires the coil, without waiting for the game.
 - **A spinner** spins as a ball goes through it, as fast as the ball crosses its blade (painted
-  green alone, in the map; else its whole speed), and slows to a stop, its switch closing once a
-  spin: a hard shot spins it many times, a soft one once or twice.
-- **A drop target** is a wall while it's up. A ball knocks it down and closes its switch; its
+  green alone, in the map; else its whole speed), and slows to a stop, its switch going active
+  once a spin: a hard shot spins it many times, a soft one once or twice.
+- **A drop target** is a wall while it's up. A ball knocks it down, and its switch goes active; its
   reset coils (its own, its bank's) raise it, and its knockdown coil drops it. A bank with one
   switch for all its targets is :mod:`vukery.table.bank`'s.
 """
@@ -40,8 +40,8 @@ SPIN_DOWN = 12.5              # spins a second it slows by, each second: as many
                               # square of the ball's speed
 TURNS = 0.25                  # widths a second a ball must cross a blade at to turn it
 RISES = 0.15                  # seconds after its last target's down that a bank's rule raises it
-KNOCKED = 0.05                # seconds a bank's switch is closed for, as each target drops
-CLOSED = 0.01                 # seconds its switch is closed for, at the least, each spin
+KNOCKED = 0.05                # seconds a bank's switch is active for, as each target drops
+SPUN = 0.01                 # seconds its switch is active for, at the least, each spin
 
 Message = dict[str, Any]
 Timed = list[tuple[float, Message]]     # messages, each with when it's due
@@ -140,11 +140,11 @@ class Moving:
     def __init__(self, parts: Parts, table: Table):
         self.parts, self.table = parts, table
         self.pulses: dict[str, int] = {}
-        self.closed: dict[str, int] | None = None    # the game's switches, once it's said
+        self.active: dict[str, int] | None = None    # the game's switches, once it's said
         self.rising: dict[str, float] = {}  # a reset coil a hardware rule fires, and when
 
     def switched(self, change: Change, rules: dict[str, bool], now: float) -> Timed | None:
-        """A switch the table closed or opened: what's said of it, if not just that."""
+        """A switch the table made active or inactive: what's said of it, if not just that."""
         if change.name in self.parts.spinners:
             return _spins(change, now, self.parts.blades.get(change.name)) if change.state else []
         if change.name in self.parts.banks:
@@ -156,13 +156,13 @@ class Moving:
 
     def update(self, state: dict[str, Any], now: float) -> Timed:
         """The game's state: its coils that fired move the targets, and so does a target's
-        switch it's told of (pressed in vuk me)."""
-        closed = {k: int(v) for k, v in dict(state.get("switches", {})).items()}
-        was = closed if self.closed is None else self.closed
+        switch it's told of (tapped in vuk me)."""
+        active = {k: int(v) for k, v in dict(state.get("switches", {})).items()}
+        was = active if self.active is None else self.active
         for target in (t for t in self.table.targets if t.name not in self.parts.banks):
-            if closed.get(target.name, 0) != was.get(target.name, 0):
-                target.is_up = not closed.get(target.name)
-        self.closed = closed
+            if active.get(target.name, 0) != was.get(target.name, 0):
+                target.is_up = not active.get(target.name)
+        self.active = active
         fired = self._fired(dict(state.get("coils", {}))) + self._risen(now)
         return [(now, message) for message in fired]
 
@@ -176,7 +176,7 @@ class Moving:
         return messages
 
     def _knocked(self, bank: Bank, rules: dict[str, bool], now: float) -> Timed:
-        """A bank's target down: its switch closed a moment, and the bank's all down switch, if
+        """A bank's target down: its switch active a moment, and the bank's all down switch, if
         that was the last; its reset coil fired soon after, if a hardware rule does that (an
         autofire coil's, on the all down switch), as the machine's board would."""
         timed = [(now, switch(bank.switch, 1)), (now + KNOCKED, switch(bank.switch, 0))]
@@ -209,7 +209,7 @@ class Moving:
 
 def _spins(change: Change, now: float, face: float | None) -> Timed:
     """A spinner a ball went through, its blade facing ``face`` (degrees, None: any way): its
-    switch closing once a spin, as it slows from as fast as the ball crossed it to a stop."""
+    switch going active once a spin, as it slows from as fast as the ball crossed it to a stop."""
     across = _across(change, face)
     if across < TURNS:
         return []
@@ -219,10 +219,10 @@ def _spins(change: Change, now: float, face: float | None) -> Timed:
 
 
 def _spin(name: str, now: float, rate: float, spin: int) -> Timed:
-    """A spinner's switch closing for its ``spin``-th spin, and opening halfway round."""
+    """A spinner's switch going active for its ``spin``-th spin, and inactive halfway round."""
     start, end = _spun(rate, spin), _spun(rate, spin + 1)
-    closed = max(CLOSED, (end - start) / 2)
-    return [(now + start, switch(name, 1)), (now + start + closed, switch(name, 0))]
+    active = max(SPUN, (end - start) / 2)
+    return [(now + start, switch(name, 1)), (now + start + active, switch(name, 0))]
 
 
 def _across(change: Change, face: float | None) -> float:

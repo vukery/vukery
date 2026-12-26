@@ -29,6 +29,47 @@ that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.
 
+## Locks
+
+A multiball lock (MPF's `multiball_locks:`) is a [ball hold](ball-holds.md)
+that counts each player's balls locked, declared on a mode as one is:
+
+```python
+from vukery import Mode, Multiball, MultiballLock
+
+
+class Jailbreak(Mode):
+    start_on = "jailbreak_lit"
+    stop_on = "multiball_jailbreak_ended"
+
+    lock = MultiballLock("bd_jail", balls=2, reset_on="mode_jailbreak_started")
+    multiball = Multiball(balls=3, ball_locks="bd_jail", will_start_with_mode=False)
+```
+
+- **Locking:** while it's enabled, a ball landing in its devices is held and counts toward the
+  player's lock, `player.<name>_locked`. Each one is replaced with another to play on, from the
+  trough.
+- **Full:** once the player has `balls` locked, it holds no more for them, and
+  `enable()` does nothing.
+- **The count is the player's:** the hold lets its balls go as the ball ends, as a ball hold
+  does, and the player's balls are still locked. On their next ball, the multiball takes what
+  it's missing from the trough.
+- **The multiball** takes the balls it holds first: give it the lock's devices as `ball_locks`.
+- **Starting over:** `reset_on`'s events, or `self.lock.reset_count()`.
+
+| Setting | Default | |
+|---|---|---|
+| `lock_devices` | (required) | ball devices, or one |
+| `balls` | `1` | the player's lock is full at this many |
+| `reset_on` | | events that start the player's count over |
+| `will_start_with_mode` | `true` | `false`: the mode enables it (`self.lock.enable()`) when it's lit |
+| `name` | the mode's | its events and player variable |
+
+Events (MPF's): `multiball_lock_<name>_locked_ball` (`balls_locked`, the player's) and
+`multiball_lock_<name>_full` (`balls`), with its ball hold's
+(`ball_hold_<name>_held_ball`…). `self.lock.locked` and `self.lock.is_lock_full()`
+read it.
+
 ## In the config
 
 [COMBAT](https://github.com/deathsave/combat)'s starts when its multiball
@@ -71,7 +112,7 @@ self.machine.multiballs["multi_bombs"].start()
 |---|---|---|
 | `balls` | (required) | at least 2, or 1 with `will_add` |
 | `will_add` | `false` | `true`: `balls` more than are in play, instead of that many in all |
-| `ball_locks` | | ball devices to take balls from first |
+| `ball_locks` | | ball devices to take balls from first (through a lock that holds them) |
 | `shoot_again` | `10s` | |
 | `hurry_up_time` | `0` | before shoot again ends |
 | `grace_period` | `0` | after it ends |
@@ -93,3 +134,23 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 
 As with [ball holds](ball-holds.md#coming-from-mpf), vukery's config is the
 machine's: name the mode's events where MPF relied on the mode running.
+
+### Locks
+
+A `MultiballLock` is MPF's `multiball_locks:` device, with these differences:
+
+| MPF | vukery | Why |
+|---|---|---|
+| `multiball_locks:` in a mode's config | `MultiballLock(...)` on the mode, in Python | a lock is part of a rule, and rules are Python; it runs with its mode, as a ball hold does. `multiball_locks:` in the config isn't supported yet |
+| `balls_to_lock` (required) | `balls` (default 1) | a name doesn't repeat its place; most locks hold one |
+| `enable_events`, `disable_events` | on with its mode, or `will_start_with_mode=False` and `self.lock.enable()` | what lights a lock is usually a rule (a chain full, no multiball running), better said in code than as a list of events |
+| `reset_count_for_current_player_events` | `reset_on` | shorter; it's always the current player's |
+| `reset_all_counts_events` | (none) | not needed yet: every game so far starts its players' counts over one at a time |
+| `balls_to_replace` (`-1`: every one) | every locked ball is replaced | MPF's default; no game here locks a ball without giving another |
+| `locked_ball_counting_strategy` (`virtual_only` by default) | the player's count, always (`virtual_only`) | MPF's default. The others (counting only what's physically there) haven't been needed |
+| `empty_lock_devices_on_ball_end` (`false`) | the lock lets its balls go as the ball ends | it's a [ball hold](ball-holds.md), whose `reset_events` let go then, and wait for those balls to drain. Another player's balls never sit in your lock; the count stays the player's, so their multiball takes what it's missing from the trough |
+| `source_devices`, `source_playfield` | (none) | a replacement comes from the trough, as `playfield.add_ball()` serves any ball |
+| `priority` | (none) | a lock claims a ball before the ball device does; two holds on one device haven't come up |
+| (none: MPF keeps the count inside the device) | `player.<name>_locked` | as a bank's or a ladder's: a scene, a spec or the game reads it like any player variable |
+| `multiball_lock_<name>_locked_ball` (`total_balls_locked`), `_full` (`balls`) | the same events, with `balls_locked` | the events are MPF's; "total" adds nothing, as the count is all the player's locked. The ball hold's own events come too |
+| a multiball's `ball_locks` | the same, given the lock's devices | it takes the balls through the lock, so the lock knows they've gone |

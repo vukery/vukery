@@ -27,18 +27,18 @@ dashboard:
       bd_kicker: {mouth: [0.3, 0.75], eject: {angle: 300, speed: 1.0}}   # going 300 degrees (90: up;
                                   # default: 270, down the table, at 1)
       bd_lock: {mouth: [0.7, 0.8], radius: 0.04, eject: {at: [0.7, 0.77], angle: 250, speed: 1.2}}
-    switches:                     # every switch placed on the playfield is one a ball closes, but
+    switches:                     # every switch placed on the playfield is one a ball hits, but
       s_target: {radius: 0.03}    # flipper buttons, start, tilt and coin switches; false: not this one
       s_ramp_enter: {level: ramp} # on a level up (default: playfield); so are a flipper's, device's, target's
       s_left_sling: {radius: 0.07, kick: 3.0}   # an autofire coil's: a ball against the wall (a rubber)
-                                  # closes it, and is kicked off it at 3 widths a second (the defaults)
-      s_spinner: {is_spinner: true}             # its switch closes once a spin, as a ball goes through
+                                  # hits it, and is kicked off it at 3 widths a second (the defaults)
+      s_spinner: {is_spinner: true}             # its switch goes active once a spin, as a ball goes through
     drop_targets:                 # each a wall while it's up, where its switch is placed
       dt_left: {angle: 270, width: 0.05}        # the way its face looks (270: down the table); widths
     banks:                        # drop targets with one switch for them all: the magenta nearest it
       s_bombs:                    # (each patch a target, or one cut into them), or where it's placed
         targets: 3                # required: how many
-        all_down: s_bombs_down    # closed once they're all down (default: none)
+        all_down: s_bombs_down    # active once they're all down (default: none)
         reset_coil: c_bombs_reset # raises them (default: none)
         angle: 270                # with no paint: the way their faces look (default: 270)
         width: 0.05               # each one's, across (default: 0.05)

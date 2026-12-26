@@ -1,10 +1,10 @@
-"""The table: its levels, balls, flippers, drop targets, the switches a ball closes and the
+"""The table: its levels, balls, flippers, drop targets, the switches a ball hits and the
 devices that take one.
 
 ``step(seconds)`` plays it on, a thousandth of a second at a time, and says what happened: the
-switches a ball closed and opened, the drop targets it knocked down and the ball devices that took
-one. What does something about it (``vuk me``, a spec) tells the game; and ``kick`` kicks a ball
-off a rubber (a slingshot's, a pop bumper's), as the game's coil would.
+switches that went active and inactive, the drop targets it knocked down and the ball devices
+that took one. What does something about it (``vuk me``, a spec) tells the game; and ``kick``
+kicks a ball off a rubber (a slingshot's, a pop bumper's), as the game's coil would.
 """
 
 import dataclasses
@@ -64,8 +64,8 @@ class Level:
 
 @dataclass(frozen=True)
 class Spot:
-    """A round place on a level: a switch a ball closes over it, or a device's mouth. A rubber's
-    switch (a slingshot's, a pop bumper's) closes only with a ball against its wall."""
+    """A round place on a level: a switch a ball over it hits, or a device's mouth. A rubber's
+    switch (a slingshot's, a pop bumper's) is hit only by a ball against its wall."""
 
     name: str
     x: float
@@ -73,7 +73,7 @@ class Spot:
     radius: float = 0.02
     level: str = PLAYFIELD
     is_rubber: bool = False
-    is_painted: bool = False     # painted in the map: closed by a ball against its paint
+    is_painted: bool = False     # painted in the map: hit by a ball against its paint
 
     def has(self, ball: Ball) -> bool:
         if self.is_painted:
@@ -84,7 +84,7 @@ class Spot:
 
 
 class Change(NamedTuple):
-    kind: str                 # "switch" (a switch closed or opened) or "taken" (by a device)
+    kind: str                 # "switch" (a switch active or inactive) or "taken" (by a device)
     name: str
     state: int = 1
     ball: Ball | None = None  # the ball that did it
@@ -157,7 +157,7 @@ class Table:
         self.inside = {(p.name, id(b)) for p in self.portals for b in self.balls if p.has(b)}
 
     def _knocked(self) -> list[Change]:
-        """Drop targets balls hit: down, their switches closed."""
+        """Drop targets balls hit: down, their switches active."""
         return [
             Change("switch", target.name, 1, ball)
             for target in self.targets
@@ -203,17 +203,17 @@ class Table:
 
 
 class _Switches:
-    """The switches balls close: closed while a ball's over one."""
+    """The switches balls hit: active while a ball's over one."""
 
     def __init__(self, spots: list[Spot]):
         self.spots = spots
-        self.closed: set[str] = set()
+        self.active: set[str] = set()
 
     def over(self, balls: list[Ball]) -> list[Change]:
         now = {spot.name: ball for spot in self.spots for ball in balls if spot.has(ball)}
-        changes = [Change("switch", name, 1, now[name]) for name in sorted(set(now) - self.closed)]
-        changes += [Change("switch", name, 0) for name in sorted(self.closed - set(now))]
-        self.closed = set(now)
+        changes = [Change("switch", name, 1, now[name]) for name in sorted(set(now) - self.active)]
+        changes += [Change("switch", name, 0) for name in sorted(self.active - set(now))]
+        self.active = set(now)
         return changes
 
 

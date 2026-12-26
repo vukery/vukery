@@ -29,7 +29,7 @@ ball_devices:
     is_mechanical_eject: true        # the player shoots it
     eject_timeouts: 3s
   bd_gun:
-    entrance_switch: s_kicker_gun # each time it closes is a ball
+    entrance_switch: s_kicker_gun # each time it goes active is a ball
     ball_capacity: 1
     eject_coil: c_kicker_gun
     eject_timeouts: 1s
@@ -41,11 +41,11 @@ Every setting, with its default, is in the
 ## Counting balls
 
 - **`ball_switches`:** a ball per active switch. A switch counts once it's
-  been closed for `entrance_count_delay`, and stops counting once it's been
-  open for `exit_count_delay` (500ms each), so a ball rolling over it
+  been active for `entrance_count_delay`, and stops counting once it's been
+  inactive for `exit_count_delay` (500ms each), so a ball rolling over it
   doesn't count. A `jam_switch` counts as a ball too.
 - **`entrance_switch` and `ball_capacity`:** for a kicker whose switch the
-  ball rolls over on the way in. Each time it closes is one more ball, and
+  ball rolls over on the way in. Each time it goes active is one more ball, and
   an eject is one less. While it has room, it waits for the ball to settle
   (the switch opening, or 2 seconds) before ejecting.
 
@@ -78,7 +78,7 @@ Ejects go one ball at a time, in order:
 If the ball doesn't leave, or comes back, that's
 `balldevice_<name>_ball_eject_failed` (`retry: true`), and it tries again:
 
-- with `eject_coil_jam_pulse` while the jam switch is closed (the first
+- with `eject_coil_jam_pulse` while the jam switch is active (the first
   three tries);
 - with `eject_coil_retry_pulse` from try `retries_before_increasing_pulse`
   on (4);

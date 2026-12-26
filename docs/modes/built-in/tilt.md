@@ -20,7 +20,7 @@ switches:
     tags: slam_tilt          # the slam switch on the coin door
 ```
 
-**Warnings.** Each time the plumb bob closes, the player gets a warning, and
+**Warnings.** Each time the plumb bob's switch goes active, the player gets a warning, and
 `tilt_warning_1`, `tilt_warning_2`… are posted. One nudge can swing the bob
 several times, so it counts once within `multiple_hit_window`. Warnings go
 back to zero at the end of each ball.

@@ -206,7 +206,7 @@ class Tilt(_Tilting, built_in=True):
         self._handlers: list[Any] = []
         self._while_tilted: list[Any] = []
         self._last_warning: float | None = None       # when the last counted warning was
-        # when the bob last closed at all (for settling)
+        # when the bob's switch last went active at all (for settling)
         self._last_bob: float | None = None
         self._balls_to_collect = 0
         self._ball_ending: Any = None                 # the held ball_ending queue

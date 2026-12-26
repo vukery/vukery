@@ -1,22 +1,22 @@
-"""Switches painted in a level's map: a ball against one (or, a rollover, over one) closes the
+"""Switches painted in a level's map: a ball against one (or, a rollover, over one) hits the
 switch placed nearest that patch of paint.
 
 - **Blue** (0, 0, 255): a rubber, the face of a slingshot or a pop bumper that kicks. Its patch
   belongs to the nearest autofire coil's switch, and a ball against it is kicked off it while
-  the game has the coil on. A ball against a slingshot's black sides closes nothing.
+  the game has the coil on. A ball against a slingshot's black sides hits nothing.
 - **Yellow** (255, 255, 0): a target, a stand-up target as wide and at whatever angle it's
   painted. Its patch belongs to the nearest other switch; a ball bounces off it as off any wall.
 - **Magenta** (255, 0, 255): a drop target, as wide and at whatever angle it's painted: a wall
   while it's up, floor once it's down. Its patch belongs to the drop target whose switch is
   placed nearest, which a ball knocks down and its coils raise and drop.
-- **Cyan** (0, 255, 255): a rollover, floor that a ball rolling over closes the nearest other
+- **Cyan** (0, 255, 255): a rollover, floor that a ball rolling over hits the nearest other
   switch: a lane's, an inlane's, a star rollover's.
 - **Green alone** (0, 255, 0), with no red beside it (green beside red is a one-way gate): a
   spinner, painted as its blade lies across the lane. A ball going through spins the nearest
-  other switch's, as fast as it crosses the blade, its switch closing once a spin as it slows to
-  a stop.
+  other switch's, as fast as it crosses the blade, its switch going active once a spin as it
+  slows to a stop.
 
-A rubber switch with no blue painted for it closes, as before, for a ball against any wall
+A rubber switch with no blue painted for it is hit, as before, by a ball against any wall
 within its ``radius``.
 """
 
@@ -36,7 +36,7 @@ SPINNER = "spinner"           # green alone: a spinner's blade
 WALLS = frozenset({"blue", "yellow"})   # the paints that are walls: the rest roll
 FEEL = 1.5                    # pixels into the wall a ball's touch is looked for
 
-Painted = dict[Pixel, str]    # each painted pixel, and the switch it closes
+Painted = dict[Pixel, str]    # each painted pixel, and the switch a ball on it hits
 Patches = dict[str, list[list[Pixel]]]   # each paint's name: each patch of that paint
 
 

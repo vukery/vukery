@@ -24,7 +24,7 @@ Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``bal
 """
 
 import functools
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from vukery.core.errors import ConfigError
 from vukery.core.groups import Part, lights_named
@@ -34,6 +34,7 @@ from vukery.devices.ball_save import BallSave as BallSaveDevice
 from vukery.devices.ball_save import BallSaveConfig
 from vukery.devices.multiball import Multiball as MultiballDevice
 from vukery.devices.multiball import MultiballConfig
+from vukery.devices.multiball_lock import MultiballLock as MultiballLockDevice
 from vukery.shows import flash as flashing
 
 if TYPE_CHECKING:
@@ -228,3 +229,32 @@ class BallHold(Part[BallHoldDevice]):
         device.disable()
         if device.balls_held:
             device.release_all()
+
+
+class MultiballLock(BallHold):
+    """A ball hold that counts the player's balls locked, up to ``balls``, replacing each with
+    another to play on (``vukery.devices.multiball_lock``). ``reset_on``: events that start the
+    player's count over (its multiball's start)."""
+
+    def __init__(  # smells fine: a game's words for a lock, each by name
+        self,
+        lock_devices: str | tuple[str, ...],
+        balls: int = 1,
+        reset_on: str | tuple[str, ...] = (),
+        will_start_with_mode: bool = True,
+        name: str = "",
+    ) -> None:
+        super().__init__(lock_devices, balls, will_start_with_mode=will_start_with_mode, name=name)
+        self.reset_on = _names(reset_on)
+
+    def bind(self, mode: Mode) -> MultiballLockDevice:
+        machine = mode.machine
+        name = self.device_name or mode.name
+        config = BallHoldConfig.from_yaml(name, dict(self.settings), machine.ball_devices)
+        lock = MultiballLockDevice(config, machine, self.reset_on)
+        _add(machine.ball_holds, name, lock, "ball hold")
+        return lock
+
+    def mode_started(self, mode: Mode) -> None:
+        cast(MultiballLockDevice, self.__get__(mode, type(mode))).count_from_none()
+        super().mode_started(mode)

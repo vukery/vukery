@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.25<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.26<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -31,8 +31,11 @@ sidebar: each part links to its page, and says what comes later.
   switch groups as keys), MPF's per-variable scoring blocks, `BLOCK`, score
   adjusters (multipliers).
 - **[Groups, banks and ladders](../modes/groups.md):** `switch_groups:` (`@on.switch`
-  on a group, with `index`), light groups, `Bank` (lane change, in order) and
-  `Ladder`, each kept per player. Later: ordering by playfield position.
+  on a group, with `index`), light groups, `Bank` (lane change, in order), `Ladder`
+  (up or down, lighting or putting out) and `Counter`, each kept per player, with named
+  steps and a game's own look. Later: ordering by playfield position.
+- **[Skill shots](../modes/skill-shots.md):** lit by the ball's launch, or a window before
+  it, hit or missed, blocking, a show while lit.
 - **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, sounds
   and scenes; a spin with vukery's own sound and the word MYSTERY, or at once. Later: a fixed
   order, for competition play.
@@ -103,7 +106,8 @@ sidebar: each part links to its page, and says what comes later.
   hold-coil ejectors and `confirm_eject_type`.
 - **[Ball holds](../devices/ball-holds.md), [multiballs](../devices/multiballs.md) and
   [ball saves](../devices/ball-saves.md):** declared on their mode, or as MPF's
-  devices. Later: add-a-ball and `multiball_locks:`.
+  devices, and multiball locks (`MultiballLock`, each player's count). Later: add-a-ball, and
+  `multiball_locks:` in the config.
 - **[Ball search](../devices/ball-search.md):** MPF's three phases, with every kind
   of device that can free a ball, giving up, and lost balls found again.
 

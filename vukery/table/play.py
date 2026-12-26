@@ -4,7 +4,7 @@ It's told every switch change the dashboard sends (``heard``): the flippers foll
 at once, up while the game has them on. It's told the game's state (``update``): which flippers
 are on, and how many balls each device has, so a device that ejects puts a ball out and a shooter
 lane that's given one shows it. ``step`` plays the table on and gives back the switch changes for
-the game: switches balls closed and opened, and the switches of the devices they rolled into.
+the game: switches that went active and inactive, and the switches of the devices they rolled into.
 """
 
 import dataclasses
@@ -30,7 +30,7 @@ NUDGE = 0.25                  # widths a second a nudge gives every ball
 NUDGES_WITHIN = 1.0           # seconds: two nudges this close, and the tilt bob swings
 LANE = 0.2                    # widths under a shooter lane's switch the plunger reaches
 FACING = 0.06                 # widths in front of a painted drop target, looked at for floor
-TAP = 0.05                    # seconds an entrance switch is closed for, a ball going by
+TAP = 0.05                    # seconds an entrance switch is active for, a ball going by
 
 def from_layout(layout: dict[str, Any]) -> Play:
     """The table the dashboard's ``layout`` describes (its ``table``: maps, slopes, section),
@@ -147,7 +147,7 @@ def _facing(level: Level, x: float, y: float, angle: float) -> float:
 
 
 def _painted(spot: Spot, levels: dict[str, Level]) -> Spot:
-    """A switch with paint for it: closed by a ball against that, not one near it."""
+    """A switch with paint for it: hit by a ball against that, not one near it."""
     level = levels.get(spot.level)
     is_painted = level is not None and spot.name in {*level.painted.values(),
                                                       *level.rolled.values()}
@@ -196,7 +196,7 @@ class Play:
         self.held: set[str] = set()
         self.rules: dict[str, bool] = {}
         self.balls_in: dict[str, int] = {}
-        self.closed: dict[str, int] = {}          # the game's switches, as it last said
+        self.active: dict[str, int] = {}          # the game's switches, as it last said
         self.later: list[tuple[float, Message]] = []
         self.clock = self.nudged = 0.0
         self.moving = Moving(setup.parts, table)
@@ -212,7 +212,7 @@ class Play:
         """The game's state: its flippers' rules, its switches, its devices' balls."""
         self.rules = {k: bool(v) for k, v in dict(state.get("rules", {})).items()}
         self._open(dict(state.get("coils", {})))
-        self.closed = {k: int(v) for k, v in dict(state.get("switches", {})).items()}
+        self.active = {k: int(v) for k, v in dict(state.get("switches", {})).items()}
         self._devices(dict(state.get("ball_devices", {})))
         self.later += self.moving.update(state, self.clock)
         self._flip()
@@ -289,10 +289,11 @@ class Play:
             ball.vx, ball.vy = speed * math.cos(angle), speed * math.sin(angle)
 
     def _taken(self, device: Device) -> list[Message]:
-        """A ball rolled into ``device``: its next open switch closes, or its entrance taps."""
-        empty = next((s for s in device.switches if not self.closed.get(s)), None)
+        """A ball rolled into ``device``: its next inactive switch goes active, or its entrance
+        taps."""
+        empty = next((s for s in device.switches if not self.active.get(s)), None)
         if empty is not None:
-            self.closed[empty] = 1
+            self.active[empty] = 1
             return [switch(empty, 1)]
         return self._tap(device.entrance) if device.entrance else []
 

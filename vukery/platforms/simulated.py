@@ -163,7 +163,7 @@ class SimulatedPlatform(Logs):
         self.lights[number] = light
         return light
 
-    # --- hardware rules: recorded; in development, a rule fires its coil when its switch closes
+    # --- hardware rules: recorded; in development, a rule fires its coil as its switch goes active
 
     def set_pulse_on_hit_rule(self, enable_switch: SwitchSettings, coil: DriverSettings) -> None:
         self.rules[(enable_switch.hw_switch.number, coil.hw_driver.number)] = "pulse_on_hit"

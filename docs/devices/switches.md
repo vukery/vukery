@@ -24,7 +24,7 @@ switches:
 | `debounce` | `auto` | `auto`, `quick` or `normal`: FAST's debounce times (see [FAST](../hardware/fast.md)) |
 | `tags` | none | what the switch is for (below) |
 | `label` | the name | what [`vuk me`](../tools/dashboard.md) shows |
-| `events_when_activated`, `events_when_deactivated` | none | more events to post when it closes or opens |
+| `events_when_activated`, `events_when_deactivated` | none | more events to post when it goes active or inactive |
 | `is_wired` | `true` | `false`: it's [not in the machine yet](#not-wired-yet) |
 | `platform_settings` | none | FAST only: `debounce_open` and `debounce_close`, in ms, for this switch |
 
@@ -56,7 +56,7 @@ When it's in, give it its number and take `is_wired` out.
 When a switch changes, in this order (MPF's):
 
 1. `<switch>_active` or `<switch>_inactive`;
-2. for each tag, `sw_<tag>` (on closing only) and `sw_<tag>_active` or
+2. for each tag, `sw_<tag>` (on going active only) and `sw_<tag>_active` or
    `sw_<tag>_inactive`;
 3. its `events_when_activated` or `events_when_deactivated`.
 

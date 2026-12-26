@@ -331,12 +331,22 @@ class Multiball(_ShootingAgain):
             self.machine.playfield.add_ball(balls - added)
 
     def _from_locks(self, balls: int) -> int:
-        added = 0
+        added = self._from_lock_holds(balls)
         for lock in (self.machine.ball_devices[name] for name in self.config.ball_locks):
             from_lock = max(min(lock.available, balls - added), 0)
             if from_lock:
                 self.machine.playfield.add_ball(from_lock, source_device=lock)
                 added += from_lock
+        return added
+
+    def _from_lock_holds(self, balls: int) -> int:
+        """Balls in its ball locks, through the hold (a multiball lock) that keeps them, if one
+        does, so it knows they've gone. How many."""
+        locks = set(self.config.ball_locks)
+        added = 0
+        for hold in self.machine.ball_holds.values():
+            if added < balls and {d.name for d in hold.devices} <= locks:
+                added += hold.release(balls - added)
         return added
 
     def _from_holds(self, balls: int) -> int:

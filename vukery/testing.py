@@ -243,7 +243,7 @@ class _Switching(_Starting):
 
     def at_power_on(self, *balls: str, empty: Iterable[str] = ()) -> None:
         """Where the balls were when the machine was turned on: each of ``balls`` (a ball
-        device's switches, or a drop target's that's down) closed, each of ``empty`` open
+        device's switches, or a drop target's that's down) active, each of ``empty`` inactive
         (``"s_trough3"``, for the ball that's in a hole instead), all still since power-on. Do
         it first: the machine sends a ball it finds away from home on its way a moment after it
         starts."""

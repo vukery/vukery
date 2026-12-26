@@ -5,7 +5,33 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.25<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.26<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.26 (2026-12-26)
+
+- **Ladders go either way, and light or put out:** `is_going_down=True` takes the steps from
+  the top light down, and `will_unlight=True` starts them all lit and puts one out each step
+  (a countdown). `<name>_advanced` says how many are `left`, and so does `ladder.left`.
+- **Counters:** `Counter(5)`, or a name for each step, counts like a ladder with no lights: the
+  same events, each player's own count.
+- **Step names, and a game's own look:** `steps` names each step (`step_name` in the events). A
+  game's own counter or ladder shows its progress its way in `shown(counter)`, and a ladder lights
+  each step in its `color_of(step, name, ladder)`.
+- **Words for switches,** on the conventions page: the ball **hits**, a spec or a click **taps** or
+  **holds**, a person **presses** a button. `vuk me`'s switch list says `click: tap · long click:
+  hold` (it said `click: press`, though a quick click taps).
+- **A switch goes active, not "closes",** in the docs, docstrings, comments and `vuk what audits`
+  ("switches that haven't gone active in 10 games"): an NC switch opens when it's active.
+- **Skill shots:** `SkillShot(hit_by, lasts=...)` on a mode: lit by the ball's launch only (not a
+  ball save's or a multiball's, and again if it rolls back), or by `lit_on`'s events before it;
+  `<name>_hit` and `<name>_missed`, `will_block`, a `show` while it's lit. Missed when the ball hits
+  another playfield switch first, unless `hits_before` allows it.
+- **Multiball locks:** `MultiballLock(devices, balls=1, reset_on=...)` on a mode, a ball hold
+  that counts each player's balls locked (`player.<name>_locked`), replaces each with another to
+  play on, and is full at `balls`, the player's count kept when the balls are let go. A
+  `Multiball`'s `ball_locks` takes the balls it holds first.
+- **A ladder's player variable is its count:** setting it from a spec or a cue moves the ladder
+  there, lights and all (it kept its own count, and showed the old one).
 
 ## 0.2.25 (2026-12-25)
 

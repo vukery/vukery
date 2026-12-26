@@ -250,7 +250,7 @@ class _Rules(_Running):
         return coil
 
     def set_pulse_on_hit_rule(self, enable_switch: SwitchSettings, coil: DriverSettings) -> None:
-        """Pulse when the switch closes: slingshots, pop bumpers."""
+        """Pulse when the switch goes active: slingshots, pop bumpers."""
         self._add_rule(enable_switch, coil, can_cancel=False)
 
     def set_pulse_on_hit_and_release_rule(

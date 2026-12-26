@@ -18,6 +18,17 @@ def _game(tmp_path, mode="", edit=None):
     return rig
 
 
+def _ladder(options):
+    """A mode with a bonus X ladder of four steps (l_2x to l_5x), set up with ``options``."""
+    return f"""
+    from vukery import Ladder, Mode
+
+    class Base(Mode):
+        start_on = "ball_started"
+        bonus_x = Ladder("l_bonus_x", is_persistent=False, {options})
+"""
+
+
 IN_ORDER = """
     from vukery import Bank, Mode
 
@@ -198,6 +209,67 @@ def describe_ladders():
         finally:
             game.stop()
 
+    def it_says_how_many_steps_are_left(tmp_path):
+        game = _game(tmp_path, ONE_BALL)
+        try:
+            game.mode("base").bonus_x.advance(3)
+            game.advance()
+            expect(game.last_posted("bonus_x_advanced")).to_equal({"step": 3, "left": 1})
+        finally:
+            game.stop()
+
+    def describe_going_down():
+        def it_takes_the_top_step_first(tmp_path):
+            game = _game(tmp_path, _ladder("is_going_down=True"))
+            try:
+                game.mode("base").bonus_x.advance()
+                game.advance()
+                expect(game.lights("l_5x")).to_be_on()
+                expect(game.lights("l_2x")).to_be_off()
+            finally:
+                game.stop()
+
+    def describe_unlighting():
+        def it_starts_with_every_step_lit(tmp_path):
+            game = _game(tmp_path, _ladder("will_unlight=True"))
+            try:
+                game.advance()
+                expect(game.lights("l_2x")).to_be_on()
+                expect(game.lights("l_5x")).to_be_on()
+            finally:
+                game.stop()
+
+        def it_puts_out_a_light_each_step(tmp_path):
+            game = _game(tmp_path, _ladder("will_unlight=True"))
+            try:
+                game.mode("base").bonus_x.advance(2)
+                game.advance()
+                expect(game.lights("l_3x")).to_be_off()
+                expect(game.lights("l_4x")).to_be_on()
+            finally:
+                game.stop()
+
+        def it_puts_out_the_top_one_first_going_down(tmp_path):
+            game = _game(tmp_path, _ladder("is_going_down=True, will_unlight=True"))
+            try:
+                game.mode("base").bonus_x.advance()
+                game.advance()
+                expect(game.lights("l_5x")).to_be_off()
+                expect(game.lights("l_4x")).to_be_on()
+            finally:
+                game.stop()
+
+        def it_is_dark_when_complete(tmp_path):
+            game = _game(tmp_path, _ladder("will_unlight=True"))
+            try:
+                game.mode("base").bonus_x.advance(4)
+                game.advance()
+                expect(game).to_have_posted("bonus_x_complete")
+                expect(game.lights("l_2x")).to_be_off()
+                expect(game.lights("l_5x")).to_be_off()
+            finally:
+                game.stop()
+
     def it_starts_over_after_a_reset(tmp_path):
         game = _game(tmp_path, ONE_BALL)
         try:
@@ -210,3 +282,94 @@ def describe_ladders():
             expect(game.lights("l_2x")).to_be_off()
         finally:
             game.stop()
+
+
+COUNTED = """
+    from vukery import Counter, Ladder, Mode
+
+    class Bombs(Counter):
+        def shown(self, counter):
+            counter.mode.seen.append((counter.step, counter.left))
+
+    class Tiers(Ladder):
+        def color_of(self, step, name, ladder):
+            return "blue" if step == ladder.step else {"low": "green", "high": "red"}[name]
+
+    class Base(Mode):
+        start_on = "ball_started"
+        seen = []
+        bombs = Bombs(["B", "O", "M", "B", "S"], is_persistent=False)
+        tiers = Tiers("l_bonus_x", steps=["low", "low", "high", "high"], is_persistent=False)
+"""
+
+
+def describe_counters():
+    def it_counts_with_no_lights(tmp_path):
+        game = _game(tmp_path, COUNTED)
+        try:
+            game.mode("base").bombs.advance(5)
+            game.advance()
+            expect(game).to_have_posted("bombs_advanced", times=5)
+            expect(game).to_have_posted("bombs_complete")
+        finally:
+            game.stop()
+
+    def it_says_each_steps_name(tmp_path):
+        game = _game(tmp_path, COUNTED)
+        try:
+            game.mode("base").bombs.advance(2)
+            game.advance()
+            told = {"step": 2, "left": 3, "step_name": "O"}
+            expect(game.last_posted("bombs_advanced")).to_equal(told)
+        finally:
+            game.stop()
+
+    def it_lets_a_games_own_show_each_change(tmp_path):
+        game = _game(tmp_path, COUNTED)
+        try:
+            mode = game.mode("base")
+            mode.seen.clear()
+            mode.bombs.advance()
+            expect(mode.seen).to_equal([(1, 4)])
+        finally:
+            game.stop()
+
+    def it_keeps_each_players_count(tmp_path):
+        kept = COUNTED.replace(', is_persistent=False)\n        tiers', ')\n        tiers')
+        game = _game(tmp_path, kept)
+        try:
+            game.mode("base").bombs.advance(2)
+            expect(game.player.bombs).to_equal(2)
+        finally:
+            game.stop()
+
+
+def describe_its_player_variable():
+    def it_is_the_count_whatever_sets_it(tmp_path):
+        kept = COUNTED.replace('"high", "high"], is_persistent=False)', '"high", "high"])')
+        game = _game(tmp_path, kept)
+        try:
+            game.player.put("tiers", 3)
+            game.advance()
+            expect(game.mode("base").tiers.step).to_equal(3)
+            expect(game.lights("l_4x")).to_have_color("blue")
+        finally:
+            game.stop()
+
+
+def describe_a_games_own_ladder():
+    def it_lights_each_step_in_the_color_it_gives(tmp_path):
+        game = _game(tmp_path, COUNTED)
+        try:
+            game.mode("base").tiers.advance(3)
+            game.advance()
+            expect(game.lights("l_2x")).to_have_color("green")
+            expect(game.lights("l_4x")).to_have_color("blue")       # the newest
+            expect(game.lights("l_5x")).to_be_off()
+        finally:
+            game.stop()
+
+    def it_wants_a_name_for_each_light(tmp_path):
+        with pytest.raises(ConfigError, match="3 steps for 4 lights"):
+            _rig(tmp_path, COUNTED.replace('"low", "low", "high"', '"low", "high"'))
+

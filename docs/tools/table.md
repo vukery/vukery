@@ -1,7 +1,7 @@
 # Balls on the playfield
 
 In `vuk me`, balls roll on your playfield picture. The flippers flip them, they bounce off the
-walls, they close the switches they roll over, and they drain into the trough. You play a
+walls, they hit the switches they roll over, and they drain into the trough. You play a
 whole game with the flipper keys, without clicking a switch.
 
 ![Comet Chasers' playfield in vuk me, a ball between the pop bumpers and one on the ramp over it](../images/table/playing.webp){ width="300" }
@@ -30,7 +30,7 @@ shows no balls, since the machine has its own.
 | F5 | each level's map as you painted it, half see-through over the picture, in turn, then none: the switches are drawn over it, to drag each one onto its paint (F2 and F5 swap on the level that's showing) |
 | F3 | editing the table (below) |
 
-A click with no ball near it still presses a switch, as before.
+A click with no ball near it still taps a switch, as before.
 
 When a device ejects to the playfield, its ball comes out where its switch is placed, going down
 the table, unless its `eject:` aims it. A shooter lane's ball (a mechanical eject) waits in the lane for the plunger.
@@ -73,11 +73,11 @@ assets/table/ramp_over.png
   A stripe of red alone is a gate shut both ways. A gate the game opens with a coil (a loop
   gate, a diverter) is painted as it is while shut, and the section's `gates:` names its coil
   and a place near it. While the coil's on, the gate lets a ball through both ways.
-- **Switches** are painted too, and each patch of paint closes the switch placed nearest it.
+- **Switches** are painted too, and a ball on each patch of paint hits the switch placed nearest it.
   Blue and yellow are walls; magenta, cyan and green alone roll:
   - **blue** (0, 0, 255) is a rubber that kicks: a slingshot's kicking face, or a pop bumper.
     It belongs to the nearest slingshot or pop bumper (an autofire coil's switch), and a ball
-    against it is kicked straight off it. A ball against a slingshot's black sides closes
+    against it is kicked straight off it. A ball against a slingshot's black sides hits
     nothing.
   - **yellow** (255, 255, 0) is a target: a stand-up target, as wide and at whatever angle it's
     painted, or a bank of them side by side. It belongs to the nearest other switch, and a ball
@@ -88,12 +88,12 @@ assets/table/ramp_over.png
     A drop target with no magenta keeps the `angle` and `width` its section gives it. Its face
     is the front of the paint, on the side with the more floor, so paint it where the target
     stands and the wall behind it black.
-  - **cyan** (0, 255, 255) is a rollover: floor, and a ball rolling over it closes the nearest
+  - **cyan** (0, 255, 255) is a rollover: floor, and a ball rolling over it hits the nearest
     other switch. Paint a lane's, an inlane's or a star rollover's patch where its wire is.
   - **green alone** (0, 255, 0), with no red touching it, is a spinner: floor, painted as its
     blade lies across the lane. It belongs to the nearest other switch, and a ball going
     through spins it as fast as it crosses the blade (a glancing ball, slower), slowing to a
-    stop: its switch closes once a spin, each a little later than the last. A hard shot spins
+    stop: its switch goes active once a spin, each a little later than the last. A hard shot spins
     it twenty-five times or so, a soft one once or twice, and a ball rolling back down spins it
     again. Green beside red is still a one-way gate.
 
@@ -175,12 +175,12 @@ playfield unless it says `level:`.
 | Part | What it does |
 |---|---|
 | **Flippers** | Each follows the machine's flipper by its name, or `follows:` another name, so several can flip on one button. `pivot`, `length`, `base` and `tip` (its radii), `rest` and `up` (its angles). |
-| **Devices** | A ball device's **mouth** is where its first switch is placed, unless it says (`mouth`, `radius`). A ball rolling in closes its next switch, or taps its entrance switch. One that ejects to the playfield puts the ball out at its mouth (or `eject: at`), going `angle` at `speed` (by default 270, down the table, at 1 width a second: drag its arrow with F3 to aim it). A shooter lane's ball waits for the plunger; one with an `eject_coil` (an auto-kicker) launches it too when the game ejects it, unless it says `is_auto_launch: false`. |
-| **Switches** | Every switch placed on the playfield closes as a ball rolls over it, within `radius`. Flipper buttons and the start, tilt, coin and service switches don't, and nor does one that says `false`. |
-| **Slingshots and pop bumpers** | An autofire coil's switch is a rubber. Paint its kicking face blue in your map, and place the switch nearest it: a ball against the blue closes it. Without blue for it, a ball against any wall within the switch's `radius` closes it. While the game has the coil on, the ball's kicked off at `kick` widths a second, as the coil's hardware rule would, without waiting for the game. |
-| **Spinners** | painted green alone, or `is_spinner: true` on a switch with no paint. A ball going through spins it, its switch closing once a spin as it slows to a stop. The faster the ball, the faster and longer it spins. |
-| **Drop targets** | Where its switch is placed, a wall while it's up, its face looking `angle` (270: down the table), `width` across. A ball knocks it down and closes its switch. Its reset coils (its own, its bank's) raise it, and its knockdown coil drops it. Pressing its switch in vuk me drops it too. |
-| **Banks with one switch** | Some older games' banks ([COMBAT](https://github.com/deathsave/combat)'s B.O.M.B.S.) have one switch for all their targets, under `banks:`. Each patch of magenta painted nearest that switch is a target, or one long patch is cut into `targets` side by side (without paint, they stand where the switch is placed, each `width` across, facing `angle`). Each target that drops closes the switch a moment; the last closes `all_down`, until `reset_coil` raises them. If the game's reset is an autofire coil on `all_down`, the bank rises by itself, as the coil's hardware rule would. |
+| **Devices** | A ball device's **mouth** is where its first switch is placed, unless it says (`mouth`, `radius`). A ball rolling in makes its next switch active, or taps its entrance switch. One that ejects to the playfield puts the ball out at its mouth (or `eject: at`), going `angle` at `speed` (by default 270, down the table, at 1 width a second: drag its arrow with F3 to aim it). A shooter lane's ball waits for the plunger; one with an `eject_coil` (an auto-kicker) launches it too when the game ejects it, unless it says `is_auto_launch: false`. |
+| **Switches** | Every switch placed on the playfield goes active as a ball rolls over it, within `radius`. Flipper buttons and the start, tilt, coin and service switches don't, and nor does one that says `false`. |
+| **Slingshots and pop bumpers** | An autofire coil's switch is a rubber. Paint its kicking face blue in your map, and place the switch nearest it: a ball against the blue hits it. Without blue for it, a ball against any wall within the switch's `radius` hits it. While the game has the coil on, the ball's kicked off at `kick` widths a second, as the coil's hardware rule would, without waiting for the game. |
+| **Spinners** | painted green alone, or `is_spinner: true` on a switch with no paint. A ball going through spins it, its switch going active once a spin as it slows to a stop. The faster the ball, the faster and longer it spins. |
+| **Drop targets** | Where its switch is placed, a wall while it's up, its face looking `angle` (270: down the table), `width` across. A ball knocks it down, and its switch goes active. Its reset coils (its own, its bank's) raise it, and its knockdown coil drops it. Pressing its switch in vuk me drops it too. |
+| **Banks with one switch** | Some older games' banks ([COMBAT](https://github.com/deathsave/combat)'s B.O.M.B.S.) have one switch for all their targets, under `banks:`. Each patch of magenta painted nearest that switch is a target, or one long patch is cut into `targets` side by side (without paint, they stand where the switch is placed, each `width` across, facing `angle`). Each target that drops makes the switch active a moment; the last makes `all_down` active, until `reset_coil` raises them. If the game's reset is an autofire coil on `all_down`, the bank rises by itself, as the coil's hardware rule would. |
 | **Gates a coil opens** | The painted gate nearest the place under its coil's name in `gates:` (on its `level:`) is open both ways while the coil's on, and shut, as painted, while it's off. |
 | **Portals** | A ball that comes into one on level `from` (default: playfield), going within 90 degrees of `heading` (if it has one), carries on from `out` (default: `at`) on level `to`. A ramp's entrance takes balls going up onto it. Another takes one that rolls back down, and its end puts the ball back on the playfield. |
 

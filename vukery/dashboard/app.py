@@ -9,8 +9,8 @@ a media controller with ``"dashboard": true``. It opens as a 1280×800 window
 2. the backbox, over a pane for each of the game's displays;
 3. the playfield.
 
-- **Click a switch** (in the list, the backbox or on the playfield) to press
-  it: a quick click taps it, holding the button holds it. Right-click locks
+- **Click a switch** (in the list, the backbox or on the playfield): a quick click taps it, a
+  long click holds it. Right-click locks
   it on, or off again. That works on the simulated platforms only.
 - **Drag a switch, light or segment display** from the list into the
   backbox or onto the playfield to place it there, or drag a placed one to
@@ -680,10 +680,11 @@ class _Listing(_Shaping):
 
     def _hints(self) -> dict[str, str]:
         placing = " · drag to place" if self.can_change() else ""
-        pressing = "click: press · right-click: lock" if self.is_clicking() else "from the hardware"
+        clicking = "click: tap · long click: hold · right-click: lock"
+        working = clicking if self.is_clicking() else "from the hardware"
         return {
             "Modes": "click to cue · dimmed: needs a cue" if self.is_clicking() else "",
-            "Switches": pressing + placing,
+            "Switches": working + placing,
             "Lights": placing.removeprefix(" · "),
             "Segment displays": placing.removeprefix(" · "),
         }

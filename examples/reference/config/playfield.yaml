@@ -9,7 +9,7 @@
 ball_devices:
   bd_trough:
     ball_switches: s_trough1, s_trough2, s_trough3   # one per ball
-    jam_switch: s_trough_jam      # counts as a ball; while it's closed, ejects use the jam pulse
+    jam_switch: s_trough_jam      # counts as a ball; while it's active, ejects use the jam pulse
     eject_coil: c_trough_eject    # fired to eject a ball
     eject_coil_jam_pulse: 15ms    # for the first three tries while jammed (default: the coil's pulse)
     eject_coil_retry_pulse: 30ms  # from try retries_before_increasing_pulse on (default: the coil's pulse)
@@ -19,7 +19,7 @@ ball_devices:
     eject_targets: bd_plunger     # where its balls go: playfield (the default) or ball devices
     eject_timeouts: 3s            # one per target: the ball must leave and get there this soon (default: 10s)
     ball_missing_timeouts: 20s    # one per target: after this, it's missing (default: 20s)
-    entrance_count_delay: 500ms   # a switch must be closed this long to count (default: 500ms)
+    entrance_count_delay: 500ms   # a switch must be active this long to count (default: 500ms)
     exit_count_delay: 500ms       # and open this long (default: 500ms)
     ball_search_order: 3          # its turn in ball search (default: 200); 0: left out
     is_debugging: false           # MPF's; vukery logs it under devices.ball_device.<name>
@@ -28,7 +28,7 @@ ball_devices:
     is_mechanical_eject: true     # a plunger the player pulls: the ball leaves when it's shot (default: false)
     eject_targets: playfield
   bd_kicker:
-    entrance_switch: s_kicker     # each time it closes is a ball
+    entrance_switch: s_kicker     # each time it goes active is a ball
     ball_capacity: 1              # needed with an entrance_switch
     eject_coil: c_kicker
     eject_timeouts: 1s

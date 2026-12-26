@@ -1,4 +1,4 @@
-"""``vuk me``'s keyboard: keys from the machine's ``keyboard:`` section press switches and post
+"""``vuk me``'s keyboard: keys from the machine's ``keyboard:`` section hold switches and post
 events.
 
 ``KeyboardInput`` decides what a key does; the window only says which key

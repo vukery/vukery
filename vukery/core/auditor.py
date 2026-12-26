@@ -13,7 +13,7 @@ an ``auditor:`` section changes them, and ``is_enabled: false`` turns it off
 and ``disable_events``, by default ``game_starting`` and ``game_ended``):
 
 - **switches:** how many times each switch went active, and how many games
-  each has gone without closing (``missing_switches``: what's broken shows up
+  each has gone without going active (``missing_switches``: what's broken shows up
   there). Switches tagged ``no_audit`` aren't counted, nor ``no_audit_free``
   ones on free play (the ``free_play`` setting; a machine without one is on
   free play);
@@ -68,7 +68,7 @@ CATEGORIES = ("switches", "events", "player")
 
 
 def missing_switches(audits: dict[str, Any], least: int) -> list[tuple[str, int]]:
-    """From saved audits: the switches that haven't closed in ``least`` games or more, most
+    """From saved audits: the switches that haven't gone active in ``least`` games or more, most
     first."""
     games: dict[str, Any] = mapping(audits.get("missing_switches"), "missing_switches")
     found = [(str(name), int(count)) for name, count in games.items() if int(count) >= least]
@@ -220,7 +220,7 @@ class _Counting(_Totals):
 
     def _count_switches(self) -> None:
         missing = self.audits["missing_switches"]
-        for name in self._switches:   # one more game each has gone without closing
+        for name in self._switches:   # one more game each has gone without going active
             missing[name] = int(missing.get(name, 0)) + 1
         self.machine.switches.monitors.append(self._switch)
 
@@ -348,7 +348,7 @@ class Auditor(_Counting):
         self._saver.now()
 
     def missing_switches(self, min_games: int | None = None) -> list[tuple[str, int]]:
-        """Switches that haven't closed in ``min_games`` games or more
+        """Switches that haven't gone active in ``min_games`` games or more
         (``missing_switch_min_games``)."""
         return missing_switches(
             self.audits,

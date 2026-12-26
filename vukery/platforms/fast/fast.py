@@ -304,7 +304,7 @@ class FastHardwarePlatform(_Numbering):
     def set_pulse_on_hit_and_release_and_disable_rule(self, enable_switch: SwitchSettings,
                                                       eos_switch: SwitchSettings, coil: DriverSettings,
                                                       repulse_settings=None):
-        """Pulse on hit; stop on release or when EOS closes. The main coil of a dual-wound flipper with EOS.
+        """Pulse on hit; stop on release or when EOS goes active. The main coil of a dual-wound flipper with EOS.
 
         FAST Driver Mode 75
         """
