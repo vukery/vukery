@@ -5,7 +5,14 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.22<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.23<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.23 (2026-12-25)
+
+- **[The dashboard's page](tools/dashboard.md) catches up:** the window's own keys (F2 to F5,
+  F11, the plunger, nudges and flippers), balls on its playfield, the table's flippers, and
+  what watching a machine leaves out; Grand Prix's picture taken again, with balls in play.
+  `scripts/dashboard_screenshot.py` draws the table, and `--ball X,Y` puts one on it.
 
 ## 0.2.22 (2026-12-25)
 

@@ -5,12 +5,14 @@ dashboard with its own drawing code into a PNG, as ``vuk me`` shows it.
 
     uv run --with pillow python scripts/dashboard_screenshot.py GAME_DIR OUT.png \\
         [--size 1280x800] [--seconds 6] [--hold s_shooter_lane] [--tap s_spinner] \\
-        [--font Quicksand-Regular.ttf]
+        [--font Quicksand-Regular.ttf] [--ball 0.5,0.4]
 
 ``--hold`` closes a switch for the picture (shown green); ``--tap`` hits one
 once, after the game starts; ``--seconds`` is how long the game runs before
 the picture; ``--font`` adds a font file the machine has installed and this
-computer doesn't (for this run only: nothing is installed).
+computer doesn't (for this run only: nothing is installed); ``--ball`` puts a ball on the
+table there (fractions of the playfield, as its places are), for a game with balls on its
+playfield.
 """
 
 import argparse
@@ -20,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from vukery.dashboard.app import WINDOW, DashboardView
+from vukery.dashboard.balls import Balls
 from vukery.dashboard.state import DashboardState
 from vukery.testing import GameRig
 
@@ -52,11 +55,17 @@ def _play(game: GameRig, taps: list[str], holds: list[str], seconds: float) -> N
 
 
 def _waiting_to_plunge(game: GameRig) -> bool:
-    lanes = [d for d in game.machine.ball_devices.values() if d.config.mechanical_eject]
+    lanes = [d for d in game.machine.ball_devices.values() if d.config.is_mechanical_eject]
     return any(lane.counted for lane in lanes)
 
 
-def shoot(game: GameRig, out: Path, size: tuple[int, int], fonts: list[Path]) -> None:
+def shoot(  # smells fine: the picture, and what's in it
+    game: GameRig,
+    out: Path,
+    size: tuple[int, int],
+    fonts: list[Path],
+    balls_at: list[tuple[float, float]],
+) -> None:
     import pyglet
     from PIL import Image
 
@@ -70,8 +79,7 @@ def shoot(game: GameRig, out: Path, size: tuple[int, int], fonts: list[Path]) ->
 
     window = pyglet.window.Window(*size, visible=False)
     view = DashboardView(window, state, send=_ignore, now=clock.now)
-    window.dispatch_events()
-    view.draw()
+    _draw(window, view, Balls(state, _ignore, clock.now), balls_at)
     buffer: Any = pyglet.image.get_buffer_manager().get_color_buffer()
     buffer.save(str(out))
     window.close()
@@ -81,6 +89,20 @@ def shoot(game: GameRig, out: Path, size: tuple[int, int], fonts: list[Path]) ->
         if picture.size != size:
             picture.resize(size, Image.Resampling.LANCZOS).save(out)
     print(out)
+
+
+def _draw(window: Any, view: DashboardView, balls: Balls,
+          balls_at: list[tuple[float, float]]) -> None:
+    """The dashboard, and its table, with a ball at each of ``balls_at``, settled a frame."""
+    def frame() -> None:
+        window.dispatch_events()
+        view.draw(between=lambda: balls.frame(view.area("playfield")))
+
+    frame()
+    if balls.play is not None:
+        for x, y in balls_at:
+            balls.play.table.add(x, y * balls.play.setup.length)
+    frame()
 
 
 def _ignore(_message: dict[str, Any]) -> None:
@@ -96,6 +118,7 @@ def main() -> None:
     parser.add_argument("--tap", action="append", default=[], help="a switch to hit once")
     parser.add_argument("--hold", action="append", default=[], help="a switch held closed")
     parser.add_argument("--font", type=Path, action="append", default=[], help="a font file")
+    parser.add_argument("--ball", action="append", default=[], help="a ball on the table: x,y")
     args = parser.parse_args()
 
     width, height = (int(n) for n in args.size.split("x"))
@@ -110,7 +133,8 @@ def main() -> None:
         game = GameRig(game_dir, data_dir=data)
         try:
             _play(game, args.tap, args.hold, args.seconds)
-            shoot(game, args.out, (width, height), args.font)
+            balls = [(float(x), float(y)) for x, y in (b.split(",") for b in args.ball)]
+            shoot(game, args.out, (width, height), args.font, balls)
         finally:
             game.stop()
 

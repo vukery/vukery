@@ -9,8 +9,8 @@ vuk me              # Esc closes the dashboard and stops the game
 ```
 
 It opens as a 1280×800 window (twice that many pixels on a Retina display)
-that you can resize or make full screen, with vukery's `v_` as its icon in the
-Dock or taskbar. `vuk us` is how a machine runs:
+that you can resize or make full screen (F11, or [`is_full_screen`](#configdashboardyaml)),
+with vukery's `v_` as its icon in the Dock or taskbar. It draws an even 60 frames a second. `vuk us` is how a machine runs:
 the game and its displays full screen, with no dashboard. See
 [The vuk command](cli.md).
 
@@ -22,7 +22,7 @@ the game and its displays full screen, with no dashboard. See
 ![The dashboard: modes, a backbox, an apron display and a playfield](../images/dashboard/grand-prix.webp)
 
 *[Grand Prix](https://github.com/deathsave/grand-prix) on ball 1, with its own backbox and
-playfield art, and its apron display.*
+playfield art, its apron display, and two balls in play on its table.*
 
 ## What's on it
 
@@ -41,7 +41,9 @@ take whatever width is left.
 Point at a switch, light or segment display on them to see its name.
 
 **[Balls on the playfield](table.md)** roll on it, flipped by the flipper keys, when the game
-has a map of its playfield, or is on vukery's own picture.
+has a map of its playfield, or is on vukery's own picture: plunge with enter, nudge with the
+arrow keys, and drag a ball anywhere. They close the switches they roll over, so a whole game
+plays without a click.
 
 ## Playing with switches
 
@@ -121,7 +123,23 @@ keyboard:
 **Keys** are a character (`z`, `/`, `1`) or a name (`space`, `enter`,
 `left`, `escape`, `num_1`…), with `ctrl+`, `shift+` or `alt+` in front as
 needed. MPF's names (`slash`, `spacebar`) work too. A section-wide
-`is_debugging: true` is accepted. Escape closes the window.
+`is_debugging: true` is accepted.
+
+The window has keys of its own, besides yours:
+
+| Key | |
+|---|---|
+| Esc | closes the window, and stops the game |
+| F11 | full screen, or back (fn+F11 on a Mac) |
+| Enter, held | pulls the [table](table.md)'s plunger back: the longer, the harder |
+| ← → ↑ | nudge the table; twice within a second swings the tilt bob |
+| Left and right shift | the flippers, if your `keyboard:` gives the flipper buttons no keys |
+| F2 | each level's map over the playfield, its walls in red, with its mouths, portals and gates |
+| F5 | each level's map as it's painted, half see-through, to drag each switch onto its paint |
+| F4 | hides the plastics, or shows them again |
+| F3 | edits the table: drag its flippers, ejects and gates into place |
+
+The table's keys are its section's to change (`keys:`, in [`table:`](table.md)).
 
 ## Placing switches and lights
 
@@ -171,9 +189,10 @@ over vukery's.
 - **The playfield pane is 1:2.** A picture of another shape is stretched to
   fit, and positions are fractions of the picture, so they stay where you
   placed them.
-- **Flippers:** on vukery's own playfield, `vuk me` draws a flipper going
-  up while its coil is on. That's drawn to match vukery's art, so it isn't
-  drawn over yours.
+- **Flippers:** with [balls on the playfield](table.md), the table's own flippers are drawn,
+  where its section places them (F3 drags them into place). Without, on vukery's own
+  playfield, `vuk me` draws a flipper going up while its coil is on; that's drawn to match
+  vukery's art, so it isn't drawn over yours.
 - A picture it can't read is logged, and vukery's is drawn instead.
 
 ## Resizing the panes
@@ -258,17 +277,17 @@ vuk me --from 192.168.1.87          # or its address
 - **The displays are drawn from your copy of the game,** so check out the
   machine's release for them to match. A file missing from it is a missing
   picture, nothing worse.
+- **There are no balls on its playfield:** the machine has real ones. Its switches light as
+  the real balls close them, and the table's keys (F2 to F5, the plunger, the nudges) do
+  nothing.
 - Closing the window stops it; the machine plays on. If the machine restarts,
-  the dashboard connects again once it's back. A machine on vukery before
-  0.0.124 shows its devices and modes, but not its pictures, and listens to
-  the dashboard as to `vuk me`'s own: on real hardware, that's still only
-  ignoring its switches, events and cues.
+  the dashboard connects again once it's back.
 
 ## Status (0.2.x)
 
 Works: everything above, on the simulated platforms, including your own
-playfield and backbox pictures, and watching a machine on real hardware with
-`vuk me --from`. Planned: trying it against real hardware (FAST Nano) with
+playfield and backbox pictures, [balls on the playfield](table.md), full screen, and
+watching a machine on real hardware with `vuk me --from`. Planned: trying it against real hardware (FAST Nano) with
 `--hardware`.
 
 ## Coming from MPF
