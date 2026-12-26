@@ -8,6 +8,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from vukery.core.log import get_logger
 from vukery.core.yaml_values import mapping
 from vukery.dashboard import layout as lay
 from vukery.table.ball import RADIUS, Ball
@@ -17,6 +18,7 @@ from vukery.table.painted import paint
 from vukery.table.play import Play
 from vukery.table.target import THICK, DropTarget
 
+log = get_logger("dashboard.table_sprites")
 SHADOW = (0.004, -0.006)      # widths the ball's shadow falls: lit from above left; each level
                               # up, it falls as far again
 FLIPPER_TIP = 0.5             # flipper.png's tip radius, as a share of its base's
@@ -229,14 +231,25 @@ def _loaded(path: str) -> Any:
 def _smooth(path: str) -> Any:
     """A sprite's picture, with its smaller sizes made (mipmaps): shrunk and turning, its edges
     stay smooth instead of shimmering. (pyglet's own mipmapped textures draw nothing on macOS.)"""
+    texture = _loaded(path).get_texture()
+    _mipmapped(texture)
+    return texture
+
+
+def _mipmapped(texture: Any) -> None:
+    """``texture``'s mipmaps made, or, where OpenGL won't make them (Mesa's, on a virtual
+    screen), drawn without."""
     import pyglet
+    from pyglet.gl.lib import GLException
 
     gl: Any = pyglet.gl             # untyped
-    texture = _loaded(path).get_texture()
     gl.glBindTexture(texture.target, texture.id)
-    gl.glGenerateMipmap(texture.target)
-    gl.glTexParameteri(texture.target, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR_MIPMAP_LINEAR)
-    return texture
+    try:
+        gl.glGenerateMipmap(texture.target)
+        gl.glTexParameteri(texture.target, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR_MIPMAP_LINEAR)
+    except GLException as error:
+        log.info("vuk me: the table's sprites without mipmaps: %s", error)
+        gl.glTexParameteri(texture.target, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR)
 
 
 def _cover(sprite: Any, area: lay.Rect) -> None:
@@ -279,9 +292,20 @@ def _painted(path: str) -> Any:
         return None
     import pyglet
 
-    sprite = pyglet.sprite.Sprite(_loaded(path))
+    width, height, pixels = _rgba(path)
+    sprite = pyglet.sprite.Sprite(pyglet.image.ImageData(width, height, "RGBA", pixels))
     sprite.opacity = PAINTED
     return sprite
+
+
+def _rgba(path: str) -> tuple[int, int, bytes]:
+    """A map's pixels in RGBA, bottom row first, as pyglet takes a picture: read by Pillow, as a
+    map in any of PNG's kinds (a 1-bit one, say) reads the same everywhere."""
+    from PIL import Image
+
+    with Image.open(path) as opened:
+        rgba = opened.convert("RGBA").transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        return rgba.width, rgba.height, rgba.tobytes()
 
 
 def _tinted(path: str) -> tuple[int, int, bytes]:

@@ -5,7 +5,13 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.21<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.22<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.22 (2026-12-25)
+
+- **The table draws on Linux too.** Where OpenGL won't make a sprite's mipmaps (Mesa's, on a
+  virtual screen), the ball and flippers are drawn without them, and F5's map is read by
+  Pillow, as F2's is, so a map in any of PNG's kinds shows the same everywhere.
 
 ## 0.2.21 (2026-12-25)
 

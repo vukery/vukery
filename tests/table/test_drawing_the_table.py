@@ -128,3 +128,26 @@ def describe_editing_the_table_in_the_window():
         drawn.editing.key_press("f3")
         expect(drawn.editing.editor).to_be_none()
         expect(drawn.balls.has_spots).to_be_false()
+
+
+def describe_a_sprites_mipmaps():
+    def it_draws_the_sprite_without_them_where_opengl_wont_make_them(monkeypatch):
+        import pyglet
+        from pyglet.gl.lib import GLException
+
+        from vukery.dashboard.table_sprites import _smooth
+
+        needs_a_screen()
+        window = pyglet.window.Window(100, 100, visible=False)
+        refusals = []
+
+        def refuse(_target):
+            refusals.append(_target)
+            raise GLException("invalid value")
+
+        monkeypatch.setattr(pyglet.gl, "glGenerateMipmap", refuse)
+        flipper = Path(__file__).parents[2] / "vukery" / "assets" / "table" / "flipper.png"
+        texture = _smooth(str(flipper))
+        window.close()
+        expect(len(refusals)).to_equal(1)
+        expect((texture.width, texture.height)).to_equal((384, 112))
