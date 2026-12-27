@@ -193,7 +193,10 @@ class Base(Mode):
 ```
 
 **States that branch** are a player variable holding the state, `match` in the handlers that
-move it, and one method that shows each state (a keyed show replaces the one before):
+move it, and one method that shows each state (a keyed show replaces the one before). Comet
+Chasers' comet is one, with its specs
+([`modes/meteors/mode.py`](https://github.com/vukery/vukery/blob/main/examples/comets/modes/meteors/mode.py));
+timers, combos, spinners and MPF's other logic blocks are on [Rules from parts](rules.md).
 
 ```python
 from .shows import CHARGING, READY, SPENT

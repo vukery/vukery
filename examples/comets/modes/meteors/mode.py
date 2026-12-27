@@ -1,15 +1,22 @@
 """Meteors: knock down all three meteor targets to light the comet at the scope.
 
-Each meteor scores 1,000, and its light stays lit while it's down. With all three down, the
-comet's lit until the ball's caught by the scope, which starts Comet Storm; the meteors come
-back up a second after the last one drops. The scope's shutter is open only while the comet's
-lit, and while the scope has the ball, until it's out.
+Each meteor scores 1,000, and its light stays lit while it's down. The comet is a state machine,
+each player's own: dark, then lit once all three are down, until the scope catches the ball,
+which starts Comet Storm, flashing it until the storm's over. The meteors come back up a second
+after the last one drops. The scope's shutter is open only while the comet's lit, and while the
+scope has the ball, until it's out.
 """
 
 from vukery import Mode, on
+from vukery.shows import flash, lit, unlit
 
 SHUT_AFTER = 1                # seconds after the scope kicks the ball out: it's past the shutter
 TARGETS = {"dt_meteor_1": "l_meteor_1", "dt_meteor_2": "l_meteor_2", "dt_meteor_3": "l_meteor_3"}
+COMET = {                     # each state's show, under one key: the next one replaces it
+    "dark": unlit("l_comet"),
+    "lit": lit("l_comet", "orange"),
+    "storming": flash("l_comet", "orange"),
+}
 
 
 class Meteors(Mode):
@@ -22,10 +29,12 @@ class Meteors(Mode):
         "drop_target_bank_meteors_down": 5000,
     }
 
-    player_vars = {"is_comet_lit": False}
+    player_vars = {"comet": "dark"}     # the comet's state: dark, lit or storming
 
     def mode_start(self):
-        self._show_comet()
+        if self.player.comet == "storming":          # a storm ends with its ball
+            self.player.comet = "dark"
+        self.go(self.player.comet)
 
     def mode_stop(self):
         self.machine.coils["c_shutter"].disable()
@@ -41,30 +50,35 @@ class Meteors(Mode):
             self.light(light, "off")
 
     @on.event("drop_target_bank_meteors_down")
-    def light_comet(self):
-        self.player.is_comet_lit = True
-        self._show_comet()
+    def meteors_down(self):
+        if self.player.comet == "dark":              # in a storm, Comet Storm adds a ball
+            self.go("lit")
 
     @on.switch("s_saucer")
     def catch_comet(self):
         self._shutter()               # open, to let the ball back out
-        if self.player.is_comet_lit and not self.is_running("comet_storm"):
-            self.player.is_comet_lit = False
-            self._show_comet()
+        if self.player.comet == "lit":
+            self.go("storming")
             self.post("comet_storm_lit")
+
+    @on.event("mode_comet_storm_stopped")
+    def storm_over(self):
+        self.go("dark")
 
     @on.switch("s_saucer", state="inactive")
     def kicked_out(self):
         self.delay("shutter", SHUT_AFTER, self._shutter)
 
-    def _show_comet(self):
-        self.light("l_comet", "orange" if self.player.is_comet_lit else "off")
+    def go(self, state):
+        """The comet's next state, and its look."""
+        self.player.comet = state
+        self.play_show(COMET[state], key="comet")
         self._shutter()
 
     def _shutter(self):
         """Open while the comet's lit, or the scope has the ball."""
         shutter = self.machine.coils["c_shutter"]
-        if self.player.is_comet_lit or self.machine.switches.is_active("s_saucer"):
+        if self.player.comet == "lit" or self.machine.switches.is_active("s_saucer"):
             shutter.enable()
         else:
             shutter.disable()

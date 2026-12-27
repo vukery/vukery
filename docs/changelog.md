@@ -7,6 +7,15 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.2<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **[Rules from parts](modes/rules.md),** a new page: MPF's logic blocks as recipes from
+  vukery's parts, each from a game that runs it (timers and hurry-ups, both flippers held, shots
+  in a row, combos, spinners, chimes, gates held by a coil, achievements, chance), with specs for
+  the ones no game runs yet.
+- **Comet Chasers' comet is a state machine:** dark, lit, then storming, each state its own
+  keyed show, and the meteors knocked down in the storm add a ball (`AddABall`).
+
 ## 0.3.2 (2026-12-27)
 
 The parts that play something take a show for it, and `ExtraBall`'s `collected_by` is `hit_by`.

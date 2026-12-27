@@ -73,8 +73,9 @@ Plunge, flip with left and right shift, and nudge with the arrow keys. Its rules
 
 - the three top lanes score 10,000 together, and the flipper buttons move the lit ones;
 - knocking down the three meteors (drop targets) lights the comet and opens the scope's
-  shutter, and the scope then starts **Comet Storm**, a two-ball multiball: every ramp and the star target are
-  jackpots;
+  shutter, and the scope then starts **Comet Storm**, a two-ball multiball: every ramp and the
+  star target are jackpots, and the meteors down again add a ball. The comet is a
+  [state machine](../modes/groups.md#state-machines): dark, lit, then storming;
 - each ramp up the observatory lights an arrow; with all three lit, the next starts **Super
   Spinner**: 20 seconds of the spinner scoring 1,000 a spin.
 
@@ -98,7 +99,7 @@ uv run python scripts/draw_table.py   # draw its pictures and maps again
 |---|---|
 | [`config/machine.yaml`](https://github.com/vukery/vukery/blob/main/examples/comets/config/machine.yaml) | the machine: drop targets and their bank, autofire coils, a saucer, a shooter lane |
 | [`config/environments/development.yaml`](https://github.com/vukery/vukery/blob/main/examples/comets/config/environments/development.yaml) | the `table:` section: levels, portals, flippers, devices |
-| [`modes/`](https://github.com/vukery/vukery/tree/main/examples/comets/modes) | one small mode for each rule: `Multiball`, `Ladder`, `Bank`, `stop_after` |
+| [`modes/`](https://github.com/vukery/vukery/tree/main/examples/comets/modes) | one small mode for each rule: `Multiball` with add-a-ball, `Ladder`, `Bank`, `stop_after`, a state machine |
 | [`tests/test_the_table.py`](https://github.com/vukery/vukery/blob/main/examples/comets/tests/test_the_table.py) | specs that play the table with balls |
 
 ## `examples/display`

@@ -71,6 +71,10 @@ argument or method name fails as any unknown one does, and state read by its old
 | specs: `game.drain(…)` | (none) | `is_saved=False` |
 | specs: `expect(…).to_show(…)` | (none) | `is_flashing` |
 
+MPF's logic blocks (`state_machines:`, `timers:`, `sequence_shots:`, `combo_switches:`,
+`spinners:`, `achievements:`…) are a few lines of a mode, from parts: see
+[Rules from parts](../modes/rules.md).
+
 ## In the config
 
 | Section | MPF | vukery |

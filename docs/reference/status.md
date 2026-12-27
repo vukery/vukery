@@ -34,6 +34,9 @@ sidebar: each part links to its page, and says what comes later.
   on a group, with `index`), light groups, `Bank` (lane change, in order), `Ladder`
   (up or down, lighting or putting out) and `Counter`, each kept per player, with named
   steps and a game's own look. State machines from these parts, in a line or branching.
+- **[Rules from parts](../modes/rules.md):** MPF's logic blocks as recipes, each from a game that
+  runs it: state machines, timers and hurry-ups, both flippers held, shots in a row, combos,
+  spinners, chimes, gates held by a coil, achievements and chance.
   **Not yet:** ordering by playfield position.
 - **[Shots](../modes/shots.md):** lit on events, hit by switches or events while lit, for a time
   or until hit, missed on events, blocking, a show while lit, kept per player or not; a subclass's
