@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.2<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.3 (2026-12-27)
 
 - **[Rules from parts](modes/rules.md),** a new page: MPF's logic blocks as recipes from
   vukery's parts, each from a game that runs it (timers and hurry-ups, both flippers held, shots
