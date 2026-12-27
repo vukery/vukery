@@ -9,7 +9,8 @@ The files come from ``vukery/templates/machine/``. Each template ends in
   ``pyproject.toml`` pins.
 
 ``gitignore`` and ``python-version`` become dotfiles. The asset folders are
-created empty, with a ``.gitkeep`` so git keeps them.
+created empty, with a ``.gitkeep`` so git keeps them. ``CLAUDE.md`` is a link to
+``AGENTS.md``, for agents that read only their own file.
 """
 
 import re
@@ -23,6 +24,7 @@ from vukery.core.errors import ConfigError
 TEMPLATE = Path(__file__).parent / "templates" / "machine"
 DOTFILES = {"gitignore", "python-version"}
 ASSET_FOLDERS = ("sounds", "images", "videos", "fonts")
+LINKS = {"CLAUDE.md": "AGENTS.md"}      # a file, and the one it links to
 NAME = re.compile(r"[a-z][a-z0-9_-]*")
 
 
@@ -31,7 +33,7 @@ def create_machine(folder: Path) -> list[Path]:
     from vukery.organize import organize
 
     _check_new(folder)
-    created = [*_from_templates(folder), *_asset_folders(folder)]
+    created = [*_from_templates(folder), *_asset_folders(folder), *_links(folder)]
     # the template is one file: each section goes to its own, by convention
     organized = organize(folder)
     created += [Path("config") / file for file in organized.created]
@@ -60,6 +62,13 @@ def _from_templates(folder: Path) -> list[Path]:
         target.write_text(_filled(template.read_text(), values))
         created.append(relative)
     return created
+
+
+def _links(folder: Path) -> list[Path]:
+    """Each of ``LINKS``, a link to its file."""
+    for link, target in LINKS.items():
+        (folder / link).symlink_to(target)
+    return [Path(link) for link in LINKS]
 
 
 def _made_from(template: Path, values: dict[str, str]) -> Path:

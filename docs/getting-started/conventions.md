@@ -2,7 +2,7 @@
 
 vukery's games are all written the same way, so you (or an LLM) can open any
 of them and know where things are. A machine made by `vuk it` starts this way,
-with the short version in its `CLAUDE.md`.
+with the short version in its `AGENTS.md`.
 
 ## Where things go
 

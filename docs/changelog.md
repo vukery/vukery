@@ -9,6 +9,10 @@ The latest is **<!--version-->0.3.0<!--/version-->**. Check yours with `vuk --ve
 
 ## Unreleased
 
+- **`AGENTS.md`, for any coding agent:** `vuk it` writes a new machine's notes for agents as
+  `AGENTS.md`, the name most of them read, with `CLAUDE.md` a link to it for Claude Code. vukery's
+  own are `AGENTS.md` too. A machine made before can do the same: `git mv CLAUDE.md AGENTS.md`,
+  then `ln -s AGENTS.md CLAUDE.md`.
 - **The [API reference](reference/api/index.md) says more:** each page opens with a table of what's
   on it, a line each, from the guides' words where a section is about it, or its docstring. Each
   class has the example its guide introduces it with, a link to that section, and the events it

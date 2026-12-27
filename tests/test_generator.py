@@ -33,6 +33,7 @@ def describe_vuk_it():
             "tests/test_my_machine.py",
             "pyproject.toml",
             "README.md",
+            "AGENTS.md",
             "CLAUDE.md",
             ".gitignore",
             ".python-version",
@@ -47,7 +48,12 @@ def describe_vuk_it():
             "config/keyboard.yaml",
         ):
             expect((folder / path).is_file()).to_be_true()
-        expect(len(created)).to_equal(21)
+        expect(len(created)).to_equal(22)
+
+    def it_links_claude_md_to_agents_md(made):
+        folder, _ = made
+        expect((folder / "CLAUDE.md").is_symlink()).to_be_true()
+        expect((folder / "CLAUDE.md").readlink()).to_equal(Path("AGENTS.md"))
 
     def it_passes_its_own_ruff_check(made):
         folder, _ = made

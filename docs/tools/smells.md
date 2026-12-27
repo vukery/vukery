@@ -26,7 +26,7 @@ Colors without a name:
 ```
 
 Run it before you commit. An LLM working on your machine should too: the
-`CLAUDE.md` that `vuk it` writes says so.
+`AGENTS.md` that `vuk it` writes says so.
 
 ## What it finds
 
