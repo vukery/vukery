@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.0<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.1 (2026-12-27)
 
 - **`AGENTS.md`, for any coding agent:** `vuk it` writes a new machine's notes for agents as
   `AGENTS.md`, the name most of them read, with `CLAUDE.md` a link to it for Claude Code. vukery's
