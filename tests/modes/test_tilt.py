@@ -7,6 +7,8 @@ The scenarios follow MPF's test_Tilt.py.
 import pytest
 
 from tests.helpers import basic_machine
+from vukery.core.errors import ConfigError
+from vukery.modes import Moment
 from vukery.testing import GameRig, expect
 
 SWITCHES = {
@@ -177,6 +179,7 @@ def describe_customizing_it():
             "modes/tilt/mode.py": """
                 from vukery.media.scenes import Scene, Text, scene
                 from vukery.modes import Moment, Tilt
+                from vukery.shows import sound
 
 
                 @scene
@@ -187,7 +190,7 @@ def describe_customizing_it():
                 class GrandPrixTilt(Tilt):
                     warnings_to_tilt = 2
                     warning_switch_tag = "tilt_bob"
-                    look = Tilt.Look(warnings=(Moment(danger, 0.75, sound="no"),))
+                    look = Tilt.Look(warnings=(Moment(danger, 0.75, show=sound("no")),))
             """})
         rig = GameRig(folder)
         try:
@@ -222,3 +225,9 @@ def describe_customizing_it():
             expect(rig).to_have_posted("lights_out", times=1)
         finally:
             rig.stop()
+
+
+def describe_a_moment():
+    def it_takes_a_show_not_a_sounds_name():
+        with pytest.raises(ConfigError, match=r"sound\('tilt1'\) for a sound"):
+            Moment(None, 0.75, "tilt1")

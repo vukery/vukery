@@ -63,12 +63,13 @@ it's `None`: 990,000 up a tenth is 1,100,000), and never goes below
 ```python
 # modes/replay/mode.py
 from vukery.modes import Replay
+from vukery.shows import sound
 
 
 class CombatReplay(Replay):
     starting_score = 300_000
     levels = 2
-    look = Replay.Look(sound="knocker")
+    look = Replay.Look(show=sound("knocker"))
 ```
 
 | Setting | Default |
@@ -79,7 +80,7 @@ class CombatReplay(Replay):
 | `never_below` | `0` |
 | `rounded_to` | `None` (two figures) |
 | `award_seconds` | `2` |
-| `look` | `Replay.Look(scene=replay, sound=None, show=None, extra_ball="EXTRA BALL", credit="CREDIT")`: `show` is played once as a replay is earned |
+| `look` | `Replay.Look(scene=replay, show=None, extra_ball="EXTRA BALL", credit="CREDIT")`: `show` is played once as a replay is earned |
 | `priority` | `900`: its scene goes over the game's |
 
 Scenes read `{replay.score}` (the next replay score, any time, so attract can
@@ -97,8 +98,7 @@ class GrandPrixReplay(Replay):
     rounded_to = 10_000
     look = Replay.Look(
         scene=replay,
-        sound="replay",
-        show=replay_chimes,
+        show=replay_chimes,         # the chimes and the "replay" callout, in one show
         extra_ball="Extra ball",
         credit="Free game",
     )

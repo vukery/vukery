@@ -51,20 +51,21 @@ place.
 ```python
 # modes/match/mode.py
 from vukery.modes import Match
+from vukery.shows import sound
 
 from .scenes import match
 
 
 class CombatMatch(Match):
     seconds = 4
-    look = Match.Look(scene=match, sound="match_spin")
+    look = Match.Look(scene=match, show=sound("match_spin"))
 ```
 
 | Setting | Default | MPF |
 |---|---|---|
 | `non_match_step` | `10` | `mode_settings: non_match_number_step` |
 | `seconds` | `3` | (MPF shows it with slides) |
-| `look` | `Match.Look(scene=match, sound=None)` | slides and sounds on the events |
+| `look` | `Match.Look(scene=match, show=None)`: `show` plays as the number is drawn | slides and sounds on the events |
 
 Scenes read `{match.number}` (two digits), `{match.numbers}` (every
 player's, two digits each, spaced) and `{match.winners}`.

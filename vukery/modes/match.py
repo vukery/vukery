@@ -76,10 +76,10 @@ class Match(BuiltIn, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
-        """How it looks: its scene, and the sound of the number drawn."""
+        """How it looks: its scene, and the show of the number drawn."""
 
         scene: SceneFunction | None = match
-        sound: str | None = None       # played as the number is drawn
+        show: Any = None               # played as the number is drawn: sound("gun"), say
 
     non_match_step: ClassVar[int] = 10
     """A number drawn is a multiple of this (MPF's ``non_match_number_step``): scores usually end
@@ -87,7 +87,7 @@ class Match(BuiltIn, built_in=True):
     seconds: ClassVar[float] = 3.0
     """Seconds the number drawn shows."""
     look: ClassVar[Look] = Look()
-    """Its scene, and the sound of the number drawn."""
+    """Its scene, and the show of the number drawn."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)
@@ -155,8 +155,8 @@ class Match(BuiltIn, built_in=True):
         )
         if self.look.scene is not None:
             self.show_scene(self.look.scene)
-        if self.look.sound:
-            self.play_sound(self.look.sound)
+        if self.look.show is not None:
+            self.play_show(self.look.show, key="look")
 
     def _event_released(self, **_: Any) -> None:
         self._done("event")

@@ -25,6 +25,11 @@ The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --ve
 - **`Carousel(show=...)`** in place of `sound`: `sound="whoosh"` is `show=sound("whoosh")`.
 - **`Prize(..., show=...)`** in place of `sound` (a plain tuple's third item is its show), and
   **`Mystery(show=...)`** for its tick (`sound("mystery_tick")`, vukery's own, by default).
+- **The built-in modes' looks play shows:** `Moment(scene, seconds, show=...)` (tilt, credits),
+  `Match.Look(show=...)` and `Replay.Look(show=...)`, in place of their `sound`. A moment's third
+  argument is its show: `Moment(danger, 0.75, "tilt1")` is `Moment(danger, 0.75, sound("tilt1"))`,
+  and a bare name is refused, saying so. A scene a mode shows is still a scene, and bonus's and
+  high score's `music` is still music.
 - **`sound(name)`** in `vukery.shows`: a show that's only a sound, for a part's `show`.
 - **State machines,** on [Groups, banks and ladders](modes/groups.md#state-machines): in a line,
   a `Ladder`; branching, a player variable, `match` and a keyed show.
