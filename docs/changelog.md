@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.2<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.2 (2026-12-27)
 
 The parts that play something take a show for it, and `ExtraBall`'s `collected_by` is `hit_by`.
 **0.3.1's names still work,** each turned into its show (`sound="whoosh"` plays
