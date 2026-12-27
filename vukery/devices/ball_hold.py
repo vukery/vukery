@@ -141,6 +141,7 @@ class _Holding(RenamedState, Logs):
     # --- on and off
 
     def enable(self) -> None:
+        """Hold balls that come into its devices, up to ``balls``."""
         if self.is_enabled:
             return
         self.is_enabled = True
@@ -174,9 +175,11 @@ class _Holding(RenamedState, Logs):
 
     @property
     def remaining_space(self) -> int:
+        """How many more balls it can hold."""
         return max(self.config.balls - self.balls_held, 0)
 
     def is_full(self) -> bool:
+        """It holds as many balls as it can."""
         return self.remaining_space == 0
 
     def is_holding(self, device: str) -> bool:
@@ -206,6 +209,8 @@ class _Holding(RenamedState, Logs):
 
 
 class BallHold(_Holding):
+    """MPF's ball hold: keeps balls that come into its devices, and lets them go on events or from
+    code. On a mode, ``BallHold(...)`` is one of these as the mode runs."""
     _ball_ending: Any = None
 
 
@@ -236,12 +241,15 @@ class BallHold(_Holding):
     # --- releasing
 
     def release_one(self) -> int:
+        """Release the last ball held: how many went (0 or 1)."""
         return self.release(1)
 
     def release_one_if_full(self) -> int:
+        """Release one ball, only if it's full: how many went."""
         return self.release(1) if self.is_full() else 0
 
     def release_all(self) -> int:
+        """Release every ball it holds: how many went."""
         return self.release(self.balls_held)
 
     def release(self, balls: int) -> int:

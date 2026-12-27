@@ -131,6 +131,8 @@ play many picks and only need the same ones on every run.
 | `game.mode("base")` | A mode (`.is_running()`, for a step that waits on one) |
 | `game.switches("s_target")` | A switch |
 | `game.lights("l_lane_a")` | A light |
+| `game.is_playing("theme")` | Whether a sound is playing: for a step that waits on one |
+| `game.serial_port("score_displays")` | One of the game's [own boards](../hardware/serial-ports.md#testing-it) (`.written`) |
 | `game.is_flashing("l_lane_a")` | Whether a light changes over the next 2 seconds (`within=`), which pass: for a step that waits on one |
 | `game.segment_displays("display1")` | A segment display |
 | `game.coils("c_knocker")` | A coil (`.hw_driver.pulses`: each pulse's `power` and `duration`, in ms) |
@@ -164,6 +166,7 @@ play many picks and only need the same ones on every run.
 | `expect(game).to_have_posted("ball_started", times=2)` | exactly twice |
 | `expect(game).not_to_have_posted("game_ended")` | |
 | `expect(game).to_have_played("ping")` / `.not_to_have_played("ping")` | a sound or a pool; `times=` as for events |
+| `expect(port).to_have_written(b"10\n")` / `.not_to_have_written(...)` | a [serial port](../hardware/serial-ports.md#testing-it) was sent that in one write; `times=` as for events |
 | `expect(game).to_be_playing("theme")` / `.not_to_be_playing("theme")` | played, and nothing has stopped it. Specs don't know how long a file is, so one that doesn't loop counts until its mode stops |
 
 A matcher that's missing is added to `vukery.testing`, never written as a

@@ -60,9 +60,19 @@ ball_holds:
 From code:
 
 ```python
-self.machine.ball_holds["missile_hold"].release_one()
-self.machine.ball_holds["missile_hold"].is_holding("bd_missile")   # a ball held in that device
+hold = self.machine.ball_holds["missile_hold"]
+hold.release_one()                # the last ball held
+hold.release_one_if_full()        # the same, only once it's full
+hold.release(2)                   # up to two
+hold.release_all()
+hold.reset()                      # all of them, and they don't count as drains
+hold.disable()                    # hold no more (those it has stay); enable() again
+hold.is_holding("bd_missile")     # a ball held in that device
+hold.is_full()                    # remaining_space: how many more it can take
 ```
+
+Each release returns how many balls went. A [multiball lock](multiballs.md#locks) is a
+ball hold too, with all of these.
 
 ## How it works
 

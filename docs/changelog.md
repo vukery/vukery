@@ -5,7 +5,21 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.33<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.34<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.34 (2026-12-27)
+
+- **The whole public API is described:** a spec (`tests/test_public_api.py`) checks that
+  everything a game imports from `vukery`, `vukery.shows`, `vukery.media.scenes`, `vukery.modes`
+  and `vukery.testing`, and every public method and property of it (a part's too, as its mode
+  runs), is in code on its page, and has a docstring. 87 docstrings were missing, written now:
+  the expectations, the parts as their modes run, the devices and the built-in modes. Now
+  described on their pages: a ball hold's `release_all()`, `release(n)`, `release_one_if_full()`,
+  `reset()`, `disable()`, `is_full()` and `remaining_space`; a ball save's `disable()` and
+  `is_unlimited`; a multiball's `disable()` and `reset()`; a skill shot's `light()` and
+  `unlight()`; and in specs `game.is_playing()`, `game.serial_port()` and `to_have_written()`.
+- `vukery.shows` no longer exports `Show` and `Step`, and `vukery.media.scenes` exports only
+  `Scene`, `Text`, `Image`, `Video` and `scene`: the rest is vukery's own (still importable).
 
 ## 0.2.33 (2026-12-26)
 

@@ -33,6 +33,8 @@ KEY = re.compile(r"(ball|player|up|match)_\d+|shoot_again|tilt|game_over")
 
 
 class InfoLights(BuiltIn, built_in=True):
+    """The backglass's lights: ball, players, whose turn, shoot again, tilt, game over and match
+    (see the module's docstring)."""
     is_optional = True
     priority = 50
     start_on = "reset_complete"

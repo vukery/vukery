@@ -37,6 +37,8 @@ BALL_RESETS = frozenset({"ball_starting", "ball_will_end"})     # one player's, 
 
 
 class MultiballLock(BallHold):
+    """MPF's multiball lock: a ball hold that counts each player's locked balls, and is full at
+    ``balls``. On a mode, ``MultiballLock(...)`` is one of these as the mode runs."""
     def __init__(
         self,
         config: BallHoldConfig,
@@ -93,6 +95,7 @@ class MultiballLock(BallHold):
         return f"{self.name}_locked"
 
     def is_lock_full(self) -> bool:
+        """The current player has locked all the balls it takes."""
         return self.locked >= self.config.balls
 
     def enable(self) -> None:

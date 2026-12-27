@@ -352,6 +352,7 @@ class _Buying(_Keeping, built_in=True):
 
 
 class Credits(_Buying, built_in=True):
+    """Credits: coins buy them, and each player in a game takes one (see the module's docstring)."""
     is_optional = True
     priority = 1_000_010               # as MPF's: its scenes go over the game's
     start_on = "reset_complete"

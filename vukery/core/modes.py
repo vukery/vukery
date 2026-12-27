@@ -243,10 +243,12 @@ class _State(RenamedState, Logs):
 
     @property
     def events(self):
+        """The machine's events (``self.events.post(...)``, as ``self.post``)."""
         return self.machine.events
 
     @property
     def player(self) -> Player | None:
+        """The current player, or ``None`` with no game."""
         game = self.machine.game
         return game.player if game else None
 
@@ -266,6 +268,7 @@ class _State(RenamedState, Logs):
         return points
 
     def post(self, event: str, **kwargs: Any) -> None:
+        """Post an event, with these arguments."""
         self.machine.events.post(event, **kwargs)
 
     def pulse(
@@ -333,6 +336,7 @@ class _Showing(_State):
         self._delays[name] = clock.call_later(seconds, fire)
 
     def cancel_delay(self, name: str) -> None:
+        """Cancel a delay (or a repeat, ``every``) by its name: nothing if there's none."""
         if timer := self._delays.pop(name, None):
             timer.cancel()
 
@@ -862,6 +866,7 @@ class Mode(_Hooking):
         return cls.cue is not Mode.cue
 
     def start(self, **kwargs: Any) -> None:
+        """Start it, unless it's running or starting already, or it's a game mode with no game."""
         if self.is_active or self.is_starting:
             return
         if self.is_game and not self.machine.game:

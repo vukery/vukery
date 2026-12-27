@@ -30,7 +30,8 @@ class Skill(Mode):
   that many others on the way and still make it: `hits_before=1` for a shot that has to go
   through a lane first.
 - `show` plays while it's lit. `self.skill_shot.disable()` puts it out and keeps
-  it out until `enable()`; `is_lit` reads it.
+  it out until `enable()`; `is_lit` reads it. `light()` lights it for its time from now, and
+  `unlight()` puts it out, as a hit or a miss does, without either's event.
 
 ## A window before the launch
 

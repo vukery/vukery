@@ -51,6 +51,7 @@ class ExtraBall(Part["RunningExtraBall"]):
 
 
 class RunningExtraBall(Running):
+    """What an ``ExtraBall`` is as its mode runs: ``self.<name>`` on the mode, each player's own."""
     def __init__(self, extra_ball: ExtraBall, mode: Mode):
         super().__init__(mode, extra_ball.name)
         self.part = extra_ball
@@ -83,6 +84,7 @@ class RunningExtraBall(Running):
 
     @property
     def is_lit(self) -> bool:
+        """Lit for the current player, to collect at its shot."""
         player = self._player()
         return bool(player and player.get(self._lit_name))
 
@@ -107,6 +109,7 @@ class RunningExtraBall(Running):
         return True
 
     def unlight(self) -> None:
+        """Put it out for the current player, without collecting it."""
         player = self._player()
         if player is not None:
             player.put(self._lit_name, 0)

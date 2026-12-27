@@ -31,7 +31,8 @@ class Pit(Mode):
 
 It's on while the mode runs; `will_start_with_mode=False` leaves
 that to the mode. It's named after the mode (give a second one a `name=`),
-and it's the device itself: `self.ball_save.enable()`.
+and it's the device itself: `self.ball_save.enable()`, and `disable()` to end it
+early. `is_unlimited` reads whether it saves any number of balls (`balls=-1`).
 Times are in seconds.
 
 **Its light.** `light` (a light, a light group or several) flashes while the

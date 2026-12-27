@@ -294,13 +294,17 @@ class Logs:
             self.log.setLevel(logging.DEBUG)
 
     def debug_log(self, msg: str, *args: object) -> None:
+        """Log at ``debug``, under this object's logger (``msg`` %-formatted with ``args``)."""
         self.log.debug(msg, *args)
 
     def info_log(self, msg: str, *args: object) -> None:
+        """Log at ``info``, under this object's logger (``msg`` %-formatted with ``args``)."""
         self.log.info(msg, *args)
 
     def warning_log(self, msg: str, *args: object) -> None:
+        """Log at ``warning``, under this object's logger (``msg`` %-formatted with ``args``)."""
         self.log.warning(msg, *args)
 
     def error_log(self, msg: str, *args: object) -> None:
+        """Log at ``error``, under this object's logger (``msg`` %-formatted with ``args``)."""
         self.log.error(msg, *args)

@@ -357,6 +357,8 @@ class _Recording(_Tables, built_in=True):
 
 
 class HighScore(_Recording, built_in=True):
+    """High scores: players who beat a table enter their initials as the game ends (see the module's
+    docstring)."""
     is_optional = True
     priority = 500                     # over everything, as in MPF
     start_on = "game_ending"

@@ -889,6 +889,8 @@ class _Picking(_Moving, built_in=True):
 
 
 class Maintenance(_Picking, built_in=True):
+    """Working on the machine from its buttons and its display: tests, adjustments and audits (see
+    the module's docstring)."""
     # plain text, not the game's font (media: font:): these are pages to read
     font = DEFAULT
     priority = 2_000_000           # above everything, tilt included, while it's in use

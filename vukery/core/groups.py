@@ -202,6 +202,7 @@ class Bank(Part["RunningBank"]):
 
 
 class RunningBank(Running):
+    """What a ``Bank`` is as its mode runs: ``self.<name>`` on the mode."""
     def __init__(self, bank: Bank, mode: Mode):
         super().__init__(mode, bank.name)
         where = f"{type(mode).__name__}.{bank.attribute}"
@@ -225,6 +226,7 @@ class RunningBank(Running):
 
     @property
     def is_complete(self) -> bool:
+        """Every one of its switches is lit."""
         return all(self.lit)
 
     def start(self) -> None:
@@ -269,6 +271,7 @@ class RunningBank(Running):
         self._save()
 
     def reset(self) -> None:
+        """Put them all out (kept for the player, if it's persistent)."""
         self.lit = [False] * len(self.lit)
         self._save()
 
@@ -353,6 +356,7 @@ class Ladder(Part["RunningLadder"]):
 
 
 class RunningCounter(Running):
+    """What a ``Counter`` is as its mode runs: ``self.<name>`` on the mode."""
     def __init__(self, part: Counter | Ladder, mode: Mode, names: list[str]):
         super().__init__(mode, part.name)
         self.part, self.names, self.step = part, names, 0
@@ -362,6 +366,7 @@ class RunningCounter(Running):
 
     @property
     def is_complete(self) -> bool:
+        """It has counted up to its last step."""
         return self.step >= len(self.names)
 
     @property
@@ -390,6 +395,7 @@ class RunningCounter(Running):
         return told | {"step_name": self.name_of(self.step)} if any(self.names) else told
 
     def reset(self) -> None:
+        """Back to step 0 (kept for the player, if it's persistent)."""
         self.step = 0
         self._save()
 
@@ -424,6 +430,7 @@ class RunningCounter(Running):
 
 
 class RunningLadder(RunningCounter):
+    """What a ``Ladder`` is as its mode runs: a counter shown on its lights."""
     def __init__(self, ladder: Ladder, mode: Mode):
         where = f"{type(mode).__name__}.{ladder.attribute}"
         lights = lights_named(mode, ladder.lights, where)

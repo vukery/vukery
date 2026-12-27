@@ -132,6 +132,7 @@ class _Starting:
         self.clock.advance(seconds)
 
     def stop(self) -> None:
+        """Stop the machine, at the end of a spec."""
         if self.loop.is_closed():
             return
         self.machine.stop("test finished")
@@ -217,6 +218,7 @@ class _Switching(_Starting):
             waited += 0.1
 
     def post(self, event: str, **kwargs: Any) -> None:
+        """Post an event, with these arguments, and let it be handled."""
         self.machine.events.post(event, **kwargs)
         self.advance()
 
@@ -347,15 +349,18 @@ class _Looking(_Playing):
 
     @property
     def game(self) -> Any:
+        """The running game, or ``None``."""
         return self.machine.game
 
     @property
     def player(self) -> Player:
+        """The current player (``.score``, ``.ball``, the game's variables): fails with no game."""
         if self.machine.game is None or self.machine.game.player is None:
             raise AssertionError("No game is running")
         return self.machine.game.player
 
     def mode(self, name: str) -> Mode:
+        """A mode, by name: ``expect(game.mode("base")).to_be_running()``."""
         return self.machine.modes[name]
 
     def lights(self, name: str) -> Light:
@@ -382,6 +387,7 @@ class _Looking(_Playing):
         return self.machine.serial_port(name)
 
     def switches(self, name: str) -> Switch:
+        """A switch, for ``expect(game.switches("s_hole")).to_be_active()``."""
         return self.machine.switches[name]
 
 
@@ -437,6 +443,7 @@ class GameRig(_Looking):
         return self.machine.media.default_display
 
     def times_posted(self, event: str) -> int:
+        """How many times an event was posted."""
         return sum(1 for name, _ in self.posted if name == event)
 
     def last_posted(self, event: str) -> dict[str, Any]:
@@ -500,6 +507,7 @@ class _Values:
         raise TypeError(f"expected {what}, got {self.value!r}")
 
     def to_equal(self, expected: Any) -> None:
+        """The value equals this (``==``)."""
         assert self.value == expected, f"expected {expected!r}, got {self.value!r}"
 
     def to_be(self, expected: Any) -> None:
@@ -511,27 +519,35 @@ class _Values:
         assert self.value is not unexpected, f"expected anything but {unexpected!r} itself"
 
     def not_to_equal(self, unexpected: Any) -> None:
+        """The value doesn't equal this (``!=``)."""
         assert self.value != unexpected, f"expected anything but {unexpected!r}"
 
     def to_be_true(self) -> None:
+        """The value is true (``bool``)."""
         assert self.value, f"expected something true, got {self.value!r}"
 
     def to_be_false(self) -> None:
+        """The value is false (``bool``)."""
         assert not self.value, f"expected something false, got {self.value!r}"
 
     def to_be_none(self) -> None:
+        """The value is ``None``."""
         assert self.value is None, f"expected None, got {self.value!r}"
 
     def not_to_be_none(self) -> None:
+        """The value isn't ``None``."""
         assert self.value is not None, "expected a value, got None"
 
     def to_contain(self, item: Any) -> None:
+        """The value contains this (``in``): a list, a string, a dict."""
         assert item in self.value, f"expected {self.value!r} to contain {item!r}"
 
     def not_to_contain(self, item: Any) -> None:
+        """The value doesn't contain this (``not in``)."""
         assert item not in self.value, f"expected {self.value!r} not to contain {item!r}"
 
     def to_start_with(self, prefix: str) -> None:
+        """The value, as text, starts with this."""
         assert str(self.value).startswith(prefix), (
             f"expected {self.value!r} to start with {prefix!r}"
         )
@@ -541,17 +557,21 @@ class _Values:
         assert re.search(pattern, str(self.value)), f"expected {self.value!r} to match {pattern!r}"
 
     def to_end_with(self, suffix: str) -> None:
+        """The value, as text, ends with this."""
         assert str(self.value).endswith(suffix), f"expected {self.value!r} to end with {suffix!r}"
 
     def to_be_close_to(self, expected: float, within: float = 1e-6) -> None:
+        """A number within ``within`` of this: for floats."""
         assert abs(self.value - expected) <= within, (
             f"expected {expected!r} (within {within}), got {self.value!r}"
         )
 
     def to_be_greater_than(self, other: Any) -> None:
+        """The value is more than this."""
         assert self.value > other, f"expected more than {other!r}, got {self.value!r}"
 
     def to_be_less_than(self, other: Any) -> None:
+        """The value is less than this."""
         assert self.value < other, f"expected less than {other!r}, got {self.value!r}"
 
 
@@ -560,18 +580,22 @@ class _Devices(_Values):
     serial ports."""
 
     def to_be_running(self) -> None:
+        """A mode is running."""
         mode = self._as(Mode, "a mode")
         assert mode.is_active, f"expected mode {mode.name} to be running, but it's stopped"
 
     def to_be_stopped(self) -> None:
+        """A mode isn't running."""
         mode = self._as(Mode, "a mode")
         assert not mode.is_active, f"expected mode {mode.name} to be stopped, but it's running"
 
     def to_be_active(self) -> None:
+        """A switch is active."""
         switch = self._as(Switch, "a switch")
         assert switch.state == 1, f"expected switch {switch.name} to be active"
 
     def to_be_inactive(self) -> None:
+        """A switch is inactive."""
         switch = self._as(Switch, "a switch")
         assert switch.state == 0, f"expected switch {switch.name} to be inactive"
 
@@ -581,6 +605,7 @@ class _Devices(_Values):
         assert any(light.current_color()), f"expected light {light.name} to be on, but it's off"
 
     def to_be_off(self) -> None:
+        """A light shows black, once its fade is done."""
         light = self._as(Light, "a light")
         assert not any(light.current_color()), (
             f"expected light {light.name} to be off, but it shows {light.current_color()}"
@@ -606,6 +631,7 @@ class _Devices(_Values):
                 )
 
     def not_to_have_pulsed(self) -> None:
+        """A coil was never pulsed."""
         coil = self._as(Coil, "a coil")
         assert coil.pulses == 0, (
             f"expected coil {coil.name} not to have been pulsed, but it was "
@@ -637,6 +663,7 @@ class _Devices(_Values):
                 )
 
     def not_to_have_written(self, data: bytes) -> None:
+        """A serial port was never sent ``data`` in one write."""
         port = self._as(GameSerialPort, "a serial port")
         count = port.written.count(data)
         assert count == 0, (
@@ -657,10 +684,14 @@ class Expectation(_Devices):
         assert flashing, f"expected light {light} to be flashing, but it stayed the same"
 
     def not_to_be_flashing(self, light: str, within: float = 2.0) -> None:
+        """``expect(game).not_to_be_flashing("l_lane")``: the light stays the same over the next
+        ``within`` seconds."""
         flashing = self._rig().is_flashing(light, within)
         assert not flashing, f"expected light {light} not to be flashing, but it changed"
 
     def to_have_posted(self, event: str, times: int | None = None) -> None:
+        """``expect(game).to_have_posted("ball_started")``: posted at least once (``times``: exactly
+        that many)."""
         rig = self._rig()
         count = rig.times_posted(event)
         match times:
@@ -670,6 +701,7 @@ class Expectation(_Devices):
                 assert count == times, f"expected {event!r} posted {times} time(s), got {count}"
 
     def not_to_have_posted(self, event: str) -> None:
+        """The event was never posted."""
         count = self._rig().times_posted(event)
         assert count == 0, (
             f"expected {event!r} not to have been posted, but it was ({count} time(s))"
@@ -684,6 +716,7 @@ class Expectation(_Devices):
             assert count == times, f"expected {sound!r} played {times} time(s), got {count}"
 
     def not_to_have_played(self, sound: str) -> None:
+        """The sound, or any of a pool's, was never played."""
         count = self._rig().times_played(sound)
         assert count == 0, (
             f"expected {sound!r} not to have been played, but it was ({count} time(s))"
@@ -694,6 +727,7 @@ class Expectation(_Devices):
         assert self._rig().is_playing(sound), f"expected {sound!r} to be playing, but it isn't"
 
     def not_to_be_playing(self, sound: str) -> None:
+        """The sound isn't playing: never played, or stopped."""
         assert not self._rig().is_playing(sound), f"expected {sound!r} not to be playing, but it is"
 
 

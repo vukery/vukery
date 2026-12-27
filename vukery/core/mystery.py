@@ -68,6 +68,8 @@ DEFAULT = object()            # the prizes' scenes, in a reel (or the word MYSTE
 
 
 class Prize(NamedTuple):
+    """One prize of a ``Mystery``: what it awards, the event it posts, its sound and scene, its
+    weight, and whether it can be awarded now (``can_award(mode)``)."""
     award: Entry | None
     event: str
     sound: str | None = None
@@ -77,6 +79,8 @@ class Prize(NamedTuple):
 
 
 class Mystery(Part["SpinningMystery"]):
+    """Prizes by chance, with weights: ``self.<name>.spin()`` picks one, spinning a reel of their
+    scenes first (``spins_for`` seconds)."""
     def __init__(  # smells fine: a game's words for a mystery, each by name
         self,
         *prizes: Prize | tuple[Any, ...],

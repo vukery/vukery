@@ -39,6 +39,8 @@ type At = float | Callable[[Any], float]
 
 @dataclass(eq=False)
 class Music(Part["Playing"]):
+    """A mode's music: it loops while its mode runs, unless a mode of a higher priority has music
+    of its own (``start_at``, or ``resume_at`` when it comes back)."""
     sound: str | None = None
     after: float = 0.0
     start_at: At = 0.0

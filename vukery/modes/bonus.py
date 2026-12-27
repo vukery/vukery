@@ -193,6 +193,7 @@ class _Counting(BuiltIn, built_in=True):
 
 
 class Bonus(_Counting, built_in=True):
+    """The end-of-ball bonus: its entries counted up one by one (see the module's docstring)."""
     is_optional = True
     priority = 500                     # as MPF's
     start_on = "ball_ending"

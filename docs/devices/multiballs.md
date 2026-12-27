@@ -116,7 +116,10 @@ multiballs:
 From code:
 
 ```python
-self.machine.multiballs["multi_bombs"].start()
+multiball = self.machine.multiballs["multi_bombs"]
+multiball.start()
+multiball.disable()       # it can't start (enable() again)
+multiball.reset()         # off, and one still going is over for this ball
 ```
 
 ## How it works

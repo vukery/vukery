@@ -59,6 +59,8 @@ from typing import Any, Self, cast
 
 from vukery.core.errors import ConfigError
 
+__all__ = ["Image", "Scene", "Text", "Video", "scene"]
+
 SIDES = ("left", "right", "top", "bottom")
 
 

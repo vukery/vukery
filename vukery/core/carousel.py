@@ -102,6 +102,7 @@ class _Settings:
 
 
 class RunningCarousel(Running):
+    """What a ``Carousel`` is as its mode runs: ``self.<name>`` on the mode."""
     def __init__(self, carousel: Carousel, mode: Mode):
         super().__init__(mode, carousel.given_name or mode.name)
         self.items, self.settings = carousel.items, carousel.settings
@@ -133,6 +134,7 @@ class RunningCarousel(Running):
 
     @property
     def showing(self) -> Item | None:
+        """The item showing: ``None`` before the first is shown."""
         return self.items[self.index] if self.index is not None else None
 
     def show(self, index: int = 0) -> None:
@@ -140,9 +142,12 @@ class RunningCarousel(Running):
         self._show(index % len(self.items), enters=None)
 
     def next(self) -> None:
+        """Turn on to the next item, round again after the last: it slides in from the right."""
         self._go(1, ON)
 
     def back(self) -> None:
+        """Turn back to the one before, round to the last from the first: it slides in from the
+        left."""
         self._go(-1, BACK)
 
     def _go(self, by: int, enters: str) -> None:

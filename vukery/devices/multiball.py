@@ -306,6 +306,8 @@ class _AddingABall(_ShootingAgain):
 
 
 class Multiball(_AddingABall):
+    """MPF's multiball: more balls in play, and a shoot again for its first seconds. On a mode,
+    ``Multiball(...)`` is one of these as the mode runs."""
 
     def __init__(self, config: MultiballConfig, machine: Machine):
         self.config, self.name, self.machine = config, config.name, machine
@@ -330,9 +332,11 @@ class Multiball(_AddingABall):
         return f"<Multiball {self.name}>"
 
     def enable(self) -> None:
+        """It can start."""
         self.is_enabled = True
 
     def disable(self) -> None:
+        """It can't start (one going goes on)."""
         self.is_enabled = False
 
     def reset(self) -> None:
@@ -351,6 +355,7 @@ class Multiball(_AddingABall):
     # --- starting
 
     def start(self) -> None:
+        """Start it, if it's enabled and not running already: posts ``multiball_<name>_started``."""
         game = self.machine.game
         if not self.is_enabled or game is None:
             return

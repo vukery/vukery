@@ -115,6 +115,7 @@ class _Saving(RenamedState, Logs):
 
     @property
     def is_unlimited(self) -> bool:
+        """It saves any number of balls (``balls=-1``)."""
         return self.config.balls == -1
 
     def _to_save(self, drained: int) -> int:
@@ -160,6 +161,8 @@ class _Saving(RenamedState, Logs):
 
 
 class BallSave(_Saving):
+    """MPF's ball save: a ball that drains while it's on comes back. On a mode, ``BallSave(...)`` is
+    one of these as the mode runs."""
 
     _drain_handler: Any = None
 
@@ -191,6 +194,8 @@ class BallSave(_Saving):
         self.timer_start()
 
     def enable(self) -> None:
+        """Turn it on, with its saves (``balls``), and its clock unless ``timer_start_events``
+        start it."""
         if self.is_enabled:
             return
         self.is_enabled = True
@@ -211,6 +216,7 @@ class BallSave(_Saving):
         self.machine.events.post(f"ball_save_{self.name}_enabled")
 
     def disable(self) -> None:
+        """Turn it off: a ball that drains now is gone."""
         if not self.is_enabled:
             return
         self.is_enabled = False

@@ -31,7 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from vukery.core.errors import ConfigError
 from vukery.core.shows import OFF, LightChange, Show, Step
 
-__all__ = ["HOLD", "Show", "Step", "flash", "frames", "lit", "show", "step", "unlit"]
+__all__ = ["HOLD", "flash", "frames", "lit", "show", "step", "unlit"]
 
 HOLD = -1                     # a step that lasts until the show is stopped
 

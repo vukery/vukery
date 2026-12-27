@@ -169,6 +169,7 @@ class _Tilting(BuiltIn, built_in=True):
 
 
 class Tilt(_Tilting, built_in=True):
+    """The plumb bob's warnings, a tilted ball, and a slam tilt (see the module's docstring)."""
     is_optional = True
     priority = 1_000_000               # as MPF's: its scenes cover everything
     start_on = "reset_complete"

@@ -59,6 +59,7 @@ class SkillShot(Part["RunningSkillShot"]):
 
 
 class RunningSkillShot(Running):
+    """What a ``SkillShot`` is as its mode runs: ``self.<name>`` on the mode."""
     def __init__(self, shot: SkillShot, mode: Mode):
         super().__init__(mode, shot.name)
         self.shot = shot
@@ -130,6 +131,7 @@ class RunningSkillShot(Running):
             self.mode.play_show(self.shot.show)
 
     def unlight(self) -> None:
+        """Put it out, as a hit or a miss does, without either's event."""
         if not self.is_lit:
             return
         self.is_lit = False
@@ -138,9 +140,11 @@ class RunningSkillShot(Running):
             self.mode.stop_show(self.shot.show)
 
     def enable(self) -> None:
+        """It can be lit again (by the launch, or ``lit_on``)."""
         self.is_enabled = True
 
     def disable(self) -> None:
+        """Put it out, and keep it out until ``enable()``."""
         self.is_enabled = False
         self.unlight()
 

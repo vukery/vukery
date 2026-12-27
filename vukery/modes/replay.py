@@ -197,6 +197,8 @@ class _Adjusting(BuiltIn, built_in=True):
 
 
 class Replay(_Adjusting, built_in=True):
+    """A replay for each player whose score passes a level, once a game (see the module's
+    docstring)."""
     is_optional = True
     priority = 900                     # its scene goes over the game's
     start_on = "game_started"

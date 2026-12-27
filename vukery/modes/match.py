@@ -65,6 +65,8 @@ def match() -> Scene:
 
 
 class Match(BuiltIn, built_in=True):
+    """A number drawn as the game ends: a player whose score ends in it matches (see the module's
+    docstring)."""
     is_optional = True
     # below high score: it starts on game_ending once the high scores are done
     priority = 400
