@@ -56,7 +56,9 @@ A show that takes nothing doesn't need the call: `self.play_show(sweep)`.
 ### Sounds, scenes and other shows
 
 One show can say everything a moment does: its lights, its sound, its scene, and the shows
-playing under it. A mode, or a part with a `show`, then plays just that.
+playing under it. A mode, or a part with a `show` (a [shot](../modes/shots.md), a
+[ball save](../devices/ball-saves.md), a [carousel](../modes/carousels.md), a
+[mystery](../modes/mystery.md) and its prizes), then plays just that.
 
 ```python
 # modes/jackpot/shows.py
@@ -113,6 +115,7 @@ lights in the group's order. To hold a frame longer, repeat the row.
 | `flash(lights, color="on", every=0.25)` | on, then off, over and over |
 | `lit(lights, color="on")` | on while it plays |
 | `unlit(lights)` | off, over whatever is below it |
+| `sound(name)` | a sound, once, as it starts: a part's `show` that's only a sound |
 
 ```python
 from vukery.shows import flash

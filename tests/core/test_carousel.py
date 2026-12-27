@@ -7,6 +7,7 @@ from vukery.testing import GameRig, expect
 
 MODE = """
 from vukery import Carousel, Mode, on
+from vukery.shows import sound
 
 from .scenes import splash, tip
 
@@ -23,7 +24,7 @@ class Tips(Mode):
         seconds=10,
         next_on="s_right_flipper",
         back_on="s_left_flipper",
-        sound="target_hit"{options},
+        show=sound("target_hit"){options},
     )
 
     @on.event("carousel_tips_showing")

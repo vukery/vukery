@@ -22,7 +22,7 @@ The mode plays it, with what it takes, and stops it by the function::
 A picture is often clearer than a loop: ``frames`` makes the steps from a
 grid, a row a moment and a column a light.
 
-``lit``, ``unlit`` and ``flash`` are here for everyday use.
+``lit``, ``unlit``, ``flash`` and ``sound`` are here for everyday use.
 """
 
 import functools
@@ -32,7 +32,7 @@ from typing import Any, cast
 from vukery.core.errors import ConfigError
 from vukery.core.shows import OFF, LightChange, Show, Step
 
-__all__ = ["HOLD", "flash", "frames", "lit", "show", "step", "unlit"]
+__all__ = ["HOLD", "flash", "frames", "lit", "show", "sound", "step", "unlit"]
 
 HOLD = -1
 """A step's seconds that last until the show is stopped: ``step(HOLD)``."""
@@ -139,3 +139,9 @@ def flash(lights: str, color: str = "on", every: float = 0.25) -> Iterable[Step]
     """On for ``every`` seconds, then off for as long (MPF: ``flash`` and ``flash_color``)."""
     yield step(every, lights={lights: color})
     yield step(every, lights={lights: OFF})
+
+
+@show
+def sound(name: str) -> Iterable[Step]:
+    """A sound, once, as it starts: for a part's ``show`` that's only a sound."""
+    yield step(HOLD, sounds=name)

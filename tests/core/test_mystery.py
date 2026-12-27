@@ -12,6 +12,7 @@ from vukery.testing import GameRig, expect
 
 HOLE = """
 from vukery import Award, Mode, Mystery, Prize, Score, on
+from vukery.shows import sound
 
 from .scenes import big_points, small_points
 
@@ -26,9 +27,9 @@ class Hole(Mode):
 
     mystery = Mystery(
         Prize(Award(extra_balls=1), "mystery_extra_ball", can_award=no_extra_ball_yet),
-        Prize(Score(50_000), "mystery_big_points", sound="target_hit", scene=big_points),
+        Prize(Score(50_000), "mystery_big_points", show=sound("target_hit"), scene=big_points),
         Prize(None, "mystery_light_lock", weight=2),
-        (5000, "mystery_small_points", "target_hit", small_points),
+        (5000, "mystery_small_points", sound("target_hit"), small_points),
     )
     quick = Mystery(
         Prize(1000, "quick_points"),

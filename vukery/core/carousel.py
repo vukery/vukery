@@ -25,7 +25,8 @@ Declared on a mode, like its banks::
 the mode calls ``show()``), then each in turn, for its ``seconds``, and goes round again.
 ``next_on`` and ``back_on`` (switches or events) turn it by hand, and ``next()`` and ``back()``
 from code. Each scene slides in from the side it's turned from, the right going on and the left
-going back, pushing out the one before, with ``sound``. Its scenes and delays end with its mode.
+going back, pushing out the one before, with ``show`` (``sound("whoosh")``, say). Its scenes,
+shows and delays end with its mode.
 
 **An item** is a scene, or ``Carousel.Item(scene, seconds=..., value=...)``: several can share a
 scene, each with a ``value`` the mode publishes as it shows (a tip's words).
@@ -58,7 +59,7 @@ class Item:
 
 class Carousel(Part["RunningCarousel"]):
     """``items``: scenes, or ``Carousel.Item``s. ``seconds``: how long each is up.
-    ``next_on``, ``back_on``: switches or events that turn it. ``sound``: as it turns.
+    ``next_on``, ``back_on``: switches or events that turn it. ``show``: plays as it turns.
     ``name``: its events (default: its mode's)."""
 
     Item = Item
@@ -69,7 +70,7 @@ class Carousel(Part["RunningCarousel"]):
         seconds: float = 10,
         next_on: Names = (),
         back_on: Names = (),
-        sound: str | None = None,
+        show: Any = None,
         will_start_with_mode: bool = True,
         name: str = "",
     ) -> None:
@@ -78,7 +79,7 @@ class Carousel(Part["RunningCarousel"]):
         if seconds <= 0:
             raise ValueError(f"Carousel: seconds is above 0, not {seconds}")
         self.items = tuple(item if isinstance(item, Item) else Item(item) for item in items)
-        self.settings = _Settings(seconds, next_on, back_on, sound, will_start_with_mode)
+        self.settings = _Settings(seconds, next_on, back_on, show, will_start_with_mode)
         self.given_name = name
 
     def scenes(self) -> tuple[Any, ...]:
@@ -97,7 +98,7 @@ class _Settings:
     seconds: float
     next_on: Names
     back_on: Names
-    sound: str | None
+    show: Any
     will_start_with_mode: bool
 
 
@@ -153,8 +154,8 @@ class RunningCarousel(Running):
     def _go(self, by: int, enters: str) -> None:
         """By one, on or back: from before the first, if none is showing yet."""
         start = self.index if self.index is not None else (-1 if by > 0 else 0)
-        if self.settings.sound:
-            self.mode.play_sound(self.settings.sound)
+        if self.settings.show is not None:
+            self.mode.play_show(self.settings.show, key=self._delay)
         self._show((start + by) % len(self.items), enters)
 
     def _show(self, index: int, enters: str | None) -> None:

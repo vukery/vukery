@@ -175,6 +175,60 @@ class Missile(Mode):
     )
 ```
 
+## State machines
+
+vukery has no state machine of its own: what one does is built from parts.
+
+**States in a line** (a meter, levels to climb) are a `Ladder`, or a `Counter` shown its own way.
+Each step is a state, kept for the player, with its lights; `reset()` starts it over. Fallout's
+radiation meter, ten states each lighting one more insert, is one line:
+
+```python
+class Base(Mode):
+    rads = Ladder("l_rads", color="red")      # rads1 … rads10, kept ball to ball
+
+    @on.event("rad_spins_complete")
+    def irradiate(self):
+        self.rads.advance()
+```
+
+**States that branch** are a player variable holding the state, `match` in the handlers that
+move it, and one method that shows each state (a keyed show replaces the one before):
+
+```python
+from .shows import CHARGING, READY, SPENT
+
+SHOWN = {"charging": CHARGING, "ready": READY, "spent": SPENT}
+
+
+class Cannon(Mode):
+    player_vars = {"cannon": "charging"}
+
+    def mode_start(self):
+        self.shown()                                  # each ball: the player's state
+
+    @on.switch("s_cannon_target")
+    def target(self):
+        match self.player.cannon:
+            case "charging":
+                self.go("ready")
+            case "spent":
+                self.go("charging")
+
+    @on.switch("s_cannon_hole")
+    def hole(self):
+        if self.player.cannon == "ready":
+            self.go("spent")
+
+    def go(self, state):
+        self.player.cannon = state
+        self.shown()
+        self.post(f"cannon_{state}_started")
+
+    def shown(self):
+        self.play_show(SHOWN[self.player.cannon], key="cannon")
+```
+
 ## Each player keeps their own
 
 A bank's or ladder's state is the player variable named after it:
@@ -203,6 +257,8 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | a `counter` with no lights | a `Counter` |
 | a counter's `direction: down` | its `left`, and a `Ladder`'s `will_unlight=True` to show it |
 | shot state saved per player (`persist_enable`) | the bank's player variable (`is_persistent=True`) |
+| `state_machines:` in a line | a `Ladder`, or a `Counter` |
+| `state_machines:` that branch, `persist_state`, `show_when_active` | a player variable, `match`, and a keyed `play_show` ([State machines](#state-machines)) |
 
 ### Counters and ladders
 

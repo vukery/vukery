@@ -41,8 +41,10 @@ argument or method name fails as any unknown one does, and state read by its old
 | `MultiballLock(…)` | `balls_to_lock` | `balls` |
 | `MultiballLock(…)` | `reset_count_for_current_player_events` | `reset_on` |
 | `multiball_lock_<name>_locked_ball` | `total_balls_locked` | `balls_locked` |
-| `ExtraBall(…)` | `award_events`, `extra_ball_<name>_num_awarded` | `collected_by` (lit first), `award()`; `<name>_awarded` |
+| `ExtraBall(…)` | `award_events`, `extra_ball_<name>_num_awarded` | `hit_by` (lit first), `award()`; `<name>_awarded` |
 | `Carousel(…)` | the `carousel` mode's `_next_item`, `_previous_item`, `_select` | `next_on`, `back_on`; it turns on its own, with nothing to select |
+| `Shot(…)` | a shot with a lit and an unlit state | `lit_on`, `hit_by`, `unlit_on`, `lasts`, `show` |
+| `Shot(…)` | `persist_enable` | `is_persistent` |
 | `SkillShot(…)` | (none: a timer and a state machine) | `lasts`, `hit_by`, `lit_on`, `hits_before` |
 | `Score(…)`, `Award(…)` | `\|block` | `will_block` |
 | `self.light(…)` | (none) | `is_exact` |
