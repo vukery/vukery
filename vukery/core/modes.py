@@ -172,28 +172,41 @@ class _State(RenamedState, Logs):
     }
 
     name: ClassVar[str] = ""
+    """Its name, for its events and ``is_running``: from the class's (``HoleScore`` is
+    ``hole_score``)."""
     priority: ClassVar[int] = 100
+    """Higher runs first, and can block lower."""
     start_on: ClassVar[str | tuple[str, ...]] = ()
+    """The event, or events, that start it."""
     stop_on: ClassVar[str | tuple[str, ...]] = ()
-    # added to its priority where it waits in line to start on an event (a queue event's, say)
+    """The event, or events, that stop it."""
     start_priority: ClassVar[int] = 0
-    is_game: ClassVar[bool] = True  # stops when the game ends; can only run during a game
-    # default: game modes do, and modes that run outside games don't
+    """Added to its priority where it waits in line to start on an event: ``ball_ending`` stops
+    the ball's modes at 0, so a mode that starts below that comes after them."""
+    is_game: ClassVar[bool] = True
+    """It only runs during a game, and stops when the game ends."""
     will_stop_on_ball_end: ClassVar[bool | None] = None
-    # started by a queue event (game_ending…): hold it until the mode stops
+    """It stops at the end of each ball. ``None``, the default: a game mode does, and a mode that
+    runs outside games doesn't."""
     will_use_wait_queue: ClassVar[bool] = False
-    scenes: ClassVar[tuple[SceneFunction, ...]] = ()  # the @scene functions this mode can show
-    # names it answers to along with other modes: is_running("multiballs"), mode_multiballs_started
+    """Started by a queue event (``game_ending``…), it holds it until it stops: the game ends
+    after it."""
+    scenes: ClassVar[tuple[SceneFunction, ...]] = ()
+    """The ``@scene`` functions it can show."""
     tags: ClassVar[str | tuple[str, ...]] = ()
-    # for its scenes' texts that don't name a font (default: media: font:)
+    """Names it answers to along with other modes: ``is_running("multiballs")``,
+    ``mode_multiballs_started``."""
     font: ClassVar[str | None] = None
-    # the player variables it keeps, and what each starts a game as
+    """The font of its scenes' texts that don't name one (by default the ``media: font:``)."""
     player_vars: ClassVar[dict[str, Any]] = {}
-    scoring: ClassVar[dict[str, Entry]] = {}  # what this mode scores (see vukery.core.scoring)
-    # what switches and events sound like while it runs (see vukery.core.soundboard)
+    """The player variables it keeps, and what each starts a game as: ``{"ramps": 0}``."""
+    scoring: ClassVar[dict[str, Entry]] = {}
+    """What it scores: a switch or event's name, and its ``Score`` or ``Award``."""
     sounds: ClassVar[dict[str, Sound]] = {}
-    # seconds it runs for, from its start, unless something stops it sooner (a hurry-up)
+    """What switches and events sound like while it runs."""
     stop_after: ClassVar[float | None] = None
+    """Seconds it runs for, from its start, unless something stops it sooner (a hurry-up):
+    ``self.stop(after=…)`` starts the clock over."""
 
     @property
     def _mode(self) -> Mode:

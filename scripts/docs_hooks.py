@@ -11,10 +11,12 @@ After ``uv version --bump patch``, run ``uv run python scripts/docs_hooks.py``
 to stamp the new version everywhere (the docs specs fail until it's done).
 
 It's also MkDocs' hooks file (mkdocs.yml: ``hooks:``): pages are stamped as
-the site is built, and every page's footer names the version.
+the site is built, every page's footer names the version, and the API reference's pages are
+written from the code (``scripts/api_reference.py``).
 """
 
 import re
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -52,6 +54,20 @@ def on_config(config: Any, **_: Any) -> Any:
     config["copyright"] = (f'vukery {version()} · <a href="https://github.com/vukery/vukery/blob/main/'
                            'docs/changelog.md">changelog</a> · MIT licensed')
     return config
+
+
+def on_files(files: Any, config: Any, **_: Any) -> Any:
+    """The API reference's pages, written from the code as the site's built."""
+    from mkdocs.structure.files import File  # noqa: PLC0415: only as the site's built
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts import api_reference, docs_coverage  # noqa: PLC0415: they import vukery
+
+    written = api_reference.pages() | {"events.md": docs_coverage.events_page()}
+    for name, text in written.items():
+        files.append(File.generated(config, f"reference/api/{name}", content=text))
+    return files
 
 
 def on_page_markdown(markdown: str, page: Any, **_: Any) -> str:

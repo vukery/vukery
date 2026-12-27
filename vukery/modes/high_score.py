@@ -367,6 +367,9 @@ class HighScore(_Recording, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
+        """How it looks: its scenes for entering initials and for an award, and a sound to play
+        while it runs."""
+
         enter_initials: SceneFunction = high_score_enter_initials
         award: SceneFunction = high_score_award
         music: str | None = None       # a sound to play while it runs
@@ -374,6 +377,7 @@ class HighScore(_Recording, built_in=True):
     categories: ClassVar[dict[str, list[str]]] = {
         "score": ["GRAND CHAMPION", "HIGH SCORE 1", "HIGH SCORE 2", "HIGH SCORE 3", "HIGH SCORE 4"],
     }
+    """Each player variable on a table, and its places' labels, best first."""
     defaults: ClassVar[dict[str, list[tuple[str, int]]]] = {
         "score": [
             ("VUK", 50_000),
@@ -383,11 +387,17 @@ class HighScore(_Recording, built_in=True):
             ("LZZ", 10_000),
         ],
     }
-    reverse_sort: ClassVar[Collection[str]] = ()            # the lowest wins in these
+    """Each table as it starts, and after a reset: initials and a value for each place."""
+    reverse_sort: ClassVar[Collection[str]] = ()
+    """The categories the lowest wins in."""
     formats: ClassVar[dict[str, Callable[[int], str]]] = {}
+    """How a category's values read: a function of the value (by default, with thousands commas)."""
     enter_initials_seconds: ClassVar[float] = 20
+    """Seconds a player has to enter their initials."""
     award_seconds: ClassVar[float] = 4
+    """Seconds each award shows."""
     look: ClassVar[Look] = Look()
+    """Its scenes, for entering initials and an award, and its music."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)

@@ -1,6 +1,6 @@
 [project]
 name = "vukery"
-version = "0.2.34"
+version = "0.2.35"
 description = "A very opinionated pinball framework based on the Mission Pinball Framework, built to be simple, lean and LLM-friendly."
 readme = "README.md"
 license = "MIT"
@@ -38,6 +38,7 @@ docs = [
     "mkdocs>=1.6.1",
     "mkdocs-material>=9.8.2",
     "mkdocs-redirects>=1.2.3",
+    "mkdocstrings[python]>=1.0.8",
 ]
 
 [project.entry-points.pytest11]

@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.34<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.35<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -177,6 +177,8 @@ sidebar: each part links to its page, and says what comes later.
 
 - **[Configuration reference](config.md):** every setting in one specced machine;
   unknown settings are refused in every section.
+- **[API reference](api/index.md):** every class, function, method, property and
+  setting a game can use, from their docstrings; a spec fails when one has none.
 
 ## What vukery is tested against
 

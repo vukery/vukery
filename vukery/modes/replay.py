@@ -221,6 +221,9 @@ class Replay(_Adjusting, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
+        """How it looks: its scene, the sound and show of a replay earned, and what the award
+        reads."""
+
         scene: SceneFunction | None = replay
         sound: str | None = None       # played as one is earned
         show: str | Show | Callable[..., Show] | None = None   # played once, as one is earned
@@ -228,12 +231,21 @@ class Replay(_Adjusting, built_in=True):
         credit: str = "CREDIT"          # and in credit play
 
     starting_score: ClassVar[int] = 1_000_000
+    """The replay score, before any game adjusts it."""
     levels: ClassVar[int] = 1
+    """How many replays a game has: level 2 is at twice the replay score, level 3 three times,
+    and so on."""
     adjust: ClassVar[Percentage | Growth | None] = Percentage()
+    """How the replay score is adjusted as each game ends: a ``Percentage``, a ``Growth``, or
+    ``None`` to keep it at ``starting_score``."""
     never_below: ClassVar[int] = 0
-    rounded_to: ClassVar[int | None] = None   # None: two significant figures
+    """The replay score never goes below this."""
+    rounded_to: ClassVar[int | None] = None
+    """The replay score, rounded to a multiple of this: ``None`` for two significant figures."""
     award_seconds: ClassVar[float] = 2.0
+    """Seconds its scene shows."""
     look: ClassVar[Look] = Look()
+    """Its scene, sound and show, and what the award is called."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)

@@ -5,7 +5,26 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.34<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.35<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.35 (2026-12-27)
+
+- **An [API reference](reference/api/index.md),** apart from the guides, as MPF's docs have:
+  every class, function, method, property and setting a game can use, rendered from their
+  docstrings by mkdocstrings, and an [Events](reference/api/events.md) page: every event vukery
+  posts, and the pages that describe it. Its pages are written from the code as the site is built
+  (`scripts/api_reference.py` says what's public, and what only vukery calls), so they can't fall
+  behind.
+- **The docs' coverage:** `uv run python scripts/docs_coverage.py` reports it, as code coverage
+  does, and fails below a floor. Everything public has a docstring and is named on its page in
+  the guides, every event vukery posts is named in the docs (11 weren't: multiballs' and ball
+  devices' events have tables now), changes since the last tag have a changelog entry, and all the
+  code's docstrings stay above their share now (55%). The specs run it, and so does CI, which
+  builds the site too (`.github/workflows/docs.yml`).
+- **Settings have docstrings:** Mode's (`priority`, `start_on`, `player_vars`…) and each
+  built-in mode's own (`Bonus.entries`, `Tilt.settle_time`…), in place of comments, and each
+  built-in's `Look` has one; `HOLD` too. A spec checks each has one, and that it's named on its
+  page (`HighScore.Entry` and `Maintenance.Look` are now).
 
 ## 0.2.34 (2026-12-27)
 

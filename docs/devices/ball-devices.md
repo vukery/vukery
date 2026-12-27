@@ -185,6 +185,24 @@ smart_virtual platform does: it leaves the device's switch and lands in its
 target device (over the entrance switch, for a kicker). A ball ejected to
 the playfield is just gone.
 
+## Events
+
+MPF's, each naming its target, source and device:
+
+| Event | |
+|---|---|
+| `balldevice_<name>_ball_enter` | balls came in (a relay: `new_balls`, `unclaimed_balls`, `device`) |
+| `balldevice_<name>_ball_entered` | after it, once they're counted |
+| `balldevice_captured_from_playfield` | an unexpected ball, from the playfield |
+| `balldevice_<name>_ball_eject_attempt` | an eject is about to fire (a queue event) |
+| `balldevice_<name>_ejecting_ball` | the eject coil fired |
+| `balldevice_<name>_ball_eject_success` | the ball got where it was going |
+| `balldevice_<name>_ball_eject_failed` | it didn't (`retry`, `num_attempts`) |
+| `balldevice_<name>_broken` | it gave up trying |
+| `balldevice_<name>_ball_missing`, `balldevice_ball_missing` | a ball it had is gone |
+| `balldevice_balls_available` | a device has a ball for a device waiting for one |
+| `playfield_ball_count_change` | the playfield's count changed (`balls`, `change`) |
+
 ## Coming from MPF
 
 Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).

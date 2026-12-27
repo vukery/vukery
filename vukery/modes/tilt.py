@@ -177,19 +177,30 @@ class Tilt(_Tilting, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
+        """How it looks: its warnings in turn (the last repeats), and the tilt."""
+
         # in turn; the last repeats
         warnings: tuple[Moment, ...] = (Moment(tilt_warning, 1.0), Moment(tilt_danger, 2.0))
         tilt: Moment = Moment(tilted)
 
-    warnings_to_tilt: ClassVar[int] = 3   # the operator setting's default, and its name
+    warnings_to_tilt: ClassVar[int] = 3
+    """The operator setting's default: how many warnings tilt the ball."""
     multiple_hit_window: ClassVar[float] = 0.3
+    """Seconds a swinging bob counts as one warning."""
     settle_time: ClassVar[float] = 5.0
+    """Seconds the bob has to be still, after a tilt, before ``tilt_clear``."""
     reset_warnings_events: ClassVar[tuple[str, ...]] = ("ball_will_end",)
+    """The events that put the warnings back to none."""
     warning_switch_tag: ClassVar[str] = "tilt_warning"
+    """The switches tagged with this warn."""
     switch_tag: ClassVar[str] = "tilt"
+    """The switches tagged with this tilt the ball at once."""
     slam_switch_tag: ClassVar[str] = "slam_tilt"
+    """The switches tagged with this end the game."""
     warnings_player_var: ClassVar[str] = "tilt_warnings"
+    """The player variable that counts the warnings."""
     look: ClassVar[Look] = Look()
+    """The scenes of its warnings, in turn (the last repeats), and of a tilt."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)

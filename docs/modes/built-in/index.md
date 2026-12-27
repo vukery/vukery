@@ -6,7 +6,8 @@ vukery ships the modes every pinball machine needs. Today that's **[attract](att
 with `maintenance: enabled`, not `modes:`). (Ball saves and ball search are
 [devices](../../devices/ball-saves.md), as in MPF.) Core modes always run;
 optional ones run when the game lists them in `modes:`. A game changes a
-built-in mode with a subclass, never by copying its code and editing it.
+built-in mode with a subclass, never by copying its code and editing it. Each is a `BuiltIn`, a
+[Mode](../index.md) with what makes it one of vukery's.
 
 ## Changing one
 

@@ -297,7 +297,7 @@ class CombatMaintenance(Maintenance):
     switch_sound = "bullet_ping_pool"   # the switch test plays it as each switch goes active
 ```
 
-Its `look` has the seven screens (`menu`, `switches`, `coils`, `lights`,
+Its `look`, a `Maintenance.Look`, has the seven screens (`menu`, `switches`, `coils`, `lights`,
 `adjustments`, `strength`, `audits`), each a scene. They read:
 
 - the menus: `{maintenance.title}`, `{maintenance.item}`,

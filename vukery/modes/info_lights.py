@@ -40,7 +40,8 @@ class InfoLights(BuiltIn, built_in=True):
     start_on = "reset_complete"
     is_game = False                 # between games too
 
-    flash_every: ClassVar[float] = 0.5      # game over's
+    flash_every: ClassVar[float] = 0.5
+    """Seconds between game over's flashes."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)

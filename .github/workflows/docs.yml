@@ -1,0 +1,25 @@
+# The docs: the site builds with no broken link or anchor (--strict), the API reference
+# renders from the code, and the docs' coverage report is at its floors.
+name: Docs
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the tags: changes since the last one need a changelog entry
+      - uses: astral-sh/setup-uv@v6
+      - name: Install (uv installs Python 3.15 too)
+        run: uv sync
+      - name: The docs' coverage
+        run: uv run python scripts/docs_coverage.py
+      - name: The site
+        run: uv run mkdocs build --strict

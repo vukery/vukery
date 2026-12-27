@@ -104,6 +104,15 @@ nav:
       - What smells: tools/smells.md
       - What survives: tools/survives.md
       - What it weighs: tools/weighs.md
+  - API reference:
+      - reference/api/index.md
+      - Modes: reference/api/modes.md
+      - Parts: reference/api/parts.md
+      - Ball devices: reference/api/ball-devices.md
+      - Shows and scenes: reference/api/shows-and-scenes.md
+      - Built-in modes: reference/api/built-in-modes.md
+      - Testing: reference/api/testing.md
+      - Events: reference/api/events.md
   - Reference:
       - Configuration reference: reference/config.md
       - Status: reference/status.md
@@ -114,6 +123,24 @@ nav:
 
 plugins:
   - search
+  # The API reference (reference/api/), from the docstrings: the hooks write its pages as the
+  # site's built (scripts/api_reference.py), each class with exactly its public members
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: null       # prose, with ``code``: no Args: sections to parse
+            show_source: false
+            show_bases: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_signature_annotations: false
+            separate_signature: true
+            merge_init_into_class: true
+            inherited_members: true
+            members_order: source
+            heading_level: 2
   # The pages that moved when the docs were reorganized (0.0.29): old links still land.
   # Only pages whose address changed: modes.md and modes/index.md are both /modes/, and a
   # redirect there would replace the page with one pointing at itself (tests/test_docs.py)

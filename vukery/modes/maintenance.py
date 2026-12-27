@@ -899,6 +899,8 @@ class Maintenance(_Picking, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
+        """How it looks: the scene of each of its pages."""
+
         menu: SceneFunction = maintenance_menu
         switches: SceneFunction = maintenance_switches
         coils: SceneFunction = maintenance_coils
@@ -907,12 +909,15 @@ class Maintenance(_Picking, built_in=True):
         strength: SceneFunction = maintenance_strength
         audits: SceneFunction = maintenance_audits
 
-    message_seconds: ClassVar[float] = 2.0     # how long an item's message shows under the menu
-    items: ClassVar[tuple[MenuItem, ...]] = ()     # the game's own menu items, after vukery's
-    # the switch test plays it as each switch goes active (a sound or a pool), to hear it from the
-    # playfield
+    message_seconds: ClassVar[float] = 2.0
+    """Seconds a menu item's message shows under the menu."""
+    items: ClassVar[tuple[MenuItem, ...]] = ()
+    """The game's own menu items, after vukery's."""
     switch_sound: ClassVar[str | None] = None
+    """A sound, or a pool, the switch test plays as each switch goes active, to hear it from the
+    playfield."""
     look: ClassVar[Look] = Look()
+    """The scene of each of its pages."""
 
     door: MaintenanceDoor | None = None   # set by the machine
     is_inside = False

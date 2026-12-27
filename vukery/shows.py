@@ -33,7 +33,8 @@ from vukery.core.shows import OFF, LightChange, Show, Step
 
 __all__ = ["HOLD", "flash", "frames", "lit", "show", "step", "unlit"]
 
-HOLD = -1                     # a step that lasts until the show is stopped
+HOLD = -1
+"""A step's seconds that last until the show is stopped: ``step(HOLD)``."""
 
 Coils = str | Sequence[str] | Mapping[str, str | int]
 

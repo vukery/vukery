@@ -203,22 +203,33 @@ class Bonus(_Counting, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
+        """How it looks: its scene, and a sound to play while it runs."""
+
         scene: SceneFunction | None = bonus
         music: str | None = None       # a sound to play while it runs
 
     player_vars: ClassVar[dict[str, Any]] = {"bonus_multiplier": 1}
 
     entries: ClassVar[tuple[Entry, ...]] = ()
+    """What it counts, in order: an ``Entry`` each (required)."""
     display_seconds: ClassVar[float] = 2.0
+    """Seconds between its steps."""
     hurry_up_seconds: ClassVar[float] = 0.5
+    """…and between the rest of them, once ``hurry_up_event`` is posted."""
     hurry_up_event: ClassVar[str | None] = "flipper_cancel"
+    """The event that speeds the rest up (both flippers pressed together, in a game)."""
     end_event: ClassVar[str | None] = None
+    """An event to wait for to end, instead of ``display_seconds`` after the total."""
     will_keep_multiplier: ClassVar[bool | Callable[[Any], bool]] = False
-    # no bonus at all when every entry is worth nothing
+    """The bonus multiplier lasts to the next ball: yes or no, or a function of the mode."""
     is_skipped_if_zero: ClassVar[bool] = False
+    """No bonus at all when every entry is worth nothing."""
     rounding_value: ClassVar[int | None] = None
+    """Each entry, rounded to a multiple of this…"""
     rounding_direction: ClassVar[str] = "up"
+    """…``up`` or ``down``."""
     look: ClassVar[Look] = Look()
+    """Its scene, and its music."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)

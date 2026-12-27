@@ -6,7 +6,7 @@ still starts a game, as in attract, and the maintenance combo still opens mainte
 posts ``final_scores_ended``, and attract starts.
 """
 
-from typing import Any
+from typing import Any, ClassVar
 
 from vukery.modes.attract import Attract
 
@@ -16,7 +16,8 @@ class FinalScores(Attract, built_in=True):
 
     start_on = "game_ended"
     stop_on = ("game_start", "service_mode_entered")
-    scores_for = 10.0                  # seconds
+    scores_for: ClassVar[float] = 10.0
+    """Seconds the scores stay on the displays as a game ends."""
 
     def mode_start(self, **kwargs: Any) -> None:
         super().mode_start(**kwargs)

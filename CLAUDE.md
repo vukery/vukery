@@ -194,6 +194,14 @@ think one is wrong, say so instead of working around it.
   `MIGRATING.md`, `MEDIA_PROTOCOL.md`, `SEMANTICS.md`) go in `docs/`, are
   listed in `mkdocs.yml`'s `nav`, and must pass
   `uv run mkdocs build --strict`.
+- **The docs cover the code, and a report says how much:** `uv run python
+  scripts/docs_coverage.py`, run by the specs and CI. Everything public has a
+  docstring (a setting, a public `ClassVar`, has one under it) and is named on
+  its page in the guides; every event vukery posts is named in the docs;
+  changes since the last tag have an entry under `## Unreleased`; and all the
+  code's docstrings stay above `AT_LEAST`, which only goes up.
+  `scripts/api_reference.py` says what's public and what only vukery calls; the
+  API reference's pages are written from it as the site is built.
 
 ## Reference material
 

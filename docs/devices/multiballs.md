@@ -162,10 +162,17 @@ multiball.reset()         # off, and one still going is over for this ball
 
 ## Events
 
-MPF's: `multiball_<name>_started` (`balls`), `_shoot_again` (`balls`),
-`_hurry_up`, `_grace_period`, `_shoot_again_ended`, `_ball_lost`, `_ended`,
-`ball_save_<name>_timer_start` and `ball_save_<name>_add_a_ball_timer_start`. vukery's:
-`multiball_<name>_ball_added` (`balls`, in play now).
+| Event | |
+|---|---|
+| `multiball_<name>_started` | it's started (`balls`: how many it added) |
+| `multiball_<name>_shoot_again` | a ball that drained during shoot again is put back (`balls`) |
+| `multiball_<name>_hurry_up` | shoot again is nearly over (`hurry_up_time` before its end) |
+| `multiball_<name>_grace_period` | shoot again is over, but a drain within `grace_period` still comes back |
+| `multiball_<name>_shoot_again_ended` | shoot again, and its grace period, are over |
+| `multiball_<name>_ball_lost` | a ball drained once shoot again was over |
+| `multiball_<name>_ended` | one ball is left |
+| `multiball_<name>_ball_added` | add-a-ball put one in (`balls`: in play now); vukery's |
+| `ball_save_<name>_timer_start`, `ball_save_<name>_add_a_ball_timer_start` | its ball save's clock starts (as MPF's) |
 
 ## Coming from MPF
 

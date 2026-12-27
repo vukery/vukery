@@ -21,7 +21,7 @@ switches:
 ```
 
 **Warnings.** Each time the plumb bob's switch goes active, the player gets a warning, and
-`tilt_warning_1`, `tilt_warning_2`… are posted. One nudge can swing the bob
+`tilt_warning_<n>` is posted (`tilt_warning_1`, `tilt_warning_2`…). One nudge can swing the bob
 several times, so it counts once within `multiple_hit_window`. Warnings go
 back to zero at the end of each ball.
 
@@ -80,7 +80,7 @@ moments, such as blinking the backbox tilt light, override
 | Event | |
 |---|---|
 | `tilt_warning` | `warnings`, `warnings_remaining` |
-| `tilt_warning_1`, `tilt_warning_2`… | |
+| `tilt_warning_<n>` | the warning's number: `tilt_warning_1`, `tilt_warning_2`… |
 | `tilt` | the ball is tilted (`game.is_tilted` is true until it clears) |
 | `slam_tilt` | (`game.is_slam_tilted` is true) |
 | `tilt_clear` | the balls are in and the bob has settled |

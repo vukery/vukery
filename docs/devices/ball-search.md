@@ -29,7 +29,8 @@ that's running.
 **Searching** goes through the devices that take part, in
 `ball_search_order`, lowest first. After a device fires, it waits
 `ball_search_interval`; after a whole round, `ball_search_wait_after_iteration`.
-Rounds come in three phases, each firmer than the last:
+Rounds come in three phases, each firmer than the last, and each posts
+`ball_search_phase_<n>` (`iteration`) as it starts:
 
 | Device | Phase 1 | Phases 2 and 3 |
 |---|---|---|

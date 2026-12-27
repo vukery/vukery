@@ -110,7 +110,7 @@ Scenes read what it publishes (see [publishing values](../../media/scenes.md#val
 | `{high_score.score1_name}`, `…_value`, `…_label`, `…_formatted` | the tables, as MPF's machine variables (`score1` to `score5`, `multiball_score1`…) |
 
 **Mid-game,** another mode reads a table's places, best first, with
-`entries()`: each has a `label`, a `name` and a `value`. Passing a high
+`entries()`: each a `HighScore.Entry`, with a `label`, a `name` and a `value`. Passing a high
 score, or a lap record to beat:
 
 ```python

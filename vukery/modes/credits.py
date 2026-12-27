@@ -360,13 +360,19 @@ class Credits(_Buying, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
+        """How it looks: what shows as a coin goes in, and as start is pressed without a credit."""
+
         added: Moment = ADDED          # a coin went in
         needed: Moment = NEEDED        # start, without a credit
 
     coins: ClassVar[tuple[Coin, ...]] = ()
+    """Its coin switches, and what each is worth: none, unless a machine says."""
     pricing: ClassVar[Mapping[str, Tiers]] = {"50c a game": ((0.50, 1),)}
-    maximum: ClassVar[int] = 0         # no more than this; 0: no limit
+    """The pricings an operator picks from: each a name, and what's paid for how many credits."""
+    maximum: ClassVar[int] = 0
+    """No more credits than this: 0 for no limit."""
     look: ClassVar[Look] = Look()
+    """What a coin going in shows, and start without a credit."""
 
     def __init__(self, machine: Any):
         super().__init__(machine)
