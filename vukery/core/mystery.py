@@ -41,12 +41,13 @@ Events: ``<name>_spinning`` as it starts spinning, the prize's own, then ``<name
 """
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, NamedTuple
+from dataclasses import KW_ONLY, dataclass
+from typing import TYPE_CHECKING, Any
 
+from vukery import shows
 from vukery.core.groups import Part
 from vukery.core.scoring import Entry, entries, resolve
 from vukery.media.scenes import Scene, SceneFunction, Text, scene_name
-from vukery.shows import sound
 
 if TYPE_CHECKING:
     from vukery.core.modes import Mode
@@ -68,15 +69,34 @@ DEFAULT = object()            # the prizes' scenes, in a reel (or the word MYSTE
 TICKING = object()            # vukery's tick, or the game's sound by its name
 
 
-class Prize(NamedTuple):
+@dataclass(frozen=True)
+class Prize:
     """One prize of a ``Mystery``: what it awards, the event it posts, its show and scene, its
     weight, and whether it can be awarded now (``can_award(mode)``)."""
     award: Entry | None
     event: str
-    show: Any = None
+    show: Any = None                   # a sound's name, as in 0.3.1, is that sound
     scene: SceneFunction | str | None = None
     weight: int = 1
     can_award: Callable[[Any], bool] | None = None
+    _: KW_ONLY
+    sound: str | None = None           # 0.3.1's name, which 0.4 drops: show=sound(...)
+
+    def __post_init__(self) -> None:
+        played = self.sound or self.show
+        if isinstance(played, str):
+            object.__setattr__(self, "show", shows.sound(played))
+
+
+def _ticking(sound: Any) -> Any:
+    """0.3.1's ``sound``: vukery's tick by its name, another sound, or none."""
+    match sound:
+        case str() if sound != TICK:
+            return shows.sound(sound)
+        case str():
+            return TICKING
+        case _:
+            return None
 
 
 class Mystery(Part["SpinningMystery"]):
@@ -91,13 +111,15 @@ class Mystery(Part["SpinningMystery"]):
         is_repeatable: bool = True,
         slows: str | Callable[[float], float] = "late",
         name: str = "",
+        sound: str | None | object = TICKING,  # 0.3.1's name, which 0.4 drops: show=sound(...)
     ):
         if not prizes:
             raise ValueError("A mystery needs at least one prize: Mystery(Prize(...), ...)")
         self.slows = _slowing(slows)
         self.prizes = tuple(p if isinstance(p, Prize) else Prize(*p) for p in prizes)
         self.spins_for, self.is_repeatable = spins_for, is_repeatable
-        self.show = sound(TICK) if show is TICKING else show
+        show = _ticking(sound) if sound is not TICKING else show
+        self.show = shows.sound(TICK) if show is TICKING else show
         self.is_ticking = show is TICKING
         self.scene, self.name = scene, name
         self._spinning_scene: SceneFunction | None = None

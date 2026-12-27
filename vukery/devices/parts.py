@@ -24,11 +24,13 @@ Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``bal
 """
 
 import functools
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from vukery.core.errors import ConfigError
 from vukery.core.groups import Part
+from vukery.core.shows import OFF, Step
 from vukery.devices.ball_hold import BallHold as BallHoldDevice
 from vukery.devices.ball_hold import BallHoldConfig
 from vukery.devices.ball_save import BallSave as BallSaveDevice
@@ -36,6 +38,7 @@ from vukery.devices.ball_save import BallSaveConfig
 from vukery.devices.multiball import Multiball as MultiballDevice
 from vukery.devices.multiball import MultiballConfig
 from vukery.devices.multiball_lock import MultiballLock as MultiballLockDevice
+from vukery.shows import show, step
 
 if TYPE_CHECKING:
     from vukery.core.modes import Mode
@@ -46,6 +49,20 @@ def _add[D](devices: dict[str, D], name: str, device: D, kind: str) -> D:
         raise ConfigError(f"There are two {kind}s named {name!r}: give one a name=")
     devices[name] = device
     return device
+
+
+def _flashing(lights: tuple[str, ...], color: str, every: float) -> Any:
+    """0.3.1's ``light``, ``light_color`` and ``light_flash``: the show they come to."""
+    if every <= 0:
+        raise ConfigError(f"BallSave: light_flash must be more than 0 seconds, not {every}")
+    return lights_flashing(lights, color, every)
+
+
+@show
+def lights_flashing(lights: tuple[str, ...], color: str, every: float) -> Iterable[Step]:
+    """Each light on for ``every`` seconds, then off for as long."""
+    yield step(every, lights=dict.fromkeys(lights, color))
+    yield step(every, lights=dict.fromkeys(lights, OFF))
 
 
 def _names(names: str | tuple[str, ...]) -> tuple[str, ...]:
@@ -154,8 +171,12 @@ class BallSave(Part[BallSaveDevice]):
         show: Any = None,
         will_start_with_mode: bool = True,
         name: str = "",
+        # 0.3.1's names for its show, which 0.4 drops: show=flash(...)
+        light: str | tuple[str, ...] = (),
+        light_color: str = "on",
+        light_flash: float = 0.25,
     ) -> None:
-        self.show = show
+        self.show = _flashing(_names(light), light_color, light_flash) if light else show
         self.settings = {
             "active_time": active_time,
             "hurry_up_time": f"{hurry_up_time}s",

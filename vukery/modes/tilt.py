@@ -21,10 +21,10 @@ below, with MPF's names (times in seconds), its ``look``, and its steps
 (``warning``, ``tilt``, ``clear``…).
 """
 
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from vukery.core.errors import ConfigError
+from vukery import shows
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltIn
@@ -61,13 +61,14 @@ class Moment:
     scene: SceneFunction | None = None
     # MPF: the slide's expire. None: until the tilt clears (or the next moment)
     seconds: float | None = None
-    show: Any = None
+    show: Any = None                   # a sound's name, as in 0.3.1, is that sound
+    _: KW_ONLY
+    sound: str | None = None           # 0.3.1's name, which 0.4 drops: show=sound(...)
 
     def __post_init__(self) -> None:
-        if isinstance(self.show, str):
-            raise ConfigError(
-                f"A moment's show is a show: sound({self.show!r}) for a sound, not its name",
-            )
+        played = self.sound or self.show
+        if isinstance(played, str):
+            object.__setattr__(self, "show", shows.sound(played))
 
 
 class _Tilting(BuiltIn, built_in=True):

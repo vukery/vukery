@@ -80,6 +80,7 @@ class Match(BuiltIn, built_in=True):
 
         scene: SceneFunction | None = match
         show: Any = None               # played as the number is drawn: sound("gun"), say
+        sound: str | None = None       # 0.3.1's name, which 0.4 drops: show=sound(...)
 
     non_match_step: ClassVar[int] = 10
     """A number drawn is a multiple of this (MPF's ``non_match_number_step``): scores usually end
@@ -157,6 +158,8 @@ class Match(BuiltIn, built_in=True):
             self.show_scene(self.look.scene)
         if self.look.show is not None:
             self.play_show(self.look.show, key="look")
+        if self.look.sound:
+            self.play_sound(self.look.sound)
 
     def _event_released(self, **_: Any) -> None:
         self._done("event")

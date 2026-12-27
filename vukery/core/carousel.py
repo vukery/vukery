@@ -38,6 +38,7 @@ name is the mode's, unless it's given one.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from vukery import shows
 from vukery.core.groups import Names, Part, Running, events_named
 
 if TYPE_CHECKING:
@@ -73,12 +74,14 @@ class Carousel(Part["RunningCarousel"]):
         show: Any = None,
         will_start_with_mode: bool = True,
         name: str = "",
+        sound: str | None = None,              # 0.3.1's name, which 0.4 drops: show=sound(...)
     ) -> None:
         if not items:
             raise ValueError("Carousel: give it a scene or more to turn through")
         if seconds <= 0:
             raise ValueError(f"Carousel: seconds is above 0, not {seconds}")
         self.items = tuple(item if isinstance(item, Item) else Item(item) for item in items)
+        show = shows.sound(sound) if sound else show
         self.settings = _Settings(seconds, next_on, back_on, show, will_start_with_mode)
         self.given_name = name
 

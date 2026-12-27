@@ -9,8 +9,9 @@ The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --ve
 
 ## Unreleased
 
-**0.4.0 breaks games:** the parts that play something take a show for it, and `ExtraBall`'s
-`collected_by` is `hit_by`. Each change:
+The parts that play something take a show for it, and `ExtraBall`'s `collected_by` is `hit_by`.
+**0.3.1's names still work,** each turned into its show (`sound="whoosh"` plays
+`sound("whoosh")`), so no game has to change yet; 0.4.0 drops them. Each change:
 
 - **`Shot`** (MPF's `shots:`): lit on events, hit by switches or events while it's lit, for
   `lasts` seconds or until it's hit, missed on `unlit_on`'s events, with a `show` while it's lit,
@@ -27,8 +28,8 @@ The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --ve
   **`Mystery(show=...)`** for its tick (`sound("mystery_tick")`, vukery's own, by default).
 - **The built-in modes' looks play shows:** `Moment(scene, seconds, show=...)` (tilt, credits),
   `Match.Look(show=...)` and `Replay.Look(show=...)`, in place of their `sound`. A moment's third
-  argument is its show: `Moment(danger, 0.75, "tilt1")` is `Moment(danger, 0.75, sound("tilt1"))`,
-  and a bare name is refused, saying so. A scene a mode shows is still a scene, and bonus's and
+  argument is its show, and a sound's name there is that sound, as in 0.3.1:
+  `Moment(danger, 0.75, "tilt1")` is `Moment(danger, 0.75, sound("tilt1"))`. A scene a mode shows is still a scene, and bonus's and
   high score's `music` is still music.
 - **`sound(name)`** in `vukery.shows`: a show that's only a sound, for a part's `show`.
 - **State machines,** on [Groups, banks and ladders](modes/groups.md#state-machines): in a line,

@@ -227,6 +227,7 @@ class Replay(_Adjusting, built_in=True):
         show: str | Show | Callable[..., Show] | None = None   # played once, as one is earned
         extra_ball: str = "EXTRA BALL"  # {replay.award}, on free play
         credit: str = "CREDIT"          # and in credit play
+        sound: str | None = None        # 0.3.1's name, which 0.4 drops: a show with sounds=
 
     starting_score: ClassVar[int] = 1_000_000
     """The replay score, before any game adjusts it."""
@@ -320,6 +321,8 @@ class Replay(_Adjusting, built_in=True):
         self.publish(player=player_num, level=level, award=words)
         if self.look.show is not None:
             self.play_show(self.look.show, loops=0)
+        if self.look.sound:
+            self.play_sound(self.look.sound)
         if (shown := self.look.scene) is not None:
             self.show_scene(shown)
             self.delay("award", self.award_seconds, lambda: self.remove_scene(shown))

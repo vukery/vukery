@@ -28,6 +28,7 @@ It's a [shot](shot.py), kept for the player, whose hit is an extra ball.
 from dataclasses import KW_ONLY, dataclass
 from typing import TYPE_CHECKING, cast
 
+from vukery.core.groups import Names
 from vukery.core.shot import RunningShot, Shot
 
 if TYPE_CHECKING:
@@ -44,6 +45,11 @@ class ExtraBall(Shot["RunningExtraBall"]):
     _: KW_ONLY
     is_persistent: bool = True
     max_per_game: int = 1
+    collected_by: Names = ()         # 0.3.1's name, which 0.4 drops: hit_by
+
+    def __post_init__(self) -> None:
+        if self.collected_by:
+            self.hit_by = self.collected_by
 
     def bind(self, mode: Mode) -> RunningExtraBall:
         return RunningExtraBall(self, mode)
