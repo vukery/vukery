@@ -69,8 +69,9 @@ sidebar: each part links to its page, and says what comes later.
 ## Shows, scenes and sound
 
 - **[Shows](../media/shows.md):** `@show` functions in Python, as steps or a frames
-  grid; lights, coils and events; MPF's `show_player` options, YAML shows, tokens and
-  built-in shows. **Not yet:** sounds, scenes and shows inside a show.
+  grid; lights, coils, events, sounds, the mode's scenes and other shows, each lasting as
+  long as the show (sounds play out); MPF's `show_player` options, YAML shows (lights, coils
+  and events), tokens and built-in shows.
 - **[Scenes](../media/scenes.md):** texts, outlined texts, images (PNG and JPEG,
   crossfading when their name changes), videos (MP4 and MOV, without their sound)
   and nested scenes, on any number of displays; priorities, overlays, rounded

@@ -7,6 +7,12 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Shows play sounds, scenes and other shows:** `step(sounds=..., scenes=..., shows=...)`. A
+  sound plays out; a scene (one of the mode's) and a show last until the show stops, is replaced,
+  or its mode stops. So one `@show` says everything a moment does.
+
 ## 0.3.1 (2026-12-27)
 
 - **`AGENTS.md`, for any coding agent:** `vuk it` writes a new machine's notes for agents as

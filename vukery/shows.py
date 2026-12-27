@@ -1,4 +1,4 @@
-"""Shows: lights, coils and events over time, written in Python.
+"""Shows: lights, coils, events, sounds, scenes and other shows over time, written in Python.
 
 A show is a function marked ``@show``, in ``shows.py`` next to its mode (the
 twin of ``@scene`` in ``scenes.py``). It yields the steps, or returns them::
@@ -27,6 +27,7 @@ grid, a row a moment and a column a light.
 
 import functools
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Any, cast
 
 from vukery.core.errors import ConfigError
 from vukery.core.shows import OFF, LightChange, Show, Step
@@ -45,12 +46,18 @@ def step(  # smells fine: a show's steps, written by keyword in every game
     coils: Coils = (),
     events: str | Sequence[str] = (),
     fade: float = 0.0,
+    sounds: str | Sequence[str] = (),
+    scenes: Any = (),
+    shows: Any = (),
 ) -> Step:
     """A moment: what it sets off, and how long until the next one.
 
     ``lights``: each light's (or light group's) color, ``"on"`` or ``"off"``. ``fade``: seconds
     they take to get there. ``coils``: one to pulse, several, or each with how many ms, or
-    ``"enable"`` or ``"disable"``.
+    ``"enable"`` or ``"disable"``. ``sounds``: one to play, or several; each plays out, as a
+    coil's pulse does. ``scenes``: one of the mode's scenes, or several, shown until the show
+    stops. ``shows``: another show (a ``@show`` function, called if it takes something), or
+    several, played until this one stops.
     """
     fade_ms = round(fade * 1000) if fade else None
     changes = [LightChange(name, color, fade_ms) for name, color in (lights or {}).items()]
@@ -58,8 +65,18 @@ def step(  # smells fine: a show's steps, written by keyword in every game
         seconds,
         tuple(changes),
         _coils(coils),
-        (events,) if isinstance(events, str) else tuple(events),
+        _several(events),
+        sounds=_several(sounds),
+        scenes=_several(scenes),
+        shows=_several(shows),
     )
+
+
+def _several(value: Any) -> tuple[Any, ...]:
+    """One thing, or a list or tuple of them."""
+    if isinstance(value, list | tuple):
+        return tuple(cast(Sequence[Any], value))
+    return (value,)
 
 
 def _coils(coils: Coils) -> tuple[tuple[str, str | int], ...]:
