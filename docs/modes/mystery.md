@@ -3,7 +3,7 @@
 !!! note "0.2.x"
     Built: prizes by chance with weights, the next prize when one can't be given,
     never the same twice in a row (if asked), a spin with vukery's own sound and the
-    prizes' scenes in a carousel (or the word MYSTERY), or none at all. Later: a fixed order, for competition play.
+    prizes' scenes in a reel (or the word MYSTERY), or none at all. Later: a fixed order, for competition play.
 
 A mystery gives one of its prizes, by chance. Each prize is what it adds to the
 player, its event, and what it plays and shows. It's declared on the mode where
@@ -46,7 +46,7 @@ class MysteryHole(Mode):
 | `award` | what it adds to the player, as in a mode's [`scoring`](scoring.md): points, `Score(...)`, `Award(...)`, a function of the mode, or a tuple of them. `None` adds nothing |
 | `event` | posted when it's the prize. Other modes react to it: the lock mode lights the lock on `mystery_light_lock` |
 | `sound` | plays when it's the prize |
-| `scene` | turns in the carousel as it spins, and slides in when it's the prize, staying up for 3 seconds. A scene function needn't be listed in the mode's `scenes` |
+| `scene` | turns in the reel as it spins, and slides in when it's the prize, staying up for 3 seconds. A scene function needn't be listed in the mode's `scenes` |
 | `weight` | its tickets in the draw: a prize with `weight=2` comes up twice as often as one with 1 |
 | `can_award` | a function of the mode: when it says no, the prize can't be given (an extra ball when one's lit already), and landing on it gives the next one that can |
 
@@ -63,7 +63,7 @@ want them given.
 ## Spinning
 
 `spin()` spins for 5 seconds, then lands, and nothing's awarded until it has. It spins like
-a wheel, fast at first and slowing to a stop: the prizes' scenes turn in a carousel, each
+a slot machine's reel, fast at first and slowing to a stop: the prizes' scenes turn past, each
 sliding in from the right and pushing out the one before, and it ticks as each arrives in the
 middle. They're 0.03 seconds apart at first, a blur, and 1 second apart by the end.
 
@@ -85,7 +85,7 @@ A `spin()` while it's spinning changes nothing.
 |---|---|---|
 | `spins_for` | `5.0` | seconds it spins. `0` lands at once, with nothing to spin |
 | `sound` | `"mystery_tick"` | plays on each tick as it spins: vukery's own, a prize wheel's peg, unless the game has a sound named `mystery_tick`. `None`: quiet |
-| `scene` | the prizes' scenes, in a carousel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), for each prize with no scene, and it's what lands for that prize too. A scene of its own shows instead, and `None` shows nothing |
+| `scene` | the prizes' scenes, in a reel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), for each prize with no scene, and it's what lands for that prize too. A scene of its own shows instead, and `None` shows nothing |
 | `slows` | `"late"` | how it slows, above |
 | `is_repeatable` | `True` | `False`: never the same prize twice in a row: landing on the last one gives the next, unless it's the only one it can give |
 | `name` | the attribute's | its events |

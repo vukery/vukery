@@ -5,7 +5,15 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.32<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.2.33<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.2.33 (2026-12-26)
+
+- **Carousels:** `Carousel(scene, Carousel.Item(scene, seconds=…, value=…), …, next_on=…,
+  back_on=…, sound=…)` on a mode shows scenes in turn and goes round again; the flippers turn
+  it either way, each scene sliding in from that side. `carousel_<name>_showing` (`index`,
+  `value`) as each shows. Grand Prix's tips between games use one.
+- The mystery award's scenes spin past in a reel now, not a carousel: the word's for this.
 
 ## 0.2.32 (2026-12-26)
 

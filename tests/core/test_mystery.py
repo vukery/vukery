@@ -123,7 +123,7 @@ def describe_a_mystery():
             expect(game).to_have_played("mystery_tick", times=1)
             expect(game.scene()).to_equal("mystery_mystery")
 
-        def it_turns_its_prizes_scenes_in_a_carousel(game):
+        def it_turns_its_prizes_scenes_in_a_reel(game):
             first_turn, _ = TURNS
             game.post("collect")
             game.advance(first_turn / 2 + 0.01)
@@ -134,26 +134,26 @@ def describe_a_mystery():
             expect(game.scene()).to_equal("small_points")
 
         def it_stays_fast_for_a_couple_of_seconds_then_brakes(game):
-            carousel = game.mode("hole").mystery.carousel
+            reel = game.mode("hole").mystery.reel
             game.post("collect")
             game.advance(2)
-            fast = carousel.count
+            fast = reel.count
             game.advance(SPINS_FOR - 2.1)
-            expect(fast).to_be_greater_than(2 * (carousel.count - fast))
+            expect(fast).to_be_greater_than(2 * (reel.count - fast))
 
         def it_slows_as_its_told(game):
-            turns = game.mode("hole").plain.carousel.turns
+            turns = game.mode("hole").plain.reel.turns
             game.post("collect_plain")
             game.advance(SPINS_FOR / 2)
             expect(turns.gap()).to_be_close_to(sum(TURNS) / 2, 0.01)
 
         def it_turns_slower_and_slower(game):
-            carousel = game.mode("hole").mystery.carousel
+            reel = game.mode("hole").mystery.reel
             game.post("collect")
             game.advance(SPINS_FOR / 2)
-            first_half = carousel.count
+            first_half = reel.count
             game.advance(SPINS_FOR / 2 - 0.1)
-            expect(first_half).to_be_greater_than(carousel.count - first_half)
+            expect(first_half).to_be_greater_than(reel.count - first_half)
 
         def it_shows_the_word_mystery_when_its_prizes_have_none(game):
             game.post("collect_plain")

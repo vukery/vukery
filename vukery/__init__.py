@@ -11,6 +11,7 @@ Its scenes are written with ``vukery.media.scenes``, and its shows with ``vukery
 import tomllib
 from pathlib import Path
 
+from vukery.core.carousel import Carousel
 from vukery.core.events import BLOCK
 from vukery.core.extra_ball import ExtraBall
 from vukery.core.groups import Bank, Counter, Ladder
@@ -61,6 +62,7 @@ __all__ = [
     "BallHold",
     "BallSave",
     "Bank",
+    "Carousel",
     "Counter",
     "ExtraBall",
     "Ladder",

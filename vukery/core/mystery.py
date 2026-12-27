@@ -25,8 +25,8 @@ can, in the order they're listed. Its event does the rest: the lock mode lights 
 ``mystery_light_lock``.
 
 **``spin()``** spins for ``spins_for`` seconds (5), then lands: nothing's awarded until then.
-It spins like a wheel, fast at first and slowing to a stop: the prizes' scenes turn in a
-carousel, each sliding in from the right and pushing out the one before (the word MYSTERY, in
+It spins like a slot machine's reel, fast at first and slowing to a stop: the prizes' scenes
+turn past, each sliding in from the right and pushing out the one before (the word MYSTERY, in
 the game's font, for those with none), and ``sound`` ticks as each arrives (``mystery_tick``:
 vukery's own, unless the game has a sound by that name). ``slows`` is how: ``"late"`` (fast
 for a couple of seconds, then it brakes), ``"evenly"``, ``"early"``, or a function of how far
@@ -64,7 +64,7 @@ SLOWS: dict[str, Callable[[float], float]] = {
     "early": lambda done: 1 - (1 - done) ** 3,  # it brakes at once, then crawls to a stop
 }
 SLIDE = 0.3                   # seconds the prize's scene takes to slide in
-DEFAULT = object()            # the prizes' scenes, in a carousel (or the word MYSTERY)
+DEFAULT = object()            # the prizes' scenes, in a reel (or the word MYSTERY)
 
 
 class Prize(NamedTuple):
@@ -149,7 +149,7 @@ class SpinningMystery:
         self.is_spinning = False
         self.last: str | None = None
         turns = _Slowing(mode, f"{mystery.name}_turns", TURNS, mystery.slows)
-        self.carousel = _Carousel(turns, self._tick)
+        self.reel = _Reel(turns, self._tick)
 
     def __repr__(self) -> str:
         return f"<Mystery {self.name}{' (spinning)' if self.is_spinning else ''}>"
@@ -195,7 +195,7 @@ class SpinningMystery:
         return prize.can_award is None or bool(prize.can_award(self.mode))
 
     def _show_spinning(self) -> None:
-        self.carousel.turn(self.mystery.spinning_scenes(), self.mystery.spins_for)
+        self.reel.turn(self.mystery.spinning_scenes(), self.mystery.spins_for)
 
     def _tick(self) -> None:
         if self.mystery.sound:
@@ -219,11 +219,11 @@ class SpinningMystery:
         return next(prize for prize in tickets if prize.event == event)
 
     def _end_spin(self, scene: SceneFunction | str | None) -> float:
-        """The prize's scene slides in, in place of the carousel (with no spin, it's shown): the
+        """The prize's scene slides in, in place of the reel (with no spin, it's shown): the
         seconds until it's there."""
         if self.is_spinning:
             self.is_spinning = False
-            return self.carousel.stop(scene)
+            return self.reel.stop(scene)
 
         if scene is not None:
             self.mode.show_scene(scene, seconds=PRIZE_SECONDS)
@@ -271,7 +271,7 @@ class _Slowing:
         self.mode.delay(self.name, self.gap(), self._fire)
 
 
-class _Carousel:
+class _Reel:
     """Scenes sliding in from the right in turn, each pushing out the one before and ticking as
     it arrives, slowing as it goes, until it stops on the prize's (or the last slides out)."""
 

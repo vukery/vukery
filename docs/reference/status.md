@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.32<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.2.33<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -36,6 +36,8 @@ sidebar: each part links to its page, and says what comes later.
   steps and a game's own look. **Not yet:** ordering by playfield position.
 - **[Extra balls](../modes/extra-balls.md):** lit, collected at a shot or awarded outright,
   `max_per_game`, each player's own. **Not yet:** MPF's `extra_ball_groups:`.
+- **[Carousels](../modes/carousels.md):** scenes in turn, each for a while, turned by hand
+  either way, sliding in from that side; several items sharing a scene with their own values.
 - **[Skill shots](../modes/skill-shots.md):** lit by the ball's launch, or a window before
   it, hit or missed, blocking, a show while lit.
 - **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, sounds

@@ -1,0 +1,169 @@
+"""Carousels: scenes in turn, each up for a while, that a player can turn by hand.
+
+Declared on a mode, like its banks::
+
+    from vukery import Carousel, Mode, on
+
+    class Tips(Mode):
+        start_on = "mode_attract_started"
+        is_game = False
+
+        carousel = Carousel(
+            Carousel.Item(splash, seconds=15),
+            *(Carousel.Item(tip, value=words) for words in TIPS),
+            seconds=10,
+            next_on="sw_right_flipper",
+            back_on="sw_left_flipper",
+            sound="whoosh",
+        )
+
+        @on.event("carousel_tips_showing")
+        def showing(self, value):
+            ...                       # publish what the scene says
+
+**Turning:** it shows its first item as its mode starts (``will_start_with_mode=False``: when
+the mode calls ``show()``), then each in turn, for its ``seconds``, and goes round again.
+``next_on`` and ``back_on`` (switches or events) turn it by hand, and ``next()`` and ``back()``
+from code. Each scene slides in from the side it's turned from, the right going on and the left
+going back, pushing out the one before, with ``sound``. Its scenes and delays end with its mode.
+
+**An item** is a scene, or ``Carousel.Item(scene, seconds=..., value=...)``: several can share a
+scene, each with a ``value`` the mode publishes as it shows (a tip's words).
+
+Events (vukery's): ``carousel_<name>_showing`` (``index``, ``value``), as each one shows. Its
+name is the mode's, unless it's given one.
+"""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from vukery.core.groups import Names, Part, Running, events_named
+
+if TYPE_CHECKING:
+    from vukery.core.modes import Mode
+    from vukery.devices.light import Light
+
+ON, BACK = "right", "left"           # the side a scene comes in from, turning each way
+
+
+@dataclass(frozen=True)
+class Item:
+    """A scene in a carousel: how long it's up (the carousel's ``seconds`` by default), and a
+    ``value`` for its mode to publish as it shows."""
+
+    scene: Any
+    seconds: float | None = None
+    value: Any = None
+
+
+class Carousel(Part["RunningCarousel"]):
+    """``items``: scenes, or ``Carousel.Item``s. ``seconds``: how long each is up.
+    ``next_on``, ``back_on``: switches or events that turn it. ``sound``: as it turns.
+    ``name``: its events (default: its mode's)."""
+
+    Item = Item
+
+    def __init__(  # smells fine: a game's words for a carousel, each by name
+        self,
+        *items: Any,
+        seconds: float = 10,
+        next_on: Names = (),
+        back_on: Names = (),
+        sound: str | None = None,
+        will_start_with_mode: bool = True,
+        name: str = "",
+    ) -> None:
+        if not items:
+            raise ValueError("Carousel: give it a scene or more to turn through")
+        if seconds <= 0:
+            raise ValueError(f"Carousel: seconds is above 0, not {seconds}")
+        self.items = tuple(item if isinstance(item, Item) else Item(item) for item in items)
+        self.settings = _Settings(seconds, next_on, back_on, sound, will_start_with_mode)
+        self.given_name = name
+
+    def scenes(self) -> tuple[Any, ...]:
+        """Its scene functions, for its mode to define."""
+        return tuple(dict.fromkeys(item.scene for item in self.items if callable(item.scene)))
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self.attribute = name
+
+    def bind(self, mode: Mode) -> RunningCarousel:
+        return RunningCarousel(self, mode)
+
+
+@dataclass(frozen=True)
+class _Settings:
+    seconds: float
+    next_on: Names
+    back_on: Names
+    sound: str | None
+    will_start_with_mode: bool
+
+
+class RunningCarousel(Running):
+    def __init__(self, carousel: Carousel, mode: Mode):
+        super().__init__(mode, carousel.given_name or mode.name)
+        self.items, self.settings = carousel.items, carousel.settings
+        self.index: int | None = None          # the one showing: none yet
+
+    def __repr__(self) -> str:
+        return f"<Carousel {self.name}: {self.index} of {len(self.items)}>"
+
+    def start(self) -> None:
+        self.index = None
+        for event in events_named(self.mode, self.settings.next_on):
+            self._on(event, self._turned_on)
+        for event in events_named(self.mode, self.settings.back_on):
+            self._on(event, self._turned_back)
+        if self.settings.will_start_with_mode:
+            self.show()
+
+    def _turned_on(self, **_: Any) -> None:
+        self.next()
+
+    def _turned_back(self, **_: Any) -> None:
+        self.back()
+
+    def _load(self) -> None:
+        return None
+
+    def _lights(self) -> list[Light]:
+        return []
+
+    @property
+    def showing(self) -> Item | None:
+        return self.items[self.index] if self.index is not None else None
+
+    def show(self, index: int = 0) -> None:
+        """Show this one (the first, by default), as it's shown: it doesn't slide in."""
+        self._show(index % len(self.items), enters=None)
+
+    def next(self) -> None:
+        self._go(1, ON)
+
+    def back(self) -> None:
+        self._go(-1, BACK)
+
+    def _go(self, by: int, enters: str) -> None:
+        """By one, on or back: from before the first, if none is showing yet."""
+        start = self.index if self.index is not None else (-1 if by > 0 else 0)
+        if self.settings.sound:
+            self.mode.play_sound(self.settings.sound)
+        self._show((start + by) % len(self.items), enters)
+
+    def _show(self, index: int, enters: str | None) -> None:
+        leaving, self.index = self.showing, index
+        item = self.items[index]
+        self.mode.show_scene(item.scene, enters=enters)
+        if leaving is not None and leaving.scene is not item.scene:
+            self.mode.remove_scene(leaving.scene)
+        self.mode.post(f"carousel_{self.name}_showing", index=index, value=item.value)
+        self.mode.delay(self._delay, item.seconds or self.settings.seconds, self._next)
+
+    def _next(self) -> None:
+        self.next()
+
+    @property
+    def _delay(self) -> str:
+        return f"carousel {self.name}"
