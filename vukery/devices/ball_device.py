@@ -258,6 +258,8 @@ class Eject:
     player_controlled: bool = False
     already_left: bool = False   # a plunger shot while nothing asked for it
     lost: bool = False           # its ball never got here: there's nothing to send on
+    destination: BallDevice | Playfield | None = None    # where it's going in the end
+    incoming: Incoming | None = None    # its target was told it's coming, as it left early
 
 
 @dataclass
@@ -596,7 +598,7 @@ class _Routing(_Holding):
 
     def _queue_hops(self, rest: list[BallDevice | Playfield], player_controlled: bool) -> None:
         next_hop = rest[0]
-        self._queue.append(Eject(next_hop, player_controlled))
+        self._queue.append(Eject(next_hop, player_controlled, destination=rest[-1]))
         self.wake_all()
         if len(rest) > 1:
             assert isinstance(next_hop, BallDevice)
@@ -739,9 +741,37 @@ class _Counting(_Claiming):
             self._plunged()
             self._player_shot(target)
             return
+        if self._left_with_the_ejected():
+            return
         self.available -= 1
         self.warning_log("A ball disappeared while the device was idle")
         self.machine.create_task(self._missing())
+
+    def _left_with_the_ejected(self) -> bool:
+        """A ball that left with the one being ejected, as from a lock whose post lets every ball
+        out at once (MPF #2099): the next eject waiting to the same place is its, on its way."""
+        its = self._next_eject_with_the_ejected()
+        if its is None:
+            return False
+        self.info_log("A ball left with the one ejected: the next eject to %s", its.target.name)
+        self._on_its_way(its)
+        return True
+
+    def _on_its_way(self, eject: Eject) -> None:
+        """An eject whose ball has left: next, its target told now, before the ball gets there."""
+        eject.already_left = True
+        if isinstance(eject.target, BallDevice):
+            eject.incoming = eject.target.expect_ball(self._device)
+        self._queue.remove(eject)
+        self._queue.insert(1, eject)
+
+    def _next_eject_with_the_ejected(self) -> Eject | None:
+        """While a ball's being ejected, the next eject waiting to the same place."""
+        if not self._queue or self.state not in ("ejecting", "ball_left", "failed_confirm"):
+            return None
+        going = self._queue[0].target
+        waiting = [eject for eject in list(self._queue)[1:] if not eject.already_left]
+        return next((e for e in waiting if not e.lost and e.target is going), None)
 
     def _player_shot(self, target: BallDevice | Playfield) -> None:
         """The player shot a ball while this device was busy with another. A ball sent here to be
@@ -970,7 +1000,9 @@ class _Ejecting(_Firing):
         """A ball the player shot before anything asked: whether it got there."""
         await self._post("ejecting_ball", eject, 1)
         self.state = "ball_left"
-        if await self._confirm(eject, eject.target.expect_ball(self._device), 1):
+        incoming = eject.incoming or eject.target.expect_ball(self._device)
+        eject.incoming = None
+        if await self._confirm(eject, incoming, 1):
             return True
         eject.already_left = False
         return False
@@ -1003,11 +1035,19 @@ class _Ejecting(_Firing):
         if self.config.max_eject_attempts and tries >= self.config.max_eject_attempts:
             self.state = "eject_broken"
             self.error_log("Giving up after %s tries to eject to %s", tries, eject.target.name)
+            self._kept(eject)
             await self._post_failed(eject, tries, retry=False)
             self.machine.events.post(f"balldevice_{self.name}_broken")
             return True
         await self._post_failed(eject, tries, retry=True)
         return False
+
+    def _kept(self, eject: Eject) -> None:
+        """The ball it gave up on stays here (MPF #2023): where it was going no longer expects
+        it, and nothing on the way waits to send it on."""
+        (eject.destination or eject.target).available -= 1
+        if isinstance(eject.target, BallDevice):
+            eject.target.lost_on_the_way()
 
     async def _attempt(self, eject: Eject, tries: int) -> bool:
         """One try: fire, wait for the ball to leave, then for it to get there."""

@@ -21,6 +21,19 @@ The latest is **<!--version-->0.3.0<!--/version-->**. Check yours with `vuk --ve
   posts itself (a mystery named `extra_ball` posts `extra_ball_awarded`). It knows what each kind
   of thing posts from `vukery/event_names.py`, which reads every event vukery posts from its
   code; a spec keeps the two in step.
+- **`volume=` multiplies a sound's own volume** (`play_sound`, `set_sound_volume`), up to full,
+  instead of replacing it: `0.5` is half as loud as the sound is in `sounds:`, `2` twice. A game
+  that played a sound at a volume of its own needs its number divided by the sound's (an
+  idea from [mpf-mc #333](https://github.com/missionpinball/mpf-mc/pull/333)).
+- **A lock that lets every ball out on one pulse** (a post that drops): each ball that leaves
+  with the one ejected is the next eject waiting to the same place, on its way. Before, the
+  rest waited for balls that had gone, a ball was posted missing, and the next ball locked was
+  kicked straight out (as [MPF #2099](https://github.com/missionpinball/mpf/pull/2099) fixes).
+- **A ball device that gives up** (`max_eject_attempts`) keeps its ball: where it was going no
+  longer counts it as on its way ([MPF #2023](https://github.com/missionpinball/mpf/pull/2023)).
+- **FAST: noise on the line no longer stops the game.** A reply that isn't text, once
+  connected, is logged and dropped, and the replies after it are still read
+  ([MPF #2051](https://github.com/missionpinball/mpf/pull/2051)).
 
 ## 0.2.35 (2026-12-27)
 

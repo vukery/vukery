@@ -334,7 +334,7 @@ class _Playing(_Publishing):
         sound = self.machine.sounds.resolve(name, self.random, self._picked)
         sound = replace(sound, **{key: value for key, value in own.items() if value is not None})
         asked = {
-            "volume": volume,
+            "volume": None if volume is None else _times(sound, volume),
             "loops": loops,
             "fade_in": fade_in,
             "max_queue_time": max_queue_time,
@@ -440,12 +440,14 @@ class _Sounding(_Playing):
         self._send({"type": "sound", "action": "stop", "id": played.id, "fade_out": fade})
 
     def set_sound_volume(self, mode: Mode, name: str, volume: float) -> None:
-        """Change how loud what a mode played under ``name`` (a sound, or a pool) is."""
+        """Change how loud what a mode played under ``name`` (a sound, or a pool) is: ``volume``
+        times its own."""
         for played in self._sounds.get(mode.name, []):
             if name in (played.name, played.sound.name):
-                played.message["volume"] = volume     # for one that connects late
+                loud = _times(played.sound, volume)
+                played.message["volume"] = loud     # for one that connects late
                 self._send(
-                    {"type": "sound", "action": "set_volume", "id": played.id, "volume": volume}
+                    {"type": "sound", "action": "set_volume", "id": played.id, "volume": loud}
                 )
 
     def stop_sounds(self, mode: Mode) -> None:
@@ -774,6 +776,11 @@ def _greeting(hello: dict[str, Any], is_dashboard: bool, is_watching: bool) -> s
         return "A dashboard is watching"
     who = "Dashboard" if is_dashboard else "Media controller"
     return f"{who} connected: displays {hello.get('displays')}"
+
+
+def _times(sound: Sound, volume: float) -> float:
+    """The sound's own volume times ``volume`` (mpf-mc #333), and never past full."""
+    return min(sound.volume * volume, 1.0)
 
 
 def _sound_message(sound: Sound, name: str) -> dict[str, Any]:

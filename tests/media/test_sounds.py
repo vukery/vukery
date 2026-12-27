@@ -128,7 +128,7 @@ def describe_sounds():
         played = game.display.played[-1]
         expect(
             (played["volume"], played["loops"], played["priority"], played["max_queue_time"])
-        ).to_equal((0.2, 2, 5, 0))
+        ).to_equal((0.1, 2, 5, 0))     # its own 0.5, times 0.2
 
     def it_reads_decibels_and_ducking(game):
         played = game.machine.sounds.sounds["callout"]
@@ -266,11 +266,17 @@ def describe_sounds():
         def it_changes_what_the_mode_is_playing(game):
             _base(game).play_sound("base_bgm", loops=-1)
             _base(game).play_sound("boom")
-            _base(game).set_sound_volume("base_bgm", 0.9)
-            expect([m["volume"] for m in _sent(game, "set_volume")]).to_equal([0.9])
+            _base(game).set_sound_volume("base_bgm", 0.5)
+            expect([m["volume"] for m in _sent(game, "set_volume")]).to_equal([0.35])   # of 0.7
             # for a media controller that connects late
             bgm = next(m for m in game.machine.media.playing() if m["sound"] == "base_bgm")
-            expect(bgm["volume"]).to_equal(0.9)
+            expect(bgm["volume"]).to_equal(0.35)
+
+        def it_stops_at_full(game):
+            _base(game).play_sound("base_bgm", volume=2)
+            _base(game).set_sound_volume("base_bgm", 3)
+            expect(game.display.played[-1]["volume"]).to_equal(1.0)
+            expect([m["volume"] for m in _sent(game, "set_volume")]).to_equal([1.0])
 
         def it_changes_nothing_that_isnt_playing(game):
             _base(game).set_sound_volume("base_bgm", 0.9)

@@ -483,7 +483,8 @@ class _Playing(_Showing):
     ) -> None:
         """Play a sound, or one of a sound pool's (MPF: ``sound_player``).
 
-        ``priority`` is added to the sound's own (``sounds:``); the others replace it.
+        ``volume`` multiplies the sound's own (``sounds:``), up to full; ``priority`` is added to
+        its own; the others replace its own.
         ``start_at``: seconds into the file. ``delay``: seconds to wait first. ``fade_in``: seconds
         to come up to its volume; ``fade_out``: seconds to go quiet when it's stopped.
         ``events_when_played`` are posted as it's heard starting, and ``events_when_stopped`` once
@@ -516,8 +517,8 @@ class _Playing(_Showing):
             self.machine.media.stop_sound(self._mode, sound, fade_out)
 
     def set_sound_volume(self, sound: str, volume: float) -> None:
-        """Change how loud a sound (or a pool's) this mode played is, as it plays: 0.0 to 1.0, in
-        place of its own volume."""
+        """Change how loud a sound (or a pool's) this mode played is, as it plays: ``volume`` times
+        its own, up to full."""
         if self.machine.media is not None:
             self.machine.media.set_sound_volume(self._mode, sound, volume)
 

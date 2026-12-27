@@ -55,7 +55,7 @@ class Base(Mode):
 
 | Option | | MPF `sound_player` |
 |---|---|---|
-| `volume` | replaces the sound's volume | `volume` |
+| `volume` | multiplies the sound's volume, up to full: `0.5` is half as loud, `2` twice | `volume` replaces it |
 | `loops` | replaces its loops: `0` once, `-1` forever, `2` three times | `loops` |
 | `priority` | added to its priority | `priority` |
 | `start_at` | seconds into the file, the first time through | `start_at` |
@@ -70,8 +70,8 @@ name), over its `fade_out`; `self.stop_sound("base_bgm", fade_out=0.75)` takes
 another. One still waiting on its `delay` doesn't play. **When a mode stops, its sounds stop** or finish the loop they're on,
 as each sound's `mode_end_action` says, and its delayed sounds don't play.
 
-`self.set_sound_volume("base_bgm", 0.8)` changes how loud it is while it
-plays, in place of its own volume (0.0 to 1.0): a loop that builds as the
+`self.set_sound_volume("base_bgm", 1.2)` changes how loud it is while it
+plays: its own volume times that, up to full. A loop that builds as the
 player gets closer. The next time it's played, it has its own again.
 
 ### What things sound like

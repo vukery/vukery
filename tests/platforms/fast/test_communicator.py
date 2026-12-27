@@ -1,6 +1,6 @@
 """What a FAST board's serial connection does when things go wrong: a port that won't open, the
-wrong processor on a port, bytes that aren't text, a port that closes. And what it logs with
-the fast: debug setting."""
+wrong processor on a port, bytes that aren't text (dropped), a port that closes. And what it logs
+with the fast: debug setting."""
 
 import logging
 
@@ -40,16 +40,16 @@ def describe_a_fast_connection():
 
         expect(rig.host.stopped).to_equal("FAST Serial port mismatch")
 
-    def it_stops_the_machine_on_bytes_that_arent_text(rig, caplog):
-        board = rig.boards["com6"]
-        board.queue.append("")
-        board.read = lambda length: b"\xff\xfe\r"
+    def it_drops_bytes_that_arent_text_and_keeps_reading(rig, caplog):
+        read = []
+        _net(rig)._received = read.append
 
         with caplog.at_level(logging.WARNING):
-            rig.settle()
+            _net(rig).parse_incoming_raw_bytes(b"\x82\x35\xffER:P\rXX:F\r")   # noise on a reply
 
         expect(caplog.text).to_contain("Interference / bad data received")
-        expect(rig.host.stopped).to_contain("can't decode")
+        expect(read).to_equal(["XX:F"])
+        expect(rig.host.stopped).to_be_none()
 
     def it_ignores_them_while_clearing_the_boards_buffer(rig):
         _net(rig).ignore_decode_errors = True

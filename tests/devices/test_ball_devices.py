@@ -206,6 +206,19 @@ def describe_ejecting_to_the_playfield():
         finally:
             rig.stop()
 
+    def it_keeps_no_ball_for_the_playfield_once_it_gives_up(tmp_path):   # MPF #2023
+        def two_tries(config):
+            config["ball_devices"]["bd_trough"] |= {"max_eject_attempts": 2, "eject_timeouts": "2s"}
+
+        rig = _rig(tmp_path, _devices, two_tries, will_simulate_balls=False)
+        try:
+            rig.start_game()
+            rig.advance(10)
+            expect(rig.machine.trough().state).to_equal("eject_broken")
+            expect(rig.machine.playfield.available).to_equal(0)
+        finally:
+            rig.stop()
+
     def it_fires_the_jam_pulse_while_the_jam_switch_is_closed(tmp_path):
         def jam(config):
             config["ball_devices"]["bd_trough"] |= {
@@ -338,6 +351,29 @@ def describe_eject_all_events():
             rig.post("empty_the_lock")
             rig.advance(5)
             expect(rig.machine.coils["c_lock"].pulses).to_equal(2)
+        finally:
+            rig.stop()
+
+    def it_counts_every_ball_that_leaves_on_one_pulse(tmp_path):   # MPF #2099: a post drops
+        def eject_all(config):
+            config["ball_devices"]["bd_lock"]["eject_all_events"] = "empty_the_lock"
+
+        rig = _rig(tmp_path, _devices, eject_all, will_simulate_balls=False)
+        try:
+            lock, playfield = rig.machine.ball_devices["bd_lock"], rig.machine.playfield
+            rig.switch("s_lock1", state="active")
+            rig.switch("s_lock2", state="active")
+            lock.baseline()
+            rig.post("empty_the_lock")
+            while not rig.machine.coils["c_lock"].pulses:
+                rig.advance(0.01)
+            rig.switch("s_lock1", state="inactive")
+            rig.switch("s_lock2", state="inactive")
+            rig.advance(20)
+            expect(rig.machine.coils["c_lock"].pulses).to_equal(1)
+            expect((lock.state, lock.available, len(lock._queue))).to_equal(("idle", 0, 0))
+            expect((playfield.balls, playfield.available)).to_equal((2, 2))
+            expect(rig).not_to_have_posted("balldevice_bd_lock_ball_missing")
         finally:
             rig.stop()
 

@@ -328,21 +328,20 @@ class FastSerialCommunicator(_Sending):
             self.received_msg = self.received_msg[pos + 1:]
             if not msg:
                 continue
-            if (msg := self._decoded(msg)) is None:
+            if self.host.is_shutting_down:
                 return
-            self._received(msg)
+            if (msg := self._decoded(msg)) is not None:
+                self._received(msg)
 
     def _decoded(self, msg):
-        """The message as text; as it came, if it isn't text and that's ignored; None while shutting down."""
+        """The message as text. One that isn't text: as it came while the board's buffer is cleared,
+        and once connected, None: noise on the line (MPF #2051), dropped so it can't stop the
+        game. What's lost is asked for again."""
         try:
             return msg.decode()
         except UnicodeDecodeError:
-            if self.host.is_shutting_down:
-                return None
             self.log.warning("Interference / bad data received: %s", msg)
-            if not self.ignore_decode_errors:
-                raise
-        return msg
+        return msg if self.ignore_decode_errors else None
 
     def _received(self, msg):
         if self.port_debug:
