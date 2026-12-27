@@ -5,7 +5,7 @@ some are there on purpose. A line with the comment ``# smells fine`` is left out
 
 It finds:
 
-- names that look misspelled, and events nobody posts;
+- names that look misspelled, events nobody posts, and events two things post;
 - switches, coils, lights, player variables, scenes, shows, sounds and pictures nothing uses;
 - display text kept in player variables;
 - a color typed in file after file, and the same function written twice;
@@ -30,6 +30,7 @@ from vukery.core.cue import elevated
 from vukery.core.mode_loading import BUILT_IN_MODES, NOT_MODES, OPTIONAL_MODES, game_modes
 from vukery.core.yaml_values import mapping, names
 from vukery.devices.color_names import NAMED_RGB_COLORS
+from vukery.event_names import NAMED_FOR_THE_MODE, POSTS, vukerys_own
 from vukery.modes.maintenance import Maintenance
 from vukery.sizes import too_big
 
@@ -768,9 +769,125 @@ def mode_names(game: Game) -> Iterator[Smell]:
                 )
 
 
+@dataclass(frozen=True)
+class Thing:
+    """Something with a name that posts events named for it: a switch, a mode, a bank…"""
+
+    kind: str       # as event_names.POSTS has it
+    name: str
+    where: str      # "" for vukery's own
+
+    def __str__(self) -> str:
+        kind = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", self.kind).lower()
+        return f"the {kind} {self.name}" + (f" ({self.where})" if self.where else ", vukery's")
+
+    def posts(self) -> set[str]:
+        return {template.replace("{}", self.name) for template in POSTS[self.kind]}
+
+
+CONFIGURED = {
+    "switches": "switch",
+    "ball_devices": "ball device",
+    "drop_targets": "drop target",
+    "drop_target_banks": "drop target bank",
+}
+
+
+def _configured(game: Game) -> Iterator[Thing]:
+    """The switches, their tags, the ball devices and the drop targets in the config."""
+    tags: dict[str, str] = {}
+    for section, kind in CONFIGURED.items():
+        for name, entry in game.config.section(section).items():
+            where = game.where(*game.in_config(name))
+            yield Thing(kind, name, where)
+            for tag in _tags(entry) if section == "switches" else ():
+                tags.setdefault(tag, where)
+    yield from (Thing("switch tag", tag, where) for tag, where in tags.items())
+
+
+def _modes(game: Game) -> Iterator[Thing]:
+    """The modes, vukery's and the game's, and their tags."""
+    built_ins = _built_ins(game)
+    own = _own_modes(game, built_ins)
+    _, tags = _starts_and_tags(built_ins, own)
+    for name in sorted(set(built_ins) | set(own)):
+        where = game.where(own[name][0].path, own[name][1].lineno) if name in own else ""
+        yield Thing("mode", name, where)
+        yield from (Thing("mode tag", tag, where) for tag in tags.get(name, ()))
+
+
+def _declared_parts(game: Game) -> Iterator[Thing]:
+    """The parts the game's modes declare (``lanes = Bank(...)``), each by the name it posts as."""
+    for source in game.sources:
+        if source.mode == "shared":
+            continue      # a part there is each mode's that uses it
+        for cls in (node for node in source.tree.body if isinstance(node, ast.ClassDef)):
+            for node in cls.body:
+                if thing := _part(game, source, node):
+                    yield thing
+
+
+def _part(game: Game, source: Source, node: ast.stmt) -> Thing | None:
+    match node:
+        case ast.Assign(targets=[ast.Name(id=attribute)], value=ast.Call(func=func, keywords=kw)):
+            kind = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            if kind not in POSTS or not kind[0].isupper():
+                return None
+            name = _part_name(kw, source.mode if kind in NAMED_FOR_THE_MODE else attribute)
+            return Thing(kind, name, game.where(source.path, node.lineno))
+        case _:
+            return None
+
+
+VUKERY = Thing("mode", "itself", "")     # what vukery posts itself
+
+
+def _posting(game: Game) -> dict[str, set[Thing]]:
+    """Each event, and the things that post it."""
+    posting: dict[str, set[Thing]] = defaultdict(set)
+    for thing in chain(_configured(game), _modes(game), _declared_parts(game)):
+        for event in thing.posts():
+            posting[event].add(thing)
+    return posting
+
+
+def _clashes(game: Game) -> dict[tuple[Thing, Thing], list[str]]:
+    """Each two things, the game's first, and the events they both post."""
+    pairs: dict[tuple[Thing, Thing], list[str]] = defaultdict(list)
+    for event, things in sorted(_posting(game).items()):
+        ordered = sorted(things, key=lambda thing: (not thing.where, thing.where, thing.name))
+        ordered += [VUKERY] if event in vukerys_own() else []
+        for other in ordered[1:] if ordered[0].where else ():
+            pairs[(ordered[0], other)].append(event)
+    return pairs
+
+
+def _part_name(keywords: list[ast.keyword], default: str) -> str:
+    """Its ``name=``, or else its mode's or its attribute's, as its kind takes."""
+    for keyword in keywords:
+        value = keyword.value
+        if keyword.arg == "name" and isinstance(value, ast.Constant) and value.value:
+            return str(value.value)
+    return default
+
+
+def clashing_events(game: Game) -> Iterator[Smell]:
+    """Two things that post the same event, or one that posts an event vukery posts itself: a
+    handler waiting for it can't tell which happened."""
+    for (first, other), events in _clashes(game).items():
+        said = ", ".join(repr(event) for event in events)
+        also = "vukery posts it itself" if other is VUKERY else f"{other} posts it too"
+        yield Smell(
+            "Events two things post",
+            first.where,
+            f"{said}: {also}, so what waits for it can't tell which. Give one another name",
+        )
+
+
 CHECKS = (
     misspelled,
     unposted,
+    clashing_events,
     unused_devices,
     player_variables,
     unused_scenes_and_shows,

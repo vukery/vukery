@@ -17,7 +17,7 @@ off without it (``vuk it``'s production config says so).
   picks one, and both flippers together go back, and out from the top.
   Service buttons do the same: up, down, enter, esc.
 - **The menu:** TESTS (SWITCHES, COILS, LIGHTS), ADJUSTMENTS, COIL STRENGTH,
-  AUDITS, then the game's own items (``items``): picking one runs it. Last, when ``vuk on``'s
+  AUDITS, then the game's own items (``items``): picking one runs it. Last, when ``vuk up``'s
   service runs the machine, RESTART: vukery closes, and the service starts it
   again, with the config as it is then.
 - **The tests are grids** of every switch and coil, in the config's order,
@@ -330,7 +330,7 @@ class _Sizing(BuiltIn, built_in=True):
         return [*pages, *((item.label, item) for item in (*self.items, *self._service_items()))]
 
     def _service_items(self) -> tuple[MenuItem, ...]:
-        """What only makes sense when vuk on's service starts vukery again after it closes."""
+        """What only makes sense when a service starts vukery again after it closes."""
         if not self.machine.is_service:
             return ()
         if (self.machine.config.game_dir / ".git").exists():

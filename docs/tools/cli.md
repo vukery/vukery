@@ -10,7 +10,8 @@ vuk it --font Ubuntu  # change it: every text's font
 vuk me             # play the game on your computer, with the dashboard
 vuk us             # run the game the way a machine does: displays full screen
 vuk you            # run the specs, with coverage
-vuk on             # on the machine: run the game as a service, from boot
+vuk up             # on a desktop Linux machine: run the game as a service, from boot
+vuk on             # on the machine: start the game, or restart it if it's running
 vuk off            # stop it
 vuk what           # what's here? check your setup
 vuk what fonts     # every font a text can use, to copy
@@ -91,12 +92,13 @@ VUK_LOG=debug vuk us
 | `vuk me --from [ADDRESS]` | **works** | The dashboard [watching a machine](dashboard.md#watching-a-machine) that's running, over ssh: its switches, coils, lights, modes and displays, live. It changes nothing on the machine. | `mpf monitor` on a machine |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). The whole suite fails under [a coverage floor](../testing/index.md#a-coverage-floor) (`fail_under`), if you give one. The whole suite [runs on every core](../testing/index.md#every-core). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). It keeps each spec's history in `tests/log/`, and finds the pick a [flaky spec](../testing/index.md#flaky-specs) fails on; `--entirely` looks for every spec that can fail by chance. | `mpf test` |
 | `vuk us` | **works** | Runs the game and a full-screen media controller per display, on the development platform or on real hardware (`VUK_ENV=production`). On the development platform you can also type a switch name in the terminal to tap it. | `mpf`, `mpf game`, `mpf both` |
-| `vuk on` | **works** on Linux | Runs the game as a systemd service: `vuk us` in production, from boot, started again if it stops (see [Running a machine](../running/index.md#from-boot-vuk-on)). `--status` says whether it's running; `--print` shows the files it would install. | |
-| `vuk off` | **works** on Linux | Stops the service (it starts again at boot, or with `vuk on`). `--remove` takes it away. | |
+| `vuk up` | **works** on Linux | Sets a desktop Linux machine up to run the game as a systemd service, and starts it: `vuk us` in production, from boot, started again if it stops (see [Running a machine](../running/index.md#from-boot-vuk-up)). `--print` shows the files instead. On [vukery-os](../running/vukery-os.md), which runs the game itself, it says so and does nothing | |
+| `vuk down` | **works** on Linux | Takes away the service, and all `vuk up` set up | |
+| `vuk on` | **works** on Linux | Starts the game's service, `vuk up`'s or vukery-os's; if the game is running, restarts just the game, as RESTART in maintenance does ([how](../running/index.md#starting-restarting-and-stopping-vuk-on-and-vuk-off)). `--status` says whether it's running | |
+| `vuk off` | **works** on Linux | Stops the game's service (it starts again at boot, or with `vuk on`) | |
 | `vuk update` | **works** | Brings a game from git up to its newest release (or `main`'s tip, with no releases yet), as the maintenance menu's [UPDATE](../modes/built-in/maintenance.md#update) does, then vukery-os on a machine that runs it (for the next power-on). Restart the game to run it. | |
 | `vuk in CODE` | **works** | Sends the game (and your SSH keys) to a machine that [vukery-os](../running/vukery-os.md) is installing: type the code its screen shows. It checks the machine's key against the code, then copies over SSH and brings back the machine's deploy key. `vuk in CODE ADDRESS` if `vukery-installer.local` isn't found. | |
 | `vuk over` | **works** | Pulls a game the machine recorded and plays it again here, on virtual time, with its log: see [Replaying a game](over.md). `--list` lists them; `--logs` also pulls the machine's log for the game. | |
-| `vuk up` | planned | What's up: a terminal view of a running game; works over SSH | `mpf -t` |
 | `vuk with` | **works** | A Python prompt in the running game, or `vuk with FILE` to run a script in it: see [below](#vuk-with) | `mpf service` |
 | `vuk around scan` | planned | Lists boards and firmware | `mpf hardware scan` |
 | `vuk around switches` | planned | Shows switch changes live | |
@@ -165,7 +167,7 @@ print(machine.game.player.score)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.2.35<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.3.0<!--/version-->`) |
 
 ## Coming from MPF
 

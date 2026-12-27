@@ -52,7 +52,7 @@ think one is wrong, say so instead of working around it.
   JSON media protocol. The default media controller uses pyglet, and the
   engine never imports any media library.
 - **Every `vuk` command reads as "vuk ___"** (`vuk it`, `vuk me`, `vuk us`,
-  `vuk you`, `vuk on`, `vuk off`, `vuk what`…). Name a new one the same way.
+  `vuk you`, `vuk up`, `vuk on`, `vuk off`, `vuk what`…). Name a new one the same way.
 - **The CLI is `vuk`.** Environment variables, not flags, set the
   environment and logging: `VUK_ENV` (default `development`) and `VUK_LOG`
   (one level for everything: `debug`, `info`, `warning` or `error`).

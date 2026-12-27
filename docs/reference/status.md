@@ -1,6 +1,6 @@
 # Status
 
-This page is for vukery **<!--version-->0.2.35<!--/version-->**. It lists what exists today, so the
+This page is for vukery **<!--version-->0.3.0<!--/version-->**. It lists what exists today, so the
 rest of the docs never describe something as if it already works. It follows the
 sidebar: each part links to its page, and says what comes later.
 
@@ -63,7 +63,7 @@ sidebar: each part links to its page, and says what comes later.
 - **[Maintenance](../modes/built-in/maintenance.md):** any time (it ends a game going
   on), from start + both flippers or service buttons: the switch, coil and light
   tests, adjustments (with their resets), coil strength, audits, a game's own menu
-  items, and RESTART and UPDATE under `vuk on` or vukery-os. On by default in
+  items, and RESTART and UPDATE under `vuk up` or vukery-os. On by default in
   production and test, off in development (`maintenance: is_enabled`).
 
 ## Shows, scenes and sound
@@ -143,7 +143,7 @@ sidebar: each part links to its page, and says what comes later.
   that installs to the machine's disk and boots straight into the game: read-only,
   in two slots, updated with `vukery-os update` or from a stick. A game comes from
   the stick, git, `vuk in`, or SSH. It runs both machines.
-- **[`vuk on`](../running/index.md#from-boot-vuk-on):** a desktop Linux running the
+- **[`vuk up`](../running/index.md#from-boot-vuk-up):** a desktop Linux running the
   game from boot.
 - **[Settings and audits](../running/settings-and-audits.md):** `machine_vars:`,
   `settings:` (every machine has `volume`, `balls_per_game` and `free_play`) and the
@@ -157,8 +157,8 @@ sidebar: each part links to its page, and says what comes later.
 ## Tools
 
 - **[The `vuk` command](../tools/cli.md):** `vuk it`, `vuk me`, `vuk us`, `vuk you`,
-  `vuk on`, `vuk off`, `vuk update`, `vuk in`, `vuk over`, `vuk what` and `vuk with`
-  work. **Not yet:** `vuk up`, `vuk around`, `vuk this`, `vuk knows` and `vuk that`, which
+  `vuk up`, `vuk down`, `vuk on`, `vuk off`, `vuk update`, `vuk in`, `vuk over`, `vuk what` and
+  `vuk with` work. **Not yet:** `vuk around`, `vuk this`, `vuk knows` and `vuk that`, which
   say they aren't built yet.
 - **[The dashboard](../tools/dashboard.md) (`vuk me`):** a window on your computer (not a
   browser page), with the game's modes,

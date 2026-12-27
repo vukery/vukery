@@ -31,13 +31,6 @@ def describe_the_docs_coverage():
     def it_names_every_event_vukery_posts():
         expect(docs_coverage.events_named().missing).to_equal([])
 
-    def it_finds_events_whose_names_are_put_together():
-        found = docs_coverage.events()
-        expect(found).to_contain("mode_{}_started")        # a value a method is called with
-        expect(found).to_contain("sw_{}_inactive")         # one of two, set in the function
-        expect(found).to_contain("drop_target_{}_down")    # one of two, in the f-string
-        expect(found).to_contain("match_no_match")         # one of two names
-
     def it_has_a_changelog_entry_for_changes_since_the_last_tag():
         expect(docs_coverage.changelog_kept().missing).to_equal([])
 

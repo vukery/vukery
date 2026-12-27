@@ -20,10 +20,8 @@ import inspect
 import re
 import subprocess
 import sys
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cache
-from itertools import product
 from pathlib import Path
 
 import griffe
@@ -33,6 +31,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.api_reference import classes, exported, members, settings, where
+from vukery.event_names import posted
 
 DOCS = ROOT / "docs"
 CODE = ROOT / "vukery"
@@ -227,82 +226,9 @@ def members_described() -> Line:
 # --- events
 
 
-POSTING = {"post", "post_boolean", "post_relay", "post_queue", "post_async", "post_queue_async",
-           "post_relay_async"}
-
-
-def strings(node: ast.expr, known: dict[str, set[str]]) -> set[str] | None:
-    """The names an expression can be, ``{}`` for what's only known as it runs; ``None`` for a
-    name that's the game's own (an entry's event, a prize's)."""
-    match node:
-        case ast.Constant(value=str(value)):
-            return {value}
-        case ast.Name(id=name) if name in known:
-            return known[name]
-        case ast.IfExp(body=body, orelse=orelse):
-            either = strings(body, known), strings(orelse, known)
-            return either[0] | either[1] if None not in either else None
-        case ast.JoinedStr(values=values):
-            parts = [strings(value, known) or {"{}"} for value in values]
-            return {"".join(choice) for choice in product(*parts)}
-        case ast.FormattedValue(value=value):
-            return strings(value, known)
-        case ast.BinOp(op=ast.Add(), left=left, right=right):
-            parts = [strings(left, known) or {"{}"}, strings(right, known) or {"{}"}]
-            return {"".join(choice) for choice in product(*parts)}
-    return None
-
-
-def calls(tree: ast.Module) -> dict[str, list[ast.Call]]:
-    """Each method or function a file calls by name (``self._post_tags("started")``)."""
-    found: dict[str, list[ast.Call]] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(
-                node.func, "id", None)
-            if name:
-                found.setdefault(name, []).append(node)
-    return found
-
-
-def given(function: ast.FunctionDef | ast.AsyncFunctionDef, called: list[ast.Call]) -> dict:
-    """What a function's parameters are given where it's called, when that's always a string."""
-    known = {}
-    names = [arg.arg for arg in function.args.args if arg.arg not in ("self", "cls")]
-    for index, name in enumerate(names):
-        values = [strings(call.args[index], {}) if len(call.args) > index else None
-                  for call in called]
-        if values and None not in values:
-            known[name] = set().union(*values)
-    return known
-
-
-def assigned(function: ast.FunctionDef | ast.AsyncFunctionDef, known: dict) -> dict:
-    """Its local names set once to a string, or to one of two (``"active" if state else …``)."""
-    for node in ast.walk(function):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            target = node.targets[0]
-            if isinstance(target, ast.Name) and (found := strings(node.value, known)):
-                known = known | {target.id: found}
-    return known
-
-
-def posted_in(path: Path) -> Iterator[str]:
-    tree = ast.parse(path.read_text())
-    called = calls(tree)
-    for function in ast.walk(tree):
-        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
-            known = assigned(function, given(function, called.get(function.name, [])))
-            for node in ast.walk(function):
-                if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                        and node.func.attr in POSTING and node.args):
-                    yield from strings(node.args[0], known) or ()
-
-
-@cache
 def events() -> frozenset[str]:
     """Every event vukery posts, ``{}`` where a name goes (``multiball_{}_started``)."""
-    return frozenset(event for path in CODE.rglob("*.py") for event in posted_in(path))
+    return posted()
 
 
 @cache
@@ -360,7 +286,7 @@ def changelog_kept() -> Line:
     """Changes to vukery since the last tag have an entry under Unreleased: unless the version's
     been bumped, when its own section has them. Without the tags (a shallow clone), it can't say."""
     tag = git("describe", "--tags", "--abbrev=0", "--match", "v*")
-    from scripts.docs_hooks import version  # noqa: PLC0415: the version's kept there
+    from scripts.docs_hooks import version  # the version's kept there
     if not tag or tag != f"v{version()}":
         return Line("Changes with a changelog entry", 0)
     changed = git("diff", "--name-only", tag, "--", "vukery").splitlines()

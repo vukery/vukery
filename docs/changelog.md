@@ -5,7 +5,22 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.2.35<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.0<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.3.0 (2026-12-27)
+
+- **`vuk up` and `vuk down`, `vuk on` and `vuk off`:** `vuk up` sets a desktop Linux machine up to
+  run the game from boot (what `vuk on` did), and `vuk down` takes it away (`vuk off --remove`).
+  `vuk on` and `vuk off` start and stop the game, under `vuk up`'s service or vukery-os's
+  (`vukery`): with the game running, `vuk on` restarts just the game, as RESTART in maintenance
+  does, leaving the service as it is. On vukery-os, `vuk up` and `vuk down` say the system runs
+  the game, and do nothing. The planned `vuk up` terminal view is dropped: `vuk me --from` watches a
+  running machine.
+- **Events two things post,** in `vuk what smells`: two things whose names make the same event (a
+  bank and a counter both named `lanes` post `lanes_complete`), or one that makes an event vukery
+  posts itself (a mystery named `extra_ball` posts `extra_ball_awarded`). It knows what each kind
+  of thing posts from `vukery/event_names.py`, which reads every event vukery posts from its
+  code; a spec keeps the two in step.
 
 ## 0.2.35 (2026-12-27)
 
@@ -991,7 +1006,7 @@ player variables.
   updater and "Authentication is required" windows from starting. If the machine comes up at the sign-in screen instead of the
   desktop, vukery tries the auto-login again before the game starts. Run
   `vuk on` once more on the machine, then reboot, to get it. See
-  [From boot](running/index.md#from-boot-vuk-on).
+  [From boot](running/index.md#from-boot-vuk-up).
 
 ## 0.0.74 (2026-12-13)
 
@@ -1457,7 +1472,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   (Ubuntu), on Xorg, with GNOME's idle blanking and lock screen off.
   `vuk off --remove` takes it all away, and puts GDM's config back.
 - **No mouse cursor** over the full-screen displays `vuk us` opens, on any
-  desktop. See [Running a machine](running/index.md#from-boot-vuk-on).
+  desktop. See [Running a machine](running/index.md#from-boot-vuk-up).
 
 ## 0.0.36 (2026-11-28)
 
@@ -1465,7 +1480,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   (Linux): from boot, once the display is up, started again if it stops, the
   screen kept from blanking, and udev rules that keep ModemManager off the
   FAST boards. `--status`, `--print` and `--remove`. See
-  [Running a machine](running/index.md#from-boot-vuk-on).
+  [Running a machine](running/index.md#from-boot-vuk-up).
 - **Every command reads as "vuk ___":** `vuk health` is now `vuk what`, and the
   `vuk test` alias is gone (`vuk you` runs the specs). The planned commands are
   `vuk up` (a view of a running game), `vuk with` (a prompt in it),

@@ -116,23 +116,25 @@ def _add_runs(commands: Any) -> None:
 
 
 def _add_service(commands: Any) -> None:
-    """vuk on and vuk off: the game as a service."""
-    on = commands.add_parser(
-        "on",
-        help="run the game as a service on a Linux machine: at boot, and again if it stops (sudo)",
+    """vuk up and vuk down, vuk on and vuk off: the game as a service."""
+    up = commands.add_parser(
+        "up",
+        help="set a Linux machine up to run the game at boot, and again if it stops, and start it"
+        " (sudo; vukery-os does it itself)",
     )
-    on.add_argument("--status", action="store_true", help="is it running?")
-    on.add_argument(
+    up.add_argument(
         "--print",
         dest="show",
         action="store_true",
         help="show the service and udev files, install nothing",
     )
-    off = commands.add_parser(
-        "off",
-        help="stop the service (it starts again at boot, or with vuk on)",
+    commands.add_parser("down", help="take away the service, and all vuk up set up (sudo)")
+    on = commands.add_parser(
+        "on",
+        help="start the game's service; with the game running, restart just the game",
     )
-    off.add_argument("--remove", action="store_true", help="take the service away for good")
+    on.add_argument("--status", action="store_true", help="is it running?")
+    commands.add_parser("off", help="stop the game (it starts again at boot, or with vuk on)")
 
 
 def _add_into(commands: Any) -> None:
@@ -175,8 +177,7 @@ def _add_over(commands: Any) -> None:
 
 
 def _add_tools(commands: Any) -> None:
-    """vuk up, update, with and around: a running game, and its hardware."""
-    commands.add_parser("up", help="what's up: a terminal view of a running game (MPF: mpf -t)")
+    """vuk update, with and around: a running game, and its hardware."""
     commands.add_parser(
         "update",
         help="bring a game from git up to its newest release (or main's tip, with no releases)",
@@ -1128,7 +1129,7 @@ def _report_update(result: Any, system: Any) -> None:
     if system is not None:
         print(system.message)
     if result.changed:
-        print("Restart the game to run it (vuk off, then vuk on, or RESTART in maintenance).")
+        print("Restart the game to run it: vuk on (or RESTART in maintenance).")
     if system is not None and system.changed:
         print("The next power-on runs the new vukery-os (or now: sudo reboot).")
 
@@ -1183,17 +1184,28 @@ def _me(args: argparse.Namespace) -> int:
     return _run(args)
 
 
+def _up(args: argparse.Namespace) -> int:
+    from vukery import service
+
+    return service.up(Path(args.game_dir), show=args.show)
+
+
+def _down(args: argparse.Namespace) -> int:
+    from vukery import service
+
+    return service.down(Path(args.game_dir))
+
+
 def _on(args: argparse.Namespace) -> int:
     from vukery import service
 
-    doing = "status" if args.status else "show" if args.show else "start"
-    return service.on(Path(args.game_dir), doing)
+    return service.on(Path(args.game_dir), status=args.status)
 
 
 def _off(args: argparse.Namespace) -> int:
     from vukery import service
 
-    return service.off(Path(args.game_dir), remove=args.remove)
+    return service.off(Path(args.game_dir))
 
 
 def _with(args: argparse.Namespace) -> int:
@@ -1221,6 +1233,8 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "you": _specs,
     "me": _me,
     "us": _run,
+    "up": _up,
+    "down": _down,
     "on": _on,
     "off": _off,
     "update": lambda args: _update(Path(args.game_dir)),

@@ -644,8 +644,8 @@ def describe_the_commands():
     @pytest.mark.parametrize(
         ("argv", "module", "function", "given"),
         [
-            (["on", "--status"], "vukery.service", "on", ("status",)),
-            (["off", "--remove"], "vukery.service", "off", {"remove": True}),
+            (["on", "--status"], "vukery.service", "on", {"status": True}),
+            (["up", "--print"], "vukery.service", "up", {"show": True}),
             (["with", "poke.py"], "vukery.prompt", "main", ("poke.py",)),
             (["over", "--list"], "vukery.over", "main", (Asked(is_listing=True),)),
             (["in", "4821-7730-a3f9"], "vukery.pairing", "main", ("4821-7730-a3f9", None)),

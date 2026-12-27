@@ -124,7 +124,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 ## Running it
 
 ```console
-VUK_ENV=production vuk us   # or, to run it from boot: vuk on
+VUK_ENV=production vuk us   # or, to run it from boot: vuk up
 ```
 
 vukery opens the serial ports with pyserial, on Linux and macOS. On Linux,

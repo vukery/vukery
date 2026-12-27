@@ -6,7 +6,7 @@
     [releases](https://github.com/vukery/vukery-os/releases) install and run
     [COMBAT](https://github.com/deathsave/combat) and
     [Grand Prix](https://github.com/deathsave/grand-prix). A desktop Linux
-    with [`vuk on`](index.md#from-boot-vuk-on) still works too.
+    with [`vuk up`](index.md#from-boot-vuk-up) still works too.
 
 vukery-os is Debian with only what a game needs, and no desktop. You download
 the image, flash it to a USB stick and boot the cabinet PC from it. A few
@@ -229,11 +229,13 @@ the game uses it:
   `/etc/vukery-os/screens`. It's a script of `xrandr` lines that places each
   monitor before the game starts.
 
-**Don't run `vuk on` on vukery-os:** the system already starts the game.
+**The system starts the game** (its service is `vukery`), so there's nothing for
+[`vuk up`](index.md#from-boot-vuk-up) to set up: it says so, and so does `vuk down`.
+[`vuk on` and `vuk off`](index.md#starting-restarting-and-stopping-vuk-on-and-vuk-off) start,
+restart and stop it, as on any machine.
 
 ## Planned
 
-- `vuk on` noticing vukery-os.
 - `rsync` on the machine, to copy a game over with what you've deleted deleted too.
 - Signed updates: today, an update is checked against the release's
   `SHA256SUMS`, downloaded over HTTPS.

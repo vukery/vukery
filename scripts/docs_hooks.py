@@ -58,11 +58,11 @@ def on_config(config: Any, **_: Any) -> Any:
 
 def on_files(files: Any, config: Any, **_: Any) -> Any:
     """The API reference's pages, written from the code as the site's built."""
-    from mkdocs.structure.files import File  # noqa: PLC0415: only as the site's built
+    from mkdocs.structure.files import File  # only as the site's built
 
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from scripts import api_reference, docs_coverage  # noqa: PLC0415: they import vukery
+    from scripts import api_reference, docs_coverage  # they import vukery
 
     written = api_reference.pages() | {"events.md": docs_coverage.events_page()}
     for name, text in written.items():

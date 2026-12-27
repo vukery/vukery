@@ -7,7 +7,9 @@
 
 **A machine runs [vukery-os](vukery-os.md):** flash it to a USB stick, boot the
 cabinet PC from it, and it installs itself and boots straight into the game. A
-desktop Linux can run a game from boot too, with [`vuk on`](#from-boot-vuk-on).
+desktop Linux can run a game from boot too, with [`vuk up`](#from-boot-vuk-up). Either way,
+[`vuk on` and `vuk off`](#starting-restarting-and-stopping-vuk-on-and-vuk-off) start, restart
+and stop it.
 
 This section is about the machine itself: its environments, getting it ready for
 people who aren't you, the [settings and audits](settings-and-audits.md) it keeps,
@@ -56,18 +58,18 @@ A few things are worth changing before it goes out:
   in the engine everywhere, and FAST's watchdog turns them off if the computer
   stops ([CobraPin](../hardware/cobrapin.md) boards have none).
 
-## From boot: `vuk on`
+## From boot: `vuk up`
 
-On a desktop Linux (Xubuntu, Ubuntu), `vuk on` sets the machine up. A machine
+On a desktop Linux (Xubuntu, Ubuntu), `vuk up` sets the machine up. A machine
 that runs [vukery-os](vukery-os.md) needs none of this: it's built in.
 
 On the machine (Linux), once, in the game's folder:
 
 ```console
-vuk on               # set the machine up and start the game (asks for your password: sudo)
+vuk up               # set the machine up and start the game (asks for your password: sudo)
 ```
 
-That's all: a game needs no setup files of its own. `vuk on`:
+That's all: a game needs no setup files of its own. `vuk up`:
 
 - installs `vukery-<folder>.service`, which runs `uv run vuk us` with
   `VUK_ENV=production` in the game folder, as you, once the display is up. It
@@ -84,7 +86,7 @@ That's all: a game needs no setup files of its own. `vuk on`:
     (`/etc/lightdm/lightdm.conf.d/50-vukery.conf`);
   - **Ubuntu (GDM):** sets auto-login and turns Wayland off in
     `/etc/gdm3/custom.conf`, keeping your file as `custom.conf.vukery-backup`
-    (`vuk off --remove` puts it back). The service also turns off GNOME's
+    (`vuk down` puts it back). The service also turns off GNOME's
     idle blanking and lock screen;
   - with another login manager, it says to turn on auto-login in its
     settings;
@@ -108,15 +110,31 @@ That's all: a game needs no setup files of its own. `vuk on`:
 Then reboot once to see it all come up by itself.
 
 ```console
-vuk on --status      # is it running?
 journalctl -u vukery-combat -f   # follow its output
-vuk off              # stop it; it starts again at the next boot
-vuk off --remove     # take it all away (your group membership stays)
-vuk on --print       # show the files vuk on writes, install nothing
+vuk down             # take it all away (your group membership stays)
+vuk up --print       # show the files vuk up writes, install nothing
 ```
 
-Run `vuk on` again after changing the game: it rewrites the files and
-restarts the service. **RESTART**, in the machine's own
+Run `vuk up` again after changing what it sets up (a new vukery that changes the service): it
+rewrites the files and restarts the service.
+
+## Starting, restarting and stopping: `vuk on` and `vuk off`
+
+On the machine, in the game's folder, under `vuk up`'s service or
+[vukery-os](vukery-os.md)'s:
+
+```console
+vuk on               # start the game; if it's running, restart just the game
+vuk on --status      # is it running?
+vuk off              # stop it; it starts again at the next boot, or with vuk on
+```
+
+Restarting stops `vuk us` cleanly, and the service starts it again a few seconds later: the
+service itself and what `vuk up` set up stay as they are. Run it after pulling a change to the
+game. Starting and stopping the service use `sudo`, which on vukery-os (0.0.11 and later) asks the
+game's user for no password.
+
+**RESTART**, in the machine's own
 [maintenance menu](../modes/built-in/maintenance.md#restart), restarts the game without a
 terminal, and **UPDATE** brings a game from git up to its newest release and restarts into it. `vuk us` stops cleanly on SIGTERM, which is how systemd
 stops it. Only one `vuk us` can run the hardware at a time: a second one says

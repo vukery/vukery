@@ -82,6 +82,50 @@ def note(self):
         files["modes/hunt/mode.py"] = mode.replace("Mode, on", "Mode, SkillShot, on")
         expect(_about(sniff(files), "sharp_missed")).to_equal([])
 
+
+def _parts_in_hunt(body, *imported):
+    files = _hunt(body)
+    mode = files["modes/hunt/mode.py"]
+    files["modes/hunt/mode.py"] = mode.replace("Mode, on", ", ".join((*imported, "Mode, on")))
+    return files
+
+
+def describe_events_two_things_post():
+    def it_finds_two_parts_with_one_name(sniff):
+        files = _parts_in_hunt("""
+lanes = Bank("s_target", "l_target")
+targets = Counter(steps=3, name="lanes")
+""", "Bank", "Counter")
+        found = _about(sniff(files), "posts it too")
+        expect(found).to_equal([
+            (
+                "modes/hunt/mode.py:7: 'lanes_complete': the counter lanes (modes/hunt/mode.py:8)"
+                " posts it too, so what waits for it can't tell which. Give one another name"
+            ),
+        ])
+
+    def it_finds_a_part_that_posts_one_of_vukerys_own(sniff):
+        fate = 'fate = Mystery(Prize("x", event="x"), name="extra_ball")'
+        files = _parts_in_hunt(fate, "Mystery", "Prize")
+        found = _about(sniff(files), "vukery posts it itself")
+        expect(len(found)).to_equal(1)
+        expect(found[0]).to_contain("'extra_ball_awarded'")
+
+    def it_takes_a_ball_saves_name_from_its_mode(sniff):
+        files = _parts_in_hunt("save = BallSave()", "BallSave")
+        war = _parts_in_hunt('save = BallSave(name="hunt")', "BallSave")["modes/hunt/mode.py"]
+        files["modes/war/mode.py"] = war.replace("class Hunt", "class War")
+        found = _about(sniff(files), "posts it too")
+        expect(len(found)).to_equal(1)
+        expect(found[0]).to_contain("'ball_save_hunt_enabled'")
+
+    def it_leaves_names_that_differ_alone(sniff):
+        files = _parts_in_hunt("""
+lanes = Bank("s_target", "l_target")
+targets = Counter(steps=3)
+""", "Bank", "Counter")
+        expect(_about(sniff(files), "posts it")).to_equal([])
+
 def describe_what_nothing_uses():
     def it_finds_devices(sniff):
         def edit(config):

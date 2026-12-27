@@ -358,7 +358,7 @@ class _Connecting(_Asking):
                 f"CobraPin chain {self.name}: the {kind} is plugged in, but the kernel's "
                 f"{THERMOMETER} driver (a USB thermometer's, with the same USB ID) has it, so "
                 f"it has no serial port: sudo modprobe -r {THERMOMETER}, then plug it in "
-                "again. vukery-os 0.0.8 and later keep it away (vuk on does elsewhere)"
+                "again. vukery-os 0.0.8 and later keep it away (vuk up does elsewhere)"
             )
         if not found:
             return HardwareError(

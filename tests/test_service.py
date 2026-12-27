@@ -81,9 +81,9 @@ def describe_the_service():
         expect(rules).to_contain('ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="0002"')
 
 
-def describe_vuk_on():
+def describe_vuk_up():
     def it_installs_the_files_then_starts_the_service(ran):
-        expect(service.on(GAME, run=ran.run, machine=_machine())).to_equal(0)
+        expect(service.up(GAME, run=ran.run, machine=_machine())).to_equal(0)
         expect([command for command, _ in ran]).to_equal(
             [
                 ["sudo", "tee", "/usr/local/lib/vukery-login.sh"],
@@ -101,7 +101,7 @@ def describe_vuk_on():
         BLACKLIST = ["sudo", "tee", "/etc/modprobe.d/vukery-legacy-opp.conf"]
 
         def it_keeps_the_thermometer_driver_off_them(ran):
-            service.on(GAME, run=ran.run, machine=_machine(legacy_boards=True))
+            service.up(GAME, run=ran.run, machine=_machine(legacy_boards=True))
             expect(ran[0][0]).to_equal(BLACKLIST)
             expect(ran[0][1]).to_contain("blacklist cytherm")
 
@@ -115,39 +115,35 @@ def describe_vuk_on():
             ran.append((list(command), text))
             return 1
 
-        expect(service.on(GAME, run=failing, machine=_machine())).to_equal(1)
+        expect(service.up(GAME, run=failing, machine=_machine())).to_equal(1)
         expect(len(ran)).to_equal(1)
 
-    def it_shows_the_status(ran):
-        service.on(GAME, "status", run=ran.run, machine=_machine())
-        expect(ran[0][0]).to_equal(["systemctl", "status", "--no-pager", "vukery-basic"])
-
     def it_prints_the_files_without_installing_anything(ran, capsys):
-        expect(service.on(GAME, "show", run=ran.run)).to_equal(0)
+        expect(service.up(GAME, show=True, run=ran.run)).to_equal(0)
         expect(ran).to_equal([])
         expect(capsys.readouterr().out).to_contain("/etc/systemd/system/vukery-basic.service")
 
     def it_explains_a_folder_that_isnt_a_game(ran, tmp_path, capsys):
-        expect(service.on(tmp_path, run=ran.run, machine=_machine())).to_equal(1)
+        expect(service.up(tmp_path, run=ran.run, machine=_machine())).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no config/ folder")
 
     def it_is_for_linux(monkeypatch, capsys):
         monkeypatch.setattr(service.sys, "platform", "darwin")
-        expect(service.on(GAME)).to_equal(1)
+        expect(service.up(GAME)).to_equal(1)
         expect(capsys.readouterr().err).to_contain("a service is for a Linux machine")
 
 
 def describe_setting_the_machine_up():   # a game needs no setup files of its own
     def it_joins_dialout_for_the_serial_ports(ran):
-        service.on(GAME, run=ran.run, machine=_machine(groups=("unrared",)))
+        service.up(GAME, run=ran.run, machine=_machine(groups=("unrared",)))
         expect(ran[0][0]).to_equal(["sudo", "usermod", "-aG", "dialout", "unrared"])
 
     def it_leaves_dialout_alone_when_already_in_it(ran):
-        service.on(GAME, run=ran.run, machine=_machine())
+        service.up(GAME, run=ran.run, machine=_machine())
         expect([c for c, _ in ran if "usermod" in c]).to_equal([])
 
     def it_logs_in_to_the_desktop_at_boot_with_lightdm(ran):
-        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        service.up(GAME, run=ran.run, machine=XUBUNTU)
         commands = [command for command, _ in ran]
         expect(commands).to_contain(["sudo", "gpasswd", "-a", "unrared", "autologin"])
         expect(commands).to_contain(["sudo", "tee", "/etc/lightdm/lightdm.conf.d/50-vukery.conf"])
@@ -158,11 +154,11 @@ def describe_setting_the_machine_up():   # a game needs no setup files of its ow
 
     # a game's old setup, since removed
     def it_removes_a_lightdm_config_link_to_a_file_thats_gone(ran):
-        service.on(GAME, run=ran.run, machine=_machine(lightdm=True, broken_lightdm_conf=True))
+        service.up(GAME, run=ran.run, machine=_machine(lightdm=True, broken_lightdm_conf=True))
         expect([c for c, _ in ran]).to_contain(["sudo", "rm", "/etc/lightdm/lightdm.conf"])
 
     def it_leaves_a_working_lightdm_config_alone(ran):
-        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        service.up(GAME, run=ran.run, machine=XUBUNTU)
         expect([c for c, _ in ran if c[:2] == ["sudo", "rm"]]).to_equal([])
 
     def it_picks_the_only_desktop_there_is():
@@ -176,17 +172,17 @@ def describe_setting_the_machine_up():   # a game needs no setup files of its ow
         )
 
     def it_says_to_turn_on_auto_login_without_lightdm_or_gdm(ran, capsys):
-        service.on(GAME, run=ran.run, machine=_machine())
+        service.up(GAME, run=ran.run, machine=_machine())
         expect(capsys.readouterr().out).to_contain("turn on auto-login")
 
     def it_prints_the_auto_login_too(ran, capsys):
-        service.on(GAME, "show", run=ran.run, machine=XUBUNTU)
+        service.up(GAME, show=True, run=ran.run, machine=XUBUNTU)
         expect(capsys.readouterr().out).to_contain("/etc/lightdm/lightdm.conf.d/50-vukery.conf")
 
 
 def describe_password_prompts():
     def it_keeps_what_asks_for_one_from_starting(ran):
-        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        service.up(GAME, run=ran.run, machine=XUBUNTU)
         written = {command[-1]: text for command, text in ran if command[0] == "tee"}
         autostart = "/home/unrared/.config/autostart"
         for name in (
@@ -200,7 +196,7 @@ def describe_password_prompts():
             expect(text).to_contain("Hidden=true")
 
     def it_leaves_the_wifi_applet_alone(ran):      # it may hold the Wi-Fi password
-        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        service.up(GAME, run=ran.run, machine=XUBUNTU)
         expect([c for c, _ in ran if c[-1].endswith("nm-applet.desktop")]).to_equal([])
 
     def it_turns_xfces_lock_off_if_something_else_starts_it():
@@ -208,7 +204,7 @@ def describe_password_prompts():
         expect(unit).to_contain("-c xfce4-screensaver -p /lock/enabled -n -t bool -s false")
 
     def it_leaves_your_autostart_alone_without_lightdm(ran):
-        service.on(GAME, run=ran.run, machine=UBUNTU)
+        service.up(GAME, run=ran.run, machine=UBUNTU)
         expect([c for c, _ in ran if c[0] in ("tee", "mkdir")]).to_equal([])
 
 
@@ -258,7 +254,7 @@ def describe_the_sign_in_screen():
         return run
 
     def it_is_checked_as_root_before_the_game_starts(ran):
-        service.on(GAME, run=ran.run, machine=XUBUNTU)
+        service.up(GAME, run=ran.run, machine=XUBUNTU)
         expect([c for c, _ in ran]).to_contain(["sudo", "tee", "/usr/local/lib/vukery-login.sh"])
         unit = XUBUNTU.unit()
         expect(unit).to_contain("ExecStartPre=-+/bin/sh /usr/local/lib/vukery-login.sh")
@@ -287,7 +283,7 @@ def describe_on_ubuntu():   # GDM, as on Glowfly's and Fallout's machines
         return [line for line in text.splitlines() if line and not line.startswith("#")]
 
     def it_turns_on_auto_login_on_xorg(ran):
-        service.on(GAME, run=ran.run, machine=UBUNTU)
+        service.up(GAME, run=ran.run, machine=UBUNTU)
         conf = next(text for command, text in ran if command[-1] == "/etc/gdm3/custom.conf")
         expect(_settings(conf)).to_equal(
             [
@@ -300,7 +296,7 @@ def describe_on_ubuntu():   # GDM, as on Glowfly's and Fallout's machines
         )
 
     def it_keeps_your_file_once(ran):
-        service.on(GAME, run=ran.run, machine=UBUNTU)
+        service.up(GAME, run=ran.run, machine=UBUNTU)
         expect([c for c, _ in ran]).to_contain(
             ["sudo", "cp", "-n", "/etc/gdm3/custom.conf", "/etc/gdm3/custom.conf.vukery-backup"]
         )
@@ -329,7 +325,7 @@ def describe_on_ubuntu():   # GDM, as on Glowfly's and Fallout's machines
         expect(unit).to_contain("gsettings set org.gnome.desktop.screensaver lock-enabled false")
 
     def it_puts_your_file_back_on_remove(ran):
-        service.off(GAME, remove=True, run=ran.run, machine=UBUNTU)
+        service.down(GAME, run=ran.run, machine=UBUNTU)
         restore = (
             "[ ! -f /etc/gdm3/custom.conf.vukery-backup ] "
             "|| mv /etc/gdm3/custom.conf.vukery-backup /etc/gdm3/custom.conf"
@@ -337,19 +333,102 @@ def describe_on_ubuntu():   # GDM, as on Glowfly's and Fallout's machines
         expect([c for c, _ in ran][2]).to_equal(["sudo", "sh", "-c", restore])
 
     def it_prefers_lightdm_when_both_are_there(ran):   # Xubuntu with GDM installed too
-        service.on(GAME, run=ran.run, machine=_machine(lightdm=True, gdm_conf=UBUNTU_GDM))
+        service.up(GAME, run=ran.run, machine=_machine(lightdm=True, gdm_conf=UBUNTU_GDM))
         expect([c for c, _ in ran if c[-1] == "/etc/gdm3/custom.conf"]).to_equal([])
+
+
+def describe_vuk_on():
+    def it_starts_the_service(ran, capsys):
+        expect(service.on(GAME, run=ran.run, found=("vukery-basic", None))).to_equal(0)
+        expect(ran[0][0]).to_equal(["sudo", "systemctl", "start", "vukery-basic"])
+        expect(capsys.readouterr().out).to_contain("`vuk on` again restarts the game")
+
+    def it_starts_just_the_game_again_when_its_running(ran, monkeypatch, capsys):
+        stopped = []
+        monkeypatch.setattr(service.os, "kill", lambda pid, sig: stopped.append((pid, sig)))
+        expect(service.on(GAME, run=ran.run, found=("vukery", 4242))).to_equal(0)
+        expect(stopped).to_equal([(4242, service.signal.SIGTERM)])
+        expect(ran).to_equal([])     # the service starts it again: no sudo
+        expect(capsys.readouterr().out).to_contain("vukery starts it again")
+
+    def it_restarts_the_service_when_the_game_is_someone_elses(ran, monkeypatch):
+        def kill(pid, sig):
+            raise PermissionError
+
+        monkeypatch.setattr(service.os, "kill", kill)
+        service.on(GAME, run=ran.run, found=("vukery", 4242))
+        expect(ran[0][0]).to_equal(["sudo", "systemctl", "restart", "vukery"])
+
+    def it_shows_the_status(ran):
+        service.on(GAME, status=True, run=ran.run, found=("vukery-basic", None))
+        expect(ran[0][0]).to_equal(["systemctl", "status", "--no-pager", "vukery-basic"])
+
+    def it_says_to_set_one_up_without_a_service(ran, capsys):
+        expect(service.on(GAME, run=ran.run, found=(None, None))).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("`vuk up` sets one up")
+
+    def it_is_for_linux(monkeypatch, capsys):
+        monkeypatch.setattr(service.sys, "platform", "darwin")
+        expect(service.on(GAME)).to_equal(1)
+
+
+def describe_which_service_runs_the_game():
+    def it_is_vukery_oss_on_vukery_os(tmp_path):
+        session = tmp_path / "session"
+        session.touch()
+        expect(service.running_service(GAME, os_session=session)).to_equal("vukery")
+
+    def it_is_none_without_one(tmp_path):
+        expect(service.running_service(tmp_path / "nothing", tmp_path / "no-session")).to_be_none()
+
+    def it_leaves_vukery_oss_alone_with_up_and_down(ran, monkeypatch, tmp_path, capsys):
+        session = tmp_path / "session"
+        session.touch()
+        monkeypatch.setattr(service, "VUKERY_OS_SESSION", session)
+        expect(service.up(GAME, run=ran.run)).to_equal(0)
+        expect(service.down(GAME, run=ran.run)).to_equal(0)
+        expect(ran).to_equal([])
+        expect(capsys.readouterr().out).to_contain("vukery-os runs the game already")
+
+
+def describe_the_games_process():
+    def it_is_the_one_holding_the_hardware_lock(tmp_path):
+        import fcntl
+
+        from vukery.cli import HARDWARE_LOCK
+
+        with (tmp_path / HARDWARE_LOCK).open("w") as lock:
+            lock.write("4242")
+            lock.flush()
+            expect(service.game_process(tmp_path)).to_be_none()     # held by no one: left over
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            # another open file description, as another process's would be
+            expect(service.game_process(tmp_path)).to_equal(4242)
+
+    def it_is_none_without_the_lock(tmp_path):
+        expect(service.game_process(tmp_path)).to_be_none()
 
 
 def describe_vuk_off():
     def it_stops_the_service(ran):
-        expect(service.off(GAME, run=ran.run, machine=_machine())).to_equal(0)
+        expect(service.off(GAME, run=ran.run, name="vukery-basic")).to_equal(0)
         expect([command for command, _ in ran]).to_equal(
             [["sudo", "systemctl", "stop", "vukery-basic"]]
         )
 
-    def it_takes_it_all_away_with_remove(ran):
-        expect(service.off(GAME, remove=True, run=ran.run, machine=_machine())).to_equal(0)
+    def it_says_to_set_one_up_without_a_service(ran, monkeypatch, capsys):
+        monkeypatch.setattr(service, "running_service", lambda game_dir: None)
+        expect(service.off(GAME, run=ran.run)).to_equal(1)
+        expect(capsys.readouterr().err).to_contain("`vuk up` sets one up")
+
+    def it_is_for_linux(monkeypatch, capsys):
+        monkeypatch.setattr(service.sys, "platform", "darwin")
+        expect(service.off(GAME)).to_equal(1)
+
+
+def describe_vuk_down():
+    def it_takes_it_all_away(ran):
+        expect(service.down(GAME, run=ran.run, machine=_machine())).to_equal(0)
         expect(ran[0][0]).to_equal(["sudo", "systemctl", "disable", "--now", "vukery-basic"])
         expect(ran[1][0]).to_equal(
             [
@@ -367,27 +446,28 @@ def describe_vuk_off():
 
     def it_is_for_linux(monkeypatch, capsys):
         monkeypatch.setattr(service.sys, "platform", "darwin")
-        expect(service.off(GAME)).to_equal(1)
+        expect(service.down(GAME)).to_equal(1)
 
 
 def describe_the_command_line():
-    def it_runs_vuk_on_and_vuk_off(monkeypatch):
+    def it_runs_vuk_up_down_on_and_off(monkeypatch):
         from vukery import cli
 
         calls = []
-        monkeypatch.setattr(
-            service,
-            "on",
-            lambda game_dir, doing: calls.append(("on", doing)) or 0,
-        )
-        monkeypatch.setattr(
-            service,
-            "off",
-            lambda game_dir, remove: calls.append(("off", remove)) or 0,
-        )
-        cli.main(["on", "--status"])
-        cli.main(["off", "--remove"])
-        expect(calls).to_equal([("on", "status"), ("off", True)])
+        for name in ("up", "down", "on", "off"):
+            monkeypatch.setattr(
+                service,
+                name,
+                lambda game_dir, name=name, **given: calls.append((name, given)) or 0,
+            )
+        for argv in (["up", "--print"], ["down"], ["on", "--status"], ["off"]):
+            cli.main(argv)
+        expect(calls).to_equal([
+            ("up", {"show": True}),
+            ("down", {}),
+            ("on", {"status": True}),
+            ("off", {}),
+        ])
 
 
 def describe_who_runs_this_process():

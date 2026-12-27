@@ -1,6 +1,7 @@
-"""``vuk on`` and ``vuk off``: set a Linux machine up to run its game from boot.
+"""``vuk up`` and ``vuk down``: set a Linux machine up to run its game from boot, or take it
+away; ``vuk on`` and ``vuk off``: start and stop it.
 
-``vuk on``, once, in the game folder, does everything; a game needs no setup
+``vuk up``, once, in the game folder, does everything; a game needs no setup
 files of its own:
 
 - **the service:** ``vuk us`` in production, as you, once the display is up,
@@ -21,20 +22,28 @@ files of its own:
   was slow to start leaves its sign-in screen up), it's tried again, up to
   three times a boot, before the game starts.
 
-``vuk off`` stops the game; ``vuk off --remove`` takes away all it installed
-(the group membership stays). They use ``sudo``, so they may ask for your
-password. ``vuk on --print`` shows the files instead.
+``vuk down`` takes away all it installed (the group membership stays), and ``vuk up --print``
+shows the files instead.
+
+``vuk on`` starts the game's service, or, with the game running, starts just its process again:
+it stops cleanly, and the service starts it again, as RESTART in maintenance does. ``vuk off``
+stops it, until the next boot. They work on vukery-os too, with its own service (``vukery``),
+which ``vuk up`` and ``vuk down`` leave alone: the system sets it up. They use ``sudo``, so they
+may ask for your password (vukery-os lets the game's user start and stop the game with none).
 """
 
+import fcntl
 import getpass
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any
 
 from vukery.core.config import load_game_config
 from vukery.core.errors import VukeryError
@@ -76,6 +85,7 @@ def service_name(game_dir: Path) -> str:
 
 # vukery-os's own service starts the game through this, in a login session
 VUKERY_OS_SESSION = Path("/usr/lib/vukery-os/session")
+VUKERY_OS_SERVICE = "vukery"
 
 
 def runs_this_process(
@@ -84,7 +94,7 @@ def runs_this_process(
     environment: Mapping[str, str] | None = None,
     vukery_os: Path = VUKERY_OS_SESSION,
 ) -> bool:
-    """Whether a service started this process, which starts it again when it closes. ``vuk on``'s:
+    """Whether a service started this process, which starts it again when it closes. ``vuk up``'s:
     systemd keeps each service's in a group named for it. vukery-os's starts it in a login session,
     whose group is the session's: there, systemd's ``INVOCATION_ID`` says a service started it
     (sshd starts a login with none). Run by hand, with the service there or not, it isn't."""
@@ -152,7 +162,7 @@ class Service:
 
     def autologin(self) -> str:
         session = self.session()
-        return f"""# Made by `vuk on` (vukery): log in at boot, so the game has its display.
+        return f"""# Made by `vuk up` (vukery): log in at boot, so the game has its display.
 [Seat:*]
 autologin-user={self.user}
 autologin-user-timeout=0
@@ -175,7 +185,7 @@ xserver-command=X -nocursor -s 0 -dpms
 
 def _unit_file(service: Service) -> str:
     """The systemd unit that runs the game."""
-    return f"""# Made by `vuk on` (vukery). `vuk off` stops it; `vuk off --remove` removes it.
+    return f"""# Made by `vuk up` (vukery). `vuk off` stops it; `vuk down` removes it.
 [Unit]
 Description={service.game_dir.name} (vukery)
 After=graphical.target sound.target
@@ -211,7 +221,8 @@ WantedBy=graphical.target
 """
 
 
-GDM_NOTE = "# set by `vuk on` (vukery)"
+GDM_NOTE = "# set by `vuk up` (vukery)"
+GDM_NOTES = (GDM_NOTE, "# set by `vuk on` (vukery)")   # and before 0.3
 
 
 @dataclass
@@ -230,7 +241,7 @@ class _GdmConf:
 
     def _line(self, line: str) -> list[str]:
         stripped = line.strip()
-        if stripped == GDM_NOTE:     # its own, from an earlier vuk on
+        if stripped in GDM_NOTES:     # its own, from an earlier vuk up
             return []
         if stripped.startswith("[") and stripped.endswith("]"):
             return self._section(line, stripped)
@@ -260,7 +271,7 @@ def login(tries: Path = LOGIN_TRIES) -> str:
     A login manager logs in by itself once, as it starts. If the display fails then, its sign-in
     screen stays up. Starting the login manager again logs in again. Three times a boot at most, so
     you can still sign in by hand if auto-login is broken."""
-    return f"""# Made by `vuk on` (vukery): no sign-in screen in the way of the game.
+    return f"""# Made by `vuk up` (vukery): no sign-in screen in the way of the game.
 waited=0
 at_sign_in=0
 while [ "$waited" -lt 60 ]; do
@@ -290,7 +301,7 @@ done
 
 def not_started() -> str:
     """An autostart file that keeps the system's one of the same name from starting."""
-    return """# Made by `vuk on` (vukery): nothing that asks for a password over the game.
+    return """# Made by `vuk up` (vukery): nothing that asks for a password over the game.
 [Desktop Entry]
 Type=Application
 Name=Not started
@@ -302,7 +313,7 @@ def udev_rules() -> str:
     """Keep ModemManager off the FAST and CobraPin boards' serial ports (it probes new ports with
     AT commands)."""
     lines = [
-        "# Made by `vuk on` (vukery): ModemManager leaves the pinball boards' serial ports alone."
+        "# Made by `vuk up` (vukery): ModemManager leaves the pinball boards' serial ports alone."
     ]
     boards = {usb_id: description for usb_id, (_, description) in FAST_USB_IDS.items()}
     boards |= COBRAPIN_USB_IDS
@@ -318,7 +329,7 @@ def blacklist() -> str:
     """Keep the kernel's cytherm driver (a USB thermometer's) off legacy OPP boards: it claims the
     same USB ID, and then they have no serial port."""
     return (
-        "# Made by `vuk on` (vukery): legacy OPP boards have the same USB ID as a thermometer.\n"
+        "# Made by `vuk up` (vukery): legacy OPP boards have the same USB ID as a thermometer.\n"
         "blacklist cytherm\n"
     )
 
@@ -388,30 +399,111 @@ def _linux_only(command: str) -> int | None:
     return 1
 
 
-Doing = Literal["start", "status", "show"]
-
-
-def on(
+def up(
     game_dir: Path,
-    doing: Doing = "start",
+    show: bool = False,
     run: Run = _run,
     machine: Service | None = None,
 ) -> int:
-    """Set the machine up and start the game (or show its status, or print the files)."""
+    """Set the machine up to run the game from boot, and start it (or print the files)."""
+    if VUKERY_OS_SESSION.exists():
+        return _runs_it_already("up")
     service = machine or for_this_user(game_dir)
-    if doing == "show":
+    if show:
         return _show(service)
-    if (refused := _linux_only("on")) is not None:
+    if (refused := _linux_only("up")) is not None:
         return refused
-    if doing == "status":
-        return run(["systemctl", "status", "--no-pager", service.name], None)
     if not (game_dir / "config").is_dir():
         return _not_a_game(game_dir)
     return _set_up(service, run)
 
 
+def _runs_it_already(command: str) -> int:
+    print(
+        f"vuk {command}: vukery-os runs the game already ({VUKERY_OS_SERVICE}), so there's "
+        "nothing to set up or take away. `vuk on` starts or restarts it, `vuk off` stops it."
+    )
+    return 0
+
+
+def running_service(game_dir: Path, os_session: Path = VUKERY_OS_SESSION) -> str | None:
+    """The service that runs the game here: vukery-os's, or the one ``vuk up`` set up."""
+    if os_session.exists():
+        return VUKERY_OS_SERVICE
+    name = service_name(game_dir)
+    return name if (SYSTEMD / f"{name}.service").exists() else None
+
+
+def game_process(lock_dir: Path | None = None) -> int | None:
+    """The ``vuk us`` running the hardware, by the lock it holds: ``None`` if none does (a lock
+    file left behind isn't held)."""
+    from vukery.cli import HARDWARE_LOCK  # the lock vuk us takes
+
+    path = (lock_dir or Path(tempfile.gettempdir())) / HARDWARE_LOCK
+    try:
+        with path.open() as lock:
+            return _holder(lock)
+    except (OSError, ValueError):
+        return None
+
+
+def _holder(lock: Any) -> int | None:
+    """The process the lock names, if it holds it: one that doesn't, can't stop this one sharing."""
+    try:
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return int(lock.read().strip() or 0) or None
+    return None
+
+
+def on(
+    game_dir: Path,
+    status: bool = False,
+    run: Run = _run,
+    found: tuple[str | None, int | None] | None = None,
+) -> int:
+    """Start the game's service; if the game's running, start just its process again (or show the
+    service's status). ``found``: the service and the game's process, for the specs."""
+    if (refused := _linux_only("on")) is not None:
+        return refused
+    name, process = found or (running_service(game_dir), game_process())
+    if name is None:
+        return _no_service("on")
+    if status:
+        return run(["systemctl", "status", "--no-pager", name], None)
+    return _restart(name, process, run) if process is not None else _start(name, run)
+
+
+def _start(name: str, run: Run) -> int:
+    code = run(["sudo", "systemctl", "start", name], None)
+    if code == 0:
+        print(f"{name} is running. `vuk on` again restarts the game; `vuk off` stops it.")
+    return code
+
+
+def _restart(name: str, process: int, run: Run) -> int:
+    """vuk us stops cleanly on SIGTERM, and the service starts it again, as RESTART in
+    maintenance does. Someone else's process takes the service's restart."""
+    try:
+        os.kill(process, signal.SIGTERM)
+    except PermissionError:
+        return run(["sudo", "systemctl", "restart", name], None)
+    except ProcessLookupError:
+        return run(["sudo", "systemctl", "start", name], None)
+    print(f"The game (process {process}) is stopping: {name} starts it again in a few seconds.")
+    return 0
+
+
+def _no_service(command: str) -> int:
+    print(
+        f"vuk {command}: no service runs the game here. `vuk up` sets one up.",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def _show(service: Service) -> int:
-    """Print the files vuk on would install, each under its path."""
+    """Print the files vuk up would install, each under its path."""
     files = [
         (service.unit_path, service.unit()),
         (UDEV / UDEV_RULES, udev_rules()),
@@ -435,7 +527,7 @@ def _login_files(service: Service) -> list[tuple[Path, str]]:
 
 
 def _not_a_game(game_dir: Path) -> int:
-    print(f"vuk on: {game_dir} has no config/ folder. Is this a vukery game?", file=sys.stderr)
+    print(f"vuk up: {game_dir} has no config/ folder. Is this a vukery game?", file=sys.stderr)
     return 1
 
 
@@ -507,7 +599,8 @@ def _starting(service: Service, run: Run) -> list[Step]:
 def _tell_started(service: Service) -> None:
     print(
         f"{service.name} is running, and starts with the machine. `vuk on --status` shows it; "
-        f"`journalctl -u {service.name} -f` follows it; `vuk off` stops it."
+        f"`journalctl -u {service.name} -f` follows it; `vuk on` restarts the game; `vuk off` "
+        "stops it."
     )
     if not service.lightdm and not service.uses_gdm:
         print(
@@ -523,37 +616,44 @@ def _tell_started(service: Service) -> None:
 
 def off(
     game_dir: Path,
-    remove: bool = False,
+    run: Run = _run,
+    name: str | None = None,
+) -> int:
+    """Stop the game's service: it starts again at the next boot, or with vuk on."""
+    if (refused := _linux_only("off")) is not None:
+        return refused
+    name = name or running_service(game_dir)
+    if name is None:
+        return _no_service("off")
+    code = run(["sudo", "systemctl", "stop", name], None)
+    if code == 0:
+        print(f"{name} is stopped. It starts again at the next boot, or with `vuk on`.")
+    return code
+
+
+def down(
+    game_dir: Path,
     run: Run = _run,
     machine: Service | None = None,
 ) -> int:
-    """Stop the service (it starts again at the next boot), or take it away."""
-    if (refused := _linux_only("off")) is not None:
+    """Take away the service, and all vuk up set up with it."""
+    if VUKERY_OS_SESSION.exists():
+        return _runs_it_already("down")
+    if (refused := _linux_only("down")) is not None:
         return refused
-    service = machine or for_this_user(game_dir)
-    return _remove(service, run) if remove else _stop(service, run)
-
-
-def _stop(service: Service, run: Run) -> int:
-    code = run(["sudo", "systemctl", "stop", service.name], None)
-    if code == 0:
-        print(
-            f"{service.name} is stopped. It starts again at the next boot (or `vuk on`); "
-            "`vuk off --remove` takes it away."
-        )
-    return code
+    return _remove(machine or for_this_user(game_dir), run)
 
 
 def _remove(service: Service, run: Run) -> int:
     for command in _removing(service):
         if (code := run(command, None)) != 0:
             return code
-    print(f"{service.name} is gone. `vuk on` puts it back.")
+    print(f"{service.name} is gone. `vuk up` puts it back.")
     return 0
 
 
 def _removing(service: Service) -> list[list[str]]:
-    """The commands that take the service, and what vuk on installed with it, away."""
+    """The commands that take the service, and what vuk up installed with it, away."""
     return [
         ["sudo", "systemctl", "disable", "--now", service.name],
         [

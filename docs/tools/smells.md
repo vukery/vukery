@@ -34,6 +34,7 @@ Run it before you commit. An LLM working on your machine should too: the
 |---|---|
 | **Names that look misspelled** | a word in a switch, light, coil or tag that's a letter off one used more (`l_vdea_3` among the `l_veda` lights) |
 | **Events nobody posts** | a `start_on`, `stop_on` or `@on.event` waiting for an event that nothing in the game or in vukery posts |
+| **Events two things post** | two things whose names make the same event (a bank and a counter both named `lanes` post `lanes_complete`), or a name that makes one of vukery's own (a mystery named `extra_ball` posts `extra_ball_awarded`): what waits for it can't tell which happened. Switches and their tags, ball devices, drop targets, modes and the parts modes declare, each by the name it posts as |
 | **Nothing uses** | switches, coils, lights, player variables, scenes, shows, sounds, pictures and videos that nothing names |
 | **Display text in player variables** | text a scene could get from [`self.publish`](../media/scenes.md#values-from-modes) |
 | **Colors without a name** | the same color typed in three files or more |
