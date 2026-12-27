@@ -178,7 +178,9 @@ sidebar: each part links to its page, and says what comes later.
 - **[Configuration reference](config.md):** every setting in one specced machine;
   unknown settings are refused in every section.
 - **[API reference](api/index.md):** every class, function, method, property and
-  setting a game can use, from their docstrings; a spec fails when one has none.
+  setting a game can use, from their docstrings and with their types; a spec fails when one has
+  none. Each page opens with a table of what's on it, and each class has the example its guide
+  introduces it with, a link to that section, and the events it posts.
 
 ## What vukery is tested against
 

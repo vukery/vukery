@@ -2,8 +2,11 @@
 
 Every class, function, method, property and setting a game can use, each with its docstring: what
 `vukery`, `vukery.shows`, `vukery.media.scenes`, `vukery.modes` and `vukery.testing` export, and
-what a part is as its mode runs. The rest of these docs say how they're used, with examples; this
-says what each one is.
+what a part is as its mode runs. The rest of these docs say how they're used; this says what each
+one is. Each page opens with a table of what's on it, a line each, and each class comes with the
+example its guide introduces it with, a link to that section, and the events it posts. Where a
+class has what one above it has already (a ladder, as its mode runs, counts as a counter does),
+it links there instead of saying it again.
 
 - [Modes](modes.md): `Mode`, `on`, `Score`, `Award` and `BLOCK`
 - [Parts](parts.md): banks, counters and ladders, mystery awards, skill shots, extra balls,

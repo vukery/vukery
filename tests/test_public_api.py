@@ -52,3 +52,28 @@ def describe_the_api_reference():
     def it_lists_every_event():
         page = docs_coverage.events_page()
         expect(page.count("\n| `")).to_equal(len(docs_coverage.events()))
+
+    def it_sums_up_each_page_in_a_table():
+        parts = api_reference.pages()["parts.md"]
+        row = "| [`Ladder`](#vukery.Ladder) | A ladder counts steps on a light group"
+        expect(parts).to_contain(row)
+
+    def it_shows_each_class_with_its_guides_example_and_its_events():
+        parts = api_reference.pages()["parts.md"]
+        expect(parts).to_contain("Described in [Ladders](../../modes/groups.md#ladders).")
+        expect(parts).to_contain('bonus_x = Ladder("l_bonus_x", color="orange")')
+        expect(parts).to_contain("**Posts** ([events](events.md)): `<name>_advanced`")
+
+    def it_links_a_member_described_above_instead_of_repeating_it():
+        parts = api_reference.pages()["parts.md"]
+        also = "Also, as above: [`is_complete`](#vukery.core.groups.RunningCounter.is_complete)"
+        expect(parts).to_contain(also)
+        expect(parts.count("::: vukery.core.groups.RunningCounter.is_complete")).to_equal(0)
+
+    def it_links_from_a_guides_words_to_the_guide():
+        words = "Only [change them](index.md#core), as [MPF](https://missionpinball.org) does."
+        section = api_reference.Section("modes/built-in/attract-and-game.md", "Attract", words)
+        expect(section.summary).to_equal(
+            "Only [change them](../../modes/built-in/index.md#core), as "
+            "[MPF](https://missionpinball.org) does."
+        )

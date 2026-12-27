@@ -7,6 +7,15 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.0<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **The [API reference](reference/api/index.md) says more:** each page opens with a table of what's
+  on it, a line each, from the guides' words where a section is about it, or its docstring. Each
+  class has the example its guide introduces it with, a link to that section, and the events it
+  posts; signatures show their types; and a member described above (a ladder's, as its mode runs,
+  are a counter's) is linked, not repeated. All of it is written from the guides and the code as
+  the site is built.
+
 ## 0.3.0 (2026-12-27)
 
 - **`vuk up` and `vuk down`, `vuk on` and `vuk off`:** `vuk up` sets a desktop Linux machine up to
