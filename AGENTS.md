@@ -170,6 +170,10 @@ think one is wrong, say so instead of working around it.
   - Commit, then tag `vX.Y.Z` and push the tag with `main`.
   - A breaking change bumps the minor version (`uv version --bump minor`): 0.1.0 shortened
     names that repeated their place. Otherwise patch.
+  - **A minor version gets at least a day out before the next one:** no minor bump within
+    24 hours of the last `vX.Y.0` tag (`git log -1 --format=%ci vX.Y.0`). A breaking change
+    before then ships as a patch that keeps the old names working (turned into the new ones),
+    and the next minor removes them.
 - **Run the specs with `uv run vuk you`** here, and `vuk you` (or
   `uv run vuk you`) in machine folders, never plain `pytest`. In a machine
   folder, an installed `vuk` hands off to the machine's own (`uv run vuk`). It sets the test environment and measures coverage.

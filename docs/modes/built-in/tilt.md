@@ -41,6 +41,7 @@ the event.
 ```python
 # modes/tilt/mode.py
 from vukery.modes import Moment, Tilt
+from vukery.shows import sound
 
 from .scenes import danger, danger_danger, tilted
 
@@ -49,8 +50,11 @@ class GrandPrixTilt(Tilt):
     settle_time = 5
     multiple_hit_window = 0.5
     look = Tilt.Look(
-        warnings=(Moment(danger, 0.75, sound="tilt1"), Moment(danger_danger, 1.5, sound="tilt2")),
-        tilt=Moment(tilted, sound="tilt3"),
+        warnings=(
+            Moment(danger, 0.75, show=sound("tilt1")),
+            Moment(danger_danger, 1.5, show=sound("tilt2")),
+        ),
+        tilt=Moment(tilted, show=sound("tilt3")),
     )
 ```
 
@@ -71,9 +75,10 @@ is its default.
 
 **The look** is a `Moment` for each warning in turn (the last one repeats)
 and one for the tilt: a scene, how many seconds it stays (MPF's `expire`;
-none: until the tilt clears), and a sound. For anything else at those
-moments, such as blinking the backbox tilt light, override
-[its steps](#its-steps) (`warning()`, `tilt()`), calling `super()`.
+none: until the tilt clears), and a [show](../../media/shows.md): a sound
+(`sound("tilt1")`), the backbox tilt light blinking, or both in one. For anything
+else at those moments, override [its steps](#its-steps) (`warning()`, `tilt()`),
+calling `super()`.
 
 ## Events
 

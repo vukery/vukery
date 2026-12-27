@@ -80,7 +80,13 @@ def exported() -> Iterator[tuple[str, str, object]]:
 def running(part: type[Part]) -> type:
     """What a part becomes as its mode runs: what its bind returns."""
     returns = annotationlib.get_annotations(part.bind, format=annotationlib.Format.STRING)["return"]
-    return vars(sys.modules[part.bind.__module__])[returns]
+    named = vars(sys.modules[part.bind.__module__])
+    if returns in named:
+        return named[returns]
+
+    # a part with a type parameter (Shot[R]): what it is by default
+    parameters = {parameter.__name__: parameter for parameter in part.__type_params__}
+    return parameters[returns].__default__
 
 
 def classes() -> set[type]:
@@ -133,7 +139,8 @@ PAGES = {
         "Parts",
         """What a mode declares as class attributes, and what each is as its mode runs
         (`self.<name>`). [Groups, banks and ladders](../../modes/groups.md),
-        [Mystery awards](../../modes/mystery.md), [Skill shots](../../modes/skill-shots.md),
+        [Mystery awards](../../modes/mystery.md), [Shots](../../modes/shots.md),
+        [Skill shots](../../modes/skill-shots.md),
         [Extra balls](../../modes/extra-balls.md), [Carousels](../../modes/carousels.md) and
         [Sound](../../media/sound.md) say how they're used.""",
         (
@@ -142,6 +149,7 @@ PAGES = {
             "vukery.Ladder",
             "vukery.Mystery",
             "vukery.Prize",
+            "vukery.Shot",
             "vukery.SkillShot",
             "vukery.ExtraBall",
             "vukery.Carousel",

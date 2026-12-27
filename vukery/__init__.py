@@ -19,6 +19,7 @@ from vukery.core.modes import Mode, on
 from vukery.core.music import Music
 from vukery.core.mystery import Mystery, Prize
 from vukery.core.scoring import Award, Score
+from vukery.core.shot import Shot
 from vukery.core.skill_shot import SkillShot
 from vukery.devices.parts import AddABall, BallHold, BallSave, Multiball, MultiballLock
 
@@ -73,6 +74,7 @@ __all__ = [
     "Mystery",
     "Prize",
     "Score",
+    "Shot",
     "SkillShot",
     "__version__",
     "on",

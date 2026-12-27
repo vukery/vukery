@@ -21,9 +21,10 @@ below, with MPF's names (times in seconds), its ``look``, and its steps
 (``warning``, ``tilt``, ``clear``…).
 """
 
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from vukery import shows
 from vukery.core.variables import Setting
 from vukery.media.scenes import Scene, SceneFunction, Text, scene
 from vukery.modes.built_in import BuiltIn
@@ -54,13 +55,20 @@ def tilted() -> Scene:
 
 @dataclass(frozen=True)
 class Moment:
-    """What the display (and speakers) do at a moment: a scene, for some seconds or until it's
-    over, and a sound."""
+    """What the display (and speakers, and lights) do at a moment: a scene, for some seconds or
+    until it's over, and a show (``sound("tilt1")``, say)."""
 
     scene: SceneFunction | None = None
     # MPF: the slide's expire. None: until the tilt clears (or the next moment)
     seconds: float | None = None
-    sound: str | None = None
+    show: Any = None                   # a sound's name, as in 0.3.1, is that sound
+    _: KW_ONLY
+    sound: str | None = None           # 0.3.1's name, which 0.4 drops: show=sound(...)
+
+    def __post_init__(self) -> None:
+        played = self.sound or self.show
+        if isinstance(played, str):
+            object.__setattr__(self, "show", shows.sound(played))
 
 
 class _Tilting(BuiltIn, built_in=True):
@@ -150,10 +158,10 @@ class _Tilting(BuiltIn, built_in=True):
     # --- the look
 
     def show(self, moment: Moment) -> None:
-        """Step: a warning's or the tilt's look: its sound, and its scene."""
+        """Step: a warning's or the tilt's look: its show, and its scene."""
         self.hide()
-        if moment.sound:
-            self.play_sound(moment.sound)
+        if moment.show is not None:
+            self.play_show(moment.show, key="moment")
         if moment.scene is not None:
             self.show_scene(moment.scene)
             self._showing = moment.scene

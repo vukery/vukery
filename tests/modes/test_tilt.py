@@ -177,6 +177,7 @@ def describe_customizing_it():
             "modes/tilt/mode.py": """
                 from vukery.media.scenes import Scene, Text, scene
                 from vukery.modes import Moment, Tilt
+                from vukery.shows import sound
 
 
                 @scene
@@ -187,7 +188,7 @@ def describe_customizing_it():
                 class GrandPrixTilt(Tilt):
                     warnings_to_tilt = 2
                     warning_switch_tag = "tilt_bob"
-                    look = Tilt.Look(warnings=(Moment(danger, 0.75, sound="no"),))
+                    look = Tilt.Look(warnings=(Moment(danger, 0.75, show=sound("no")),))
             """})
         rig = GameRig(folder)
         try:
@@ -222,3 +223,4 @@ def describe_customizing_it():
             expect(rig).to_have_posted("lights_out", times=1)
         finally:
             rig.stop()
+

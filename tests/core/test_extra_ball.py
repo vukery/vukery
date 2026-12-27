@@ -12,7 +12,7 @@ MODE = """
     class Lanes(Mode):
         start_on = "ball_started"
 
-        extra_ball = ExtraBall(lit_on="light_it", collected_by="s_target"{options})
+        extra_ball = ExtraBall(lit_on="light_it", hit_by="s_target"{options})
 """
 
 

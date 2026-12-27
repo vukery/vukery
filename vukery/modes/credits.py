@@ -271,10 +271,10 @@ class _Keeping(_Pricing, built_in=True):
         self._save()
 
     def show(self, moment: Moment) -> None:
-        """Step: a moment's look: its sound, and its scene."""
+        """Step: a moment's look: its show, and its scene."""
         self.hide()
-        if moment.sound:
-            self.play_sound(moment.sound)
+        if moment.show is not None:
+            self.play_show(moment.show, key="moment")
         if moment.scene is not None:
             self.show_scene(moment.scene, seconds=moment.seconds)
             self._showing = moment.scene

@@ -137,7 +137,7 @@ It listens for these: `enable_free_play`, `enable_credit_play`,
 | `maximum` | `0`: no limit |
 | `look` | `Credits.Look(added=Moment(credits_added, 5), needed=Moment(credits_needed, 3))` |
 
-A `Moment` (from `vukery.modes`) is a scene, its seconds and a sound.
+A `Moment` (from `vukery.modes`) is a scene, its seconds and a show (`sound("coin")` for a sound).
 
 Scenes read `{credits.text}` (`FREE PLAY`, or `CREDITS 2 1/2`),
 `{credits.value}` (`2 1/2`) and `{credits.pricing}`, any time, so attract can show

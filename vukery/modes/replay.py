@@ -221,14 +221,13 @@ class Replay(_Adjusting, built_in=True):
 
     @dataclass(frozen=True)
     class Look:
-        """How it looks: its scene, the sound and show of a replay earned, and what the award
-        reads."""
+        """How it looks: its scene, the show of a replay earned, and what the award reads."""
 
         scene: SceneFunction | None = replay
-        sound: str | None = None       # played as one is earned
         show: str | Show | Callable[..., Show] | None = None   # played once, as one is earned
         extra_ball: str = "EXTRA BALL"  # {replay.award}, on free play
         credit: str = "CREDIT"          # and in credit play
+        sound: str | None = None        # 0.3.1's name, which 0.4 drops: a show with sounds=
 
     starting_score: ClassVar[int] = 1_000_000
     """The replay score, before any game adjusts it."""
@@ -320,10 +319,10 @@ class Replay(_Adjusting, built_in=True):
     def _show_award(self, player_num: int, level: int, free_play: bool) -> None:
         words = self.look.extra_ball if free_play else self.look.credit
         self.publish(player=player_num, level=level, award=words)
-        if self.look.sound:
-            self.play_sound(self.look.sound)
         if self.look.show is not None:
             self.play_show(self.look.show, loops=0)
+        if self.look.sound:
+            self.play_sound(self.look.sound)
         if (shown := self.look.scene) is not None:
             self.show_scene(shown)
             self.delay("award", self.award_seconds, lambda: self.remove_scene(shown))

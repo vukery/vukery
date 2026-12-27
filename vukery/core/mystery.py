@@ -6,7 +6,7 @@ Declared on a mode, like a bank or its music::
 
     class MysteryHole(Mode):
         mystery = Mystery(
-            Prize(Award(extra_balls=1), "mystery_extra_ball", sound="extra_ball"),
+            Prize(Award(extra_balls=1), "mystery_extra_ball", show=sound("extra_ball")),
             Prize(Score(50_000), "mystery_big_points", scene=big_points),
             Prize(None, "mystery_light_lock", weight=2),
         )
@@ -15,35 +15,36 @@ Declared on a mode, like a bank or its music::
         def collect(self):
             self.mystery.spin()
 
-**A prize** is what it adds to the player (``Score``, ``Award``, points, a function of the mode,
-a tuple of them, as in a mode's ``scoring``; ``None``: nothing), its event, and what plays and
-shows when it's the one: a ``sound`` and a ``scene`` (shown for ``PRIZE_SECONDS``). A plain tuple
-works too: ``(Score(5000), "mystery_small_points", "ding")``. Its ``weight`` is how many tickets
-it has in the draw (1 each by default). ``can_award``, a function of the mode, says when it
-can't be given (an extra ball when one's already lit): landing on it gives the next prize that
-can, in the order they're listed. Its event does the rest: the lock mode lights the lock on
-``mystery_light_lock``.
+**A prize** is what it adds to the player (``Score``, ``Award``, points, a function of the mode, a
+tuple of them, as in a mode's ``scoring``; ``None``: nothing), its event, and what plays and shows
+when it's the one: a ``show`` (``sound("ding")``, say) and a ``scene`` (shown for
+``PRIZE_SECONDS``). A plain tuple works too: ``(Score(5000), "mystery_small_points",
+sound("ding"))``. Its ``weight`` is how many tickets it has in the draw (1 each by default).
+``can_award``, a function of the mode, says when it can't be given (an extra ball when one's already
+lit): landing on it gives the next prize that can, in the order they're listed. Its event does the
+rest: the lock mode lights the lock on ``mystery_light_lock``.
 
-**``spin()``** spins for ``spins_for`` seconds (5), then lands: nothing's awarded until then.
-It spins like a slot machine's reel, fast at first and slowing to a stop: the prizes' scenes
-turn past, each sliding in from the right and pushing out the one before (the word MYSTERY, in
-the game's font, for those with none), and ``sound`` ticks as each arrives (``mystery_tick``:
-vukery's own, unless the game has a sound by that name). ``slows`` is how: ``"late"`` (fast
-for a couple of seconds, then it brakes), ``"evenly"``, ``"early"``, or a function of how far
-through its spin it is (0 to 1) giving how far it has slowed (0 to 1). A ``scene`` of its own
-shows instead; ``None`` for either leaves it out. When it lands, the
-prize's scene (or MYSTERY) slides in and stays up for ``PRIZE_SECONDS``, the prize
-is paid, its sound plays as its scene arrives, and its event is posted. ``spins_for=0`` lands
-at once, with nothing to spin. ``is_repeatable=False``: never the same prize twice in a row
-(landing on the last one gives the next), unless it's the only one it can give.
+**``spin()``** spins for ``spins_for`` seconds (5), then lands: nothing's awarded until then. It
+spins like a slot machine's reel, fast at first and slowing to a stop: the prizes' scenes turn past,
+each sliding in from the right and pushing out the one before (the word MYSTERY, in the game's font,
+for those with none), and ``show`` plays as each arrives: by default ``sound("mystery_tick")``,
+vukery's own tick unless the game has a sound by that name. ``slows`` is how: ``"late"`` (fast for a
+couple of seconds, then it brakes), ``"evenly"``, ``"early"``, or a function of how far through its
+spin it is (0 to 1) giving how far it has slowed (0 to 1). A ``scene`` of its own shows instead;
+``None`` for either leaves it out. When it lands, the prize's scene (or MYSTERY) slides in and stays
+up for ``PRIZE_SECONDS``, the prize is paid, its show plays as its scene arrives, and its event is
+posted. ``spins_for=0`` lands at once, with nothing to spin. ``is_repeatable=False``: never the same
+prize twice in a row (landing on the last one gives the next), unless it's the only one it can give.
 
 Events: ``<name>_spinning`` as it starts spinning, the prize's own, then ``<name>_awarded``
 (``prize``: its event). A spec fixes the prize by its event: ``game.random("mystery_big_points")``.
 """
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, NamedTuple
+from dataclasses import KW_ONLY, dataclass
+from typing import TYPE_CHECKING, Any
 
+from vukery import shows
 from vukery.core.groups import Part
 from vukery.core.scoring import Entry, entries, resolve
 from vukery.media.scenes import Scene, SceneFunction, Text, scene_name
@@ -65,17 +66,37 @@ SLOWS: dict[str, Callable[[float], float]] = {
 }
 SLIDE = 0.3                   # seconds the prize's scene takes to slide in
 DEFAULT = object()            # the prizes' scenes, in a reel (or the word MYSTERY)
+TICKING = object()            # vukery's tick, or the game's sound by its name
 
 
-class Prize(NamedTuple):
-    """One prize of a ``Mystery``: what it awards, the event it posts, its sound and scene, its
+@dataclass(frozen=True)
+class Prize:
+    """One prize of a ``Mystery``: what it awards, the event it posts, its show and scene, its
     weight, and whether it can be awarded now (``can_award(mode)``)."""
     award: Entry | None
     event: str
-    sound: str | None = None
+    show: Any = None                   # a sound's name, as in 0.3.1, is that sound
     scene: SceneFunction | str | None = None
     weight: int = 1
     can_award: Callable[[Any], bool] | None = None
+    _: KW_ONLY
+    sound: str | None = None           # 0.3.1's name, which 0.4 drops: show=sound(...)
+
+    def __post_init__(self) -> None:
+        played = self.sound or self.show
+        if isinstance(played, str):
+            object.__setattr__(self, "show", shows.sound(played))
+
+
+def _ticking(sound: Any) -> Any:
+    """0.3.1's ``sound``: vukery's tick by its name, another sound, or none."""
+    match sound:
+        case str() if sound != TICK:
+            return shows.sound(sound)
+        case str():
+            return TICKING
+        case _:
+            return None
 
 
 class Mystery(Part["SpinningMystery"]):
@@ -85,17 +106,21 @@ class Mystery(Part["SpinningMystery"]):
         self,
         *prizes: Prize | tuple[Any, ...],
         spins_for: float = SPINS_FOR,
-        sound: str | None = TICK,
+        show: Any = TICKING,
         scene: SceneFunction | str | None | object = DEFAULT,
         is_repeatable: bool = True,
         slows: str | Callable[[float], float] = "late",
         name: str = "",
+        sound: str | None | object = TICKING,  # 0.3.1's name, which 0.4 drops: show=sound(...)
     ):
         if not prizes:
             raise ValueError("A mystery needs at least one prize: Mystery(Prize(...), ...)")
         self.slows = _slowing(slows)
         self.prizes = tuple(p if isinstance(p, Prize) else Prize(*p) for p in prizes)
-        self.spins_for, self.sound, self.is_repeatable = spins_for, sound, is_repeatable
+        self.spins_for, self.is_repeatable = spins_for, is_repeatable
+        show = _ticking(sound) if sound is not TICKING else show
+        self.show = shows.sound(TICK) if show is TICKING else show
+        self.is_ticking = show is TICKING
         self.scene, self.name = scene, name
         self._spinning_scene: SceneFunction | None = None
 
@@ -109,7 +134,7 @@ class Mystery(Part["SpinningMystery"]):
         return tuple(dict.fromkeys(function for function in shown if callable(function)))
 
     def sounds(self) -> tuple[str, ...]:
-        return (self.sound,) if self.sound and self.spins_for > 0 else ()
+        return (TICK,) if self.is_ticking and self.spins_for > 0 else ()
 
     def spinning_scenes(self) -> list[SceneFunction | str]:
         """What turns as it spins: its scene, or by default its prizes' (the word MYSTERY for
@@ -202,8 +227,8 @@ class SpinningMystery:
         self.reel.turn(self.mystery.spinning_scenes(), self.mystery.spins_for)
 
     def _tick(self) -> None:
-        if self.mystery.sound:
-            self.mode.play_sound(self.mystery.sound)
+        if self.mystery.show is not None:
+            self.mode.play_show(self.mystery.show, key=f"{self.name}_tick")
 
     def _land(self) -> None:
         prize = self.given_for(self._pick())
@@ -213,7 +238,7 @@ class SpinningMystery:
             return
 
         self.last = prize.event
-        _pay(self.mode, prize, arrives_in)
+        _pay(self.mode, prize, arrives_in, self.name)
         self.mode.post(prize.event)
         self.mode.post(f"{self.name}_awarded", prize=prize.event)
 
@@ -331,13 +356,14 @@ class _Reel:
             self.mode.remove_scene(before)
 
 
-def _pay(mode: Mode, prize: Prize, arrives_in: float) -> None:
-    """What the prize adds, then its sound, as its scene arrives."""
+def _pay(mode: Mode, prize: Prize, arrives_in: float, name: str) -> None:
+    """What the prize adds, then its show, as its scene arrives."""
     if prize.award is not None:
         _add(mode, prize.award, prize.event)
 
-    if prize.sound:
-        mode.play_sound(prize.sound, delay=arrives_in)
+    if prize.show is not None:
+        key = f"{name}_prize"
+        mode.delay(key, arrives_in, lambda: mode.play_show(prize.show, key=key))
 
 
 def _add(mode: Mode, award: Entry, source: str) -> None:

@@ -33,15 +33,20 @@ sidebar: each part links to its page, and says what comes later.
 - **[Groups, banks and ladders](../modes/groups.md):** `switch_groups:` (`@on.switch`
   on a group, with `index`), light groups, `Bank` (lane change, in order), `Ladder`
   (up or down, lighting or putting out) and `Counter`, each kept per player, with named
-  steps and a game's own look. **Not yet:** ordering by playfield position.
+  steps and a game's own look. State machines from these parts, in a line or branching.
+  **Not yet:** ordering by playfield position.
+- **[Shots](../modes/shots.md):** lit on events, hit by switches or events while lit, for a time
+  or until hit, missed on events, blocking, a show while lit, kept per player or not; a subclass's
+  own hit. Skill shots and extra balls are shots.
 - **[Extra balls](../modes/extra-balls.md):** lit, collected at a shot or awarded outright,
-  `max_per_game`, each player's own. **Not yet:** MPF's `extra_ball_groups:`.
+  `max_per_game`, each player's own, a show while lit. **Not yet:** MPF's `extra_ball_groups:`.
 - **[Carousels](../modes/carousels.md):** scenes in turn, each for a while, turned by hand
-  either way, sliding in from that side; several items sharing a scene with their own values.
+  either way, sliding in from that side, a show as it turns; several items sharing a scene with
+  their own values.
 - **[Skill shots](../modes/skill-shots.md):** lit by the ball's launch, or a window before
   it, hit or missed, blocking, a show while lit.
-- **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, sounds
-  and scenes; a spin with vukery's own sound and the word MYSTERY, or at once. **Not yet:** a fixed
+- **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, shows
+  and scenes; a spin with vukery's own tick (or a show) and the word MYSTERY, or at once. **Not yet:** a fixed
   order, for competition play.
 - **Chance:** `machine.random`, the one source of chance for game code
   ([fixed in specs](../testing/writing-specs.md#fixing-what-chance-picks)).
@@ -69,8 +74,9 @@ sidebar: each part links to its page, and says what comes later.
 ## Shows, scenes and sound
 
 - **[Shows](../media/shows.md):** `@show` functions in Python, as steps or a frames
-  grid; lights, coils and events; MPF's `show_player` options, YAML shows, tokens and
-  built-in shows. **Not yet:** sounds, scenes and shows inside a show.
+  grid; lights, coils, events, sounds, the mode's scenes and other shows, each lasting as
+  long as the show (sounds play out); MPF's `show_player` options, YAML shows (lights, coils
+  and events), tokens and built-in shows.
 - **[Scenes](../media/scenes.md):** texts, outlined texts, images (PNG and JPEG,
   crossfading when their name changes), videos (MP4 and MOV, without their sound)
   and nested scenes, on any number of displays; priorities, overlays, rounded

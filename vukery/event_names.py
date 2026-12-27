@@ -19,6 +19,7 @@ CODE = Path(__file__).parent
 
 BALL_HOLD = ("ball_hold_{}_held_ball", "ball_hold_{}_full", "ball_hold_{}_balls_released")
 COUNTER = ("{}_advanced", "{}_complete")
+SHOT = ("{}_lit", "{}_hit", "{}_missed")
 
 # each kind of named thing, and the events it posts: {} is its name
 POSTS = {
@@ -52,9 +53,15 @@ POSTS = {
     "Bank": ("{}_hit", "{}_lit", "{}_complete"),
     "Counter": COUNTER,
     "Ladder": COUNTER,
-    "SkillShot": ("{}_hit", "{}_missed"),
+    "Shot": SHOT,
+    "SkillShot": SHOT,
     "Mystery": ("{}_spinning", "{}_awarded"),
-    "ExtraBall": ("extra_ball_{}_lit", "extra_ball_{}_awarded", "extra_ball_{}_award_disabled"),
+    "ExtraBall": (
+        "extra_ball_{}_lit",
+        "extra_ball_{}_awarded",
+        "extra_ball_{}_award_disabled",
+        "{}_missed",
+    ),
     "Carousel": ("carousel_{}_showing",),
     "Multiball": (
         "multiball_{}_started",

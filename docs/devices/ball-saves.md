@@ -15,6 +15,7 @@ Most belong to a mode, so declare it there:
 
 ```python
 from vukery import BallSave, Mode
+from vukery.shows import flash
 
 
 class Pit(Mode):
@@ -25,7 +26,7 @@ class Pit(Mode):
         hurry_up_time=5,
         grace_period=2,
         timer_start_events="sw_playfield_active",
-        light="l_shoot_again",          # flashes while the clock runs
+        show=flash("l_shoot_again"),    # plays while the clock runs
     )
 ```
 
@@ -35,12 +36,10 @@ and it's the device itself: `self.ball_save.enable()`, and `disable()` to end it
 early. `is_unlimited` reads whether it saves any number of balls (`balls=-1`).
 Times are in seconds.
 
-**Its light.** `light` (a light, a light group or several) flashes while the
-save's clock runs, `light_flash` seconds on and off (`0.25` by default), twice
-as fast for the hurry-up, and goes dark for the grace period. `light_color`
-is its color (`"on"`: the light's own). It flashes a step over the mode's own
-lights, so a shoot again light the mode keeps on for an extra ball comes back
-once the save is over:
+**Its show.** `show` plays while the save's clock runs: `flash("l_shoot_again")`, or any
+[show](../media/shows.md). It plays twice as fast for the hurry-up, and stops for the grace
+period. It plays a step over the mode's own lights, so a shoot again light the mode keeps on for
+an extra ball comes back once the save is over:
 
 ```python
 @on.event("player_extra_balls")

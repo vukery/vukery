@@ -6,6 +6,7 @@ Declared on its mode:
 
 ```python
 from vukery import Carousel, Mode, on
+from vukery.shows import sound
 
 from .scenes import high_scores, tip
 
@@ -21,7 +22,7 @@ class Tips(Mode):
         seconds=10,
         next_on="sw_right_flipper",
         back_on="sw_left_flipper",
-        sound="whoosh",
+        show=sound("whoosh"),
     )
 
     @on.event("carousel_tips_showing")
@@ -35,7 +36,8 @@ class Tips(Mode):
 - **By hand:** `next_on` and `back_on` (switches or events) turn it on or back, and the one
   that comes up gets its full time. From code: `self.carousel.next()`, `self.carousel.back()`.
 - **Sliding:** each scene comes in from the side it's turned from, the right going on and the
-  left going back, pushing out the one before, with `sound`.
+  left going back, pushing out the one before, with `show` (a [show](../media/shows.md):
+  `sound("whoosh")`, or lights and a sound together).
 - **Items:** a scene, or `Carousel.Item(scene, seconds=..., value=...)`. Several can share a
   scene, each with its own `value`, which the mode publishes as it shows: the tips above are
   one scene with their own words.
@@ -48,7 +50,7 @@ class Tips(Mode):
 | items | (required) | scenes, or `Carousel.Item`s, in order |
 | `seconds` | `10` | how long each is up, unless its item says |
 | `next_on`, `back_on` | | switches or events that turn it |
-| `sound` | | played as it turns |
+| `show` | | played as it turns, in place of the one before |
 | `will_start_with_mode` | `true` | `false`: it waits for `show()` |
 | `name` | the mode's | its events |
 

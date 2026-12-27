@@ -59,6 +59,7 @@ GUIDES = {
     "vukery.core.music": ("media/sound.md",),
     "vukery.core.mystery": ("modes/mystery.md",),
     "vukery.core.shows": ("media/shows.md",),
+    "vukery.core.shot": ("modes/shots.md",),
     "vukery.core.skill_shot": ("modes/skill-shots.md",),
     "vukery.devices.ball_hold": ("devices/ball-holds.md",),
     "vukery.devices.ball_save": ("devices/ball-saves.md",),

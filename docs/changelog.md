@@ -7,6 +7,37 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.1<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+The parts that play something take a show for it, and `ExtraBall`'s `collected_by` is `hit_by`.
+**0.3.1's names still work,** each turned into its show (`sound="whoosh"` plays
+`sound("whoosh")`), so no game has to change yet; 0.4.0 drops them. Each change:
+
+- **`Shot`** (MPF's `shots:`): lit on events, hit by switches or events while it's lit, for
+  `lasts` seconds or until it's hit, missed on `unlit_on`'s events, with a `show` while it's lit,
+  kept for the player with `is_persistent`. `<name>_lit`, `<name>_hit`, `<name>_missed`. A
+  subclass changes what a hit gives (`hit(shot)`). `SkillShot` and `ExtraBall` are shots now, each
+  keeping its own rules and events; a skill shot also posts `<name>_lit`.
+- **`ExtraBall("s_scoop", lit_on=...)`:** `collected_by` is `hit_by`, as every shot's is, and an
+  extra ball takes a `show` to play while it's lit.
+- **`BallSave(show=...)`** in place of `light`, `light_color` and `light_flash`: it plays while
+  the clock runs, twice as fast for the hurry-up. `light="l_shoot_again", light_flash=0.2` is
+  `show=flash("l_shoot_again", every=0.2)`.
+- **`Carousel(show=...)`** in place of `sound`: `sound="whoosh"` is `show=sound("whoosh")`.
+- **`Prize(..., show=...)`** in place of `sound` (a plain tuple's third item is its show), and
+  **`Mystery(show=...)`** for its tick (`sound("mystery_tick")`, vukery's own, by default).
+- **The built-in modes' looks play shows:** `Moment(scene, seconds, show=...)` (tilt, credits),
+  `Match.Look(show=...)` and `Replay.Look(show=...)`, in place of their `sound`. A moment's third
+  argument is its show, and a sound's name there is that sound, as in 0.3.1:
+  `Moment(danger, 0.75, "tilt1")` is `Moment(danger, 0.75, sound("tilt1"))`. A scene a mode shows is still a scene, and bonus's and
+  high score's `music` is still music.
+- **`sound(name)`** in `vukery.shows`: a show that's only a sound, for a part's `show`.
+- **State machines,** on [Groups, banks and ladders](modes/groups.md#state-machines): in a line,
+  a `Ladder`; branching, a player variable, `match` and a keyed show.
+- **Shows play sounds, scenes and other shows:** `step(sounds=..., scenes=..., shows=...)`. A
+  sound plays out; a scene (one of the mode's) and a show last until the show stops, is replaced,
+  or its mode stops. So one `@show` says everything a moment does.
+
 ## 0.3.1 (2026-12-27)
 
 - **`AGENTS.md`, for any coding agent:** `vuk it` writes a new machine's notes for agents as

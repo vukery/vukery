@@ -2,7 +2,7 @@
 
 !!! note "0.2.x"
     Built: prizes by chance with weights, the next prize when one can't be given,
-    never the same twice in a row (if asked), a spin with vukery's own sound and the
+    never the same twice in a row (if asked), a spin with vukery's own tick and the
     prizes' scenes in a reel (or the word MYSTERY), or none at all. Later: a fixed order, for competition play.
 
 A mystery gives one of its prizes, by chance. Each prize is what it adds to the
@@ -12,8 +12,10 @@ it's awarded, like a [bank or a ladder](groups.md):
 ```python
 # modes/mystery_hole/mode.py
 from vukery import Award, Mode, Mystery, Prize, Score, on
+from vukery.shows import sound
 
 from .scenes import big_points
+from .shows import lock_lit
 
 
 def no_extra_ball_yet(mode):
@@ -26,10 +28,15 @@ class MysteryHole(Mode):
     start_on = "ball_started"
 
     mystery = Mystery(
-        Prize(Award(extra_balls=1), "mystery_extra_ball", sound="extra_ball", can_award=no_extra_ball_yet),
-        Prize(Score(50_000), "mystery_big_points", sound="big_points", scene=big_points),
-        Prize(None, "mystery_light_lock", sound="lock_lit", weight=2),
-        (5000, "mystery_small_points", "ding"),
+        Prize(
+            Award(extra_balls=1),
+            "mystery_extra_ball",
+            show=sound("extra_ball"),
+            can_award=no_extra_ball_yet,
+        ),
+        Prize(Score(50_000), "mystery_big_points", show=sound("big_points"), scene=big_points),
+        Prize(None, "mystery_light_lock", show=lock_lit, weight=2),     # its lights and sound
+        (5000, "mystery_small_points", sound("ding")),
     )
 
     @on.switch("s_mystery_hole")
@@ -39,18 +46,18 @@ class MysteryHole(Mode):
 
 ## Prizes
 
-`Prize(award, event, sound=None, scene=None, weight=1, can_award=None)`:
+`Prize(award, event, show=None, scene=None, weight=1, can_award=None)`:
 
 | | |
 |---|---|
 | `award` | what it adds to the player, as in a mode's [`scoring`](scoring.md): points, `Score(...)`, `Award(...)`, a function of the mode, or a tuple of them. `None` adds nothing |
 | `event` | posted when it's the prize. Other modes react to it: the lock mode lights the lock on `mystery_light_lock` |
-| `sound` | plays when it's the prize |
+| `show` | plays when it's the prize, as its scene arrives: a [show](../media/shows.md), `sound("ding")` for just a sound |
 | `scene` | turns in the reel as it spins, and slides in when it's the prize, staying up for 3 seconds. A scene function needn't be listed in the mode's `scenes` |
 | `weight` | its tickets in the draw: a prize with `weight=2` comes up twice as often as one with 1 |
 | `can_award` | a function of the mode: when it says no, the prize can't be given (an extra ball when one's lit already), and landing on it gives the next one that can |
 
-A plain tuple is a prize too, in the same order: `(5000, "mystery_small_points", "ding")`.
+A plain tuple is a prize too, in the same order: `(5000, "mystery_small_points", sound("ding"))`.
 
 **The event does the work** for a prize that isn't points: a mode never reaches into
 another, so the mode the prize belongs to reacts to its event.
@@ -77,14 +84,14 @@ middle. They're 0.03 seconds apart at first, a blur, and 1 second apart by the e
 | a function | of how far through its spin it is, from 0 to 1, giving how far it has slowed, from 0 (fastest) to 1 (slowest): `slows=lambda done: done ** 2` |
 
 When it lands, the prize's scene slides in and stays up for 3 seconds: MYSTERY, for a prize
-with none. The prize is paid, its sound plays as its scene arrives, and its
+with none. The prize is paid, its show plays as its scene arrives, and its
 event is posted.
 A `spin()` while it's spinning changes nothing.
 
 | `Mystery(...)` | Default | |
 |---|---|---|
 | `spins_for` | `5.0` | seconds it spins. `0` lands at once, with nothing to spin |
-| `sound` | `"mystery_tick"` | plays on each tick as it spins: vukery's own, a prize wheel's peg, unless the game has a sound named `mystery_tick`. `None`: quiet |
+| `show` | `sound("mystery_tick")` | plays on each tick as it spins: by default vukery's own sound, a prize wheel's peg, unless the game has a sound named `mystery_tick`. Any [show](../media/shows.md) instead (a light that blinks with each tick); `None`: quiet |
 | `scene` | the prizes' scenes, in a reel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), for each prize with no scene, and it's what lands for that prize too. A scene of its own shows instead, and `None` shows nothing |
 | `slows` | `"late"` | how it slows, above |
 | `is_repeatable` | `True` | `False`: never the same prize twice in a row: landing on the last one gives the next, unless it's the only one it can give |
@@ -95,7 +102,7 @@ A `spin()` while it's spinning changes nothing.
 `<name>_awarded`, so the ball waits for the prize.
 
 **A mystery that decides at once** (`spins_for=0`) is a weighted draw of events, with
-their sounds and points: Grand Prix's Racing Gods decide the car's fate this way.
+their shows and points: Grand Prix's Racing Gods decide the car's fate this way.
 
 ## Testing
 

@@ -1,8 +1,8 @@
 # Shows
 
-!!! note "0.2.x"
-    Shows drive lights, coils and events over time. Sounds, scenes and other
-    shows inside a show come later.
+!!! note "0.3.x"
+    Shows drive lights, coils, events, sounds, scenes and other shows over time,
+    in Python. YAML shows have lights, coils and events.
 
 A show is a Python function marked `@show`, in `shows.py` next to the mode
 it belongs to, as scenes are in `scenes.py`. It yields its steps:
@@ -40,7 +40,7 @@ A show that takes nothing doesn't need the call: `self.play_show(sweep)`.
 
 ### A step
 
-`step(seconds=1.0, lights=None, coils=(), events=(), fade=0)`:
+`step(seconds=1.0, lights=None, coils=(), events=(), fade=0, sounds=(), scenes=(), shows=())`:
 
 | | |
 |---|---|
@@ -49,6 +49,33 @@ A show that takes nothing doesn't need the call: `self.play_show(sweep)`.
 | `fade` | seconds its lights take to get there |
 | `coils` | one to pulse, several, or each with how many ms: `{"c_shaker": 60}`. `"enable"` and `"disable"` work too. Coils keep their limits: a show can't pulse longer than the coil allows |
 | `events` | an event or several, posted as the step runs |
+| `sounds` | a sound or several, played as the step runs. Each plays out, as a coil's pulse does |
+| `scenes` | one of the mode's scenes, or several, shown until the show stops |
+| `shows` | another show, or several, played until this one stops: a `@show` function, called if it takes something (`flash("l_jackpot", RED)`) |
+
+### Sounds, scenes and other shows
+
+One show can say everything a moment does: its lights, its sound, its scene, and the shows
+playing under it. A mode, or a part with a `show` (a [shot](../modes/shots.md), a
+[ball save](../devices/ball-saves.md), a [carousel](../modes/carousels.md), a
+[mystery](../modes/mystery.md) and its prizes), then plays just that.
+
+```python
+# modes/jackpot/shows.py
+from vukery.shows import HOLD, flash, show, step
+
+from .scenes import jackpot
+
+
+@show
+def jackpot_lit():
+    yield step(1, sounds="jackpot_lit", scenes=jackpot, shows=flash("l_jackpot", "ffcc00"))
+    yield step(HOLD)              # the scene and the flashing last until it's stopped
+```
+
+A scene in a show is one the mode has in its `scenes`, as for `show_scene`: vukery stops with a
+message naming the mode if it isn't. The scenes and shows a show starts end with it: when it's
+stopped, replaced by another under its key, or its mode stops.
 
 ### Frames: a grid over lights
 
@@ -88,6 +115,7 @@ lights in the group's order. To hold a frame longer, repeat the row.
 | `flash(lights, color="on", every=0.25)` | on, then off, over and over |
 | `lit(lights, color="on")` | on while it plays |
 | `unlit(lights)` | off, over whatever is below it |
+| `sound(name)` | a sound, once, as it starts: a part's `show` that's only a sound |
 
 ```python
 from vukery.shows import flash
@@ -146,8 +174,8 @@ arguments, as it's played), and stops with a clear message for:
 - a light, group or coil that doesn't exist;
 - a frame row with the wrong number of columns, or a letter with no color;
 - a time it can't read;
-- a section it doesn't support yet (`sounds:`, `slides:`, `widgets:`,
-  `shows:`).
+- a section a YAML show doesn't support (`sounds:`, `slides:`, `widgets:`,
+  `shows:`): that's a show in Python.
 
 ## MPF's YAML shows
 
@@ -216,4 +244,5 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | a light listed in every step | a `frames` grid over a light group |
 | light tags in shows | light groups |
 | `light_player` | a show, or `light.color(...)` in Python |
+| a show step's `sounds:`, `slides:`, `shows:` | `step(sounds=..., scenes=..., shows=...)` |
 | `segment_display_player` | `self.segment_display(...)` in a mode: see [Segment displays](../devices/segment-displays.md) |

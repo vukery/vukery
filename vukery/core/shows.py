@@ -58,6 +58,7 @@ from vukery.core.errors import ConfigError, RenamedState
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping, names, parse_yaml
 from vukery.devices.light import SHOW_KEY
+from vukery.media.scenes import scene_name
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
@@ -109,6 +110,9 @@ class Step:
     # (coil, "pulse" / "enable" / "disable", or how many ms to pulse it)
     coils: tuple[tuple[str, str | int], ...] = ()
     events: tuple[str, ...] = ()
+    sounds: tuple[str, ...] = ()    # played out, whatever the show does next
+    scenes: tuple[Any, ...] = ()    # its mode's: shown until the show stops
+    shows: tuple[Any, ...] = ()     # played until the show stops
     columns: tuple[str, ...] = ()   # a frame: the lights and groups its columns are, in order
     width: int = 0                  # a frame: how many columns its row has
 
@@ -405,6 +409,56 @@ class ShowPlay:
     start_step: int = 1
     events: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     will_outlast_mode: bool = False   # it plays to its end, whenever its mode stops
+    mode: Mode | None = None          # what plays its sounds and shows its scenes
+
+
+class Inside:
+    """What a show has started from its steps: the lights it lit, its mode's scenes and other
+    shows, which last as long as it does. Its sounds play out on their own, as a coil's pulse
+    does."""
+
+    def __init__(self, shows: Shows, play: ShowPlay, context: str):
+        self.shows, self.mode, self.key, self.context = shows, play.mode, play.key, context
+        self.priority = play.priority - (play.mode.priority if play.mode else 0)
+        self.lit: set[str] = set()
+        self.scenes: dict[str, Any] = {}
+        self.running: dict[str, RunningShow] = {}
+
+    def start(self, step: Step) -> None:
+        mode = self.mode
+        if mode is None:
+            return
+        for sound in step.sounds:
+            mode.play_sound(sound)
+        for scene in step.scenes:
+            self._show(mode, scene)
+        for show in step.shows:
+            self._play(mode, show)
+
+    def _show(self, mode: Mode, scene: Any) -> None:
+        name = scene_name(scene)
+        if name not in {scene_name(function) for function in mode.scenes_to_define()}:
+            raise ConfigError(
+                f"show {self.key} shows scene {name!r}: add it to {type(mode).__name__}'s scenes"
+            )
+        mode.show_scene(scene, priority=self.priority)
+        self.scenes[name] = scene
+
+    def _play(self, mode: Mode, show: Any) -> None:
+        inner = show if isinstance(show, str) else self.shows.make(show)
+        key = f"{self.key}/{inner if isinstance(inner, str) else inner.name}"
+        self.running[key] = self.shows.play(inner, mode, priority=self.priority, key=key)
+
+    def stop(self) -> None:
+        for light in self.lit:
+            self.shows.machine.lights[light].remove(self.context)
+        for show in self.running.values():
+            show.stop()
+        for scene in self.scenes.values():
+            cast("Mode", self.mode).remove_scene(scene)     # only a mode's show shows scenes
+        self.lit.clear()
+        self.running.clear()
+        self.scenes.clear()
 
 
 class RunningShow(RenamedState):
@@ -428,7 +482,7 @@ class RunningShow(RenamedState):
         self.context = f"{SHOW_KEY}{show.name}:{next(shows.ids)}"
         self.is_stopped = self.is_paused = False
         self._timer: Any = None
-        self._lit: set[str] = set()
+        self.inside = Inside(shows, play, self.context)
         self.next_index, self.current_index = _first_index(play.start_step, len(self.steps)), None
         self._run_next(self.events.get("played", ()))
 
@@ -443,9 +497,7 @@ class RunningShow(RenamedState):
         self.is_stopped = True
         self.shows.debug_log("Stopped %s (%s)", self.show.name, self.key)
         self._cancel()
-        for light in self._lit:
-            self.machine.lights[light].remove(self.context)
-        self._lit.clear()
+        self.inside.stop()
         self.on_stop(self)
         self._post(self.events.get("stopped", ()))
 
@@ -511,6 +563,7 @@ class RunningShow(RenamedState):
                 self.machine.coils[coil].pulse(action)
             else:
                 getattr(self.machine.coils[coil], action)()
+        self.inside.start(step)
         self._post(step.events)
 
     def _light(self, light: Any, change: LightChange) -> None:
@@ -520,7 +573,7 @@ class RunningShow(RenamedState):
             light.on(change.fade_ms, self.priority, self.context)
         else:
             light.color(change.color, change.fade_ms, self.priority, self.context)
-        self._lit.add(light.name)
+        self.inside.lit.add(light.name)
 
 
 def _first_index(start_step: int, steps: int) -> int:
@@ -659,6 +712,7 @@ class Shows(_Finding):
                 "completed": events_when_completed,
             },
             will_outlast_mode=will_outlast_mode,
+            mode=mode,
         )
         _check_play(show, play)
         return self._start(show, play, mode.name)
@@ -667,9 +721,13 @@ class Shows(_Finding):
         """The show named (the mode's own first), or one a Python show function makes."""
         if isinstance(name, str):
             return self.find(name, mode.name)
-        show = name if isinstance(name, Show) else name()
-        self.check(show)
-        return show
+        return self.make(name)
+
+    def make(self, show: Show | Callable[..., Show]) -> Show:
+        """A show, or the one a show function makes when it takes nothing."""
+        made = show if isinstance(show, Show) else show()
+        self.check(made)
+        return made
 
     def _start(self, show: Show, play: ShowPlay, mode: str) -> RunningShow:
         self.stop(mode, play.key)  # the same key replaces what's playing under it (MPF)
