@@ -282,12 +282,20 @@ def hurry_up():
 - The media controller draws it with OpenGL 3.3, through pyglet, as it draws
   everything else: nothing more to install.
 
-**Porting a Godot shader** (`shader_type canvas_item;`): `UV` is
-`fragCoord / iResolution.xy` with its `y` flipped (`1.0 - uv.y`: Godot's
-counts from the top), `TEXTURE` is `iChannel0` (pass the picture as
-`picture=`), `TIME` is `iTime`, `COLOR` is `fragColor`, and `fragment()`
-becomes `mainImage`. `hint_range` and `source_color` go; the uniforms and
-their defaults stay.
+**Porting a Godot shader** (`shader_type canvas_item;`): `fragment()` becomes
+`mainImage`, `TIME` is `iTime` and `COLOR` is `fragColor`. Godot's `UV`
+counts from the top, so start with it flipped:
+
+```glsl
+vec2 UV = fragCoord / iResolution.xy;
+UV.y = 1.0 - UV.y;
+```
+
+`TEXTURE` is `iChannel0` (pass the picture as `picture=`), read with its `y`
+flipped back: `texture(iChannel0, vec2(uv.x, 1.0 - uv.y))`. Hints
+(`: hint_range(...)`, `: source_color`) go; the uniforms and their defaults
+stay. A `vertex()` that only passes the node's modulate on goes too: the
+actor's opacity is multiplied in.
 
 ### Fonts
 

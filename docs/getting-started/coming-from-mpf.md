@@ -16,6 +16,14 @@ refused, with its new one: a mode setting `game_mode = False`, or a config with
 argument or method name fails as any unknown one does, and state read by its old name
 (`mode.active`) is an error that says the new one.
 
+## What's on the displays
+
+A game's look comes over with it, never left behind: every slide, widget,
+animation and effect has a place in a [scene](../media/scenes.md). Effects
+drawn by the graphics card, MPF-MC's or a GMC (Godot) game's shaders, become
+[shaders](../media/scenes.md#shader): GLSL in `assets/shaders/`, which a
+Godot `canvas_item` shader is ported to line by line.
+
 ## In game code
 
 | Where | MPF | vukery |

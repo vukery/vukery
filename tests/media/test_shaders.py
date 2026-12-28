@@ -1,6 +1,7 @@
 """Shaders: ``Shader`` actors, GLSL files in ``assets/shaders/`` written as Shadertoy's are."""
 
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -340,3 +341,35 @@ def describe_its_draw_item():
         drawn = DrawShader("halves", 0.5, 0.5, 1.0, 1.0, 0.0)
 
         expect((drawn.picture, drawn.values, drawn.opacity)).to_equal((None, (), 1.0))
+
+
+PORTED = Path(__file__).parent / "shaders"     # Fallout's two Godot shaders, ported
+
+
+def describe_shaders_ported_from_godot():
+    def it_draws_the_radstorm_in_the_sky_and_not_down_by_the_horizon(window, tmp_path):
+        source = (PORTED / "radstorm_sky.frag").read_text()
+
+        drawn = _drawn(window, tmp_path, source, seconds=2.0)
+
+        sky, horizon = _pixel(drawn, 0.5, 0.9), _pixel(drawn, 0.5, 0.1)
+        expect(sky[1]).to_be_greater_than(sky[0])           # toxic green, over the black
+        expect(sky[1]).to_be_greater_than(10)
+        expect(horizon).to_equal((0, 0, 0, 255))            # only the scene's black
+
+    def it_lights_the_clouds_up_with_a_flash(window, tmp_path):
+        source = (PORTED / "radstorm_sky.frag").read_text()
+
+        calm = _pixel(_drawn(window, tmp_path, source, seconds=2.0), 0.5, 0.9)
+        lit = _drawn(window, tmp_path, source, seconds=2.0, values={"flash": 1.0})
+
+        expect(_pixel(lit, 0.5, 0.9)[1]).to_be_greater_than(calm[1] + 40)
+
+    def it_reads_the_nukes_picture_the_right_way_up(window, tmp_path):
+        source = (PORTED / "nuke_burn.frag").read_text()
+
+        drawn = _drawn(window, tmp_path, source, picture="nuke-2")
+
+        top, bottom = _pixel(drawn, 0.5, 0.75), _pixel(drawn, 0.5, 0.25)
+        expect(top[0]).to_be_greater_than(200)                 # the red half, glowing
+        expect(bottom[2]).to_be_greater_than(200)              # the blue half
