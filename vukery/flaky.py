@@ -144,18 +144,25 @@ def hunt(specs: dict[str, list[dict[str, Any]]], run: Run) -> dict[str, Finding 
     """For each place the specs pick at, and each of its outcomes, run every spec that picks
     there (``run``, in one go). A spec's finding: the first of its picks with an outcome it
     fails on and one it passes with."""
-    places: dict[str, dict[str, Any]] = {}
-    for spec, picks in specs.items():
-        for pick in picks:
-            place = places.setdefault(pick["where"], {**pick, "specs": []})
-            place["specs"].append(spec)
-
+    places = _places(specs)
     passed: dict[tuple[str, str], dict[str, bool]] = {}
     for where, place in places.items():
         for outcome in place["outcomes"]:
             passed[where, outcome] = run(where, outcome, place["specs"])
 
     return {spec: _finding(spec, picks, passed, run) for spec, picks in specs.items()}
+
+
+def _places(specs: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """Each place the specs pick at: its call, the specs that pick there, and every spec's
+    outcomes (one line can pick from other choices in each spec: words picked at random)."""
+    places: dict[str, dict[str, Any]] = {}
+    for spec, picks in specs.items():
+        for pick in picks:
+            place = places.setdefault(pick["where"], {**pick, "outcomes": [], "specs": []})
+            place["outcomes"] += [o for o in pick["outcomes"] if o not in place["outcomes"]]
+            place["specs"].append(spec)
+    return places
 
 
 def _finding(

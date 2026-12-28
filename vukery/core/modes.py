@@ -763,9 +763,10 @@ class _Scoring(_Lighting):
 
 
     def scenes_to_define(self) -> tuple[SceneFunction, ...]:
-        """Its scenes, and the ones its parts show themselves (a mystery's), each once."""
+        """Its scenes, and the ones its parts show themselves (a mystery's), each once: a built-in
+        mode's look's, and its subclass's own ``scenes`` too."""
         shown = [function for part in self._part_objects() for function in part.scenes()]
-        return tuple(dict.fromkeys((*self.scene_functions(), *shown)))
+        return tuple(dict.fromkeys((*self.scene_functions(), *type(self).scenes, *shown)))
 
     def sounds_of_parts(self) -> tuple[str, ...]:
         """The sounds its parts play themselves (a mystery's spin)."""

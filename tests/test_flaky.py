@@ -186,6 +186,21 @@ def describe_the_hunt():
         hunt({"one": [PICK], "two": [PICK]}, run)
         expect(runs).to_equal([["one", "two"], ["one", "two"]])
 
+    def it_runs_every_outcome_any_spec_has_there():
+        # the line picks from what each spec made: a word list picked at random, say
+        runs = []
+
+        def run(where, outcome, specs):
+            runs.append(outcome)
+            return dict.fromkeys(specs, outcome != '"ugly"')
+
+        other = {**PICK, "outcomes": ['"good"', '"ugly"']}
+        found = hunt({"one": [PICK], "two": [other]}, run)
+
+        expect(runs[:3]).to_equal(['"good"', '"bad"', '"ugly"'])
+        expect(found["one"]).to_be_none()
+        expect(found["two"].fails_on).to_equal("ugly")
+
     def it_drops_a_failure_that_doesnt_happen_again():
         calls = {"bad": 0}
 

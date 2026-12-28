@@ -115,6 +115,37 @@ def describe_match():
         finally:
             rig.stop()
 
+    def it_shows_a_scene_of_a_subclasss_own(tmp_path):
+        # a built-in mode's scenes are its look's, and its subclass's scenes too
+        rig = _rig(
+            tmp_path,
+            "match",
+            files={
+                "modes/match/mode.py": """
+            from vukery.media.scenes import Scene, Text, scene
+            from vukery.modes import Match
+
+            @scene
+            def drawing():
+                return Scene(Text("DRAWING"))
+
+            class OwnMatch(Match):
+                scenes = (drawing,)
+
+                def show_match(self, number, numbers, winners):
+                    super().show_match(number, numbers, winners)
+                    self.show_scene(drawing)
+        """
+            },
+        )
+        try:
+            rig.random(False, 0)
+            _end_game(rig, 1337)
+            rig.advance(0.5)
+            expect(rig.scene()).to_equal("drawing")
+        finally:
+            rig.stop()
+
     def it_has_no_match_after_a_slam_tilt(tmp_path):
         rig = _rig(tmp_path, "match")
         try:
