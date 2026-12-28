@@ -144,3 +144,40 @@ def describe_the_coming_from_mpf_page():
         ]
 
         expect(unlinked).to_equal([])
+
+
+def describe_llms_txt():
+    NAV = [
+        "index.md",
+        {"Getting started": ["getting-started/index.md", {"Writing": "getting-started/w.md"}]},
+        {"Changelog": "changelog.md"},
+    ]
+
+    def it_lists_every_page_in_the_navs_order():
+        pages = list(docs_hooks.ordered(NAV))
+
+        expect(pages).to_equal([
+            ("", "index.md"),
+            ("Getting started", "getting-started/index.md"),
+            ("Writing", "getting-started/w.md"),
+            ("Changelog", "changelog.md"),
+        ])
+        expect(docs_hooks.llms_index(pages)).to_contain(
+            "- [Writing](https://vukery.com/getting-started/w/)",
+        )
+
+    def it_puts_every_page_but_the_changelog_in_one_file_with_links_that_work_out_of_place():
+        pages = list(docs_hooks.ordered(NAV))
+        markdown = {
+            "index.md": "# Home",
+            "getting-started/index.md": "See [modes](../modes/index.md#tags).",
+            "getting-started/w.md": "[Up](index.md), [MPF](https://missionpinball.org/)",
+            "changelog.md": "# Changelog",
+        }
+
+        full = docs_hooks.llms_full(pages, markdown)
+
+        expect(full).to_contain("See [modes](https://vukery.com/modes/#tags).")
+        expect(full).to_contain("[Up](https://vukery.com/getting-started/)")
+        expect(full).to_contain("[MPF](https://missionpinball.org/)")
+        expect(full).not_to_contain("# Changelog")

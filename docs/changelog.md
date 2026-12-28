@@ -9,6 +9,10 @@ The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --ve
 
 ## Unreleased
 
+- **[`llms-full.txt`](https://vukery.com/llms-full.txt)**: every page of the docs in one file,
+  with the API reference as text (each class's signature and each member's), for coding agents,
+  and an index, [`llms.txt`](https://vukery.com/llms.txt). Both are written as the site's built.
+  A new machine's `AGENTS.md` points to them.
 - **A jam switch listed in `ball_switches` too, as MPF lists it, counts once.** A trough of three
   with its jam switch in both read as five balls.
 - **A bank's, counter's or ladder's player variable is there from the player's first ball**

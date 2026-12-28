@@ -17,6 +17,9 @@ it links there instead of saying it again.
 - [Testing](testing.md): `expect` and the `game` a spec takes
 - [Events](events.md): every event vukery posts, and where each is described
 
-Its pages are written from the code as the site is built, so they're never behind it. A spec
+Its pages are written from the code as the site is built, so they're never behind it. So is
+[`llms-full.txt`](https://vukery.com/llms-full.txt): every page of these docs in one file, this
+reference as text (each class's signature, then each member's), for a coding agent to read
+at once, with an index, [`llms.txt`](https://vukery.com/llms.txt). A spec
 (`tests/test_public_api.py`) and the docs' coverage report (`scripts/docs_coverage.py`) fail when
 something public has no docstring, or isn't described in the guides.

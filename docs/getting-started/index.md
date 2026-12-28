@@ -61,7 +61,7 @@ vuk you     # run its specs
 | `config/environments/` | `development.yaml` (simulated) and `production.yaml` (where your hardware goes) |
 | `modes/base/mode.py` | the base mode, with its scoring table |
 | `modes/vukery/` | reserved for overrides of vukery itself |
-| `AGENTS.md` | how vukery games are written, for coding agents ([Conventions](conventions.md)); `CLAUDE.md` links to it, for Claude Code |
+| `AGENTS.md` | how vukery games are written, for coding agents ([Conventions](conventions.md)), and where they read all of these docs at once ([`llms-full.txt`](https://vukery.com/llms-full.txt)); `CLAUDE.md` links to it, for Claude Code |
 | `assets/` | `sounds/`, `images/`, `videos/` and `fonts/` |
 | `tests/` | specs for the whole game flow |
 | `pyproject.toml` | vukery, pinned to the version that made the machine, and ruff: `uv run ruff check` checks the code's layout (lines of 100 at most) and its imports |
