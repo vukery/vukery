@@ -22,7 +22,9 @@ A game's look comes over with it, never left behind: every slide, widget,
 animation and effect has a place in a [scene](../media/scenes.md). Effects
 drawn by the graphics card, MPF-MC's or a GMC (Godot) game's shaders, become
 [shaders](../media/scenes.md#shader): GLSL in `assets/shaders/`, which a
-Godot `canvas_item` shader is ported to line by line.
+Godot `canvas_item` shader is ported to line by line. What a GMC node draws in
+`_draw()` becomes [shapes](../media/scenes.md#shapes-line-polygon-circle-arc),
+named after the same calls.
 
 ## In game code
 

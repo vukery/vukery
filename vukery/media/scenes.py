@@ -59,7 +59,18 @@ from typing import Any, Self, cast
 
 from vukery.core.errors import ConfigError
 
-__all__ = ["Image", "Scene", "Shader", "Text", "Video", "scene"]
+__all__ = [
+    "Arc",
+    "Circle",
+    "Image",
+    "Line",
+    "Polygon",
+    "Scene",
+    "Shader",
+    "Text",
+    "Video",
+    "scene",
+]
 
 SIDES = ("left", "right", "top", "bottom")
 
@@ -145,6 +156,27 @@ class Blink:
 
 
 @dataclass(frozen=True)
+class Appear:
+    """When an actor is in its scene: ``after`` seconds in, for ``seconds`` (None: from then on),
+    fading out over the last ``fade`` of them."""
+
+    after: float = 0.0
+    seconds: float | None = None
+    fade: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.after < 0:
+            raise ConfigError(f"An actor appears after 0 seconds or more, not {self.after}")
+        if self.seconds is not None and self.seconds <= 0:
+            raise ConfigError(f"An actor appears for some time, not {self.seconds}")
+        if self.fade < 0 or (self.fade and (self.seconds is None or self.fade > self.seconds)):
+            raise ConfigError(
+                f"An actor fades out over the end of its seconds, so fade={self.fade} needs "
+                "seconds= at least as long"
+            )
+
+
+@dataclass(frozen=True)
 class Actor:
     """Anything in a scene. Every actor is placed and moves the same way."""
 
@@ -154,6 +186,7 @@ class Actor:
     exit: Move | None = field(default=None, kw_only=True)
     motion: Motion | None = field(default=None, kw_only=True)
     blink: Blink | None = field(default=None, kw_only=True)
+    appear: Appear | None = field(default=None, kw_only=True)
 
     def enters(self, side: str, seconds: float = 0.3) -> Self:
         """Slide in from ``side`` when the scene appears."""
@@ -204,6 +237,12 @@ class Actor:
         ``will_fade``: fade out and back in instead (MPF's ``pulsate`` animations, on opacity).
         """
         return _with(self, blink=Blink(every, times, will_fade))
+
+    def appears(self, after: float = 0.0, seconds: float | None = None, fade: float = 0.0) -> Self:
+        """Show up ``after`` seconds into its scene, for ``seconds`` (None: from then on), fading
+        out over the last ``fade`` of them. Its moves and blinks, and the actors in a scene that
+        appears, count from then: a bolt of lightning strikes, flickers and fades."""
+        return _with(self, appear=Appear(after, seconds, fade))
 
     def to_data(self) -> dict[str, Any]:
         raise NotImplementedError
@@ -382,6 +421,132 @@ class Video(Actor):
         return {k: v for k, v in data.items() if v is not None}
 
 
+Point = tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Shape(Actor):
+    """A shape drawn in its scene, named after Godot's drawing calls. Its points are fractions of
+    its scene, from the bottom left; sizes (a line's ``width``, a circle's ``radius``) are
+    fractions of its height. Its color is 6 hex digits, or 8 to see through it (``96ff3c40``).
+    It moves by as much as ``moves()`` takes it from where it's placed, as any actor does."""
+
+    color: str = "ffffff"
+
+    def to_data(self) -> dict[str, Any]:
+        data = {"type": type(self).__name__.lower(), **asdict(self)}
+        if "points" in data:
+            data["points"] = [list(point) for point in data["points"]]
+        return {k: v for k, v in data.items() if v is not None}
+
+
+@dataclass(frozen=True)
+class Line(Shape):
+    """A line through two points or more: Godot's ``draw_line`` and ``draw_polyline``. Its
+    corners are mitred, so a thick zigzag stays whole. Drawn wide and faint, then thin and
+    bright, it glows."""
+
+    points: tuple[Point, ...] = ()
+    width: float = 0.005
+
+    def __init__(
+        self,
+        *points: Point,
+        color: str = "ffffff",
+        width: float = 0.005,
+    ):
+        _check_points("A line", points, 2)
+        _check_size("A line's width", width)
+        _shaped(self, points=_points(points), color=_color(color), width=width)
+
+
+@dataclass(frozen=True)
+class Polygon(Shape):
+    """A filled shape through three points or more: Godot's ``draw_colored_polygon``. It can
+    be concave."""
+
+    points: tuple[Point, ...] = ()
+
+    def __init__(self, *points: Point, color: str = "ffffff"):
+        _check_points("A polygon", points, 3)
+        _shaped(self, points=_points(points), color=_color(color))
+
+
+@dataclass(frozen=True)
+class Circle(Shape):
+    """A filled circle, its center at ``x``, ``y``: Godot's ``draw_circle``."""
+
+    radius: float = 0.1
+
+    def __init__(
+        self,
+        x: float = 0.5,
+        y: float = 0.5,
+        radius: float = 0.1,
+        *,
+        color: str = "ffffff",
+    ):
+        _check_size("A circle's radius", radius)
+        _shaped(self, x=x, y=y, radius=radius, color=_color(color))
+
+
+@dataclass(frozen=True)
+class Arc(Shape):
+    """Part of a circle's edge, its center at ``x``, ``y``: Godot's ``draw_arc``. It runs from
+    ``start`` to ``end``, in degrees counterclockwise from the right; 0 to 360 is a ring."""
+
+    radius: float = 0.1
+    start: float = 0.0
+    end: float = 360.0
+    width: float = 0.005
+
+    def __init__(  # smells fine: a game's words for an arc, each by name
+        self,
+        x: float = 0.5,
+        y: float = 0.5,
+        radius: float = 0.1,
+        *,
+        start: float = 0.0,
+        end: float = 360.0,
+        color: str = "ffffff",
+        width: float = 0.005,
+    ):
+        _check_size("An arc's radius", radius)
+        _check_size("An arc's width", width)
+        if end == start:
+            raise ConfigError(f"An arc runs from start to a different end, not {start} to {end}")
+        sized = {"radius": radius, "start": start, "end": end, "width": width}
+        _shaped(self, x=x, y=y, color=_color(color), **sized)
+
+
+def _shaped(shape: Shape, **values: Any) -> None:
+    """Set a shape's own values. How it moves is set as any actor's is: ``.moves()``…"""
+    for name, value in values.items():
+        object.__setattr__(shape, name, value)
+
+
+def _points(points: tuple[Point, ...]) -> tuple[Point, ...]:
+    return tuple((float(x), float(y)) for x, y in points)
+
+
+def _check_points(what: str, points: tuple[Any, ...], least: int) -> None:
+    if len(points) < least:
+        raise ConfigError(f"{what} goes through {least} points or more, not {len(points)}")
+    for point in points:
+        match point:
+            case (int() | float(), int() | float()):
+                pass
+            case _:
+                raise ConfigError(
+                    f"{what}'s points are (x, y) fractions of its scene, not {point!r}",
+                )
+
+
+def _check_size(what: str, size: float) -> None:
+    if size <= 0:
+        raise ConfigError(f"{what} must be above 0, not {size}")
+
+
 UNIFORM = re.compile(r"[A-Za-z_]\w*")
 Uniform = float | int | str | tuple[float, ...] | list[float]
 
@@ -546,7 +711,8 @@ class Scene(Actor):
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(
-                    f"A scene holds actors (Text, Image, Video, or another scene), not {actor!r}"
+                    "A scene holds actors (Text, Image, Video, Shader, Line, Polygon, Circle, "
+                    f"Arc, or another scene), not {actor!r}"
                 )
         object.__setattr__(self, "actors", tuple(actors))
         object.__setattr__(self, "background", None if background is None else _color(background))
@@ -587,6 +753,7 @@ class Scene(Actor):
             ("exit", self.exit),
             ("motion", self.motion),
             ("blink", self.blink),
+            ("appear", self.appear),
         ):
             if value is not None:
                 data[key] = value if isinstance(value, str) else asdict(value)

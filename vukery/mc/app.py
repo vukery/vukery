@@ -20,11 +20,13 @@ from typing import Any, cast
 from vukery.core.log import get_logger
 from vukery.mc.paint import Box, Lettering, Paint
 from vukery.mc.shading import ShaderBook
+from vukery.mc.shapes import ShapeBook
 from vukery.mc.state import (
     Draw,
     DrawImage,
     DrawRect,
     DrawShader,
+    DrawShape,
     DrawText,
     DrawVideo,
     MediaState,
@@ -128,8 +130,8 @@ def _load_picture(file: str) -> Any:
 class ImageBook:
     """The pictures pyglet draws, loaded the first time each one's shown. ``load`` is pyglet's
     image loader unless given (in specs). An image that won't load is skipped, with one warning.
-    The videos playing are here too (``videos``), the shaders (``shaders``), and what's drawn
-    from frame to frame (``paint``)."""
+    The videos playing are here too (``videos``), the shaders (``shaders``) and shapes
+    (``shapes``), and what's drawn from frame to frame (``paint``)."""
 
     def __init__(self, load: Callable[[str], Any] | None = None) -> None:
         self._load = load or _load_picture
@@ -137,6 +139,7 @@ class ImageBook:
         self.paint = Paint()
         self.videos = VideoBook(forget=self.paint.forget)
         self.shaders = ShaderBook()
+        self.shapes = ShapeBook()
 
     def image(self, state: MediaState, name: str) -> Any:
         if name not in self._loaded:
@@ -290,6 +293,7 @@ class _Painter:
         self.brushes.images.videos.tidy(self.state)
         self.paint.start(self.display)
         self.brushes.images.shaders.start(self.display, self.brushes.pixel_ratio)
+        self.brushes.images.shapes.start(self.display)
         for page in self.state.pages(self.display):
             self._page_in(page, box)
 
@@ -321,11 +325,16 @@ class _Painter:
                 self._picture(item, box)
             case DrawText():
                 self._text(item, box)
-            case DrawShader():
-                self._shader(item, box)
+            case DrawShader() | DrawShape():
+                self._drawn(item, box)
 
-    def _shader(self, item: DrawShader, box: Box) -> None:
+    def _drawn(self, item: DrawShader | DrawShape, box: Box) -> None:
+        """What the graphics card draws itself: a shader, or a shape."""
         images = self.brushes.images
+        if isinstance(item, DrawShape):
+            images.shapes.draw(item, box)
+            return
+
         picture = None if item.picture is None else images.image(self.state, item.picture)
         images.shaders.draw(self.state.shaders, item, _placed(item, box), picture)
 

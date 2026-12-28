@@ -429,6 +429,12 @@ class GameRig(_Looking):
             picture.image for picture in self.display.pictures(display or self._first_display())
         ]
 
+    def shapes(self, display: str | None = None) -> list[str]:
+        """The shapes on a display right now, by kind (``line``, ``polygon``, ``circle``,
+        ``arc``), in the order they're drawn (the first display by default)."""
+        drawn = self.display.shapes_on(display or self._first_display())
+        return [shape.shape for shape in drawn]
+
     def shaders(self, display: str | None = None) -> list[str]:
         """The shaders on a display right now, by name (the first display by default)."""
         drawn = self.display.shaders_on(display or self._first_display())

@@ -136,7 +136,7 @@ play many picks and only need the same ones on every run.
 | `game.is_flashing("l_lane_a")` | Whether a light changes over the next 2 seconds (`within=`), which pass: for a step that waits on one |
 | `game.segment_displays("display1")` | A segment display |
 | `game.coils("c_knocker")` | A coil (`.hw_driver.pulses`: each pulse's `power` and `duration`, in ms) |
-| `game.scene()`, `game.overlays()`, `game.screen()`, `game.images()`, `game.shaders()` | The scene on a display, the overlays over it, its texts, its images and its shaders ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
+| `game.scene()`, `game.overlays()`, `game.screen()`, `game.images()`, `game.shaders()`, `game.shapes()` | The scene on a display, the overlays over it, its texts, its images, its shaders and its shapes ([Displays and scenes](../media/scenes.md#testing-whats-on-screen)) |
 | `game.sounds()` | The sounds played, in order ([Sound](../media/sound.md)) |
 | `game.last_posted("event")`, `game.times_posted("event")` | An event's last arguments, and how many times it was posted |
 | `game.times_played("sound")` | How many times a sound (or any sound of a pool) was played |

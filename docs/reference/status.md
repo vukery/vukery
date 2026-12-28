@@ -83,8 +83,8 @@ sidebar: each part links to its page, and says what comes later.
 - **[Scenes](../media/scenes.md):** texts, outlined texts, images (PNG and JPEG,
   crossfading when their name changes), videos (MP4 and MOV, without their sound),
   GLSL shaders written as Shadertoy's are (their uniforms from live values, reading a
-  picture) and nested scenes, on any number of displays; priorities, overlays, rounded
-  corners, scenes that push each other out, entrances and exits, moves and blinks,
+  picture), shapes (lines, polygons, circles, arcs) and nested scenes, on any number of displays; priorities, overlays, rounded
+  corners, scenes that push each other out, entrances and exits, moves, blinks and appearing,
   live player values, numbers that count, fonts; attract waits until every display
   has loaded; the media protocol (version 3). **Not yet:** sprite sheets, sound in
   scenes, and shaders reading a display's picture.

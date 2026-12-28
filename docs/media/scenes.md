@@ -297,6 +297,46 @@ flipped back: `texture(iChannel0, vec2(uv.x, 1.0 - uv.y))`. Hints
 stay. A `vertex()` that only passes the node's modulate on goes too: the
 actor's opacity is multiplied in.
 
+### Shapes: `Line`, `Polygon`, `Circle`, `Arc`
+
+Shapes are drawn, not pictures: a bolt of lightning, a target reticle, a
+gauge, a spark. They're named after Godot's drawing calls, so a GMC game's
+`_draw()` comes over call for call.
+
+```python
+from vukery.media.scenes import Arc, Circle, Line, Polygon
+
+Line((0.1, 0.9), (0.3, 0.5), (0.2, 0.1), color="96ff3c", width=0.01)  # draw_polyline
+Polygon((0, 0), (1, 0), (1, 1), (0, 1), color="ffffff38")            # draw_colored_polygon
+Circle(0.5, 0.5, radius=0.1, color="ffdc1a")                          # draw_circle
+Arc(0.5, 0.5, radius=0.3, start=0, end=360, width=0.01)               # draw_arc: a ring
+```
+
+- **Points are fractions of the scene,** from its bottom left, as an actor's
+  `x` and `y` are. Sizes (a line's or an arc's `width`, a circle's or an arc's
+  `radius`) are fractions of the scene's height, as a text's `size` is.
+- **A color is 6 hex digits, or 8 to see through it:** `96ff3c40` is a quarter
+  solid (Godot: `Color(color, 0.25)`). A [published value](#values-from-modes)
+  works too.
+- **`Line`** goes through two points or more (Godot's `draw_line` and
+  `draw_polyline`). Its corners are mitred, so a thick zigzag stays whole.
+  **`Polygon`** is filled, through three points or more, and can be concave.
+  **`Arc`** runs from `start` to `end` in degrees, counterclockwise from the
+  right (Godot's are radians, clockwise: its `y` points down).
+- **A glow** is the same line drawn wide and faint, then thinner, then a thin
+  bright core.
+- They enter, exit, move, blink and appear like any actor. A shape moves by as
+  much as `.moves()` takes it from where it's placed (`x`, `y`: the middle for
+  a line or a polygon). Put shapes that go together in a scene, so they
+  appear, blink and fade as one.
+- **A scene function runs once,** when the machine starts, so what it picks at
+  random (a bolt's zigzag) is picked then. For a new look each time, make a few
+  scenes and show one of them at random.
+
+`examples/display` strikes lightning over the score on the right sling: three
+forked bolts, one after another, each a scene of glowing lines that flashes,
+flickers and fades. It's `hit_fx.gd`'s lightning from a GMC game, ported.
+
 ### Fonts
 
 A font is a **name**, either of these:
@@ -384,11 +424,11 @@ self.remove_scene(tip, exits="right")      # and back (exit_seconds=, as above)
   were. One shown without `enters` takes the display at once.
 - If a scene with a higher priority has the display, nothing slides.
 
-### Animations: moves and blinks
+### Animations: moves, blinks and appearing
 
-Any actor (a text, or a placed scene with everything in it) can move and
-blink. Both start once it has made its entrance, and both keep going while it
-exits.
+Any actor (a text, or a placed scene with everything in it) can move,
+blink, and appear for a while. Moves and blinks start once it has appeared
+and made its entrance, and both keep going while it exits.
 
 **`.moves(x=, y=, seconds=1.0, will_repeat=False, will_return=False, arch=0.0, will_turn=False)`**
 moves it from where it's placed to `x`, `y` (fractions of its scene; leave one
@@ -433,6 +473,18 @@ Text("JACKPOT").blinks(every=0.1, times=5)
 
 A blinking scene blinks everything in it. `game.screen()` in specs lists only
 what you'd see at that moment, so a text that's blinked off isn't in it.
+
+**`.appears(after=0.0, seconds=None, fade=0.0)`** shows it `after` seconds into
+its scene, for `seconds` (without them, from then on), fading out over the
+last `fade` of them (MPF: a widget's `expire`). Its
+moves and blinks count from when it appears, and so does everything inside a
+scene that appears: their own `appears()` too.
+
+```python
+# A bolt strikes 0.2 seconds in: a flash, then the bolt flickers once and fades
+bolt = Scene(flash.appears(seconds=0.06), *lines)
+bolt.appears(after=0.2, seconds=0.64, fade=0.55).blinks(every=0.04, times=1)
+```
 
 ### Live values
 
@@ -533,10 +585,11 @@ def it_shows_the_score(game):
 ```
 
 `game.shaders()` names the shaders on a display, as `game.images()` names
-its images.
+its images, and `game.shapes()` its shapes, by kind (`line`, `polygon`, `circle`,
+`arc`).
 
-`game.scene()`, `game.screen()`, `game.images()` and `game.shaders()` look at the first
-display. Pass a display name for another one. `game.overlays()` names the
+`game.scene()`, `game.screen()`, `game.images()`, `game.shaders()` and `game.shapes()` look at
+the first display. Pass a display name for another one. `game.overlays()` names the
 [overlays](#overlays) on it, lowest first; `game.screen()` reads their texts too.
 
 ## Coming from MPF
@@ -549,6 +602,9 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
 | `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
 | `type: video` widget, `video:` | `Video("name")`; the file in `assets/videos/` (MPF: `videos/`) |
+| `line`, `triangle`, `quad` and (round) `ellipse` widgets | `Line(...)`, `Polygon(...)`, `Circle(...)`, `Arc(...)`: [shapes](#shapes-line-polygon-circle-arc) |
+| a widget's `expire:` | `.appears(seconds=...)` |
+| a GMC (Godot) node's `_draw()` | the same calls as [shapes](#shapes-line-polygon-circle-arc) |
 | a `display` widget's `effects:` (`dmd`, `colorize`, `glow`…) | a `Shader("name", picture=...)` that reads an image; the GLSL in `assets/shaders/`. A shader doesn't read a display's picture yet |
 | a widget per value, shown by condition | `Image("fuel-{player.level_fuel}")` |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |

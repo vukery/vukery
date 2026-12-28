@@ -16,7 +16,7 @@ cp -r vukery/examples/basic my_game
 |---|---|---|
 | [`basic`](https://github.com/vukery/vukery/tree/main/examples/basic) | none | the game engine, modes, scoring tables, priority and blocking, tests |
 | [`comets`](https://github.com/vukery/vukery/tree/main/examples/comets) | none | a whole table to play in `vuk me` with balls: its own art and maps, a ramp a level up, painted slingshots, pops, targets, drop targets, rollovers and a gate; a multiball, a ladder and a timed mode |
-| [`display`](https://github.com/vukery/vukery/tree/main/examples/display) | one | scenes with live values, an image, an entrance and a blink; a sound; a hurry-up counting down; a switch group's scoring |
+| [`display`](https://github.com/vukery/vukery/tree/main/examples/display) | one | scenes with live values, an image, an entrance and a blink; a sound; a hurry-up counting down over a shader; lightning drawn with shapes; a switch group's scoring |
 | [`dual_display`](https://github.com/vukery/vukery/tree/main/examples/dual_display) | two | a media controller per display, scenes per display, a move and a fade |
 | [`lanes`](https://github.com/vukery/vukery/tree/main/examples/lanes) | none | switch and light groups, a bank with lane change, a ladder, each kept per player |
 | [`reference`](https://github.com/vukery/vukery/tree/main/examples/reference) | one | every config setting vukery supports, with its default and choices: the [configuration reference](../reference/config.md) |
@@ -113,10 +113,13 @@ controller:
 - the `base` mode shows the score, player and ball during a game, and scores
   both slingshots by their switch group;
 - the `hurry_up` mode, lit by the left sling, counts its worth down on the
-  display (`count_from`) until the target collects it.
+  display (`count_from`) until the target collects it, over rays drawn by a
+  shader (`assets/shaders/rays.frag`);
+- the `storm` mode, lit by the right sling, strikes lightning over the score:
+  forked bolts of glowing lines, each appearing, flickering and fading.
 
 Its specs check what's on screen from game start to game over, including
-two players taking turns and the hurry-up counting down.
+two players taking turns, the hurry-up counting down, and the storm's lightning.
 
 ```console
 cd examples/display
@@ -129,7 +132,9 @@ uv run vuk you
 | [`config/machine.yaml`](https://github.com/vukery/vukery/blob/main/examples/display/config/machine.yaml) | `examples/basic`'s machine, plus `displays:` and a `slingshots` switch group |
 | [`modes/start_screen/mode.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/start_screen/mode.py), [`scenes.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/start_screen/scenes.py) | the scene shown between games, over a picture (`assets/images/stars.png`) |
 | [`modes/base/mode.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/base/mode.py), [`scenes.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/base/scenes.py) | the mode and its scoring table; its score scene in a file next to it |
-| [`modes/hurry_up/mode.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/hurry_up/mode.py), [`scenes.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/hurry_up/scenes.py) | a hurry-up: its worth counting down, published for its scene |
+| [`modes/hurry_up/mode.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/hurry_up/mode.py), [`scenes.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/hurry_up/scenes.py) | a hurry-up: its worth counting down, published for its scene, over a shader |
+| [`assets/shaders/rays.frag`](https://github.com/vukery/vukery/blob/main/examples/display/assets/shaders/rays.frag) | the hurry-up's turning rays, in GLSL as Shadertoy writes it |
+| [`modes/storm/mode.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/storm/mode.py), [`scenes.py`](https://github.com/vukery/vukery/blob/main/examples/display/modes/storm/scenes.py) | lightning, drawn: zigzag lines that glow, timed with `.appears()` |
 | [`tests/test_display.py`](https://github.com/vukery/vukery/blob/main/examples/display/tests/test_display.py) | the specs |
 
 ## `examples/dual_display`

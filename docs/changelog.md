@@ -15,7 +15,16 @@ The latest is **<!--version-->0.3.6<!--/version-->**. Check yours with `vuk --ve
   read an image as `iChannel0` (`picture=`). vukery checks each one has a `mainImage` when the
   machine starts; one that doesn't compile is logged and isn't drawn. `game.shaders()` names the
   shaders on a display. The hurry-up in `examples/display` turns rays behind its worth. See
-  [Scenes](media/scenes.md#shader).
+  [Scenes](media/scenes.md#shader). Fallout's two Godot shaders, ported, are in the specs.
+- **Shapes:** `Line`, `Polygon`, `Circle` and `Arc`, named after Godot's drawing calls: points
+  are fractions of the scene, sizes of its height, and an 8-digit color sees through. A line
+  through many points is mitred at its corners. `game.shapes()` names those on a display. See
+  [Scenes](media/scenes.md#shapes-line-polygon-circle-arc).
+- **`.appears(after=, seconds=, fade=)`** on any actor: it shows up partway into its scene,
+  for a while, fading out at the end. Its moves and blinks, and what's inside a scene that
+  appears, count from then.
+- `examples/display` strikes lightning over the score on the right sling: forked bolts of
+  glowing lines, one after another, each flashing, flickering and fading.
 
 ## 0.3.6 (2026-12-28)
 
@@ -1118,7 +1127,7 @@ player variables.
 
 - **Things fly in an arch:** `.moves(x=1.15, seconds=1.8, arch=0.7, turns=True)`
   curves an actor up and over on its way, and points an image the way it's
-  going. See [Scenes](media/scenes.md#animations-moves-and-blinks).
+  going. See [Scenes](media/scenes.md#animations-moves-blinks-and-appearing).
 
 ## 0.0.75 (2026-12-13)
 
@@ -1801,7 +1810,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   any actor from where it's placed to another point: once, there and back,
   or over and over (a scroll). `.blinks(every=, times=, fade=)` turns it off
   and on, or fades it out and in (MPF's pulsate). See
-  [Displays and scenes](media/scenes.md#animations-moves-and-blinks).
+  [Displays and scenes](media/scenes.md#animations-moves-blinks-and-appearing).
 - `game.screen()` lists only what's visible at that moment.
 - The display examples blink, fade and move.
 

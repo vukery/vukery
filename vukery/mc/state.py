@@ -118,7 +118,24 @@ class DrawShader:
     opacity: float = 1.0
 
 
-Draw = DrawText | DrawRect | DrawImage | DrawVideo | DrawShader
+@dataclass(frozen=True)
+class DrawShape:
+    """A shape, placed: what it is (``line``, ``polygon``, ``circle`` or ``arc``), its points (a
+    circle's or an arc's center) in fractions of the display, its color and how visible it is,
+    and its sizes as fractions of the display's height: a line's or an arc's width, a circle's or
+    an arc's radius. An arc runs from ``start`` to ``end``, in degrees."""
+
+    shape: str
+    points: tuple[tuple[float, float], ...]
+    color: str
+    opacity: float = 1.0
+    width: float = 0.0
+    radius: float = 0.0
+    start: float = 0.0
+    end: float = 360.0
+
+
+Draw = DrawText | DrawRect | DrawImage | DrawVideo | DrawShader | DrawShape
 
 
 @dataclass(frozen=True)
@@ -242,6 +259,35 @@ def _opacity(actor: dict[str, Any], t: float) -> float:
     if blink.get("will_fade"):                    # out, then back in
         return 1 - phase / every if phase < every else phase / every - 1
     return 1.0 if phase < every else 0.0
+
+
+def _later(placed: tuple[float, float, _Clock], after: float) -> tuple[float, float, _Clock]:
+    """A placement whose clock, for what's inside it, starts ``after`` seconds later."""
+    dx, dy, clock = placed
+    return dx, dy, replace(clock, since_shown=clock.since_shown - after)
+
+
+def _shifted(item: Draw, dx: float, dy: float) -> Draw:
+    """An item moved by a page that's sliding."""
+    if isinstance(item, DrawShape):
+        return replace(item, points=tuple((x + dx, y + dy) for x, y in item.points))
+    return replace(item, x=item.x + dx, y=item.y + dy)
+
+
+def _appearing(actor: dict[str, Any], t: float) -> float:
+    """How visible an actor is ``t`` seconds after it appeared: not at all before or once its
+    seconds are up, fading over the last of them."""
+    appear = actor.get("appear")
+    if not appear:
+        return 1.0
+    if t < 0:
+        return 0.0
+    if appear.get("seconds") is None:
+        return 1.0
+
+    left = float(appear["seconds"]) - t
+    fade = float(appear.get("fade") or 0.0)
+    return max(0.0, min(1.0, left / fade)) if fade else float(left > 0)
 
 
 def longest_exit(data: dict[str, Any]) -> float:
@@ -654,7 +700,26 @@ def _number(text: str) -> float | None:
         return None
 
 
-class _Flattening(_Shading):
+class _Shaping(_Shading):
+    """Shapes placed: their points moved with them, in the display's fractions."""
+
+    def _shape(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:
+        cx, cy, width, height = frame.region
+        # how far it has moved (entering, exiting, moves) from where it's placed
+        dx = spot.x - (cx + (float(actor.get("x", 0.5)) - 0.5) * width)
+        dy = spot.y - (cy + (float(actor.get("y", 0.5)) - 0.5) * height)
+        corners = actor.get("points") or [[actor.get("x", 0.5), actor.get("y", 0.5)]]
+        points = tuple(
+            (cx + (float(x) - 0.5) * width + dx, cy + (float(y) - 0.5) * height + dy)
+            for x, y in corners
+        )
+        color, solid = self._color(actor.get("color"), "ffffff")
+        sizes = {key: float(actor[key]) * height for key in ("width", "radius") if key in actor}
+        turns = {key: float(actor[key]) for key in ("start", "end") if key in actor}
+        return [DrawShape(str(actor["type"]), points, color, spot.seen * solid, **sizes, **turns)]
+
+
+class _Flattening(_Shaping):
     """A scene flattened into what to draw, where it is now: each actor placed, moved, blinked,
     entering and exiting."""
 
@@ -688,8 +753,9 @@ class _Flattening(_Shading):
         placed = _placement(actor, clock, entrance)
         if placed is None:
             return []
-        # moves and blinks start once it has entered
-        spot = _spot(actor, clock.since_shown - entrance, frame, placed)
+        # moves and blinks start once it has appeared and entered, as does what's inside it
+        after = float(mapping(actor.get("appear")).get("after") or 0.0)
+        spot = _spot(actor, clock.since_shown - entrance - after, frame, _later(placed, after))
         if spot is None:
             return []
         draw = {
@@ -697,6 +763,10 @@ class _Flattening(_Shading):
             "image": self._images,
             "video": self._video,
             "shader": self._shader,
+            "line": self._shape,
+            "polygon": self._shape,
+            "circle": self._shape,
+            "arc": self._shape,
             "scene": self._scene,
         }.get(str(actor.get("type")))
         return [] if draw is None else draw(actor, spot, frame)
@@ -773,11 +843,8 @@ class MediaState(_Flattening):
 
     def draws(self, display: str, now: float | None = None) -> list[Draw]:
         """Everything to draw on ``display`` now, in order, where it is now."""
-        return [
-            replace(item, x=item.x + page.dx, y=item.y + page.dy)
-            for page in self.pages(display, now)
-            for item in page.draws
-        ]
+        pages = self.pages(display, now)
+        return [_shifted(item, page.dx, page.dy) for page in pages for item in page.draws]
 
     def _scene_draws(self, display: str, now: float) -> list[Draw]:
         """The scene, then any actors still exiting the one before it."""
@@ -813,6 +880,11 @@ class MediaState(_Flattening):
         return [
             item for item in self.draws(display) if isinstance(item, DrawImage) and item.opacity > 0
         ]
+
+    def shapes_on(self, display: str) -> list[DrawShape]:
+        """The shapes you could see on ``display`` now (what ``GameRig.shapes()`` reads)."""
+        drawn = self.draws(display)
+        return [item for item in drawn if isinstance(item, DrawShape) and item.opacity > 0]
 
     def shaders_on(self, display: str) -> list[DrawShader]:
         """The shaders you could see on ``display`` now (what ``GameRig.shaders()`` reads)."""
@@ -869,7 +941,7 @@ def _spot(
 ) -> _Spot | None:
     """Where an actor is ``t`` seconds after it entered, and how visible. None: blinked off
     (nothing inside it shows either)."""
-    seen = frame.opacity * _opacity(actor, t)
+    seen = frame.opacity * _opacity(actor, t) * _appearing(actor, t)
     if seen <= 0:
         return None
     ax, ay = _moved(actor, t)
