@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.5<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.6<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.6 (2026-12-28)
 
 - **A built-in mode's subclass shows its own scenes:** its `scenes` are defined along with its
   look's. A match subclass's own scene was refused as not defined.
