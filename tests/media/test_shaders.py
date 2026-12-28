@@ -175,6 +175,11 @@ def describe_a_shader_in_the_media_controller():
 
         expect(drawn[0].picture).to_equal("nuke-2")
 
+    def it_draws_nothing_while_its_picture_names_no_image():
+        actor = Shader("halves", picture="{storm.picture}").to_data()
+
+        expect(_state(actor, {"storm": {"picture": ""}}).shaders_on("main")).to_equal([])
+
     def it_draws_nothing_for_a_shader_it_doesnt_know():
         expect(_state(Shader("lightning").to_data()).draws("main")).to_equal([])
 

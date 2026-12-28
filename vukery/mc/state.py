@@ -649,7 +649,9 @@ class _Shading(_Picturing):
 
     def _shader(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:
         name = str(actor["shader"])
-        if name not in self.shaders:
+        picture = self._shown_picture(actor.get("picture"))
+        # one that reads a picture isn't drawn while its name names none, as an image isn't
+        if name not in self.shaders or (picture is None and actor.get("picture") is not None):
             return []
 
         _, _, width, height = frame.region
@@ -663,7 +665,7 @@ class _Shading(_Picturing):
                 float(actor.get("width", 1.0)) * width,
                 float(actor.get("height", 1.0)) * height,
                 max(spot.t, 0.0),
-                self._shown_picture(actor.get("picture")),
+                picture,
                 tuple((uniform, value) for uniform, value in filled if value is not None),
                 spot.seen,
             )

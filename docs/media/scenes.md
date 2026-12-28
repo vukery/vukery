@@ -269,7 +269,8 @@ def hurry_up():
   (`uniform float flash = 0.0;`).
 - **`picture=`** is an image from `assets/images/` the shader reads as
   `iChannel0`, the right way up: `texture(iChannel0, fragCoord / iResolution.xy)`
-  is the picture. Its name can hold live values, as an image's can. The other
+  is the picture. Its name can hold live values, as an image's can; while it
+  names no image (`""`), the shader isn't drawn, as an image isn't. The other
   channels are empty.
 - It fills its scene unless it's given `x`, `y`, `width` and `height`
   (fractions of the scene, as a picture's are). It enters, exits, moves and blinks like any
