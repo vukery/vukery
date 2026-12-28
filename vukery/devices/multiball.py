@@ -45,6 +45,7 @@ from vukery.core.events import Handler
 from vukery.core.log import Logs
 from vukery.core.yaml_values import ms_time, names, timed_events, yes_or_no
 from vukery.devices.device_events import on_events
+from vukery.devices.multiball_lock import MultiballLock
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
@@ -393,8 +394,10 @@ class Multiball(_AddingABall):
         )
 
     def _serve(self, balls: int) -> None:
-        """From its ball locks first, then the holds, then the trough."""
-        added = self._from_locks(balls)
+        """From its ball locks first, then the holds, then the trough. A locked ball nothing
+        replaced is in play already: it goes too, without counting."""
+        held = _held_in_play(self.machine, set(self.config.ball_locks))
+        added = self._from_locks(balls + held) - held
         added += self._from_holds(balls - added)
         if balls > added:
             self.machine.playfield.add_ball(balls - added)
@@ -429,3 +432,13 @@ class Multiball(_AddingABall):
             released += hold.release(short - released)
         return released
 
+
+def _held_in_play(machine: Machine, locks: set[str]) -> int:
+    """Balls the multiball's locks hold that are the ones in play (none was left to replace
+    them), taken from the locks' count as they go."""
+    held = 0
+    for hold in machine.ball_holds.values():
+        if isinstance(hold, MultiballLock) and {d.name for d in hold.devices} <= locks:
+            held += hold.unreplaced
+            hold.unreplaced = 0
+    return held

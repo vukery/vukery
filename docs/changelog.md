@@ -13,6 +13,10 @@ The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --ve
   with its jam switch in both read as five balls.
 - **A bank's, counter's or ladder's player variable is there from the player's first ball**
   (`"..."`, `0`), not only once it first changed.
+- **A lock that holds every ball in the machine:** the last ball locked, with none left in the
+  trough to replace it, isn't asked for. It's still the ball in play, so the multiball lets it go
+  with the others. A lock of three on a three-ball machine kept one ball, and sent the next
+  drained ball back out.
 - **The ball devices page says what `is_mechanical_eject` does,** as MPF's `mechanical_eject`: a
   scoop with a coil still kicks out a ball that lands in it; only a ball served for the player
   waits for them.

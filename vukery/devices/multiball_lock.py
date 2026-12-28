@@ -8,7 +8,9 @@ Declared on a mode, as a ball hold is (``vukery.devices.parts``)::
 While it's enabled, a ball landing in one of its devices is held, as a ball hold's, and counts
 toward the player's lock: ``player.<name>_locked``. Each ball locked is replaced with another to
 play on, from the trough (MPF's ``balls_to_replace``). Once the player has ``balls`` locked it's
-full, and holds no more for them.
+full, and holds no more for them. A ball locked with none left in the trough to replace it (the
+machine's every ball, locked) isn't replaced: it's still the one in play, and a multiball taking
+the lock's balls lets it go too.
 
 The count is the player's, not the balls': with more than one player, the hold lets its balls
 go as the ball ends (a ball hold's ``reset_events``), and the player's are still locked. With
@@ -48,6 +50,8 @@ class MultiballLock(BallHold):
     ):
         self.will_keep_balls = will_keep_balls
         self._is_between_balls = False
+        # balls it holds that the trough had none to replace: still the ones in play
+        self.unreplaced = 0
         if will_keep_balls:
             kept = tuple(timed for timed in config.reset_events if timed[0] not in BALL_RESETS)
             config = dataclasses.replace(config, reset_events=kept)
@@ -129,11 +133,20 @@ class MultiballLock(BallHold):
             return
         player.put(self.variable, self.locked + balls)
         self.info_log("Locked %s ball(s): %s locked", balls, self.locked)
-        self.machine.playfield.add_ball(balls)          # another to play on
+        self._replace(balls)
         events = self.machine.events
         events.post(f"multiball_lock_{self.name}_locked_ball", balls_locked=self.locked)
         if self.is_lock_full():
             events.post(f"multiball_lock_{self.name}_full", balls=self.locked)
+
+    def _replace(self, balls: int) -> None:
+        """Another to play on for each, from what the trough has: none, once every ball is
+        locked, and that one's still the ball in play."""
+        trough = self.machine.trough()
+        replaced = min(balls, trough.available if trough is not None else 0)
+        self.unreplaced += balls - replaced
+        if replaced:
+            self.machine.playfield.add_ball(replaced)
 
     def _player(self) -> Any:
         game = self.machine.game
