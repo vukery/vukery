@@ -44,7 +44,7 @@ installed. See
   right spelling if only the case differs). Only that line changes, or a
   `media:` section is added, so the file's comments stay. If an environment's
   file sets its own `media: font:`, it says so, since that one wins there.
-  `vuk it` takes a name or `--font`, not both.
+  With a name, `vuk it fallout --font Wideg` makes the machine and sets its font.
 
 `vuk me` and `vuk us` run the game whose `config/` folder is in the current
 folder (or in the folder given with `-C DIR`):
@@ -87,7 +87,7 @@ VUK_LOG=debug vuk us
 | `vuk what survives` | **works** | Breaks each function in `modes/` in turn, in a copy of the game, and lists the ones [no spec notices](../testing/index.md#finding-what-isnt-specced) and the ones no spec runs. A path (`vuk what survives modes/pit`) breaks only what's under it | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk it --organize` | **works** | In a machine folder: puts each config section in its file, by convention | |
-| `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
+| `vuk it --font NAME` | **works** | In a machine folder, or with a new machine's name: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk me --from [ADDRESS]` | **works** | The dashboard [watching a machine](dashboard.md#watching-a-machine) that's running, over ssh: its switches, coils, lights, modes and displays, live. It changes nothing on the machine. | `mpf monitor` on a machine |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). The whole suite fails under [a coverage floor](../testing/index.md#a-coverage-floor) (`fail_under`), if you give one. The whole suite [runs on every core](../testing/index.md#every-core). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). It keeps each spec's history in `tests/log/`, and finds the pick a [flaky spec](../testing/index.md#flaky-specs) fails on; `--entirely` looks for every spec that can fail by chance. | `mpf test` |
@@ -158,6 +158,20 @@ print(machine.game.player.score)
 - The game listens on `data/vuk-with.sock`, which only whoever runs the game can open. It does in
   development and production, never in specs. A socket's path can't be much over 100 characters,
   so a game in a very deep folder says `vuk with` can't connect, and plays on without it.
+- `await machine.media.screenshots()` saves every window as a PNG, as it's next drawn, in the
+  game's `data/screenshots/` (or a folder it's given), and gives their paths: `vuk me`'s as
+  `dashboard.png`, with the displays in it, and each display's own window as `<display>.png`. It
+  waits up to 3 seconds for them. It's how a coding agent sees the game it's playing:
+
+  ```python
+  # see.py: vuk with see.py, then look at data/screenshots/
+  machine.set_switch("s_start", 1)
+  await asyncio.sleep(0.1)
+  machine.set_switch("s_start", 0)
+  await asyncio.sleep(2)
+  print(await machine.media.screenshots())
+  ```
+
 - It's the game's own code, so it can do anything the game can. Switches can be set from it only
   on the simulated platforms, as from `vuk me`; a coil it pulses on real hardware still keeps to
   its pulse and hold limits.

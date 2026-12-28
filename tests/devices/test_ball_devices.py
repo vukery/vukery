@@ -235,6 +235,24 @@ def describe_ejecting_to_the_playfield():
         finally:
             rig.stop()
 
+    def it_counts_a_jam_switch_in_ball_switches_once(tmp_path):
+        def jam(config):
+            config["ball_devices"]["bd_trough"] |= {
+                "ball_switches": "s_trough1, s_trough2, s_trough3, s_jam",   # as MPF lists it
+                "jam_switch": "s_jam",
+            }
+
+        rig = _rig(tmp_path, _devices, jam, will_simulate_balls=False)
+        try:
+            for switch in ("s_trough1", "s_trough2", "s_trough3", "s_jam"):
+                rig.switch(switch, state="active")
+            rig.advance(1)
+            trough = rig.machine.trough()
+            expect(trough.counter.capacity).to_equal(3)
+            expect(trough.balls).to_equal(4)                 # three, and the one jammed
+        finally:
+            rig.stop()
+
     def it_fires_the_retry_pulse_after_retries_before_increasing_pulse(tmp_path):
         def retry(config):
             config["ball_devices"]["bd_trough"] |= {
@@ -818,3 +836,29 @@ def describe_a_ball_caught_before_its_eject_is_confirmed():
 
         expect(rig.machine.playfield.balls).to_equal(1)
         rig.stop()
+
+
+def describe_a_scoop_with_mechanical_eject():
+    """As MPF's ``mechanical_eject``: its coil kicks out a ball that lands in it; only a ball
+    served for the player to shoot waits for them."""
+
+    def _scoop(config):
+        config["switches"]["s_scoop"] = {"number": "34"}
+        config["coils"]["c_scoop"] = {"number": "34"}
+        config["ball_devices"]["bd_scoop"] = {
+            "ball_switches": "s_scoop",
+            "eject_coil": "c_scoop",
+            "is_mechanical_eject": True,
+        }
+
+    def it_kicks_out_a_ball_that_lands_in_it(tmp_path):
+        rig = _rig(tmp_path, _devices, _plunger_lane, _scoop)
+        try:
+            rig.start_game()
+            rig.plunge()
+            rig.switch("s_target")
+            rig.switch("s_scoop", state="active")
+            rig.advance(1)
+            expect(rig.machine.coils["c_scoop"]).to_have_pulsed(times=1)
+        finally:
+            rig.stop()

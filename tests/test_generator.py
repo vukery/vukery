@@ -222,5 +222,7 @@ def describe_setting_the_font():
         expect(capsys.readouterr().out).to_contain(
             "change  config/media.yaml  (media: font: Ubuntu)"
         )
-        expect(main(["-C", str(machine), "it", "combat", "--font", "Ubuntu"])).to_equal(1)
-        expect(capsys.readouterr().err).to_contain("not both")
+        expect(main(["-C", str(machine.parent), "it", "fallout", "--font", "Ubuntu"])).to_equal(0)
+        expect((machine.parent / "fallout" / "config" / "media.yaml").read_text()).to_contain(
+            "font: Ubuntu",
+        )

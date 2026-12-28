@@ -299,7 +299,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `mpf both` plus `mpf monitor` | `vuk me` |
 | MPF Monitor connected to a running machine over BCP | `vuk me --from ADDRESS`, over ssh, watching only |
 | MPF-MC's segment display emulator | segment displays placed in the backbox |
-| MPF Monitor's `monitor.yaml` positions | `dashboard: playfield:` and `backbox:` in `config/dashboard.yaml` |
+| MPF Monitor's `monitor.yaml` positions | `dashboard: playfield:` and `backbox:` in `config/dashboard.yaml`, `[x, 1 - y]`: MPF Monitor measures down from the top, vukery up from the bottom |
 | dragging a device onto the playfield image in MPF Monitor | dragging it from the list onto the playfield or backbox |
 | MPF Monitor's `playfield.jpg` | `assets/images/playfield.jpg` (positions from `monitor.yaml` line up with it) |
 | clicking a switch in MPF Monitor | clicking it on the dashboard (right-click locks it) |

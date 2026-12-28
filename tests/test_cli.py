@@ -688,9 +688,10 @@ def describe_vuk_it_refusing():
         expect(main(["-C", str(tmp_path), "it", "combat"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("already exists")
 
-    def it_takes_a_name_or_a_font_not_both(capsys, tmp_path):
-        expect(main(["-C", str(tmp_path), "it", "combat", "--font", "Ubuntu"])).to_equal(1)
-        expect(capsys.readouterr().err).to_contain("not both")
+    def it_makes_a_machine_and_says_its_font_isnt_there(capsys, tmp_path):
+        expect(main(["-C", str(tmp_path), "it", "combat", "--font", "No Such Font"])).to_equal(1)
+        expect((tmp_path / "combat" / "config").is_dir()).to_be_true()
+        expect(capsys.readouterr().err).to_contain("vuk what fonts")
 
     def it_explains_a_font_it_cant_find(capsys, tmp_path):
         folder = basic_machine(tmp_path)

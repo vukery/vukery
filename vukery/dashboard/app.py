@@ -53,6 +53,7 @@ from vukery.mc.app import (
     connect,
     draw_scene,
     pixel_ratio,
+    screenshot,
 )
 from vukery.mc.paint import Box
 from vukery.media import protocol
@@ -1148,7 +1149,15 @@ class _Dashboard:
         self.window.dispatch_events()
         self.view.waiting = self.boot.waiting()
         self._draw()
+        self._screenshot()
         self.window.flip()
+
+    def _screenshot(self) -> None:
+        """The window, saved as it's drawn, when the engine asks (``vuk with``)."""
+        folder, self.state.screenshot_folder = self.state.screenshot_folder, None
+        if folder is not None:
+            taken = [screenshot(self.window, folder, "dashboard")]
+            self.wire.tell({"type": "screenshots", "paths": taken})
 
 
     def _draw(self) -> None:

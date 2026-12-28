@@ -197,6 +197,64 @@ def describe_a_multiball_lock():
         game.stop()
 
 
+def _every_ball_locks(tmp_path, parts):
+    """Two balls, and a lock of two: the second ball locked leaves none to replace it."""
+    def devices(config):
+        config["ball_devices"]["bd_trough"]["ball_switches"] = "s_trough1, s_trough2"
+        config["switches"] |= {"s_lock1": {"number": 61}, "s_lock2": {"number": 62}}
+        config["coils"]["c_lock"] = {"number": 20}
+        config["ball_devices"]["bd_lock"] = {
+            "ball_switches": "s_lock1, s_lock2",
+            "eject_coil": "c_lock",
+            "eject_timeouts": "1s",
+        }
+
+    files = {"modes/frenzy/mode.py": MODE.format(parts=parts)}
+    return GameRig(basic_machine(tmp_path, edit=devices, files=files))
+
+
+def describe_a_multiball_lock_holding_every_ball():
+    PARTS = """lock = MultiballLock("bd_lock", balls=2, name="lock")
+        multiball = Multiball(
+            balls=2,
+            ball_locks="bd_lock",
+            shoot_again=5,
+            will_start_with_mode=False,
+        )"""
+
+    @pytest.fixture
+    def locked(tmp_path):
+        game = _every_ball_locks(tmp_path, PARTS)
+        _start(game)
+        for switch in ("s_lock1", "s_lock2"):
+            game.switch(switch, state="active")
+            game.advance(3)
+        yield game
+        game.stop()
+
+    def it_asks_for_no_ball_the_trough_hasnt_got(locked):
+        expect(locked.machine.game.balls_in_play).to_equal(1)     # the last one locked
+        expect(locked.machine.ball_holds["lock"].unreplaced).to_equal(1)
+
+    def it_lets_every_ball_go_as_the_multiball_starts(locked):
+        locked.mode("frenzy").multiball.start()
+        locked.advance(5)
+        expect(locked.machine.ball_holds["lock"].balls_held).to_equal(0)
+        expect(locked.machine.coils["c_lock"].pulses).to_equal(2)
+        expect(locked.machine.game.balls_in_play).to_equal(2)
+
+    def it_sends_no_drained_ball_back_once_shoot_again_is_over(locked):
+        locked.mode("frenzy").multiball.start()
+        locked.advance(10)
+        trough_ejects = locked.machine.coils["c_trough_eject"].pulses
+
+        locked.drain()
+        locked.advance(5)
+
+        expect(locked.machine.game.balls_in_play).to_equal(1)
+        expect(locked.machine.coils["c_trough_eject"].pulses).to_equal(trough_ejects)
+
+
 def _end_the_ball(game):
     game.drain()
     game.advance(3)

@@ -172,6 +172,13 @@ class Running:
     def _load(self) -> None:
         raise NotImplementedError
 
+    def _starts(self, is_persistent: bool, value: Any) -> None:
+        """Its player variable, for a player who has none yet: its starting value, so it's there
+        to read from the first ball."""
+        player = self.mode.player
+        if is_persistent and player is not None:
+            player.put(self.name, value)
+
     def _lights(self) -> list[Light]:
         raise NotImplementedError
 
@@ -288,6 +295,8 @@ class RunningBank(Running):
             self.lit = [mark == LIT for mark in saved]
         else:
             self.lit = [False] * len(self.lit)
+        if saved is None:
+            self._starts(self.bank.is_persistent, self.pattern)
         self._show()
 
     def _show(self) -> None:
@@ -420,6 +429,8 @@ class RunningCounter(Running):
         player = self.mode.player
         saved = player.get(self.name) if self.part.is_persistent and player is not None else None
         self.step = min(saved, len(self.names)) if isinstance(saved, int) and saved >= 0 else 0
+        if saved is None:
+            self._starts(self.part.is_persistent, self.step)
         self._show()
 
     def _show(self) -> None:

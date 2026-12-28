@@ -7,6 +7,36 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Screenshots:** `await machine.media.screenshots()`, from `vuk with`, saves every window (`vuk
+  me`'s too) as a PNG in `data/screenshots/`, so a coding agent can see the game it's playing. A
+  new machine's `AGENTS.md` says so. Two new media messages, `screenshot` and `screenshots`.
+- **A show step's scenes stay up until a later step shows its own,** which take their place (as
+  MPF's slides in a show do), not until the show stops: a slideshow is a step for each scene.
+- **[`llms-full.txt`](https://vukery.com/llms-full.txt)**: every page of the docs in one file,
+  with the API reference as text (each class's signature and each member's), for coding agents,
+  and an index, [`llms.txt`](https://vukery.com/llms.txt). Both are written as the site's built.
+  A new machine's `AGENTS.md` points to them.
+- **A jam switch listed in `ball_switches` too, as MPF lists it, counts once.** A trough of three
+  with its jam switch in both read as five balls.
+- **A bank's, counter's or ladder's player variable is there from the player's first ball**
+  (`"..."`, `0`), not only once it first changed.
+- **A lock that holds every ball in the machine:** the last ball locked, with none left in the
+  trough to replace it, isn't asked for. It's still the ball in play, so the multiball lets it go
+  with the others. A lock of three on a three-ball machine kept one ball, and sent the next
+  drained ball back out.
+- **The last game's scores, in attract:** `{players[N].score}` stays the last game's until the
+  next game's first player, as MPF's `player1_score`… machine variables do.
+- **`vuk it NAME --font FONT`** makes the machine with that font, where it said "not both".
+- **Docs an agent moving Fallout needed:** every switch and light gets its place in
+  `config/dashboard.yaml`, written by hand from the playfield picture if need be (in the
+  conventions and a new machine's `AGENTS.md`), and MPF Monitor's `y` runs the other way; MPF's
+  timing for a show step with no `duration`; and what `controller: neuron` does now.
+- **The ball devices page says what `is_mechanical_eject` does,** as MPF's `mechanical_eject`: a
+  scoop with a coil still kicks out a ball that lands in it; only a ball served for the player
+  waits for them.
+
 ## 0.3.3 (2026-12-27)
 
 - **[Rules from parts](modes/rules.md),** a new page: MPF's logic blocks as recipes from

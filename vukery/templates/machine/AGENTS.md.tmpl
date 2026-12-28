@@ -6,6 +6,9 @@ everything here works; start with
 [Modes](https://vukery.com/modes/). Moving a game from MPF: the names vukery
 changed (yes or no as a question, `is_auto_launch`) are in
 [Coming from MPF](https://vukery.com/getting-started/coming-from-mpf/).
+All of them in one file, the API reference too, every part's options and
+methods: [llms-full.txt](https://vukery.com/llms-full.txt) (an index:
+[llms.txt](https://vukery.com/llms.txt)).
 
 ```console
 vuk you                 # the specs: run them before and after every change
@@ -43,6 +46,13 @@ vuk over --logs         # the machine's last game, played again here, with both 
 - **YAML, in `config/`, is for the hardware,** displays, sounds' settings and
   operator settings, each section in its own file. A switch, coil or light that
   isn't in the machine yet is `is_wired: false`: never make up a number.
+- **Every switch and light has a place in `config/dashboard.yaml`,** so `vuk me`
+  shows the whole machine: `[x, y]` from 0 to 1, from the bottom-left of
+  `assets/images/playfield.jpg`. Write them from the picture, or drag them in
+  `vuk me`.
+- **Look at what you made.** With `vuk me` running, `vuk with see.py` runs a script in the
+  game; `print(await machine.media.screenshots())` in it saves every window in
+  `data/screenshots/`. Look at the scenes there, not only at the specs.
 - **Assets** are used by file name: `assets/sounds/voice/jackpot.ogg` is
   `self.play_sound("jackpot")`.
 - **A sound on a switch or an event is an entry in the mode's `sounds`

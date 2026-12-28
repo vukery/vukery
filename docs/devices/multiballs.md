@@ -75,7 +75,8 @@ class Jailbreak(Mode):
 
 - **Locking:** while it's enabled, a ball landing in its devices is held and counts toward the
   player's lock, `player.<name>_locked`. Each one is replaced with another to play on, from the
-  trough.
+  trough. A lock that can hold every ball in the machine (three balls, a lock of three) can't
+  replace the last: it's still the ball in play, and the multiball lets it go with the others.
 - **Full:** once the player has `balls` locked, it holds no more for them, and
   `enable()` does nothing.
 - **Between balls:** in a game of one, the next ball is the player's own, so the balls stay

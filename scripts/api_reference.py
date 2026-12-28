@@ -20,6 +20,7 @@ import sys
 import textwrap
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Any, cast
 
 from markdown.extensions.toc import slugify
 
@@ -466,3 +467,67 @@ def page(title: str, intro: str, paths: tuple[str, ...]) -> str:
 def pages() -> dict[str, str]:
     """Each page, by its name in ``reference/api/``."""
     return {name: page(*parts) for name, parts in PAGES.items()}
+
+
+# --- the same pages as text, for llms-full.txt: what mkdocstrings renders, without the HTML
+
+
+def signature(name: str, value: object) -> str:
+    """How it's called (a class: how it's made), or its type and default: a setting's."""
+    try:
+        called = inspect.signature(
+            cast(Any, value),
+            annotation_format=annotationlib.Format.STRING,
+        )
+    except (TypeError, ValueError, NameError):
+        return name
+    shown = str(called).replace("(self, ", "(").replace("(self)", "()")
+    # an annotation's quotes (Python's, as it's read as a string), not a default's
+    shown = re.sub(r"(: |-> )'([^']*)'", r"\1\2", shown.removesuffix(" -> 'None'"))
+    return f"{name}{shown}"
+
+
+def member_text(cls: type, name: str) -> str:
+    """One member: its signature and its docstring."""
+    from scripts.docs_coverage import setting_docstring
+
+    value = inspect.getattr_static(cls, name)
+    if name in settings_of(cls):
+        default = getattr(cls, name, None)
+        return f"`{name} = {default!r}`\n\n{setting_docstring(cls, name)}".rstrip()
+    shown = value.fget if isinstance(value, property) else getattr(value, "__func__", value)
+    head = name if isinstance(value, property) else signature(name, shown)
+    return f"`{head}`\n\n{inspect.getdoc(shown) or ''}".rstrip()
+
+
+def settings_of(cls: type) -> set[str]:
+    return {name for owner in cls.__mro__ if owner.__module__.startswith("vukery")
+            for name in settings(owner)}
+
+
+def entry_text(entry: Entry, shown: dict[tuple[type, str], str]) -> str:
+    """One block: its heading, signature and docstring, then each member's."""
+    value = found(entry.path)
+    names, also = sorted_out(entry, shown)
+    name = entry.heading or entry.path.rsplit(".", 1)[1]
+
+    # a part as its mode runs is vukery's to make: its signature is no use to a game
+    called = "" if entry.heading else f"```python\n{signature(name, value)}\n```"
+    blocks = [f"## {name}", called]
+    blocks += [inspect.getdoc(value) or "", entry.extras]
+    blocks += [f"### {member}\n\n{member_text(cast(type, entry.cls), member)}" for member in names]
+    if also:
+        blocks.append("Also, as above: " + ", ".join(re.sub(r"\]\(#[^)]*\)", "]", link)
+                                                    for link in also) + ".")
+    return "\n\n".join(block for block in blocks if block)
+
+
+def text_page(title: str, intro: str, paths: tuple[str, ...]) -> str:
+    shown: dict[tuple[type, str], str] = {}
+    found_text = [entry_text(entry, shown) for path in paths for entry in entries(path)]
+    return "\n\n".join([f"# {title}", " ".join(intro.split()), *found_text]) + "\n"
+
+
+def text_pages() -> dict[str, str]:
+    """Each page as text, by its name in ``reference/api/``."""
+    return {name: text_page(*parts) for name, parts in PAGES.items()}

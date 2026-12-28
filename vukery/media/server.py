@@ -7,12 +7,14 @@ changed.
 """
 
 import asyncio
+import contextlib
 import json
 import random
 from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass, replace
 from itertools import count
-from typing import TYPE_CHECKING, Any, ClassVar
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
@@ -79,6 +81,7 @@ def _is_jsonable(value: Any) -> bool:
 LOADED_WITHIN = 45.0
 SOUND_ONLY = ""         # in place of a display's name: a media controller that only plays sound
 STATE_SECONDS = 1 / 20  # how often dashboards are told what changed
+SCREENSHOT_SECONDS = 3.0  # how long screenshots() waits for every window's
 MAX_REMEMBERED = 200    # sounds remembered per mode, for media controllers that connect late
 OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 _UNSET = object()
@@ -682,7 +685,55 @@ class _Hearing(_Telling):
             self._cueing.run(name)
 
 
-class MediaServer(_Hearing):
+class _Screenshotting(_Hearing):
+    """Screenshots of the windows the media controllers and dashboard draw, for whoever can't see
+    them: a coding agent, through ``vuk with``."""
+
+    _taken: list[str]
+    _expected = 0                           # windows' replies still to come
+    _waiting: asyncio.Future[None] | None = None
+
+    async def screenshots(self, folder: str | Path | None = None) -> list[Path]:
+        """Every window, as it's next drawn, saved as a PNG in ``folder`` (default:
+        ``data/screenshots/``, in the game's folder): each display's as ``<display>.png``, the
+        dashboard's as ``dashboard.png``. Their paths, once each has said, or after
+        ``SCREENSHOT_SECONDS``: none, with nothing connected to draw."""
+        if not self._clients:
+            return []
+
+        self._taken, self._expected = [], len(self._clients)
+        self._waiting = asyncio.get_running_loop().create_future()
+        self._send({"type": "screenshot", "folder": str(self._screenshots_folder(folder))})
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self._waiting, SCREENSHOT_SECONDS)
+        self._waiting = None
+        return sorted(Path(path) for path in self._taken)
+
+    def _screenshots_folder(self, folder: str | Path | None) -> Path:
+        if folder is None:
+            return self.machine.config.game_dir.resolve() / "data" / "screenshots"
+        return Path(folder).resolve()
+
+    def handle(
+        self,
+        message: dict[str, Any],
+        from_dashboard: bool,
+        displays: list[str] | None = None,
+    ) -> None:
+        match message:
+            case {"type": "screenshots", "paths": list()}:
+                self._screenshots_taken(cast(list[Any], message["paths"]))
+            case _:
+                super().handle(message, from_dashboard, displays)
+
+    def _screenshots_taken(self, paths: list[Any]) -> None:
+        self._taken += [str(path) for path in paths]
+        self._expected -= 1
+        if self._expected <= 0 and self._waiting is not None and not self._waiting.done():
+            self._waiting.set_result(None)
+
+
+class MediaServer(_Screenshotting):
     """Tracks what each display shows and keeps media controllers up to date."""
 
     _server: asyncio.Server | None = None

@@ -377,7 +377,8 @@ Text can include the current player's variables, with Python formatting:
 | `{players[2].score:,}` | player 2's score, whoever's turn it is |
 
 Anything that doesn't exist yet shows as empty: `{players[3].score}` before
-there's a third player, say.
+there's a third player, say. Once a game is over, `{players[N].score}` is still
+the last game's, for attract to show, until the next game's first player.
 
 ### Values from modes
 
@@ -488,4 +489,5 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `animations:` on `opacity` (pulsate, flash) | `.blinks(every=..., will_fade=True)`, or without `will_fade` for on and off |
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |
+| the machine variables `player1_score`… (the last game's scores, in attract) | `{players[1].score}`…: the last game's until the next starts |
 | widget `font_name:`, `widget_styles:` | `font=` on a text or scene, a mode's `font`, `media: font:` |

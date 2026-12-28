@@ -5,8 +5,10 @@
     coils) and its RGB port (LEDs). It's tested against MPF's mock FAST
     boards, and runs a real machine
     ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O
-    boards), playing games at the shop. The **Neuron** and **EXP** expansion
-    boards come later.
+    boards), playing games at the shop. The **Neuron**'s switches and coils
+    (`controller: neuron`) pass MPF's Neuron scenarios, but haven't run a
+    machine yet. Its **EXP** expansion boards, and so the lights on them, come
+    with the first game that has them.
 
 vukery's FAST support is ported from MPF's, so the `fast:` section of an
 MPF config works as is.
@@ -33,7 +35,7 @@ fast:
 
 | Setting | Default | Notes |
 |---|---|---|
-| `controller` | (required) | `nano` (`neuron` comes later) |
+| `controller` | (required) | `nano`, or `neuron` (switches and coils, not yet run on a machine) |
 | `port` | `auto` | One device or a list. `auto` detects it (see below). |
 | `io_loop` | | Your I/O boards: a name for each, with its `model` and its `order` in the loop (starting at 1, no gaps) |
 | `baud` | `921600` | |

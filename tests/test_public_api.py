@@ -77,3 +77,18 @@ def describe_the_api_reference():
             "Only [change them](../../modes/built-in/index.md#core), as "
             "[MPF](https://missionpinball.org) does."
         )
+
+
+def describe_the_api_reference_as_text():
+    # llms-full.txt's: what mkdocstrings renders, for an agent to read in one file
+    def it_has_each_class_with_how_its_made_and_its_members():
+        parts = api_reference.text_pages()["parts.md"]
+
+        expect(parts).to_contain("## Shot\n\n```python\nShot(hit_by: Names = (), *, lit_on:")
+        expect(parts).to_contain("### light\n\n`light() -> bool`")
+        expect(parts).not_to_contain(":::")
+
+    def it_has_a_settings_default_and_docstring():
+        modes = api_reference.text_pages()["modes.md"]
+
+        expect(modes).to_contain("`priority = 100`")

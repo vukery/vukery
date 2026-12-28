@@ -80,8 +80,8 @@ def _add_it(commands: Any) -> None:
     it.add_argument(
         "--font",
         metavar="NAME",
-        help="in a machine folder: make NAME every text's font (media: font:), "
-        "one vuk what fonts lists",
+        help="make NAME every text's font (media: font:), one vuk what fonts lists: a new "
+        "machine's, with its name, or this one's",
     )
 
 
@@ -559,7 +559,7 @@ def _create(args: argparse.Namespace) -> int:
     try:
         if args.organize:
             return _organize(args)
-        if args.font is not None:
+        if args.font is not None and not args.name:
             return _change_font(args)
         return _new_machine(args)
     except VukeryError as e:
@@ -592,11 +592,6 @@ def _report_organized(done: Any) -> None:
 def _change_font(args: argparse.Namespace) -> int:
     from vukery.generator import set_font
 
-    if args.name:
-        return _failed(
-            "it",
-            "give a name to create a machine, or --font to change this one, not both",
-        )
     path, overrides = set_font(Path(args.game_dir), args.font)
     print(f"      change  {path.relative_to(args.game_dir)}  (media: font: {args.font})")
     for other in overrides:
@@ -612,6 +607,8 @@ def _new_machine(args: argparse.Namespace) -> int:
         return 1
     for path in create_machine(folder):
         print(f"      create  {path}")
+    if _its_font(args, folder):
+        return 1
     print(
         f"\nGet VUKed! Your machine is in {folder}. Next:\n\n"
         f"  cd {folder}\n"
@@ -619,6 +616,14 @@ def _new_machine(args: argparse.Namespace) -> int:
         f"  vuk you   # run its specs"
     )
     return 0
+
+
+def _its_font(args: argparse.Namespace, folder: Path) -> int:
+    """``vuk it NAME --font FONT``: the new machine's font too. Nonzero if it failed."""
+    if args.font is None:
+        return 0
+    args.game_dir = str(folder)
+    return _change_font(args)
 
 
 def _new_folder(args: argparse.Namespace) -> Path | None:
