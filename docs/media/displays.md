@@ -84,6 +84,8 @@ yes-or-no fields `repeat`, `back`, `turns` and `fade`; version 1 had slides).
 | `player`, `turn` | the engine | a player's variables changed; whose turn it is (`null`: no game) |
 | `values` | the engine | a mode published values for scenes (`{<mode>.<key>}`) |
 | `sound` | the engine | `play` a sound (its file's name, track, volume, loops, priority, ducking, `simultaneous_limit`…, and an `id`), or `stop` / `stop_looping` one by `id` |
+| `screenshot` | the engine | save each window as a PNG in `folder`, as it's next drawn (`<display>.png`, the dashboard's `dashboard.png`) |
+| `screenshots` | the media controller | the `paths` it saved, in answer to a `screenshot` (an empty list, for one without windows) |
 | `bye` | the engine | it's stopping |
 
 The [`vuk me` dashboard](../tools/dashboard.md) is a media controller too: it says

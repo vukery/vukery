@@ -9,6 +9,9 @@ The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --ve
 
 ## Unreleased
 
+- **Screenshots:** `await machine.media.screenshots()`, from `vuk with`, saves every window (`vuk
+  me`'s too) as a PNG in `data/screenshots/`, so a coding agent can see the game it's playing. A
+  new machine's `AGENTS.md` says so. Two new media messages, `screenshot` and `screenshots`.
 - **A show step's scenes stay up until a later step shows its own,** which take their place (as
   MPF's slides in a show do), not until the show stops: a slideshow is a step for each scene.
 - **[`llms-full.txt`](https://vukery.com/llms-full.txt)**: every page of the docs in one file,

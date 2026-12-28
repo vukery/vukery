@@ -356,6 +356,11 @@ shows the whole machine: `[x, y]` from 0 to 1, from the bottom-left of
 `assets/images/playfield.jpg` (or of the backbox). Dragging them there in
 `vuk me` writes the file, and so does writing it by hand from the picture.
 
+A coding agent sees what `vuk me` shows by running
+`print(await machine.media.screenshots())` in it with
+[`vuk with`](../tools/cli.md#vuk-with): every window, saved in `data/screenshots/`. Look at
+the scenes there, not only at the specs: a scene that's never seen is easy to get wrong.
+
 ## Code layout
 
 vukery's own code, its examples and [COMBAT](https://github.com/deathsave/combat) follow one layout, and a machine

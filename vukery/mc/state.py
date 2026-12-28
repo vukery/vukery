@@ -258,6 +258,7 @@ class _Keeping:
     # the machine's under way: not still waiting for its displays to load
     started = False
     engine_stopped = False
+    screenshot_folder: str | None = None      # where to save the windows, as they're next drawn
 
     def __init__(self, now: Callable[[], float] = time.monotonic, audio: bool = False) -> None:
         self.now = now
@@ -402,6 +403,8 @@ class _Receiving(_Keeping):
                 self.started = True
             case {"type": "bye"}:
                 self.engine_stopped = True
+            case {"type": "screenshot", "folder": str() as folder}:
+                self.screenshot_folder = folder       # taken as the windows are next drawn
             case _:
                 pass  # unknown messages are ignored, so the protocol can grow
 

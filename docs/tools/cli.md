@@ -158,6 +158,20 @@ print(machine.game.player.score)
 - The game listens on `data/vuk-with.sock`, which only whoever runs the game can open. It does in
   development and production, never in specs. A socket's path can't be much over 100 characters,
   so a game in a very deep folder says `vuk with` can't connect, and plays on without it.
+- `await machine.media.screenshots()` saves every window as a PNG, as it's next drawn, in the
+  game's `data/screenshots/` (or a folder it's given), and gives their paths: `vuk me`'s as
+  `dashboard.png`, with the displays in it, and each display's own window as `<display>.png`. It
+  waits up to 3 seconds for them. It's how a coding agent sees the game it's playing:
+
+  ```python
+  # see.py: vuk with see.py, then look at data/screenshots/
+  machine.set_switch("s_start", 1)
+  await asyncio.sleep(0.1)
+  machine.set_switch("s_start", 0)
+  await asyncio.sleep(2)
+  print(await machine.media.screenshots())
+  ```
+
 - It's the game's own code, so it can do anything the game can. Switches can be set from it only
   on the simulated platforms, as from `vuk me`; a coil it pulses on real hardware still keeps to
   its pulse and hold limits.

@@ -50,6 +50,9 @@ vuk over --logs         # the machine's last game, played again here, with both 
   shows the whole machine: `[x, y]` from 0 to 1, from the bottom-left of
   `assets/images/playfield.jpg`. Write them from the picture, or drag them in
   `vuk me`.
+- **Look at what you made.** With `vuk me` running, `vuk with see.py` runs a script in the
+  game; `print(await machine.media.screenshots())` in it saves every window in
+  `data/screenshots/`. Look at the scenes there, not only at the specs.
 - **Assets** are used by file name: `assets/sounds/voice/jackpot.ogg` is
   `self.play_sound("jackpot")`.
 - **A sound on a switch or an event is an entry in the mode's `sounds`

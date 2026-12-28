@@ -462,6 +462,18 @@ def draw(window: Any, state: MediaState, display: str, brushes: Brushes) -> None
     draw_scene(state, display, box, replace(brushes, pixel_ratio=pixel_ratio(window)))
 
 
+def screenshot(window: Any, folder: str, name: str) -> str:
+    """The window, as it's just been drawn, saved as ``<folder>/<name>.png``: its path."""
+    import pyglet
+
+    path = Path(folder) / f"{name}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    window.switch_to()
+    with path.open("wb") as file:                 # pyglet leaves a file it opens open
+        pyglet.image.get_buffer_manager().get_color_buffer().save(str(path), file=file)
+    return str(path)
+
+
 @dataclass
 class Wire:
     """How a media controller or dashboard talks to the engine: the ``displays`` it draws,
@@ -654,10 +666,20 @@ class _Running:
 
     def _draw(self, waiting: bool) -> None:
         brushes = replace(self.brushes, is_waiting=waiting)
-        for name, window in self.windows.items():
-            window.dispatch_events()
-            draw(window, self.state, name, brushes)
-            window.flip()
+        folder, self.state.screenshot_folder = self.state.screenshot_folder, None
+
+        windows = self.windows.items()
+        taken = [self._drawn(name, window, brushes, folder) for name, window in windows]
+        if folder is not None:
+            self.wire.tell({"type": "screenshots", "paths": [path for path in taken if path]})
+
+    def _drawn(self, name: str, window: Any, brushes: Brushes, folder: str | None) -> str | None:
+        """A window drawn, and its screenshot's path, if the engine asked for one."""
+        window.dispatch_events()
+        draw(window, self.state, name, brushes)
+        taken = None if folder is None else screenshot(window, folder, name)
+        window.flip()
+        return taken
 
 
 if __name__ == "__main__":

@@ -168,7 +168,8 @@ sidebar: each part links to its page, and says what comes later.
 
 - **[The `vuk` command](../tools/cli.md):** `vuk it`, `vuk me`, `vuk us`, `vuk you`,
   `vuk up`, `vuk down`, `vuk on`, `vuk off`, `vuk update`, `vuk in`, `vuk over`, `vuk what` and
-  `vuk with` work. **Not yet:** `vuk around`, `vuk this`, `vuk knows` and `vuk that`, which
+  `vuk with` work (with screenshots of every window, through
+  [`machine.media.screenshots()`](../tools/cli.md#vuk-with)). **Not yet:** `vuk around`, `vuk this`, `vuk knows` and `vuk that`, which
   say they aren't built yet.
 - **[The dashboard](../tools/dashboard.md) (`vuk me`):** a window on your computer (not a
   browser page), with the game's modes,
