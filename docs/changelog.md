@@ -7,6 +7,16 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.6<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Shaders:** `Shader("storm")` draws `assets/shaders/storm.frag`, GLSL written as Shadertoy's
+  are (a `mainImage`, with `iTime`, `iResolution`, `iChannel0`…), so Shadertoy's run as they are.
+  Its own uniforms come from `values=`, numbers or live values (`"{radstorm.flash}"`), and it can
+  read an image as `iChannel0` (`picture=`). vukery checks each one has a `mainImage` when the
+  machine starts; one that doesn't compile is logged and isn't drawn. `game.shaders()` names the
+  shaders on a display. The hurry-up in `examples/display` turns rays behind its worth. See
+  [Scenes](media/scenes.md#shader).
+
 ## 0.3.6 (2026-12-28)
 
 - **A built-in mode's subclass shows its own scenes:** its `scenes` are defined along with its

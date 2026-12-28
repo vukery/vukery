@@ -429,6 +429,11 @@ class GameRig(_Looking):
             picture.image for picture in self.display.pictures(display or self._first_display())
         ]
 
+    def shaders(self, display: str | None = None) -> list[str]:
+        """The shaders on a display right now, by name (the first display by default)."""
+        drawn = self.display.shaders_on(display or self._first_display())
+        return [shader.shader for shader in drawn]
+
     def scene(self, display: str | None = None) -> str | None:
         """The name of the scene on a display right now."""
         return self.display.showing.get(display or self._first_display())

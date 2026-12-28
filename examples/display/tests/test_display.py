@@ -61,6 +61,11 @@ def describe_display():
 
             expect(game.screen()).to_equal(["HURRY UP", "11,000"])   # halfway down
 
+        def it_turns_rays_behind_it(game):
+            game.cue("hurry_up")
+
+            expect(game.shaders()).to_equal(["rays"])             # the shaders, by name
+
         def it_pays_what_its_worth_when_the_target_is_hit(game):
             game.start_game()
             game.switch("s_left_sling")

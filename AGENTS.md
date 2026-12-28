@@ -147,7 +147,7 @@ think one is wrong, say so instead of working around it.
     game-specific overrides and monkey patches, and `modes/shared/` for what
     several modes use (the theme, shared scenes, helpers): a mode never imports
     from another mode;
-  - `assets/{sounds,images,videos,fonts}/`, where assets are named by file
+  - `assets/{sounds,images,videos,shaders,fonts}/`, where assets are named by file
     name without the extension. A folder in `sounds/` is a track's, and
     numbered sounds (`rev1`, `rev2`) are a pool (`rev`).
 - **Game code is written as `docs/getting-started/conventions.md` says,** and

@@ -81,12 +81,13 @@ sidebar: each part links to its page, and says what comes later.
   long as the show (sounds play out); MPF's `show_player` options, YAML shows (lights, coils
   and events), tokens and built-in shows.
 - **[Scenes](../media/scenes.md):** texts, outlined texts, images (PNG and JPEG,
-  crossfading when their name changes), videos (MP4 and MOV, without their sound)
-  and nested scenes, on any number of displays; priorities, overlays, rounded
+  crossfading when their name changes), videos (MP4 and MOV, without their sound),
+  GLSL shaders written as Shadertoy's are (their uniforms from live values, reading a
+  picture) and nested scenes, on any number of displays; priorities, overlays, rounded
   corners, scenes that push each other out, entrances and exits, moves and blinks,
   live player values, numbers that count, fonts; attract waits until every display
-  has loaded; the media protocol (version 3). **Not yet:** sprite sheets, and sound in
-  scenes.
+  has loaded; the media protocol (version 3). **Not yet:** sprite sheets, sound in
+  scenes, and shaders reading a display's picture.
 - **[Sound](../media/sound.md):** sounds from `assets/sounds/` (a folder for each
   track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks;
   `play_sound` with MPF's `sound_player` options; a mode's `sounds` table and its

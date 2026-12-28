@@ -101,7 +101,24 @@ class DrawVideo:
     opacity: float = 1.0
 
 
-Draw = DrawText | DrawRect | DrawImage | DrawVideo
+@dataclass(frozen=True)
+class DrawShader:
+    """A shader, placed: its center and size in fractions of the display, how many seconds it's
+    been shown (its ``iTime``), the picture it reads (``iChannel0``), and its own uniforms, by
+    name, with their values filled in."""
+
+    shader: str
+    x: float
+    y: float
+    width: float
+    height: float
+    seconds: float
+    picture: str | None = None
+    values: tuple[tuple[str, float | tuple[float, ...]], ...] = ()
+    opacity: float = 1.0
+
+
+Draw = DrawText | DrawRect | DrawImage | DrawVideo | DrawShader
 
 
 @dataclass(frozen=True)
@@ -277,6 +294,7 @@ class _Keeping:
         # assets/images/: name -> file, width and height
         self.images: dict[str, dict[str, Any]] = {}
         self.videos: dict[str, dict[str, Any]] = {}    # assets/videos/: the same
+        self.shaders: dict[str, dict[str, Any]] = {}   # assets/shaders/: name -> file
         self._crossfades: dict[int, _Crossfade] = {}   # by the image actor's data
 
     def _new_showing(self) -> None:
@@ -323,6 +341,7 @@ class _Keeping:
         self.fonts = mapping(message.get("fonts"))
         self.images = mapping(message.get("images"))
         self.videos = mapping(message.get("videos"))
+        self.shaders = mapping(message.get("shaders"))
 
     def _welcome_showing(self, message: dict[str, Any]) -> None:
         self.showing = {str(k): v for k, v in mapping(message.get("showing")).items()}
@@ -579,7 +598,63 @@ class _Picturing(_Filling):
         return kept
 
 
-class _Flattening(_Picturing):
+class _Shading(_Picturing):
+    """Shaders placed, with the picture each reads and its uniforms filled in."""
+
+    def _shader(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:
+        name = str(actor["shader"])
+        if name not in self.shaders:
+            return []
+
+        _, _, width, height = frame.region
+        values = mapping(actor.get("values"))
+        filled = ((uniform, self._uniform(raw)) for uniform, raw in values.items())
+        return [
+            DrawShader(
+                name,
+                spot.x,
+                spot.y,
+                float(actor.get("width", 1.0)) * width,
+                float(actor.get("height", 1.0)) * height,
+                max(spot.t, 0.0),
+                self._shown_picture(actor.get("picture")),
+                tuple((uniform, value) for uniform, value in filled if value is not None),
+                spot.seen,
+            )
+        ]
+
+    def _shown_picture(self, name: Any) -> str | None:
+        """The picture a shader reads: none for a value that names no picture (yet)."""
+        if name is None:
+            return None
+        text = str(name)
+        if "{" in text:
+            text = self._fill(text)
+        return text if text in self.images else None
+
+    def _uniform(self, raw: Any) -> float | tuple[float, ...] | None:
+        """A uniform's value: a number, numbers (a vector), or a live value that holds a number.
+        None for one that doesn't (yet): the shader's own default stays."""
+        match raw:
+            case bool() | int() | float():
+                return float(raw)
+            case list() | tuple() if all(isinstance(v, int | float) for v in cast(list[Any], raw)):
+                return tuple(float(v) for v in cast(list[Any], raw))
+            case str():
+                return _number(self._fill(raw))
+            case _:
+                return None
+
+
+def _number(text: str) -> float | None:
+    """A live value's number; None for one that isn't a number (yet)."""
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+class _Flattening(_Shading):
     """A scene flattened into what to draw, where it is now: each actor placed, moved, blinked,
     entering and exiting."""
 
@@ -621,6 +696,7 @@ class _Flattening(_Picturing):
             "text": self._text,
             "image": self._images,
             "video": self._video,
+            "shader": self._shader,
             "scene": self._scene,
         }.get(str(actor.get("type")))
         return [] if draw is None else draw(actor, spot, frame)
@@ -737,6 +813,11 @@ class MediaState(_Flattening):
         return [
             item for item in self.draws(display) if isinstance(item, DrawImage) and item.opacity > 0
         ]
+
+    def shaders_on(self, display: str) -> list[DrawShader]:
+        """The shaders you could see on ``display`` now (what ``GameRig.shaders()`` reads)."""
+        drawn = self.draws(display)
+        return [item for item in drawn if isinstance(item, DrawShader) and item.opacity > 0]
 
 
 def _pushing(push: _Push, now: float, page: Page) -> list[Page]:

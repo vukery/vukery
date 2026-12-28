@@ -59,7 +59,7 @@ from typing import Any, Self, cast
 
 from vukery.core.errors import ConfigError
 
-__all__ = ["Image", "Scene", "Text", "Video", "scene"]
+__all__ = ["Image", "Scene", "Shader", "Text", "Video", "scene"]
 
 SIDES = ("left", "right", "top", "bottom")
 
@@ -382,6 +382,115 @@ class Video(Actor):
         return {k: v for k, v in data.items() if v is not None}
 
 
+UNIFORM = re.compile(r"[A-Za-z_]\w*")
+Uniform = float | int | str | tuple[float, ...] | list[float]
+
+
+@dataclass(frozen=True)
+class Shader(Actor):
+    """A shader from ``assets/shaders/``, by file name: GLSL written as Shadertoy's are, a
+    ``mainImage`` that colors each pixel of its box, with ``iTime`` counting from when its scene
+    is shown (see ``vukery.mc.shading``). Its center is at ``x``, ``y``; ``width`` and ``height``
+    are fractions of its scene, all of it unless given.
+
+    ``picture``: an image from ``assets/images/`` the shader reads as ``iChannel0``; its name can
+    hold live values, as an image's can. ``values``: the shader's own uniforms, by name: a number,
+    numbers for a vector (``[0.5, 1.0, 0.1]``), or a live value that holds a number
+    (``"{radstorm.flash}"``). One that doesn't hold a number yet leaves the shader's default.
+    """
+
+    shader: str = ""
+    width: float = 1.0
+    height: float = 1.0
+    picture: str | None = None
+    values: dict[str, Uniform] | None = None
+
+    def __init__(  # smells fine: a game's words for a shader, each by name
+        self,
+        shader: str,
+        x: float = 0.5,
+        y: float = 0.5,
+        width: float = 1.0,
+        height: float = 1.0,
+        *,
+        picture: str | None = None,
+        values: dict[str, Uniform] | None = None,
+        enter: Move | None = None,
+        exit: Move | None = None,
+        motion: Motion | None = None,
+        blink: Blink | None = None,
+    ):
+        _check_shader(shader, (width, height), picture, values)
+        for name, value in (
+            ("shader", shader),
+            ("x", x),
+            ("y", y),
+            ("width", width),
+            ("height", height),
+            ("picture", picture),
+            ("values", None if values is None else dict(values)),
+            ("enter", enter),
+            ("exit", exit),
+            ("motion", motion),
+            ("blink", blink),
+        ):
+            object.__setattr__(self, name, value)
+
+    def to_data(self) -> dict[str, Any]:
+        data = {"type": "shader", **asdict(self)}
+        return {k: v for k, v in data.items() if v is not None}
+
+
+def _check_shader(
+    shader: str,
+    size: tuple[float, float],
+    picture: str | None,
+    values: dict[str, Uniform] | None,
+) -> None:
+    if not isinstance(cast(object, shader), str) or not shader.strip():
+        raise ConfigError(
+            "A shader is a name (a file in assets/shaders/, without its extension), "
+            f"not {shader!r}"
+        )
+    for name, value in zip(("width", "height"), size, strict=True):
+        if value <= 0:
+            raise ConfigError(f"Shader {shader!r}: {name} must be above 0, not {value}")
+    if picture is not None and (not isinstance(cast(object, picture), str) or not picture.strip()):
+        raise ConfigError(f"Shader {shader!r}: picture is an image's name, not {picture!r}")
+    for uniform, value in (values or {}).items():
+        _check_uniform(shader, uniform, value)
+
+
+def _check_uniform(shader: str, uniform: object, value: object) -> None:
+    if not isinstance(uniform, str) or not UNIFORM.fullmatch(uniform):
+        raise ConfigError(f"Shader {shader!r}: {uniform!r} isn't a uniform's name")
+    if _is_uniform(value):
+        return
+
+    raise ConfigError(
+        f"Shader {shader!r}: {uniform} is a number, 2 to 4 numbers (a vector), or a live value "
+        f"(\"{{mode.key}}\"), not {value!r}"
+    )
+
+
+def _is_uniform(value: object) -> bool:
+    """A number, a live value, or 2 to 4 numbers (a vector): not a yes or no."""
+    match value:
+        case bool():
+            return False
+        case int() | float() | str():
+            return True
+        case list() | tuple():
+            return _is_vector(cast(list[Any], value))
+        case _:
+            return False
+
+
+def _is_vector(numbers: list[Any]) -> bool:
+    is_numbers = all(isinstance(v, int | float) and not isinstance(v, bool) for v in numbers)
+    return is_numbers and 2 <= len(numbers) <= 4
+
+
 CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
 
 
@@ -513,23 +622,30 @@ def build(function: SceneFunction) -> Scene:
 
 
 def images_in(data: dict[str, Any]) -> set[str]:
-    """The images a scene (as data) shows, in it and in the scenes inside it."""
-    return _named_in(data, "image")
+    """The images a scene (as data) shows, in it and in the scenes inside it: its shaders'
+    pictures too."""
+    return _named_in(data, "image", "image") | _named_in(data, "shader", "picture")
 
 
 def videos_in(data: dict[str, Any]) -> set[str]:
     """The videos a scene (as data) shows, in it and in the scenes inside it."""
-    return _named_in(data, "video")
+    return _named_in(data, "video", "video")
 
 
-def _named_in(data: dict[str, Any], kind: str) -> set[str]:
+def shaders_in(data: dict[str, Any]) -> set[str]:
+    """The shaders a scene (as data) shows, in it and in the scenes inside it."""
+    return _named_in(data, "shader", "shader")
+
+
+def _named_in(data: dict[str, Any], kind: str, key: str) -> set[str]:
+    """The names under ``key`` of every actor of a ``kind``, in the scene and those inside it."""
     found: set[str] = set()
     for actor in data.get("actors", []):
         match actor.get("type"):
             case "scene":
-                found |= _named_in(actor, kind)
-            case str() as own if own == kind:
-                found.add(str(actor[kind]))
+                found |= _named_in(actor, kind, key)
+            case str() as own if own == kind and actor.get(key) is not None:
+                found.add(str(actor[key]))
             case _:
                 pass
     return found

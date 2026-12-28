@@ -20,8 +20,8 @@ from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
-from vukery.media import dashboard, fonts, images, protocol, videos
-from vukery.media.scenes import Move, Scene, images_in, videos_in
+from vukery.media import dashboard, fonts, images, protocol, shaders, videos
+from vukery.media.scenes import Move, Scene, images_in, shaders_in, videos_in
 from vukery.media.sounds import Sound
 
 if TYPE_CHECKING:
@@ -164,6 +164,7 @@ class _Showing(_Loading):
 
     images: dict[str, Any]
     videos: dict[str, Any]
+    shaders: dict[str, Any]
 
     def _new_screens(self) -> None:
         self.scenes: dict[str, dict[str, Any]] = {}   # name -> the scene, as data
@@ -279,13 +280,20 @@ class _Publishing(_Showing):
         if name in self.scenes:
             raise ConfigError(f"Scene {name!r} is defined twice (again in mode {mode})")
         data = scene.to_data()
-        if (wanted := images_in(data)) - set(self.images):
-            images.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
-        if (wanted := videos_in(data)) - set(self.videos):
-            videos.check(self.machine.config.game_dir, wanted, f"Scene {name} (mode {mode})")
+        self._check_assets(data, f"Scene {name} (mode {mode})")
         if font and "font" not in data:
             data["font"] = font
         self.scenes[name] = data
+
+    def _check_assets(self, data: dict[str, Any], where: str) -> None:
+        """Refuse a scene's images, videos and shaders that aren't there, or can't be used."""
+        game_dir = self.machine.config.game_dir
+        if (wanted := images_in(data)) - set(self.images):
+            images.check(game_dir, wanted, where)
+        if (wanted := videos_in(data)) - set(self.videos):
+            videos.check(game_dir, wanted, where)
+        if wanted := shaders_in(data):
+            shaders.check(game_dir, wanted, where)
 
     def publish(self, mode: Mode, values: dict[str, Any]) -> None:
         """Values a mode publishes for scenes, as ``{<mode name>.<key>}``. They stay until
@@ -556,6 +564,7 @@ class _Telling(_Sounding):
             "fonts": dict(self.fonts),
             "images": dict(self.images),
             "videos": dict(self.videos),
+            "shaders": dict(self.shaders),
             "showing": dict(self.showing),
             "overlays": {display: list(names) for display, names in self.overlaying.items()},
             "player": game.player.number if game and game.player else None,
@@ -747,16 +756,19 @@ class MediaServer(_Screenshotting):
     ):
         self.machine, self.displays, self.port = machine, displays, port
         self.font = font   # media: font: the default for every text
-        # assets/fonts/: name -> file and family; assets/images/: name -> file and size;
-        # assets/videos/: the same
-        game_dir = machine.config.game_dir
-        self.fonts = fonts.to_data(game_dir)
-        self.images, self.videos = images.to_data(game_dir), videos.to_data(game_dir)
+        self._find_assets(machine.config.game_dir)
         self._new_screens()
         self._new_sounds()
         self._clients, self._dashboards, self._loading = [], [], set()
         self.configure_logging("media")
         machine.events.monitors.append(self._event_posted)
+
+    def _find_assets(self, game_dir: Path) -> None:
+        """assets/fonts/: name -> file and family; assets/images/: name -> file and size;
+        assets/videos/: the same; assets/shaders/: name -> file."""
+        self.fonts = fonts.to_data(game_dir)
+        self.images, self.videos = images.to_data(game_dir), videos.to_data(game_dir)
+        self.shaders = shaders.to_data(game_dir)
 
     async def serve(self) -> None:
         self._server = await asyncio.start_server(

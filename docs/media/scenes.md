@@ -226,6 +226,69 @@ def intro():
   showing, so it starts the moment its scene does. Each video keeps an
   `ffmpeg` waiting for that, so leave out the ones a game doesn't show.
 
+### `Shader`
+
+`Shader("rays")` draws `assets/shaders/rays.frag` (or `.glsl`), a GLSL shader
+written as [Shadertoy](https://www.shadertoy.com)'s are: a `mainImage` that
+colors each pixel of its box. Storm clouds, fire, a glow over a picture: the
+graphics card draws them, and they move by themselves.
+
+```glsl
+uniform float rays = 12.0;                       // a default, for when values leaves it out
+uniform vec3 color = vec3(1.0, 0.4, 0.0);
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 centered = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
+    float angle = atan(centered.y, centered.x) + iTime * 0.5;
+    float ray = smoothstep(0.0, 0.2, sin(angle * rays));
+
+    fragColor = vec4(color, ray * 0.6);          // alpha: how solid, over what's under it
+}
+```
+
+```python
+@scene
+def hurry_up():
+    rays = Shader("rays", values={"rays": 16, "color": [1.0, 0.8, 0.0]})
+    worth = Text("{hurry_up.worth}", size=0.25)
+
+    return Scene(rays, worth)                    # the first actor is under the rest
+```
+
+- **Shadertoy's uniforms are there:** `iTime` (seconds since its scene was
+  shown), `iResolution` (its box, in pixels), `iTimeDelta`, `iFrame`,
+  `iFrameRate`, `iDate`, `iChannel0` to `iChannel3`, `iChannelResolution` and
+  `iChannelTime`. `iMouse` is always 0. `fragCoord` counts from its box's bottom
+  left. A shader copied from Shadertoy runs as it is; one that declares those
+  uniforms itself, or starts with `#version`, has those lines left out.
+- **`values=`** sets the shader's own uniforms, by name: a number, 2 to 4
+  numbers for a vector, or a [live value](#live-values) that holds a number
+  (`{"flash": "{radstorm.flash}"}`, from a mode's
+  [published values](#values-from-modes)). One that doesn't hold a number yet
+  leaves the shader's own default. GLSL allows defaults on uniforms
+  (`uniform float flash = 0.0;`).
+- **`picture=`** is an image from `assets/images/` the shader reads as
+  `iChannel0`, the right way up: `texture(iChannel0, fragCoord / iResolution.xy)`
+  is the picture. Its name can hold live values, as an image's can. The other
+  channels are empty.
+- It fills its scene unless it's given `x`, `y`, `width` and `height`
+  (fractions of the scene, as a picture's are). It enters, exits, moves and blinks like any
+  actor, and its alpha is multiplied by its opacity.
+- vukery checks each shader a scene shows is in `assets/shaders/` and has a
+  `mainImage` when the machine starts. The graphics card compiles it the first
+  time it's shown: one that doesn't compile is logged under `mc.shaders`, with
+  what the card said (its lines are counted from the file's first), and isn't
+  drawn. The display goes on.
+- The media controller draws it with OpenGL 3.3, through pyglet, as it draws
+  everything else: nothing more to install.
+
+**Porting a Godot shader** (`shader_type canvas_item;`): `UV` is
+`fragCoord / iResolution.xy` with its `y` flipped (`1.0 - uv.y`: Godot's
+counts from the top), `TEXTURE` is `iChannel0` (pass the picture as
+`picture=`), `TIME` is `iTime`, `COLOR` is `fragColor`, and `fragment()`
+becomes `mainImage`. `hint_range` and `source_color` go; the uniforms and
+their defaults stay.
+
 ### Fonts
 
 A font is a **name**, either of these:
@@ -461,7 +524,10 @@ def it_shows_the_score(game):
     expect(game.images()).to_equal(["playfield_map"])   # the images, by name
 ```
 
-`game.scene()`, `game.screen()` and `game.images()` look at the first
+`game.shaders()` names the shaders on a display, as `game.images()` names
+its images.
+
+`game.scene()`, `game.screen()`, `game.images()` and `game.shaders()` look at the first
 display. Pass a display name for another one. `game.overlays()` names the
 [overlays](#overlays) on it, lowest first; `game.screen()` reads their texts too.
 
@@ -475,6 +541,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
 | `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
 | `type: video` widget, `video:` | `Video("name")`; the file in `assets/videos/` (MPF: `videos/`) |
+| a `display` widget's `effects:` (`dmd`, `colorize`, `glow`…) | a `Shader("name", picture=...)` that reads an image; the GLSL in `assets/shaders/`. A shader doesn't read a display's picture yet |
 | a widget per value, shown by condition | `Image("fuel-{player.level_fuel}")` |
 | `slide_player: some_event: slide_name` | `self.show_scene(slide_name)` in a handler |
 | `slide_player` `target:` | `display=` |
