@@ -470,7 +470,8 @@ def describe_media_server():
             machine.media.port = 0
             await machine.start()
             port = machine.media._server.sockets[0].getsockname()[1]
-            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            limit = protocol.LINE_LIMIT
+            reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=limit)
             writer.write(
                 protocol.encode(
                     {
@@ -490,7 +491,7 @@ def describe_media_server():
             expect(message["type"]).to_equal("welcome")
             expect(message["showing"]).to_equal({"main": "start_screen"})
             scenes = set(message["scenes"]) - MAINTENANCE_SCENES
-            expect(scenes).to_equal({"start_screen", "score", "hurry_up"})
+            expect(scenes).to_equal({"start_screen", "score", "hurry_up", "lightning"})
             expect(message["displays"]).to_equal({"main": {"width": 800, "height": 480}})
         finally:
             machine.stop("test")
@@ -621,7 +622,8 @@ def describe_scene_mistakes():
             machine.media.port = 0
             await machine.start()
             port = machine.media._server.sockets[0].getsockname()[1]
-            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            limit = protocol.LINE_LIMIT
+            reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=limit)
             writer.write(
                 protocol.encode(
                     {"type": "hello", "version": 99, "displays": ["main"], "audio": False}

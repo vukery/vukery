@@ -59,7 +59,18 @@ from typing import Any, Self, cast
 
 from vukery.core.errors import ConfigError
 
-__all__ = ["Image", "Scene", "Text", "Video", "scene"]
+__all__ = [
+    "Arc",
+    "Circle",
+    "Image",
+    "Line",
+    "Polygon",
+    "Scene",
+    "Shader",
+    "Text",
+    "Video",
+    "scene",
+]
 
 SIDES = ("left", "right", "top", "bottom")
 
@@ -145,6 +156,27 @@ class Blink:
 
 
 @dataclass(frozen=True)
+class Appear:
+    """When an actor is in its scene: ``after`` seconds in, for ``seconds`` (None: from then on),
+    fading out over the last ``fade`` of them."""
+
+    after: float = 0.0
+    seconds: float | None = None
+    fade: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.after < 0:
+            raise ConfigError(f"An actor appears after 0 seconds or more, not {self.after}")
+        if self.seconds is not None and self.seconds <= 0:
+            raise ConfigError(f"An actor appears for some time, not {self.seconds}")
+        if self.fade < 0 or (self.fade and (self.seconds is None or self.fade > self.seconds)):
+            raise ConfigError(
+                f"An actor fades out over the end of its seconds, so fade={self.fade} needs "
+                "seconds= at least as long"
+            )
+
+
+@dataclass(frozen=True)
 class Actor:
     """Anything in a scene. Every actor is placed and moves the same way."""
 
@@ -154,6 +186,7 @@ class Actor:
     exit: Move | None = field(default=None, kw_only=True)
     motion: Motion | None = field(default=None, kw_only=True)
     blink: Blink | None = field(default=None, kw_only=True)
+    appear: Appear | None = field(default=None, kw_only=True)
 
     def enters(self, side: str, seconds: float = 0.3) -> Self:
         """Slide in from ``side`` when the scene appears."""
@@ -204,6 +237,12 @@ class Actor:
         ``will_fade``: fade out and back in instead (MPF's ``pulsate`` animations, on opacity).
         """
         return _with(self, blink=Blink(every, times, will_fade))
+
+    def appears(self, after: float = 0.0, seconds: float | None = None, fade: float = 0.0) -> Self:
+        """Show up ``after`` seconds into its scene, for ``seconds`` (None: from then on), fading
+        out over the last ``fade`` of them. Its moves and blinks, and the actors in a scene that
+        appears, count from then: a bolt of lightning strikes, flickers and fades."""
+        return _with(self, appear=Appear(after, seconds, fade))
 
     def to_data(self) -> dict[str, Any]:
         raise NotImplementedError
@@ -382,6 +421,241 @@ class Video(Actor):
         return {k: v for k, v in data.items() if v is not None}
 
 
+Point = tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Shape(Actor):
+    """A shape drawn in its scene, named after Godot's drawing calls. Its points are fractions of
+    its scene, from the bottom left; sizes (a line's ``width``, a circle's ``radius``) are
+    fractions of its height. Its color is 6 hex digits, or 8 to see through it (``96ff3c40``).
+    It moves by as much as ``moves()`` takes it from where it's placed, as any actor does."""
+
+    color: str = "ffffff"
+
+    def to_data(self) -> dict[str, Any]:
+        data = {"type": type(self).__name__.lower(), **asdict(self)}
+        if "points" in data:
+            data["points"] = [list(point) for point in data["points"]]
+        return {k: v for k, v in data.items() if v is not None}
+
+
+@dataclass(frozen=True)
+class Line(Shape):
+    """A line through two points or more: Godot's ``draw_line`` and ``draw_polyline``. Its
+    corners are mitred, so a thick zigzag stays whole. Drawn wide and faint, then thin and
+    bright, it glows."""
+
+    points: tuple[Point, ...] = ()
+    width: float = 0.005
+
+    def __init__(
+        self,
+        *points: Point,
+        color: str = "ffffff",
+        width: float = 0.005,
+    ):
+        _check_points("A line", points, 2)
+        _check_size("A line's width", width)
+        _shaped(self, points=_points(points), color=_color(color), width=width)
+
+
+@dataclass(frozen=True)
+class Polygon(Shape):
+    """A filled shape through three points or more: Godot's ``draw_colored_polygon``. It can
+    be concave."""
+
+    points: tuple[Point, ...] = ()
+
+    def __init__(self, *points: Point, color: str = "ffffff"):
+        _check_points("A polygon", points, 3)
+        _shaped(self, points=_points(points), color=_color(color))
+
+
+@dataclass(frozen=True)
+class Circle(Shape):
+    """A filled circle, its center at ``x``, ``y``: Godot's ``draw_circle``."""
+
+    radius: float = 0.1
+
+    def __init__(
+        self,
+        x: float = 0.5,
+        y: float = 0.5,
+        radius: float = 0.1,
+        *,
+        color: str = "ffffff",
+    ):
+        _check_size("A circle's radius", radius)
+        _shaped(self, x=x, y=y, radius=radius, color=_color(color))
+
+
+@dataclass(frozen=True)
+class Arc(Shape):
+    """Part of a circle's edge, its center at ``x``, ``y``: Godot's ``draw_arc``. It runs from
+    ``start`` to ``end``, in degrees counterclockwise from the right; 0 to 360 is a ring."""
+
+    radius: float = 0.1
+    start: float = 0.0
+    end: float = 360.0
+    width: float = 0.005
+
+    def __init__(  # smells fine: a game's words for an arc, each by name
+        self,
+        x: float = 0.5,
+        y: float = 0.5,
+        radius: float = 0.1,
+        *,
+        start: float = 0.0,
+        end: float = 360.0,
+        color: str = "ffffff",
+        width: float = 0.005,
+    ):
+        _check_size("An arc's radius", radius)
+        _check_size("An arc's width", width)
+        if end == start:
+            raise ConfigError(f"An arc runs from start to a different end, not {start} to {end}")
+        sized = {"radius": radius, "start": start, "end": end, "width": width}
+        _shaped(self, x=x, y=y, color=_color(color), **sized)
+
+
+def _shaped(shape: Shape, **values: Any) -> None:
+    """Set a shape's own values. How it moves is set as any actor's is: ``.moves()``…"""
+    for name, value in values.items():
+        object.__setattr__(shape, name, value)
+
+
+def _points(points: tuple[Point, ...]) -> tuple[Point, ...]:
+    return tuple((float(x), float(y)) for x, y in points)
+
+
+def _check_points(what: str, points: tuple[Any, ...], least: int) -> None:
+    if len(points) < least:
+        raise ConfigError(f"{what} goes through {least} points or more, not {len(points)}")
+    for point in points:
+        match point:
+            case (int() | float(), int() | float()):
+                pass
+            case _:
+                raise ConfigError(
+                    f"{what}'s points are (x, y) fractions of its scene, not {point!r}",
+                )
+
+
+def _check_size(what: str, size: float) -> None:
+    if size <= 0:
+        raise ConfigError(f"{what} must be above 0, not {size}")
+
+
+UNIFORM = re.compile(r"[A-Za-z_]\w*")
+Uniform = float | int | str | tuple[float, ...] | list[float]
+
+
+@dataclass(frozen=True)
+class Shader(Actor):
+    """A shader from ``assets/shaders/``, by file name: GLSL written as Shadertoy's are, a
+    ``mainImage`` that colors each pixel of its box, with ``iTime`` counting from when its scene
+    is shown (see ``vukery.mc.shading``). Its center is at ``x``, ``y``; ``width`` and ``height``
+    are fractions of its scene, all of it unless given.
+
+    ``picture``: an image from ``assets/images/`` the shader reads as ``iChannel0``; its name can
+    hold live values, as an image's can. ``values``: the shader's own uniforms, by name: a number,
+    numbers for a vector (``[0.5, 1.0, 0.1]``), or a live value that holds a number
+    (``"{radstorm.flash}"``). One that doesn't hold a number yet leaves the shader's default.
+    """
+
+    shader: str = ""
+    width: float = 1.0
+    height: float = 1.0
+    picture: str | None = None
+    values: dict[str, Uniform] | None = None
+
+    def __init__(  # smells fine: a game's words for a shader, each by name
+        self,
+        shader: str,
+        x: float = 0.5,
+        y: float = 0.5,
+        width: float = 1.0,
+        height: float = 1.0,
+        *,
+        picture: str | None = None,
+        values: dict[str, Uniform] | None = None,
+        enter: Move | None = None,
+        exit: Move | None = None,
+        motion: Motion | None = None,
+        blink: Blink | None = None,
+    ):
+        _check_shader(shader, (width, height), picture, values)
+        for name, value in (
+            ("shader", shader),
+            ("x", x),
+            ("y", y),
+            ("width", width),
+            ("height", height),
+            ("picture", picture),
+            ("values", None if values is None else dict(values)),
+            ("enter", enter),
+            ("exit", exit),
+            ("motion", motion),
+            ("blink", blink),
+        ):
+            object.__setattr__(self, name, value)
+
+    def to_data(self) -> dict[str, Any]:
+        data = {"type": "shader", **asdict(self)}
+        return {k: v for k, v in data.items() if v is not None}
+
+
+def _check_shader(
+    shader: str,
+    size: tuple[float, float],
+    picture: str | None,
+    values: dict[str, Uniform] | None,
+) -> None:
+    if not isinstance(cast(object, shader), str) or not shader.strip():
+        raise ConfigError(
+            "A shader is a name (a file in assets/shaders/, without its extension), "
+            f"not {shader!r}"
+        )
+    for name, value in zip(("width", "height"), size, strict=True):
+        if value <= 0:
+            raise ConfigError(f"Shader {shader!r}: {name} must be above 0, not {value}")
+    if picture is not None and (not isinstance(cast(object, picture), str) or not picture.strip()):
+        raise ConfigError(f"Shader {shader!r}: picture is an image's name, not {picture!r}")
+    for uniform, value in (values or {}).items():
+        _check_uniform(shader, uniform, value)
+
+
+def _check_uniform(shader: str, uniform: object, value: object) -> None:
+    if not isinstance(uniform, str) or not UNIFORM.fullmatch(uniform):
+        raise ConfigError(f"Shader {shader!r}: {uniform!r} isn't a uniform's name")
+    if _is_uniform(value):
+        return
+
+    raise ConfigError(
+        f"Shader {shader!r}: {uniform} is a number, 2 to 4 numbers (a vector), or a live value "
+        f"(\"{{mode.key}}\"), not {value!r}"
+    )
+
+
+def _is_uniform(value: object) -> bool:
+    """A number, a live value, or 2 to 4 numbers (a vector): not a yes or no."""
+    match value:
+        case bool():
+            return False
+        case int() | float() | str():
+            return True
+        case list() | tuple():
+            return _is_vector(cast(list[Any], value))
+        case _:
+            return False
+
+
+def _is_vector(numbers: list[Any]) -> bool:
+    is_numbers = all(isinstance(v, int | float) and not isinstance(v, bool) for v in numbers)
+    return is_numbers and 2 <= len(numbers) <= 4
+
+
 CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
 
 
@@ -437,7 +711,8 @@ class Scene(Actor):
         for actor in actors:
             if not isinstance(cast(object, actor), Actor):  # a mistake in a scene function
                 raise ConfigError(
-                    f"A scene holds actors (Text, Image, Video, or another scene), not {actor!r}"
+                    "A scene holds actors (Text, Image, Video, Shader, Line, Polygon, Circle, "
+                    f"Arc, or another scene), not {actor!r}"
                 )
         object.__setattr__(self, "actors", tuple(actors))
         object.__setattr__(self, "background", None if background is None else _color(background))
@@ -478,6 +753,7 @@ class Scene(Actor):
             ("exit", self.exit),
             ("motion", self.motion),
             ("blink", self.blink),
+            ("appear", self.appear),
         ):
             if value is not None:
                 data[key] = value if isinstance(value, str) else asdict(value)
@@ -513,23 +789,30 @@ def build(function: SceneFunction) -> Scene:
 
 
 def images_in(data: dict[str, Any]) -> set[str]:
-    """The images a scene (as data) shows, in it and in the scenes inside it."""
-    return _named_in(data, "image")
+    """The images a scene (as data) shows, in it and in the scenes inside it: its shaders'
+    pictures too."""
+    return _named_in(data, "image", "image") | _named_in(data, "shader", "picture")
 
 
 def videos_in(data: dict[str, Any]) -> set[str]:
     """The videos a scene (as data) shows, in it and in the scenes inside it."""
-    return _named_in(data, "video")
+    return _named_in(data, "video", "video")
 
 
-def _named_in(data: dict[str, Any], kind: str) -> set[str]:
+def shaders_in(data: dict[str, Any]) -> set[str]:
+    """The shaders a scene (as data) shows, in it and in the scenes inside it."""
+    return _named_in(data, "shader", "shader")
+
+
+def _named_in(data: dict[str, Any], kind: str, key: str) -> set[str]:
+    """The names under ``key`` of every actor of a ``kind``, in the scene and those inside it."""
     found: set[str] = set()
     for actor in data.get("actors", []):
         match actor.get("type"):
             case "scene":
-                found |= _named_in(actor, kind)
-            case str() as own if own == kind:
-                found.add(str(actor[kind]))
+                found |= _named_in(actor, kind, key)
+            case str() as own if own == kind and actor.get(key) is not None:
+                found.add(str(actor[key]))
             case _:
                 pass
     return found

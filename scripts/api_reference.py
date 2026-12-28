@@ -188,6 +188,11 @@ PAGES = {
             "vukery.media.scenes.Text",
             "vukery.media.scenes.Image",
             "vukery.media.scenes.Video",
+            "vukery.media.scenes.Shader",
+            "vukery.media.scenes.Line",
+            "vukery.media.scenes.Polygon",
+            "vukery.media.scenes.Circle",
+            "vukery.media.scenes.Arc",
         ),
     ),
     "built-in-modes.md": (

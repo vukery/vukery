@@ -61,6 +61,11 @@ def describe_display():
 
             expect(game.screen()).to_equal(["HURRY UP", "11,000"])   # halfway down
 
+        def it_turns_rays_behind_it(game):
+            game.cue("hurry_up")
+
+            expect(game.shaders()).to_equal(["rays"])             # the shaders, by name
+
         def it_pays_what_its_worth_when_the_target_is_hit(game):
             game.start_game()
             game.switch("s_left_sling")
@@ -78,6 +83,21 @@ def describe_display():
             game.advance(11)
 
             expect(game.mode("hurry_up")).to_be_stopped()
+
+    def describe_the_storm():
+        def it_strikes_lightning_over_the_score(game):
+            game.cue("storm")              # a game, and the right sling
+
+            expect(game.overlays()).to_equal(["lightning"])
+            expect(game.shapes()).to_contain("line")           # the shapes, by kind
+            expect(game.screen()).to_contain("10")             # the score, under it
+
+        def it_clears_after_a_second(game):
+            game.cue("storm")
+
+            game.advance(1)
+
+            expect(game.overlays()).to_equal([])
 
     def describe_after_the_game():
         def it_goes_back_to_press_start(game):

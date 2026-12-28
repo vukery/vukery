@@ -76,7 +76,7 @@ yes-or-no fields `repeat`, `back`, `turns` and `fade`; version 1 had slides).
 | Message | From | What it says |
 |---|---|---|
 | `hello` | the media controller | its `version`, the `displays` it draws, and whether it plays sound (`audio`) |
-| `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts, images and videos by file, the sounds still `playing` (to start them partway), and the game's folder (`game_dir`), which those files are named under |
+| `welcome` | the engine | every display's size, every scene (as data), what each display shows, the players and their variables, the published values, the fonts, images, videos and shaders by file, the sounds still `playing` (to start them partway), and the game's folder (`game_dir`), which those files are named under |
 | `loaded` | the media controller | it has the machine's sounds and pictures |
 | `started` | the engine | every media controller has: the waiting screen can go (a `welcome` says whether it has `started` already) |
 | `show` | the engine | the scene now on a display, and the side it slides in from, if it does (`enter`) |

@@ -77,6 +77,10 @@ vuk over --logs         # the machine's last game, played again here, with both 
   moment is `BallHold("bd_x", release_after=1)`. `will_outlast_mode=True` keeps
   a mode's last scene or show up until it's over.
 - What a scene says is published (`self.publish`), not kept in player variables.
+  Effects on a display (clouds, fire, a glow, another engine's shader) are GLSL in
+  `assets/shaders/`, written as Shadertoy's are, shown with `Shader("clouds")`.
+  Drawn ones (lightning, sparks, Godot's `_draw()`) are `Line`, `Polygon`, `Circle` and
+  `Arc` actors, timed with `.appears(after=, seconds=, fade=)`. Port effects; never drop them.
   A number that counts (a hurry-up's worth, a bonus) is
   `self.worth = self.count_from("worth", 50_000, to=5_000, seconds=30)`, and
   `self.worth.value` is what to pay.
