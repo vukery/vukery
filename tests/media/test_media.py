@@ -89,6 +89,16 @@ def describe_media_state():
         state.apply({"type": "turn", "number": 2})
         expect([t.text for t in state.texts("main")][:2]).to_equal(["50", "BALL 1"])
 
+    def it_keeps_the_last_games_scores_until_the_next_game():
+        state = MediaState()
+        state.apply(welcome(Scene(Text("{players[1].score:,}"), Text("{players[2].score:,}"))))
+        state.apply({"type": "player", "number": 2, "vars": {"score": 500}})
+        state.apply({"type": "turn", "number": None})               # game over: attract
+        expect([t.text for t in state.texts("main")]).to_equal(["12,340", "500"])
+
+        state.apply({"type": "player", "number": 1, "vars": {"score": 0}})   # a new game
+        expect([t.text for t in state.texts("main")]).to_equal(["0", ""])
+
     def it_shows_nothing_for_an_unknown_or_empty_scene():
         state = MediaState()
         state.apply(welcome())

@@ -607,10 +607,8 @@ def _new_machine(args: argparse.Namespace) -> int:
         return 1
     for path in create_machine(folder):
         print(f"      create  {path}")
-    if args.font is not None:                     # vuk it NAME --font FONT: its font too
-        args.game_dir = str(folder)
-        if _change_font(args):
-            return 1
+    if _its_font(args, folder):
+        return 1
     print(
         f"\nGet VUKed! Your machine is in {folder}. Next:\n\n"
         f"  cd {folder}\n"
@@ -618,6 +616,14 @@ def _new_machine(args: argparse.Namespace) -> int:
         f"  vuk you   # run its specs"
     )
     return 0
+
+
+def _its_font(args: argparse.Namespace, folder: Path) -> int:
+    """``vuk it NAME --font FONT``: the new machine's font too. Nonzero if it failed."""
+    if args.font is None:
+        return 0
+    args.game_dir = str(folder)
+    return _change_font(args)
 
 
 def _new_folder(args: argparse.Namespace) -> Path | None:

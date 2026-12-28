@@ -366,7 +366,7 @@ class _Receiving(_Keeping):
     def _apply_players(self, message: dict[str, Any]) -> None:
         match message:
             case {"type": "player", "number": int() as number, "vars": dict()}:
-                self.players.setdefault(number, {}).update(mapping(message["vars"]))
+                self._player_changed(number, mapping(message["vars"]))
             case {"type": "turn", "number": number}:
                 self._turn(number)
             case {"type": "values", "mode": str() as mode, "values": dict()}:
@@ -374,11 +374,15 @@ class _Receiving(_Keeping):
             case _:
                 self._apply_sounds(message)
 
-    def _turn(self, number: Any) -> None:
-        """A player's turn: none, once the game's over (and its players go)."""
-        self.current = number
-        if number is None:
+    def _player_changed(self, number: int, variables: dict[str, Any]) -> None:
+        if number == 1 and self.current is None:      # a new game: the last one's go
             self.players = {}
+        self.players.setdefault(number, {}).update(variables)
+
+    def _turn(self, number: Any) -> None:
+        """A player's turn: none, once the game's over. Its players stay, for attract to show the
+        last game's scores, until the next game's first player."""
+        self.current = number
 
     def _apply_sounds(self, message: dict[str, Any]) -> None:
         match message:

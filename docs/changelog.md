@@ -17,6 +17,8 @@ The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --ve
   trough to replace it, isn't asked for. It's still the ball in play, so the multiball lets it go
   with the others. A lock of three on a three-ball machine kept one ball, and sent the next
   drained ball back out.
+- **The last game's scores, in attract:** `{players[N].score}` stays the last game's until the
+  next game's first player, as MPF's `player1_score`… machine variables do.
 - **`vuk it NAME --font FONT`** makes the machine with that font, where it said "not both".
 - **Docs an agent moving Fallout needed:** every switch and light gets its place in
   `config/dashboard.yaml`, written by hand from the playfield picture if need be (in the
