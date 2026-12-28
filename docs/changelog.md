@@ -7,6 +7,14 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.5<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A built-in mode's subclass shows its own scenes:** its `scenes` are defined along with its
+  look's. A match subclass's own scene was refused as not defined.
+- **`vuk you --entirely` hunts every outcome any spec has at a place,** when one line picks from
+  different choices in different specs (a word picked from words picked at random). It stopped
+  with a `KeyError`.
+
 ## 0.3.5 (2026-12-27)
 
 - **Comet Chasers' lower third:** each outlane runs under its apron to the trough, as on a real
