@@ -7,6 +7,12 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.4<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Comet Chasers' lower third:** each outlane runs under its apron to the trough, as on a real
+  machine, in place of a portal from the outlane to the drain. The outlanes are wider too: a
+  ball didn't fit down them.
+
 ## 0.3.4 (2026-12-27)
 
 - **Screenshots:** `await machine.media.screenshots()`, from `vuk with`, saves every window (`vuk

@@ -46,17 +46,22 @@ def _post(x1, y1, x2, y2):
 LEFT_WALLS = [
     # the inlane's guide, ending over the flipper's pivot, so the ball rolls onto the flipper
     [(0.08, 0.36), (0.095, 0.37), (0.095, 0.185), (0.255, 0.128), (0.255, 0.11), (0.08, 0.16)],
-    # the apron, just under the flipper at rest, and the drain between the flippers
-    [(0.08, 0.16), (0.255, 0.11), (0.27, 0.095), (0.40, 0.058), (0.40, 0.0), (0.08, 0.0)],
+    # the apron, just under the flipper at rest, and the drain between the flippers; under it,
+    # the outlane runs down to the trough
+    [(0.08, 0.16), (0.255, 0.11), (0.27, 0.095), (0.40, 0.058), (0.40, 0.04), (0.08, 0.155)],
     [(0.17, 0.32), (0.17, 0.215), (0.25, 0.175)],                    # the slingshot
+    [(0.02, 0.0), (0.02, 0.14), (0.40, 0.0)],                        # the outlane's floor, sloping
 ]
 SLING = LEFT_WALLS[2]
+# what the apron covers: the outlane's way to the trough, under it, as on a real machine
+APRON = [(0.02, 0.16), (0.08, 0.16), (0.255, 0.11), (0.27, 0.095), (0.40, 0.058), (0.40, 0.0),
+         (0.02, 0.0)]
 ONE_SIDED = [
-    (0.0, 0.0, 0.04, 0.62),                                          # the left wall
+    (0.0, 0.0, 0.025, 0.62),                                         # the left wall
     (0.04, 0.42, 0.10, 0.62),                                        # the ramp entrance's left
     (0.22, 0.44, 0.24, 0.62),                                        # and right
     [(0.02, 0.62), (0.24, 0.62), (0.24, 0.645), (0.02, 0.72)],       # its roof, sloping off
-    _post(0.86, 0.0, 0.88, 0.78),                                    # the shooter lane's wall
+    _post(0.87, 0.0, 0.885, 0.78),                                   # the shooter lane's wall
     (0.88, 0.0, 1.0, 0.03),                                          # under the plunger
     _post(0.395, 0.49, 0.41, 0.58), _post(0.49, 0.49, 0.505, 0.58),  # the scope's channel
 ]
@@ -291,9 +296,13 @@ def _words(draw, width):
 
 
 def _plastic(width):
-    """The ramp's clear plastic, with a rail along each side: over the playfield's balls."""
+    """The ramp's clear plastic, with a rail along each side, and the aprons: over the playfield's
+    balls."""
     image = Image.new("RGBA", (width, 2 * width), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
+    for apron in (APRON, _mirrored(APRON)):
+        draw.polygon(_corners(apron, width), fill=(*METAL, 255), outline=(*RAIL, 255),
+                     width=max(2, width // 200))
     points = [_pixel(p, width) for p in RAMP]
     draw.line(points, fill=(220, 230, 255, 230), width=round((RAMP_WIDTH + 0.012) * width),
               joint="curve")

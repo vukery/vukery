@@ -210,3 +210,15 @@ def describe_switches_dragged_to_new_places():
         balls.placed(balls.state.layout["positions"], 1)
         flipper = next(f for f in balls.play.table.flippers if f.name == "left_flipper")
         expect(flipper.shape.pivot[0]).to_equal(0.3)
+
+
+def describe_comet_chasers_lower_third():
+    # each outlane runs under its apron to the trough, as on a real machine: no portal
+    def it_drains_a_ball_down_either_outlane_into_the_trough():
+        rig, balls, _, clock = _balls("comets")
+
+        for x in (0.06, 0.84):
+            ball = balls.play.table.add(x, 0.72)
+            _frames(balls, clock, 2.5)
+            expect(balls.play.table.balls).not_to_contain(ball)
+        rig.stop()
