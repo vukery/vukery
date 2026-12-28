@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.4<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.5<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.5 (2026-12-27)
 
 - **Comet Chasers' lower third:** each outlane runs under its apron to the trough, as on a real
   machine, in place of a portal from the outlane to the drain. The outlanes are wider too: a
