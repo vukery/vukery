@@ -102,10 +102,14 @@ that's the ball: a ball that drained into the trough's spot just as the
 trough ejected can hide that one left, but not that it reached the plunger
 lane. The ball that took its place counts as drained.
 
-A **plunger lane** (`is_mechanical_eject`), or any device without an eject
-coil, waits for the player to shoot the ball, as long as that takes. With an
-eject coil, it launches the balls asked for without the player
-(`add_ball(player_controlled=False)`, a ball save's `is_auto_launch`). If the
+**`is_mechanical_eject`** (MPF's `mechanical_eject`) means the player can shoot
+the ball out too, as from a plunger lane. A ball served for the player to shoot
+(a new ball: `add_ball(player_controlled=True)`) waits for them, as long as that
+takes. With an eject coil, every other eject is still the coil's: a ball that
+lands in a scoop is kicked out, and a launch asked for without the player
+(`add_ball(player_controlled=False)`, a ball save's `is_auto_launch`) goes by
+itself. A ball that leaves on its own counts as shot, not lost. A device
+without an eject coil always waits for the player. If the
 player plunges one of those first, while the lane is still busy with the ball
 before it, that counts as its launch, so the next ball keeps its turn.
 

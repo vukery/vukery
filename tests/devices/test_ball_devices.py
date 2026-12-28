@@ -836,3 +836,29 @@ def describe_a_ball_caught_before_its_eject_is_confirmed():
 
         expect(rig.machine.playfield.balls).to_equal(1)
         rig.stop()
+
+
+def describe_a_scoop_with_mechanical_eject():
+    """As MPF's ``mechanical_eject``: its coil kicks out a ball that lands in it; only a ball
+    served for the player to shoot waits for them."""
+
+    def _scoop(config):
+        config["switches"]["s_scoop"] = {"number": "34"}
+        config["coils"]["c_scoop"] = {"number": "34"}
+        config["ball_devices"]["bd_scoop"] = {
+            "ball_switches": "s_scoop",
+            "eject_coil": "c_scoop",
+            "is_mechanical_eject": True,
+        }
+
+    def it_kicks_out_a_ball_that_lands_in_it(tmp_path):
+        rig = _rig(tmp_path, _devices, _plunger_lane, _scoop)
+        try:
+            rig.start_game()
+            rig.plunge()
+            rig.switch("s_target")
+            rig.switch("s_scoop", state="active")
+            rig.advance(1)
+            expect(rig.machine.coils["c_scoop"]).to_have_pulsed(times=1)
+        finally:
+            rig.stop()

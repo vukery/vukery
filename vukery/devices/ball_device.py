@@ -28,8 +28,10 @@ three tries), with ``eject_coil_retry_pulse`` from try
 ``max_eject_attempts`` (0: never). A ball that never gets to a device within
 ``ball_missing_timeouts`` is missing: the playfield gets it.
 
-A plunger lane (``is_mechanical_eject``) waits for the player to shoot the ball;
-so does any device with no eject coil.
+``is_mechanical_eject`` (MPF's ``mechanical_eject``): the player can shoot the ball out too. A
+ball served for the player (``add_ball(player_controlled=True)``) waits for them; with an eject
+coil, every other eject is still the coil's, as a ball landing in a scoop is. A device with no
+eject coil always waits for the player.
 
 **Ejects chain:** asking the shooter lane for a ball to the playfield when
 it's empty asks the trough for one first. ``eject()``, ``eject_all()`` and
