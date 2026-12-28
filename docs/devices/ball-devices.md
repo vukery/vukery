@@ -43,7 +43,8 @@ Every setting, with its default, is in the
 - **`ball_switches`:** a ball per active switch. A switch counts once it's
   been active for `entrance_count_delay`, and stops counting once it's been
   inactive for `exit_count_delay` (500ms each), so a ball rolling over it
-  doesn't count. A `jam_switch` counts as a ball too.
+  doesn't count. A `jam_switch` counts as a ball too, listed in `ball_switches`
+  as well (as MPF has it) or not: it's one ball either way.
 - **`entrance_switch` and `ball_capacity`:** for a kicker whose switch the
   ball rolls over on the way in. Each time it goes active is one more ball, and
   an eject is one less. While it has room, it waits for the ball to settle

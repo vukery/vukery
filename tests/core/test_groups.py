@@ -111,7 +111,7 @@ def describe_banks():
         game = _game(tmp_path, IN_ORDER)
         try:
             game.switch("s_lane_b")
-            expect(game.player.get("lanes")).to_be_none()
+            expect(game.player.lanes).to_equal("...")           # out of order: nothing lit
             expect(game.last_posted("lanes_hit")["lit"]).to_be_false()
             game.switch("s_lane_a")
             game.switch("s_lane_b")
@@ -164,7 +164,7 @@ def describe_banks():
         game = _game(tmp_path)
         try:
             game.switch("s_right_flipper")
-            expect(game.player.get("lanes")).to_be_none()
+            expect(game.player.lanes).to_equal("...")
         finally:
             game.stop()
 
@@ -373,3 +373,23 @@ def describe_a_games_own_ladder():
         with pytest.raises(ConfigError, match="3 steps for 4 lights"):
             _rig(tmp_path, COUNTED.replace('"low", "low", "high"', '"low", "high"'))
 
+
+
+def describe_a_persistent_parts_player_variable():
+    def it_is_there_before_its_first_step(tmp_path):
+        mode = """
+    from vukery import Bank, Counter, Ladder, Mode
+
+    class Base(Mode):
+        start_on = "ball_started"
+        lanes = Bank("lanes", "l_lanes")
+        rad_meter = Counter(10)
+        bonus_x = Ladder("l_bonus_x")
+"""
+        game = _game(tmp_path, mode)
+        try:
+            expect(game.player.lanes).to_equal("...")
+            expect(game.player.rad_meter).to_equal(0)
+            expect(game.player.bonus_x).to_equal(0)
+        finally:
+            game.stop()

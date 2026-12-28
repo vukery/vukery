@@ -234,8 +234,9 @@ class Cannon(Mode):
 
 ## Each player keeps their own
 
-A bank's or ladder's state is the player variable named after it:
-`player.lanes` is `"x.x"`, and `player.bonus_x` is the step. So a half-lit
+A bank's or ladder's state is the player variable named after it, there from
+the player's first ball: `player.lanes` is `"x.x"` (`"..."` before any is lit),
+and `player.bonus_x` is the step (`0` before the first). So a half-lit
 bank comes back on that player's next ball, and a scene can show it
 (`{player.bonus_x}`). With `is_persistent=False`, it starts over every time the
 mode starts. A counter's or ladder's variable is its count: whatever sets it (a

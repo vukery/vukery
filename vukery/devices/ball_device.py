@@ -199,12 +199,15 @@ def _config(name: str, data: dict[str, Any]) -> BallDeviceConfig:
         raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
     targets = names(data.get("eject_targets"), f"{where}: eject_targets") or (PLAYFIELD,)
     capacity = data.get("ball_capacity")
+    jam = None if data.get("jam_switch") is None else str(data["jam_switch"])
+    switches = names(data.get("ball_switches"), f"{where}: ball_switches")
     config = BallDeviceConfig(
         name=name,
-        ball_switches=names(data.get("ball_switches"), f"{where}: ball_switches"),
+        # MPF lists the jam switch in ball_switches too: one ball, counted once
+        ball_switches=tuple(switch for switch in switches if switch != jam),
         entrance_switch=names(data.get("entrance_switch"), f"{where}: entrance_switch"),
         ball_capacity=None if capacity is None else int(capacity),
-        jam_switch=None if data.get("jam_switch") is None else str(data["jam_switch"]),
+        jam_switch=jam,
         entrance_count_delay=ms_time(
             data.get("entrance_count_delay", 500),
             f"{where}: entrance_count_delay",

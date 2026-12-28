@@ -7,6 +7,13 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A jam switch listed in `ball_switches` too, as MPF lists it, counts once.** A trough of three
+  with its jam switch in both read as five balls.
+- **A bank's, counter's or ladder's player variable is there from the player's first ball**
+  (`"..."`, `0`), not only once it first changed.
+
 ## 0.3.3 (2026-12-27)
 
 - **[Rules from parts](modes/rules.md),** a new page: MPF's logic blocks as recipes from
