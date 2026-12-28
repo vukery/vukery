@@ -413,9 +413,9 @@ class ShowPlay:
 
 
 class Inside:
-    """What a show has started from its steps: the lights it lit, its mode's scenes and other
-    shows, which last as long as it does. Its sounds play out on their own, as a coil's pulse
-    does."""
+    """What a show has started from its steps: the lights it lit, its mode's scenes (each until a
+    later step shows its own) and other shows, which last as long as it does. Its sounds play out
+    on their own, as a coil's pulse does."""
 
     def __init__(self, shows: Shows, play: ShowPlay, context: str):
         self.shows, self.mode, self.key, self.context = shows, play.mode, play.key, context
@@ -430,10 +430,20 @@ class Inside:
             return
         for sound in step.sounds:
             mode.play_sound(sound)
-        for scene in step.scenes:
-            self._show(mode, scene)
+        self._scenes(mode, step.scenes)
         for show in step.shows:
             self._play(mode, show)
+
+    def _scenes(self, mode: Mode, scenes: tuple[Any, ...]) -> None:
+        """A step's scenes, in place of the ones before (MPF: a slide over the last one). A step
+        with none leaves them up."""
+        if not scenes:
+            return
+        names = {scene_name(scene) for scene in scenes}
+        for name in [name for name in self.scenes if name not in names]:
+            mode.remove_scene(self.scenes.pop(name))
+        for scene in scenes:
+            self._show(mode, scene)
 
     def _show(self, mode: Mode, scene: Any) -> None:
         name = scene_name(scene)

@@ -9,7 +9,14 @@ from vukery.testing import GameRig, expect
 SHOWS = """
 from vukery.shows import HOLD, flash, show, step
 
-from .scenes import jackpot
+from .scenes import jackpot, stars
+
+
+@show
+def slideshow():
+    yield step(1, scenes=jackpot)
+    yield step(1, lights={"l_one": "red"})       # no scene of its own: the jackpot stays
+    yield step(HOLD, scenes=stars)               # in its place
 
 
 @show
@@ -41,20 +48,25 @@ from vukery.media.scenes import Scene, Text, scene
 @scene
 def jackpot():
     return Scene(Text("JACKPOT"))
+
+
+@scene
+def stars():
+    return Scene(Text("STARS"))
 """
 
 MODE = """
 from vukery import Mode
 
-from .scenes import jackpot
-from .shows import a_stranger, chasing, jackpot_lit
+from .scenes import jackpot, stars
+from .shows import a_stranger, chasing, jackpot_lit, slideshow
 
 
 class Lit(Mode):
     start_on = "light_it"
     stop_on = "unlight_it"
     is_game = False
-    scenes = (jackpot,)
+    scenes = (jackpot, stars)
 """
 
 RED, BLACK = (255, 0, 0), (0, 0, 0)
@@ -105,6 +117,18 @@ def describe_a_show_with_sounds_scenes_and_shows():
         running.stop()
         game.advance(0.1)
         expect(game.scene()).not_to_equal("jackpot")
+
+    def it_replaces_a_scene_with_a_later_steps_as_a_slideshow(game):
+        lit = game.mode("lit")
+        lit.play_show(_shows(game).slideshow, loops=0)
+        game.advance(1.5)
+        expect(game.scene()).to_equal("jackpot")           # through a step with none
+
+        game.advance(1)
+        expect(game.scene()).to_equal("stars")
+        lit.remove_scene(_shows(game).stars)
+        game.advance(0.1)
+        expect(game.scene()).not_to_equal("jackpot")       # it went as the stars came
 
     def it_plays_another_show_until_it_stops(game):
         running = game.mode("lit").play_show(_shows(game).jackpot_lit)

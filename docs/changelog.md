@@ -9,6 +9,8 @@ The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --ve
 
 ## Unreleased
 
+- **A show step's scenes stay up until a later step shows its own,** which take their place (as
+  MPF's slides in a show do), not until the show stops: a slideshow is a step for each scene.
 - **[`llms-full.txt`](https://vukery.com/llms-full.txt)**: every page of the docs in one file,
   with the API reference as text (each class's signature and each member's), for coding agents,
   and an index, [`llms.txt`](https://vukery.com/llms.txt). Both are written as the site's built.

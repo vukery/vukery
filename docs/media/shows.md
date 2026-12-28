@@ -50,7 +50,7 @@ A show that takes nothing doesn't need the call: `self.play_show(sweep)`.
 | `coils` | one to pulse, several, or each with how many ms: `{"c_shaker": 60}`. `"enable"` and `"disable"` work too. Coils keep their limits: a show can't pulse longer than the coil allows |
 | `events` | an event or several, posted as the step runs |
 | `sounds` | a sound or several, played as the step runs. Each plays out, as a coil's pulse does |
-| `scenes` | one of the mode's scenes, or several, shown until the show stops |
+| `scenes` | one of the mode's scenes, or several: up until a later step shows its own, or the show stops |
 | `shows` | another show, or several, played until this one stops: a `@show` function, called if it takes something (`flash("l_jackpot", RED)`) |
 
 ### Sounds, scenes and other shows
@@ -74,8 +74,19 @@ def jackpot_lit():
 ```
 
 A scene in a show is one the mode has in its `scenes`, as for `show_scene`: vukery stops with a
-message naming the mode if it isn't. The scenes and shows a show starts end with it: when it's
-stopped, replaced by another under its key, or its mode stops.
+message naming the mode if it isn't. A step's scenes stay up through the steps after it until
+one shows scenes of its own, which take their place, as MPF's slides in a show do: so a
+slideshow is a step for each scene, and a scene under a light show is shown once, in the first
+step. The scenes and shows a show starts end with it: when it's stopped, replaced by another
+under its key, or its mode stops.
+
+```python
+@show
+def attract_slides():
+    yield step(5, scenes=stand_by)
+    yield step(5, scenes=high_scores)             # in stand_by's place
+    yield step(5, scenes=last_game)
+```
 
 ### Frames: a grid over lights
 
