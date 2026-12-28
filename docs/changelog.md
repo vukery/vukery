@@ -17,6 +17,11 @@ The latest is **<!--version-->0.3.3<!--/version-->**. Check yours with `vuk --ve
   trough to replace it, isn't asked for. It's still the ball in play, so the multiball lets it go
   with the others. A lock of three on a three-ball machine kept one ball, and sent the next
   drained ball back out.
+- **`vuk it NAME --font FONT`** makes the machine with that font, where it said "not both".
+- **Docs an agent moving Fallout needed:** every switch and light gets its place in
+  `config/dashboard.yaml`, written by hand from the playfield picture if need be (in the
+  conventions and a new machine's `AGENTS.md`), and MPF Monitor's `y` runs the other way; MPF's
+  timing for a show step with no `duration`; and what `controller: neuron` does now.
 - **The ball devices page says what `is_mechanical_eject` does,** as MPF's `mechanical_eject`: a
   scoop with a coil still kicks out a ball that lands in it; only a ball served for the player
   waits for them.

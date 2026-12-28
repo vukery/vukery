@@ -137,7 +137,8 @@ sidebar: each part links to its page, and says what comes later.
   rules, firmware checks, reboots) and the RGB port (LEDs), tested against MPF's
   mock boards, with port auto-detection. Runs
   [COMBAT](https://github.com/deathsave/combat)'s Nano and three I/O boards at the
-  shop. **Not yet:** FAST Neuron and EXP boards.
+  shop. The Neuron's switches and coils pass MPF's Neuron scenarios. **Not yet:** a Neuron on a
+  machine, and EXP boards (their lights).
 - **[CobraPin and legacy OPP boards](../hardware/cobrapin.md):** switches, coils,
   hardware rules, LEDs and lamps, tested against mock boards that answer as a real
   machine's did. Runs [Grand Prix](https://github.com/deathsave/grand-prix)'s four

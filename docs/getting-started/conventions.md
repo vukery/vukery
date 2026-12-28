@@ -351,6 +351,11 @@ what it's right about, and mark what's on purpose with `# smells fine`.
 Hardware that's planned but not installed is
 [`is_wired: false`](../devices/switches.md#not-wired-yet), never a made-up number.
 
+Every switch and light has its place in `config/dashboard.yaml`, so `vuk me`
+shows the whole machine: `[x, y]` from 0 to 1, from the bottom-left of
+`assets/images/playfield.jpg` (or of the backbox). Dragging them there in
+`vuk me` writes the file, and so does writing it by hand from the picture.
+
 ## Code layout
 
 vukery's own code, its examples and [COMBAT](https://github.com/deathsave/combat) follow one layout, and a machine

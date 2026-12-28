@@ -44,7 +44,7 @@ installed. See
   right spelling if only the case differs). Only that line changes, or a
   `media:` section is added, so the file's comments stay. If an environment's
   file sets its own `media: font:`, it says so, since that one wins there.
-  `vuk it` takes a name or `--font`, not both.
+  With a name, `vuk it fallout --font Wideg` makes the machine and sets its font.
 
 `vuk me` and `vuk us` run the game whose `config/` folder is in the current
 folder (or in the folder given with `-C DIR`):
@@ -87,7 +87,7 @@ VUK_LOG=debug vuk us
 | `vuk what survives` | **works** | Breaks each function in `modes/` in turn, in a copy of the game, and lists the ones [no spec notices](../testing/index.md#finding-what-isnt-specced) and the ones no spec runs. A path (`vuk what survives modes/pit`) breaks only what's under it | |
 | `vuk it NAME` | **works** | Creates a machine folder, ready to play and test | `mpf create_config` |
 | `vuk it --organize` | **works** | In a machine folder: puts each config section in its file, by convention | |
-| `vuk it --font NAME` | **works** | In a machine folder: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
+| `vuk it --font NAME` | **works** | In a machine folder, or with a new machine's name: sets `media: font:`, every text's [font](../media/scenes.md#fonts) | |
 | `vuk me` | **works** on the simulated platforms | Runs the game with the [dashboard](dashboard.md), in a window | `mpf both` plus `mpf monitor` |
 | `vuk me --from [ADDRESS]` | **works** | The dashboard [watching a machine](dashboard.md#watching-a-machine) that's running, over ssh: its switches, coils, lights, modes and displays, live. It changes nothing on the machine. | `mpf monitor` on a machine |
 | `vuk you` | **works** | Runs the specs with pytest, always in the test environment, and measures coverage (`--no-cov` turns it off). The whole suite fails under [a coverage floor](../testing/index.md#a-coverage-floor) (`fail_under`), if you give one. The whole suite [runs on every core](../testing/index.md#every-core). In a machine folder it covers `modes/`; in vukery itself, the `vukery/` package. Extra arguments go to pytest (`vuk you -k scoring`). It keeps each spec's history in `tests/log/`, and finds the pick a [flaky spec](../testing/index.md#flaky-specs) fails on; `--entirely` looks for every spec that can fail by chance. | `mpf test` |

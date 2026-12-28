@@ -200,7 +200,10 @@ while you move them to Python. `modes/flash_score/bumper_flash.yaml` is
 
 - **Timing:** `time:` is absolute, or relative with `+`; `duration:` is the
   step's length. `duration: -1` holds until the show is stopped. Times take
-  `0.5`, `500ms` or `0.5s`.
+  `0.5`, `500ms` or `0.5s`. As in MPF, a step with neither lasts until the next
+  step's `time`, and the last step 1 second; a last step that's only a `time`
+  is where the show ends, not a step. In an `@show`, each `step(seconds)` says
+  its own length.
 - **`lights:`** takes a light or a group, and a color (`ff8800`), `on`, `off`,
   or a mapping with `color:` and `fade:`.
 - **`coils:`** takes a coil or a list (each is pulsed), or a coil with an
