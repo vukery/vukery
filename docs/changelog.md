@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.7<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.8<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.8 (2026-12-28)
 
 - **The home page names Godot** as the game engine a pinball machine shouldn't need for simple
   a/v, and Kivy as the UI toolkit, instead of saying Kivy has issues.
