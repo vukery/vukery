@@ -22,8 +22,8 @@ simple, lean and LLM-friendly.**
 MPF is the framework behind most homebrew pinball games and it has been this
 way for some time (a decade more or less). `vukery` is an opinionated, leaner
 departure from MPF: YAML where it makes sense (configs), and plain python for
-game logic. kivy has issues and a pinball machine should not need to depend
-on a mainstream(ish) video game framework for simple a/v IMHO.
+game logic. A pinball machine should not need to depend on a mainstream video
+game engine like Godot (or a UI toolkit like Kivy) for simple a/v IMHO.
 
 This framework will not be the answer for all pinball projects, but if
 successful, I hope it will make building simpler pinball games easier with an
@@ -65,8 +65,8 @@ a great choice.
 - **Rails-style conventions.** `assets/` folders, `development` / `test` /
   `production` environments, and a `modes/vukery/` folder for game-specific
   overrides.
-- **No kivy, no Godot, no BCP.** The media controller (scenes and sound) uses
-  pyglet and talks to the engine over a small JSON protocol.
+- **No Godot, no Kivy, no BCP.** The media controller (scenes, shaders and
+  sound) uses pyglet and talks to the engine over a small JSON protocol.
 
 ## Hardware
 

@@ -7,6 +7,11 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.7<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **The home page names Godot** as the game engine a pinball machine shouldn't need for simple
+  a/v, and Kivy as the UI toolkit, instead of saying Kivy has issues.
+
 ## 0.3.7 (2026-12-28)
 
 - **Shaders:** `Shader("storm")` draws `assets/shaders/storm.frag`, GLSL written as Shadertoy's
