@@ -13,6 +13,10 @@ The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --v
   taken, by which process and in which folder (from `lsof`), and how to go on (close it, or set
   `media: port:`). Another `vuk me` left running was the usual reason.
 
+- **`playfield_active` and `unexpected_ball_on_playfield`** are posted, as MPF's playfield posts
+  them: when a playfield switch shows a ball is loose while none was counted, and then if none
+  was on its way.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or
