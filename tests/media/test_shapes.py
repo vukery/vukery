@@ -66,7 +66,11 @@ def describe_shapes_as_data():
         with pytest.raises(ConfigError, match="to a different end"):
             Arc(start=45, end=45)
         with pytest.raises(ConfigError, match="Not a color"):
-            Circle(color="green")
+            Circle(color="greenish")
+
+    def it_takes_a_color_name_as_lights_do():
+        expect(Circle(color="White").to_data()["color"]).to_equal("ffffff")
+        expect(Text("hi", color="orange").to_data()["color"]).to_equal("ffa500")
 
     def it_refuses_appearing_it_cant_do():
         with pytest.raises(ConfigError, match="after 0 seconds or more"):

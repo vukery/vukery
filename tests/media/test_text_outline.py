@@ -40,7 +40,7 @@ def describe_an_outline():
         ("settings", "message"),
         [
             ({"outline_width": -1}, "0 or more"),
-            ({"outline_width": 2, "outline_color": "black"}, "Not a color"),
+            ({"outline_width": 2, "outline_color": "blackish"}, "Not a color"),
         ],
     )
     def it_explains_a_mistake(settings, message):

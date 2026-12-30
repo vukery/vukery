@@ -20,6 +20,9 @@ The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --v
 - **Lights take `tags:`,** as MPF's do: each tag is a light group of the lights with it, in config
   order, so `self.light("gi", "white")` and a show's columns take it as they take a group.
 
+- **Scenes take color names,** as lights do: `Text(color="white")`, `Circle(color="orange")`
+  (MPF's names, the web's). They're sent as hex, so the media protocol is unchanged.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or

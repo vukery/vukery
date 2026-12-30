@@ -157,7 +157,7 @@ return Scene(Image("explosion"), dimmed.placed())
 | `text` | (required) | May include live values, see below |
 | `x`, `y` | `0.5`, `0.5` | Where its anchor point goes, as a fraction of its scene (0,0 is bottom-left) |
 | `size` | `0.1` | Height as a fraction of its scene's height |
-| `color` | `"ffffff"` | Six hex digits, or eight to [see through it](#see-through-colors) |
+| `color` | `"ffffff"` | Six hex digits, eight to [see through it](#see-through-colors), or a color name as lights take them (`white`, `orange`) |
 | `anchor` | `"center"` | `left`, `center` or `right` |
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
 | `outline_width` | `0` | A border around each letter, this many of the display's pixels wide, so it reads over a busy picture |
@@ -317,8 +317,8 @@ Arc(0.5, 0.5, radius=0.3, start=0, end=360, width=0.01)               # draw_arc
   `x` and `y` are. Sizes (a line's or an arc's `width`, a circle's or an arc's
   `radius`) are fractions of the scene's height, as a text's `size` is.
 - **A color is 6 hex digits, or 8 to see through it:** `96ff3c40` is a quarter
-  solid (Godot: `Color(color, 0.25)`). A [published value](#values-from-modes)
-  works too.
+  solid (Godot: `Color(color, 0.25)`). A color name works as for lights (`white`,
+  `orange`: MPF's, the web's), and so does a [published value](#values-from-modes).
 - **`Line`** goes through two points or more (Godot's `draw_line` and
   `draw_polyline`). Its corners are mitred, so a thick zigzag stays whole.
   **`Polygon`** is filled, through three points or more, and can be concave.

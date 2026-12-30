@@ -423,7 +423,7 @@ def describe_scene_functions():
             (lambda: Text("A").enters("up"), "not 'up'"),
             (lambda: Text("A").exits("left", seconds=0), "takes some time"),
             (lambda: Text("A", anchor="middle"), "left, center or right"),
-            (lambda: Scene(background="purple"), "Not a color"),
+            (lambda: Scene(background="purplish"), "Not a color"),
             (lambda: Scene().placed(width=0), "width and height above 0"),
         ],
     )
