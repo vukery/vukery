@@ -74,8 +74,7 @@ FAST Nano first (it runs [COMBAT](https://github.com/deathsave/combat)),
 then [CobraPin](https://github.com/vukery/vukery/blob/main/docs/hardware/cobrapin.md), and
 older OPP boards as legacy hardware (they run
 [Grand Prix](https://github.com/deathsave/grand-prix)), and FAST's Retro controller on a
-Williams System 11 (built for Swords of Vengeance, a Swords of Fury rebuilt on it; not yet run
-on the machine).
+Williams System 11 (it runs Swords of Vengeance, a Swords of Fury rebuilt on it).
 
 Every push tests them all, without the machines: the CobraPin and OPP specs
 talk to mock boards that answer as Grand Prix's real ones did, in the same

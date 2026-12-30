@@ -14,7 +14,8 @@ The latest is **<!--version-->0.3.9<!--/version-->**. Check yours with `vuk --ve
   game on a WPC machine. MPF's Retro scenario runs as `sys11`.
 - **Swords of Vengeance is named as the proof** of System 11 support, on the System 11, FAST and
   home pages, as [COMBAT](https://github.com/deathsave/combat) is for the Nano and Grand Prix
-  for OPP boards.
+  for OPP boards. It has run on the machine on vukery, so the docs no longer say Retro hasn't
+  run a real machine.
 
 ## 0.3.9 (2026-12-29)
 

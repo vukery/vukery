@@ -10,8 +10,8 @@
     machine yet. The **FAST Retro** controller (`controller: sys11`, for Williams
     System 11 driver boards) is supported: switches, coils, matrix lamps and GI
     strings, with the A/C relay overlay described on the
-    [System 11 page](system11.md). It's built for Swords of Vengeance, and tested
-    against MPF's mock boards and specs, not yet on the machine. Retro on WPC
+    [System 11 page](system11.md). It's built for Swords of Vengeance and runs
+    that machine, and every push tests it against MPF's mock boards and specs. Retro on WPC
     (`wpc89`, `wpc95`) comes with the first vukery game on a WPC machine. The Neuron's
     **EXP** expansion boards, and so the LEDs on them, come with the first
     game that has them.

@@ -146,8 +146,8 @@ sidebar: each part links to its page, and says what comes later.
   `GI:`), plus MPF's A/C relay overlay (`system11:`) copied from MPF's
   `System11OverlayPlatform` (mode 25 virtual relay switch or timed switching,
   `a`/`c` coil sides, prefer-side events and queues). Tested against MPF's mock
-  Retro board and virtual-time specs of the overlay; **not yet** run on a
-  physical System 11 machine. **Not yet:** FAST Retro on WPC (`wpc89`, `wpc95`), until a game
+  Retro board and virtual-time specs of the overlay, and runs a real machine
+  (Swords of Vengeance). **Not yet:** FAST Retro on WPC (`wpc89`, `wpc95`), until a game
   has one. MPF's `digital_outputs:` and `diverters:` are
   [Python mode recipes](../modes/rules.md), not YAML sections.
 - **[CobraPin and legacy OPP boards](../hardware/cobrapin.md):** switches, coils,

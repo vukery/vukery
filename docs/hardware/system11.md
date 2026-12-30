@@ -3,19 +3,19 @@
 !!! note "What works today"
     vukery supports the **FAST Retro controller** driving a Williams System 11
     (`fast: net: controller: sys11`), its matrix lamps and GI strings, and the
-    **A/C relay overlay** (`system11:`). Both are ported from MPF's code and
-    tested against MPF's mock FAST boards and virtual-time specs. They have
-    **not yet run on a physical System 11 machine**: try them on the machine
-    before playing a game on one. FAST Retro on WPC (`wpc89`, `wpc95`) comes
-    with the first vukery game on a WPC machine.
+    **A/C relay overlay** (`system11:`). Both are ported from MPF's code,
+    tested against MPF's mock FAST boards and virtual-time specs, and run a
+    real machine: Swords of Vengeance (below). FAST Retro on WPC (`wpc89`,
+    `wpc95`) comes with the first vukery game on a WPC machine.
 
 **Swords of Vengeance is the proof.** It's a Williams Swords of Fury (System 11)
 rebuilt on a FAST Retro controller, moved from MPF to vukery, and the game this
 support is built for and checked on, as
 [COMBAT](https://github.com/deathsave/combat) is for the Nano and
-[Grand Prix](https://github.com/deathsave/grand-prix) for OPP boards. It plays in `vuk me` today, both its own game and the original
-Swords of Fury's ROM in PinMAME, and its first run on the machine is what turns
-"not yet run on a physical machine" into "runs a real machine".
+[Grand Prix](https://github.com/deathsave/grand-prix) for OPP boards. Its own
+game has run on the machine on vukery. It can also play the original Swords of
+Fury's ROM in PinMAME, with vukery driving the hardware; that has only run in
+`vuk me` so far, not yet on the machine.
 
 A Williams System 11 machine (such as Swords of Fury) has one driver position
 shared between A-side coils and C-side flashers, switched by an **A/C relay**.
