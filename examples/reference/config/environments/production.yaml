@@ -7,11 +7,13 @@ hardware:
 fast:
   is_debugging: false             # log every serial message (default: false)
   net:
-    controller: nano              # nano or neuron
+    controller: nano              # nano, neuron, or sys11, wpc89, wpc95 (a FAST Retro controller)
     port: auto                    # auto (the default), or the serial port(s): /dev/ttyACM0
     baud: 921600                  # default: 921600
     is_debugging: false           # default: false
     watchdog: 1000                # ms without hearing from vukery before the boards turn off (default: 1000)
+    gi_hz: 30                     # GI brightness updates per second while fading (default: 30)
+    lamp_hz: 30                   # matrix lamp updates per second while fading (default: 30)
     default_quick_debounce_open: 2      # ms (defaults: 2, 2, 4, 4)
     default_quick_debounce_close: 2
     default_normal_debounce_open: 4
@@ -42,3 +44,16 @@ cobrapin:                         # with hardware: platform: cobrapin (this mach
   poll_hz: 100                    # how often the switches are read, at most (default: 100)
   incand_update_hz: 25            # how often legacy boards' lamps are updated (default: 25)
   is_debugging: false             # log every serial message (default: false)
+
+# The System 11 A/C relay overlay, for a System 11 machine on a FAST Retro controller
+# (set fast.net.controller: sys11, wpc89 or wpc95; shown here like cobrapin: above).
+system11:
+  ac_relay_driver: c_left_flipper_hold  # required: relay coil (here a real coil with hold power 1.0)
+  ac_relay_delay_ms: 75                 # ms to wait for the relay with no switch (default: 75ms)
+  ac_relay_debounce_ms: 0               # ms a side stays busy after its coils stop (default: 0)
+  ac_relay_switch: s_start              # switch reporting the relay, or null (default: null)
+  prefer_a_side_event: game_ended       # event preferring A side (default: game_ended)
+  prefer_c_side_event: game_will_start  # event preferring C side (default: game_will_start)
+  will_queue_c_side_while_preferred: true  # queue C flashers while preferring A (default: true)
+  platform: fast                        # fast (or leave out; only fast is supported)
+  is_debugging: false                   # default: false

@@ -134,12 +134,21 @@ sidebar: each part links to its page, and says what comes later.
 
 ## Hardware
 
-- **[FAST Nano](../hardware/fast.md):** the NET port (switches, coils, hardware
-  rules, firmware checks, reboots) and the RGB port (LEDs), tested against MPF's
-  mock boards, with port auto-detection. Runs
+- **[FAST Nano and Neuron](../hardware/fast.md):** the NET port (switches, coils,
+  hardware rules, firmware checks, reboots) and the RGB port (LEDs), tested
+  against MPF's mock boards, with port auto-detection. Runs
   [COMBAT](https://github.com/deathsave/combat)'s Nano and three I/O boards at the
   shop. The Neuron's switches and coils pass MPF's Neuron scenarios. **Not yet:** a Neuron on a
   machine, and EXP boards (their lights).
+- **[FAST Retro and System 11](../hardware/system11.md):** the FAST Retro controller
+  (`controller: sys11`, `wpc89` or `wpc95`) with System 11 switch, coil and lamp
+  numbers, matrix lamps (`subtype: matrix`, `L1:`) and GI strings (`subtype: gi`,
+  `GI:`), plus MPF's A/C relay overlay (`system11:`) copied from MPF's
+  `System11OverlayPlatform` (mode 25 virtual relay switch or timed switching,
+  `a`/`c` coil sides, prefer-side events and queues). Tested against MPF's mock
+  Retro board and virtual-time specs of the overlay; **not yet** run on a
+  physical System 11 machine. MPF's `digital_outputs:` and `diverters:` are
+  [Python mode recipes](../modes/rules.md), not YAML sections.
 - **[CobraPin and legacy OPP boards](../hardware/cobrapin.md):** switches, coils,
   hardware rules, LEDs and lamps, tested against mock boards that answer as a real
   machine's did. Runs [Grand Prix](https://github.com/deathsave/grand-prix)'s four

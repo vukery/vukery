@@ -12,7 +12,7 @@ from typing import Any, cast
 from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.yaml_values import mapping
 
-CONTROLLERS = ("nano", "neuron")
+CONTROLLERS = ("nano", "neuron", "sys11", "wpc89", "wpc95")
 UNSUPPORTED_PORTS = {"aud", "dmd", "seg", "emu", "exp_int"}
 # Every setting each part of fast: takes (MPF's names); anything else is refused.
 SETTINGS = frozenset({"net", "rgb", "is_debugging"})
@@ -24,6 +24,8 @@ NET_SETTINGS = frozenset(
         "baud",
         "is_debugging",
         "watchdog",
+        "gi_hz",
+        "lamp_hz",
         "default_quick_debounce_open",
         "default_quick_debounce_close",
         "default_normal_debounce_open",
@@ -78,6 +80,8 @@ class NetConfig:
     baud: int = 921600
     debug: bool = False
     watchdog: int = 1000  # ms
+    gi_hz: int = 30  # GI brightness updates per second while fading (Retro)
+    lamp_hz: int = 30  # matrix lamp updates per second while fading (Retro)
     default_quick_debounce_open: int = 2
     default_quick_debounce_close: int = 2
     default_normal_debounce_open: int = 4
@@ -94,6 +98,8 @@ class NetConfig:
             baud=int(data.get("baud", 921600)),
             debug=bool(data.get("is_debugging", False)),
             watchdog=ms(data.get("watchdog", 1000)),
+            gi_hz=_hz(data, "gi_hz"),
+            lamp_hz=_hz(data, "lamp_hz"),
             default_quick_debounce_open=ms(data.get("default_quick_debounce_open", 2)),
             default_quick_debounce_close=ms(data.get("default_quick_debounce_close", 2)),
             default_normal_debounce_open=ms(data.get("default_normal_debounce_open", 4)),
@@ -103,6 +109,13 @@ class NetConfig:
 
     def board_names_in_order(self) -> list[str]:
         return [b.name for b in sorted(self.io_loop.values(), key=lambda b: b.order)]
+
+
+def _hz(data: dict[str, Any], key: str) -> int:
+    value = data.get(key, 30)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigError(f"fast: net: {key} must be a whole number above 0, got {value!r}")
+    return value
 
 
 def _controller(data: dict[str, Any]) -> str:

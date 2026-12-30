@@ -234,6 +234,22 @@ class _Sending(_Configuring):
         """Check if we have a delay and clear it."""
         self.communicator.host.cancel_call(f'fast_driver_{self.number}_delay')
 
+    def set_relay(self, relay_switch, debounce_closed_ms, debounce_open_ms):
+        """Set an AC Relay rule with virtual switch (driver mode 25)."""
+        self.log.debug("Setting A/C Relay for driver %s (0x%s) and switch %s (0x%s)",
+                       self.number, self.hw_number, relay_switch.number, relay_switch.hw_number)
+        self.current_driver_config = FastDriverConfig(
+            number=self.hw_number, trigger='81',
+            switch_id=relay_switch.hw_number,
+            mode='25',
+            param1=Util.int_to_hex_string(debounce_closed_ms),
+            param2=Util.int_to_hex_string(debounce_open_ms),
+            param3='00',
+            param4='00',
+            param5='00'
+        )
+        self.send_config_to_driver(wait_to_confirm=True)
+
 
 class _Firing(_Sending):
 
@@ -255,6 +271,17 @@ class _Firing(_Sending):
                        self.number, self.hw_number, self.current_driver_config.mode, pulse_settings, hold_settings)
 
         self._check_and_clear_delay()
+
+        # AC Relays have special behavior
+        if self.current_driver_config.mode == '25':
+            self.log.debug(" - A/C Relay activating!")
+            self.communicator.send_and_forget(f'{self.communicator.TRIGGER_CMD}:{self.hw_number},03')
+            return
+
+        self._enable_hold(pulse_settings, hold_settings)
+
+    def _enable_hold(self, pulse_settings: PulseSettings, hold_settings: HoldSettings):
+        """Configure mode 18 (pulse, then hold) if it changed, and switch the driver on."""
         reconfigured = self._changes({
             'param1': Util.int_to_hex_string(pulse_settings.duration),
             'param2': Util.float_to_pwm8_hex_string(pulse_settings.power),

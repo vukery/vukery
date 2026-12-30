@@ -117,8 +117,6 @@ BREAKOUT_FEATURES = {
     },
 }
 
-# vukery: the RETRO_* maps were removed (FAST Retro controllers aren't supported).
-
 # Copied from the Mission Pinball Framework (MPF) 0.57.6:
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast_defines.py#L116-L280
 # Copyright (c) The Mission Pinball Framework team and other contributors.

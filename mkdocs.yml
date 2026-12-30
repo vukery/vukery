@@ -91,6 +91,7 @@ nav:
       - Examples: testing/examples.md
   - Hardware:
       - FAST: hardware/fast.md
+      - System 11: hardware/system11.md
       - CobraPin: hardware/cobrapin.md
       - Serial ports: hardware/serial-ports.md
   - Running a machine:

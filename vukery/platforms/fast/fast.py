@@ -2,12 +2,16 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""FAST hardware platform: Nano and Neuron controllers.
+"""FAST hardware platform: Nano and Neuron controllers, and Retro (System 11, WPC).
 
 Changes from MPF (trimmed to what vukery supports):
-- The NET port (Nano and Neuron controllers) and the Nano's RGB port. EXP
-  (Neuron expansion boards) comes next. Retro, audio, DMD, segment displays, servos, steppers, shakers, GI
-  strings and matrix lights are gone.
+- The NET port (Nano, Neuron and Retro ``sys11`` / ``wpc89`` / ``wpc95`` controllers)
+  and the Nano's RGB port. EXP (Neuron expansion boards) comes next. Audio, DMD,
+  segment displays, servos, steppers and shakers are gone.
+- Matrix lamps (``subtype: matrix``, ``L1:`` on Retro) and GI strings
+  (``subtype: gi``, ``GI:`` on Retro) alongside LEDs.
+- For System 11's A/C relay, use vukery's ``system11:`` section (``system11.py``
+  overlay), not MPF's inheritance of ``System11OverlayPlatform`` by FAST.
 - Built from a ``PlatformHost`` and a typed ``FastConfig`` instead of MPF's
   ``machine``. Lifecycle is explicit methods the host calls (``initialize``,
   ``soft_reset``, ``start``, ``stop``) instead of init-phase events.
@@ -23,13 +27,17 @@ from dataclasses import replace
 from vukery.core.errors import ConfigError, HardwareError
 from vukery.core.log import Logs
 from vukery.core.util import Util
+from vukery.platforms.fast import fast_defines
 from vukery.platforms.fast.communicators.net_nano import FastNetNanoCommunicator
 from vukery.platforms.fast.communicators.net_neuron import FastNetNeuronCommunicator
+from vukery.platforms.fast.communicators.net_retro import FastNetRetroCommunicator
 from vukery.platforms.fast.communicators.rgb import FastRgbCommunicator
 from vukery.platforms.fast.config import FastConfig
 from vukery.platforms.fast.fast_driver import FASTDriver
+from vukery.platforms.fast.fast_gi import FASTGIString
 from vukery.platforms.fast.fast_io_board import FastIoBoard
 from vukery.platforms.fast.fast_led import FASTRGBLED, FASTLEDChannel
+from vukery.platforms.fast.fast_light import FASTMatrixLight
 from vukery.platforms.fast.fast_port_detector import FastPortDetector
 from vukery.platforms.fast.fast_switch import FASTSwitch
 from vukery.platforms.interfaces import (
@@ -65,6 +73,11 @@ class _Connecting(Logs):
         self.hw_switch_data, self.new_switch_data = {i: 0 for i in range(112)}, asyncio.Event()
         self.io_boards, self.io_boards_by_name = dict(), dict()  # FastIoBoards, by node_id and by name
         self.switches_initialized, self.drivers_initialized = False, False
+
+    @property
+    def is_retro(self) -> bool:
+        """Whether this controller is a FAST Retro (``sys11``, ``wpc89`` or ``wpc95``)."""
+        return self.machine_type in ('sys11', 'wpc89', 'wpc95')
 
     def get_info_string(self):
         """Dump info strings about boards."""
@@ -130,6 +143,8 @@ class _Connecting(Logs):
 
     def _net_communicator(self):
         net = self.config.net
+        if self.is_retro:
+            return FastNetRetroCommunicator(platform=self, processor='net', config=net)
         if net.controller == 'neuron':
             return FastNetNeuronCommunicator(platform=self, processor='net', config=net)
         return FastNetNanoCommunicator(platform=self, processor='net', config=net)
@@ -220,10 +235,19 @@ class _Numbering(_Connecting):
         if not number:
             raise ConfigError("Driver needs a number")
 
-        index = self._parse_driver_number(str(number))
+        index = self._driver_index_for(number)
         driver = self.serial_connections['net'].drivers[index]  # contains all drivers on the board
         driver.set_initial_config(config, {**COIL_PLATFORM_SETTINGS, **(platform_settings or {})})
         return driver
+
+    def _driver_index_for(self, number):
+        """A driver's 0-based index: Retro's driver map on Retro, FAST numbering otherwise."""
+        if self.is_retro:
+            try:
+                return int(fast_defines.RETRO_DRIVER_MAP[str(number).upper()], 16)
+            except KeyError:
+                raise ConfigError(f"Could not find Retro driver {number}") from None
+        return self._parse_driver_number(str(number))
 
     def _parse_switch_number(self, number):
         try:
@@ -254,18 +278,145 @@ class _Numbering(_Connecting):
             raise ConfigError("Switch needs a number")
         self._require_net('switch')
 
-        try:
-            number = self._parse_switch_number(str(number))
-        except ValueError:
-            raise ConfigError(f"Could not parse switch number {config.name}/{number}. Seems "
-                              "to be not a valid switch number for the FAST platform.")
+        number = self._switch_number_for(number, config)
 
         switch = self.serial_connections['net'].switches[int(number, 16)]
         switch.set_initial_config(config, {**SWITCH_PLATFORM_SETTINGS, **(platform_settings or {})})
         return switch
 
+    def _switch_number_for(self, number, config):
+        """A switch's hex number: Retro's switch map on Retro, FAST numbering otherwise."""
+        if self.is_retro:
+            try:
+                return fast_defines.RETRO_SWITCH_MAP[str(number).upper()]
+            except KeyError:
+                raise ConfigError(f"Could not find switch {number}") from None
+        try:
+            return self._parse_switch_number(str(number))
+        except ValueError:
+            raise ConfigError(f"Could not parse switch number {config.name}/{number}. Seems "
+                              "to be not a valid switch number for the FAST platform.") from None
 
-class FastHardwarePlatform(_Numbering):
+
+class _Lights(_Numbering):
+
+    """Matrix lamps, GI strings and RGB LEDs on a FAST controller."""
+
+    def configure_light(self, number, subtype=None, config=None, platform_settings=None):
+        """Configure a light channel: LED (``97-0``), matrix lamp (``matrix``) or GI (``gi``)."""
+        del config, platform_settings
+        match subtype:
+            case "gi":
+                return self._configure_gi(number)
+            case "matrix":
+                return self._configure_matrix_light(number)
+            case None | "led":
+                return self._configure_led(number)
+            case _:
+                raise ConfigError(
+                    f"FAST: light subtype {subtype!r} isn't supported (led, matrix or gi)"
+                )
+
+    def _configure_gi(self, number) -> FASTGIString:
+        """One GI string on the NET port (``number`` is its hex address, e.g. ``00``)."""
+        self._require_net('GI string')
+        fade_ms = int(1 / self.config.net.gi_hz * 1000)
+        return FASTGIString(number, self, fade_ms)
+
+    def _configure_matrix_light(self, number) -> FASTMatrixLight:
+        """One matrix lamp on the NET port (``number`` is its hex address, e.g. ``23``)."""
+        self._require_net('matrix light')
+        fade_ms = int(1 / self.config.net.lamp_hz * 1000)
+        return FASTMatrixLight(number, self, fade_ms)
+
+    def _configure_led(self, number) -> FASTLEDChannel:
+        """One channel of an LED (``number`` like ``"97-0"``: LED 0x97, channel 0)."""
+        parts, channel = number.lower().rsplit('-', 1)
+        parts = parts.split('-')
+        if parts[0] in self.exp_boards_by_name or int(parts[0]) > 255:
+            raise ConfigError(
+                f"FAST: LED {number} is on an expansion board, which isn't supported yet"
+            )
+
+        return self._led_channel(self._led_number(parts), channel)
+
+    def _led_number(self, parts):
+        try:
+            return self.port_idx_to_hex(parts[0], parts[1], 64)
+        except IndexError:
+            return f'{int(parts[0]):02X}'
+
+    def _led_channel(self, number, channel):
+        if number not in self.fast_rgb_leds:
+            self.fast_rgb_leds[number] = FASTRGBLED(number, self)
+        fast_led_channel = FASTLEDChannel(self.fast_rgb_leds[number], channel)
+        self.fast_rgb_leds[number].add_channel(int(channel), fast_led_channel)
+        return fast_led_channel
+
+    def port_idx_to_hex(self, port, device_num, devices_per_port, name=None):
+        """Converts port number and LED index into the proper FAST hex number.
+
+        port: the LED port number printed on the board. First port is 1. No zeros.
+        device_num: LED position in the chain, First LED is 1. No zeros.
+        devices_per_port: number of LEDs per port. Typically 32.
+        name: used for config error logging
+
+        Returns: FAST hex string for the LED
+        """
+        port, device_num = int(port), int(device_num)
+
+        if device_num < 1:
+            raise ConfigError(f"Device number {device_num} is not valid for device {name}. "
+                              "The first device in the chain should be 1, not 0")
+
+        if port < 1:
+            raise ConfigError(f"Port {port} is not valid for device {device_num}")
+
+        if device_num > devices_per_port:
+            raise ConfigError(f"Device number {device_num} exceeds the number of devices per port "
+                              f"({devices_per_port}) for LED {name}")
+
+        port_offset = (port - 1) * devices_per_port
+        return f'{(port_offset + device_num - 1):02X}'
+
+    def parse_light_number_to_channels(self, number: str, subtype: str | None = None):
+        """Turn a light ``number:`` into its channel numbers: 3 for an LED, 1 for matrix or GI.
+
+        number: 15 --> Nano LED 15; 3-24 --> Nano LED port 3, LED 24 (both 1-based)
+        matrix: L54 on Retro (or a lamp number); gi: G01 on Retro (or a string number)
+        """
+        match subtype:
+            case "gi":
+                return self._mapped_channel(number, fast_defines.RETRO_GI_MAP, "GI")
+            case "matrix":
+                return self._mapped_channel(number, fast_defines.RETRO_LIGHT_MAP, "light")
+            case None | "led":
+                return self._led_channels_for(number)
+            case _:
+                raise ConfigError(
+                    f"FAST: light subtype {subtype!r} isn't supported (led, matrix or gi)"
+                )
+
+    def _led_channels_for(self, number) -> list[dict[str, str]]:
+        """The three channel numbers of an RGB LED from its config ``number:``."""
+        if '-' in str(number):
+            parts = str(number).lower().split("-")
+            index = int(self.port_idx_to_hex(parts[0], parts[1], 64), 16)
+        else:
+            index = int(number)
+        return [{"number": f"{index}-{i}"} for i in range(3)]
+
+    def _mapped_channel(self, number, table, what) -> list[dict[str, str]]:
+        """One lamp or GI hex address as a channel list (Retro map, or hex number itself)."""
+        if not self.is_retro:
+            return [{"number": Util.int_to_hex_string(number)}]
+        try:
+            return [{"number": table[str(number).upper()]}]
+        except KeyError:
+            raise ConfigError(f"Could not find {what} {number}") from None
+
+
+class FastHardwarePlatform(_Lights):
 
     """Platform class for the FAST Pinball hardware."""
 
@@ -332,74 +483,3 @@ class FastHardwarePlatform(_Numbering):
         driver = coil.hw_driver
 
         driver.clear_autofire()
-
-    def configure_light(self, number, subtype=None, config=None, platform_settings=None) -> FASTLEDChannel:
-        """Configure one channel of an LED (``number`` like ``"97-0"``: LED 0x97, channel 0)."""
-        del platform_settings
-        _only_leds(subtype, " (only LEDs; GI and matrix lights were Retro features)")
-
-        parts, channel = number.lower().rsplit('-', 1)
-        parts = parts.split('-')
-        if parts[0] in self.exp_boards_by_name or int(parts[0]) > 255:
-            raise ConfigError(f"FAST: LED {number} is on an expansion board, which isn't supported yet")
-
-        return self._led_channel(self._led_number(parts), channel)
-
-    def _led_number(self, parts):
-        try:
-            return self.port_idx_to_hex(parts[0], parts[1], 64)
-        except IndexError:
-            return f'{int(parts[0]):02X}'
-
-    def _led_channel(self, number, channel):
-        if number not in self.fast_rgb_leds:
-            self.fast_rgb_leds[number] = FASTRGBLED(number, self)
-        fast_led_channel = FASTLEDChannel(self.fast_rgb_leds[number], channel)
-        self.fast_rgb_leds[number].add_channel(int(channel), fast_led_channel)
-        return fast_led_channel
-
-    def port_idx_to_hex(self, port, device_num, devices_per_port, name=None):
-        """Converts port number and LED index into the proper FAST hex number.
-
-        port: the LED port number printed on the board. First port is 1. No zeros.
-        device_num: LED position in the chain, First LED is 1. No zeros.
-        devices_per_port: number of LEDs per port. Typically 32.
-        name: used for config error logging
-
-        Returns: FAST hex string for the LED
-        """
-        port, device_num = int(port), int(device_num)
-
-        if device_num < 1:
-            raise ConfigError(f"Device number {device_num} is not valid for device {name}. "
-                              "The first device in the chain should be 1, not 0")
-
-        if port < 1:
-            raise ConfigError(f"Port {port} is not valid for device {device_num}")
-
-        if device_num > devices_per_port:
-            raise ConfigError(f"Device number {device_num} exceeds the number of devices per port "
-                              f"({devices_per_port}) for LED {name}")
-
-        port_offset = (port - 1) * devices_per_port
-        return f'{(port_offset + device_num - 1):02X}'
-
-    def parse_light_number_to_channels(self, number: str, subtype: str | None = None):
-        """Turn a light ``number:`` from config into its three channel numbers.
-
-        number: 15 --> Nano LED 15
-        number: 3-24 --> Nano LED port 3, LED 24 (both 1-based)
-        """
-        _only_leds(subtype)
-
-        if '-' in str(number):
-            parts = str(number).lower().split("-")
-            index = int(self.port_idx_to_hex(parts[0], parts[1], 64), 16)
-        else:
-            index = int(number)
-        return [{"number": f"{index}-{i}"} for i in range(3)]
-
-
-def _only_leds(subtype, why=""):
-    if subtype not in (None, "led"):
-        raise ConfigError(f"FAST: light subtype {subtype!r} isn't supported by vukery{why}")

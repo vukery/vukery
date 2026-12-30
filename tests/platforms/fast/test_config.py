@@ -49,3 +49,26 @@ def describe_unknown_settings():
     def it_still_names_the_ports_vukery_doesnt_support():
         with pytest.raises(ConfigError, match="aren't supported by vukery yet: dmd"):
             FastConfig.from_yaml({"dmd": {}})
+
+
+def describe_retro_and_rate_settings():
+    @pytest.mark.parametrize("controller", ["sys11", "wpc89", "wpc95", "nano", "neuron"])
+    def it_accepts_the_fast_controllers_without_needing_io_boards(controller):
+        cfg = NetConfig.from_yaml({"controller": controller})
+        expect(cfg.controller).to_equal(controller)
+        expect(cfg.gi_hz).to_equal(30)
+        expect(cfg.lamp_hz).to_equal(30)
+
+    def it_reads_gi_hz_and_lamp_hz():
+        cfg = NetConfig.from_yaml({"controller": "sys11", "gi_hz": 60, "lamp_hz": 25})
+        expect((cfg.gi_hz, cfg.lamp_hz)).to_equal((60, 25))
+
+    def it_names_the_valid_controllers_when_one_is_unknown():
+        with pytest.raises(ConfigError, match="nano, neuron, sys11, wpc89, wpc95"):
+            NetConfig.from_yaml({"controller": "retro"})
+
+    @pytest.mark.parametrize("key", ["gi_hz", "lamp_hz"])
+    @pytest.mark.parametrize("bad", [0, -1, True, "fast"])
+    def it_refuses_non_positive_or_non_integer_rates(key, bad):
+        with pytest.raises(ConfigError, match=f"{key} must be a whole number above 0"):
+            NetConfig.from_yaml({"controller": "sys11", key: bad})

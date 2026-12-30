@@ -15,9 +15,9 @@ hardware:
 fast:
     net:
         port: com3
-        debug: true
+        is_debugging: true
         controller: wpc95
-        mute_unconfigured_switches: true  # Until tests are updated
+        will_mute_unconfigured_switches: true  # Until tests are updated
 
 switches:
     s_baseline:  # Starts active via SA:
@@ -58,7 +58,7 @@ coils:
         number: C01  # 0x00
     c_allow_enable:  # DL:01,81,00,10,0A,FF,00,FF,00
         number: C02  # 0x01
-        allow_enable: true
+        can_enable: true
     c_custom_pulse:  # DL:02,81,00,10,17,AA,00,00,00
         number: C03  # 0x02
         default_pulse_ms: 23  # 0x17
@@ -99,7 +99,7 @@ coils:
         default_pulse_ms: 10  # 0x0A
     c_flipper_hold:  # DL:0E,81,00,10,0A,FF,00,00,00
         number: C15  # 0x0E
-        allow_enable: true
+        can_enable: true
     c_flipper_single_wound:  # DL:0F,81,00,10,0E,FF,00,01,00
         number: C16  # 0x0F
         default_pulse_ms: 14  # 0x0A
@@ -113,7 +113,7 @@ coils:
         default_pulse_ms: 15  # 0x0A
     c_flipper2_hold:
         number: FLRH # 0x21
-        allow_enable: true
+        can_enable: true
 
 autofire_coils:
     ac_baseline:

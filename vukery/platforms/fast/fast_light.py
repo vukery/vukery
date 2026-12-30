@@ -2,30 +2,74 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast_light.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""A direct light on a fast controller."""
-import logging
+"""A direct light on a fast controller.
 
-from mpf.core.utility_functions import Util
-from mpf.platforms.interfaces.light_platform_interface import LightPlatformSoftwareFade
+Changes from MPF:
+- Implements vukery's ``LightPlatformInterface.set_fade`` (times in seconds,
+  against ``host.now()``) instead of MPF's task-based ``LightPlatformSoftwareFade``.
+  Fades step on the host's clock with ``host.call_later`` every ``fade_interval_ms``
+  (from ``lamp_hz`` / ``gi_hz``), so a fade cancels cleanly and runs on any clock.
+- Logs through ``vukery.core.log`` and builds its board name from the platform.
+"""
+from vukery.core.log import get_logger
+from vukery.core.util import Util
+from vukery.platforms.interfaces import LightPlatformInterface
 
 
-class FASTMatrixLight(LightPlatformSoftwareFade):
+class SoftwareFade(LightPlatformInterface):
 
-    """A direct light on a fast controller."""
+    """A light channel the board can't fade itself: steps sent by the host's clock."""
 
-    # __slots__ = ["log", "number", "send", "platform"]
+    def __init__(self, number: str, host, fade_interval_ms: int, fade_key: str) -> None:
+        """Initialize software-faded light channel."""
+        super().__init__(number)
+        self.host = host
+        self.fade_interval_ms = fade_interval_ms
+        self.fade_key = fade_key
+        self._fade = (0.0, 0.0, 0.0, -1.0)
 
-    # pylint: disable-msg=too-many-arguments
-    def __init__(self, number, connection, machine, fade_interval_ms: int, platform) -> None:
-        """Initialize light."""
-        super().__init__(number, machine.clock.loop, fade_interval_ms)
-        self.log = logging.getLogger('FASTMatrixLight')
-        self.connection = connection
+    def set_fade(self, start_brightness, start_time, target_brightness, target_time):
+        """Fade to a brightness between ``start_time`` and ``target_time`` (seconds)."""
+        self.host.cancel_call(self.fade_key)
+        self._fade = (start_brightness, start_time, target_brightness, target_time)
+        if target_time < 0 or target_time <= self.host.now():
+            self.set_brightness(target_brightness)
+            return
+        self._step()
+
+    def _step(self):
+        """Send the brightness right now, and schedule the next step if still fading."""
+        start_brightness, start_time, target_brightness, target_time = self._fade
+        now = self.host.now()
+        if now >= target_time:
+            self.set_brightness(target_brightness)
+            return
+
+        ratio = min(1.0, max(0.0, (now - start_time) / (target_time - start_time)))
+        brightness = start_brightness + (target_brightness - start_brightness) * ratio
+        self.set_brightness(brightness)
+        self.host.call_later(self.fade_key, self.fade_interval_ms, self._step)
+
+    def set_brightness(self, brightness: float) -> None:
+        """Send one brightness (0.0 to 1.0) to the board."""
+        raise NotImplementedError
+
+
+class FASTMatrixLight(SoftwareFade):
+
+    """A matrix lamp on a FAST controller (``L1:`` on Retro)."""
+
+    def __init__(self, number, platform, fade_interval_ms: int) -> None:
+        """Initialize FAST matrix light."""
+        super().__init__(str(number), platform.host, fade_interval_ms, f'fast_matrix_fade_{number}')
+        self.log = get_logger('fast.lamp')
+        self.connection = platform.serial_connections['net']
         self.platform = platform
 
     def set_brightness(self, brightness: float):
-        """Set matrix light brightness."""
-        self.connection.send_and_forget(f'L1:{self.number},{Util.int_to_hex_string(int(brightness * 255))}')
+        """Set matrix lamp brightness (``L1:<lamp>,<hex>``)."""
+        level = max(0, min(255, int(brightness * 255)))
+        self.connection.send_and_forget(f'L1:{self.number},{Util.int_to_hex_string(level)}')
 
     def get_board_name(self):
         """Return the board of this light."""
@@ -39,16 +83,7 @@ class FASTMatrixLight(LightPlatformSoftwareFade):
                 return f"FAST Board {str(board_obj.node_id)}"
             coil_index += board_obj.driver_count
 
-        # fall back if not found
         return "FAST Unknown Board"
-
-    def is_successor_of(self, other):
-        """Return true if the other light has the previous number."""
-        raise AssertionError("Not possible in FASTMatrix.")
-
-    def get_successor_number(self):
-        """Return next number."""
-        raise AssertionError("Not possible in FASTMatrix.")
 
     def __lt__(self, other):
         """Order lights by string."""

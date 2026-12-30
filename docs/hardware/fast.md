@@ -1,17 +1,23 @@
 # FAST hardware
 
-!!! note "0.2.x"
+!!! note "Where each controller stands"
     The **FAST Nano** is supported: its NET port (I/O boards, switches,
     coils) and its RGB port (LEDs). It's tested against MPF's mock FAST
     boards, and runs a real machine
     ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O
     boards), playing games at the shop. The **Neuron**'s switches and coils
     (`controller: neuron`) pass MPF's Neuron scenarios, but haven't run a
-    machine yet. Its **EXP** expansion boards, and so the lights on them, come
-    with the first game that has them.
+    machine yet. The **FAST Retro** controller (`controller: sys11`, `wpc89`
+    or `wpc95`, for Williams System 11 and WPC driver boards) is supported:
+    switches, coils, matrix lamps and GI strings, with the A/C relay overlay
+    described on the [System 11 page](system11.md). Retro is tested against
+    MPF's mock boards and specs, not yet on a physical machine. The Neuron's
+    **EXP** expansion boards, and so the LEDs on them, come with the first
+    game that has them.
 
 vukery's FAST support is ported from MPF's, so the `fast:` section of an
-MPF config works as is.
+MPF config mostly carries over (vukery's renamed keys like `is_debugging`
+are listed in [Coming from MPF](../getting-started/coming-from-mpf.md)).
 
 ## Config
 
@@ -35,15 +41,17 @@ fast:
 
 | Setting | Default | Notes |
 |---|---|---|
-| `controller` | (required) | `nano`, or `neuron` (switches and coils, not yet run on a machine) |
+| `controller` | (required) | `nano`, `neuron` (switches and coils, not yet run on a machine), or `sys11` / `wpc89` / `wpc95` for a FAST Retro controller (see [System 11](system11.md)) |
 | `port` | `auto` | One device or a list. `auto` detects it (see below). |
-| `io_loop` | | Your I/O boards: a name for each, with its `model` and its `order` in the loop (starting at 1, no gaps) |
+| `io_loop` | | Your I/O boards on a Nano or Neuron: a name for each, with its `model` and its `order` in the loop (starting at 1, no gaps). Leave out on a Retro controller. |
 | `baud` | `921600` | |
 | `watchdog` | `1000` (ms) | If vukery stops talking to the board for this long, the board turns every coil off |
+| `gi_hz` | `30` | GI brightness updates per second while a GI fade runs (`subtype: gi`) |
+| `lamp_hz` | `30` | Matrix lamp brightness updates per second while a fade runs (`subtype: matrix`) |
 | `default_quick_debounce_open` / `_close` | `2` (ms) | For switches with `debounce: quick` |
 | `default_normal_debounce_open` / `_close` | `4` (ms) | For switches with `debounce: normal` or `auto` |
 | `will_mute_unconfigured_switches` | `false` | Ignore switches that aren't in your config |
-| `debug` | `false` | Same as setting `fast.net: debug` in [logging](../running/logging.md) |
+| `is_debugging` | `false` | Log every serial message (or `fast.net: debug` in [logging](../running/logging.md)'s `components:`) |
 
 ### `rgb:`
 
@@ -53,7 +61,7 @@ fast:
 | `baud` | `921600` | |
 | `led_hz` | `30` | LED updates per second. FAST's maximum is 30. |
 | `will_ignore_reboot` | `true` | If the RGB processor reboots, log it and carry on. With `false`, the machine stops. |
-| `debug` | `false` | Same as `fast.rgb: debug` in logging |
+| `is_debugging` | `false` | Log every RGB port message (or `fast.rgb: debug` in logging's `components:`) |
 
 These MPF `fast:` sections aren't supported (yet): `exp`, `exp_int`, `aud`,
 `dmd`, `seg`, `emu`. vukery stops with an error if your config has one.
@@ -88,6 +96,14 @@ On a Nano, a hardware rule (like a slingshot) needs the switch and the coil
 on the same I/O board, unless the switch is one of the first 8 switches. vukery
 stops with an error if a rule breaks this.
 
+### Retro numbers, matrix lamps and GI
+
+On a Retro controller (`controller: sys11`, `wpc89` or `wpc95`), switches,
+coils, matrix lamps and GI strings use System 11 / WPC numbers (`s11`, `DIP3`,
+`c20`, `flrm`, `l12`, `G01`) instead of `io_loop` board names, and lights can
+use `subtype: matrix` and `subtype: gi`. The tables, `L1:` / `GI:` commands and
+the System 11 A/C relay overlay are on the [System 11 page](system11.md).
+
 ## Firmware
 
 vukery checks the firmware when it connects and refuses to start if a board
@@ -98,6 +114,7 @@ is older than this:
 | Nano (NET) | 01.05 |
 | Nano I/O boards | 01.05 |
 | RGB | 00.87 |
+| Retro (NET, and its built-in `FP-RETRO-I/O` board) | 02.06 (NET firmware, as MPF's Retro communicator) |
 
 ## Safety
 
@@ -117,9 +134,11 @@ is older than this:
 
 Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
-- The `fast:` section and the switch and coil numbers are unchanged.
-- Only the Nano for now. Retro controllers, FAST audio, DMD and segment
-  displays aren't supported.
+- The `fast:` section and the switch and coil numbers work on Nano and Neuron,
+  and Retro numbers on `sys11`, `wpc89` and `wpc95`.
+- FAST Retro controllers, matrix lamps (`subtype: matrix`) and GI (`subtype: gi`)
+  are supported (see [System 11](system11.md)). The Neuron's EXP boards and FAST
+  audio, DMD and segment displays aren't supported.
 - Config errors are reported as vukery errors with the setting's name,
   instead of Python `AssertionError`s.
 

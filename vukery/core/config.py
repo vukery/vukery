@@ -62,6 +62,7 @@ SUPPORTED_SECTIONS = {
     "auditor",
     "machine",
     "maintenance",
+    "system11",
 }
 
 # Where each section goes, by convention: config/<file>. Any file loads (every config/*.yaml is
@@ -96,10 +97,10 @@ CONFIG_FILES: dict[str, tuple[str, str]] = {
     "sounds.yaml": ("sounds and sound pools", "sounds sound_pools"),
     "hardware.yaml": (
         (
-            "the hardware platform and its boards (or in environments/production.yaml), and the "
-            "game's own serial ports"
+            "the hardware platform and its boards (or in environments/production.yaml), the "
+            "System 11 A/C relay and the game's own serial ports"
         ),
-        "hardware fast cobrapin serial_ports",
+        "hardware fast cobrapin serial_ports system11",
     ),
     "keyboard.yaml": ("vuk me's keys", "keyboard"),
     "dashboard.yaml": ("vuk me's layout (vuk me writes this file)", "dashboard"),

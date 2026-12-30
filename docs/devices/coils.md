@@ -26,7 +26,7 @@ coils:
 
 | Setting | Default | Notes |
 |---|---|---|
-| `number` | (required) | The board and driver, e.g. `pf3208-4` |
+| `number` | (required) | The board and driver, e.g. `pf3208-4` on FAST I/O boards; `c01a` / `flrm` on [FAST Retro / System 11](../hardware/system11.md) |
 | `default_pulse_ms` | `10` | |
 | `default_pulse_power` | `1.0` | 0.0 to 1.0 |
 | `max_pulse_ms` | the platform's maximum | |

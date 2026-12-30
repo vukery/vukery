@@ -44,7 +44,7 @@ lights:
 | `default_on_color` | Color for `on()`. Default `ffffff`. |
 | `fade_ms` | Default fade time |
 | `is_wired` | `false`: it's [not in the machine yet](switches.md#not-wired-yet). Default `true`. |
-| `subtype` | `led` (the default). On [CobraPin](../hardware/cobrapin.md), `incand` is a lamp. MPF's matrix lights and GI come later. |
+| `subtype` | `led` (the default). On [CobraPin](../hardware/cobrapin.md), `incand` is a lamp and `matrix` is a legacy lamp on its own wing. On a [FAST Retro controller](../hardware/system11.md#matrix-lamps-and-gi-strings), `matrix` is a lamp in the lamp matrix and `gi` is a GI string. |
 
 Use one of `number`, `previous`, `start_channel` or `channels`.
 

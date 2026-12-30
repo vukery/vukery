@@ -50,6 +50,7 @@ RENAMED_SETTINGS = {
     "balls_to_hold": "balls",
     "ball_count": "balls",
     "ball_count_type": "will_add",
+    "queue_c_side_while_preferred": "will_queue_c_side_while_preferred",
 }
 
 

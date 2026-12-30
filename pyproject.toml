@@ -72,15 +72,19 @@ extend-exclude = [
     "vukery/platforms/fast/communicators/exp.py",
     "vukery/platforms/fast/communicators/net_nano.py",
     "vukery/platforms/fast/communicators/net_neuron.py",
+    "vukery/platforms/fast/communicators/net_retro.py",
     "vukery/platforms/fast/communicators/rgb.py",
     "vukery/platforms/fast/fast_defines.py",
     "vukery/platforms/fast/fast_driver.py",
     "vukery/platforms/fast/fast_exp_board.py",
+    "vukery/platforms/fast/fast_gi.py",
     "vukery/platforms/fast/fast_io_board.py",
     "vukery/platforms/fast/fast_led.py",
+    "vukery/platforms/fast/fast_light.py",
     "vukery/platforms/fast/fast_port_detector.py",
     "vukery/platforms/fast/fast_switch.py",
     "vukery/platforms/fast/fast.py",
+    "vukery/platforms/system11.py",
 ]
 
 [tool.ruff.lint]
@@ -106,15 +110,19 @@ exclude = [
     "vukery/platforms/fast/communicators/exp.py",
     "vukery/platforms/fast/communicators/net_nano.py",
     "vukery/platforms/fast/communicators/net_neuron.py",
+    "vukery/platforms/fast/communicators/net_retro.py",
     "vukery/platforms/fast/communicators/rgb.py",
     "vukery/platforms/fast/fast_defines.py",
     "vukery/platforms/fast/fast_driver.py",
     "vukery/platforms/fast/fast_exp_board.py",
+    "vukery/platforms/fast/fast_gi.py",
     "vukery/platforms/fast/fast_io_board.py",
     "vukery/platforms/fast/fast_led.py",
+    "vukery/platforms/fast/fast_light.py",
     "vukery/platforms/fast/fast_port_detector.py",
     "vukery/platforms/fast/fast_switch.py",
     "vukery/platforms/fast/fast.py",
+    "vukery/platforms/system11.py",
 ]
 
 [tool.coverage.run]
