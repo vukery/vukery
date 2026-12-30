@@ -69,6 +69,8 @@ STEP_KEYS = {"time", "duration", "lights", "coils", "events"}
 FRAME_KEYS = {"every", "lights", "colors", "frames"}
 LATER = {"sounds", "slides", "widgets", "shows", "show_tokens", "light_player", "leds"}
 OFF = "off"
+# MPF's: let the light go, so what's under the show shows again
+STOP = "stop"
 UNCHANGED = "-"
 
 
@@ -99,7 +101,7 @@ def _text_seconds(value: str, where: str) -> float:
 @dataclass(frozen=True)
 class LightChange:
     target: str | int  # a light or a light group; in a frame, the column's number
-    color: Any         # "on", "off", a color, or (r, g, b)
+    color: Any         # "on", "off", "stop" (let it go), a color, or (r, g, b)
     fade_ms: int | None = None
 
 
@@ -577,6 +579,10 @@ class RunningShow(RenamedState):
         self._post(step.events)
 
     def _light(self, light: Any, change: LightChange) -> None:
+        if change.color == STOP:
+            light.remove(self.context)
+            self.inside.lit.discard(light.name)
+            return
         if change.color == OFF:
             light.color((0, 0, 0), change.fade_ms, self.priority, self.context)
         elif change.color == "on":
