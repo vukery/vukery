@@ -203,3 +203,7 @@ tests/mpf_ported/cobrapin/test_OPP.py
 tests/mpf_ported/cobrapin/config/config2.yaml
     from: mpf/tests/machine_files/opp/config/config2.yaml @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
     permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/tests/machine_files/opp/config/config2.yaml
+
+vukery/platforms/fast/communicators/net_retro.py
+    from: mpf/platforms/fast/communicators/net_retro.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/communicators/net_retro.py
