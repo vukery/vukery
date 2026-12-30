@@ -3,11 +3,12 @@
 Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 (`v0.1.1`). A change that breaks games bumps the middle one: **0.1.0** shortened
 names that repeated their place, and made every yes or no a question (see
-[Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
+[Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
+too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.0<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.0 (2026-12-30)
 
 - **A media port in use is one line, not a traceback:** `vuk me` and `vuk us` say the port is
   taken, by which process and in which folder (from `lsof`), and how to go on (close it, or set
