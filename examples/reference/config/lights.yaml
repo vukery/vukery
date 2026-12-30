@@ -17,6 +17,7 @@ lights:
   l_lane_b:
     previous: l_lane_a
     type: rgb
+    tags: lanes, gi               # MPF's tags: each makes a light group of its lights, in this order (default: none)
   l_lane_c:
     start_channel: 33-0           # starting at a channel (LED-channel), in sequence
     type: rgbw

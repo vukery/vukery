@@ -44,6 +44,10 @@ light_groups:
 - **A light group** does what a light does (`color`, `on`, `off`, `remove`)
   to every light in it, and it's a show's columns. See
   [Shows](../media/shows.md#light-groups).
+- **A light's tags are light groups too** (MPF's light tags): every light with
+  `tags: gi` is in the group `gi`, in the order the lights are in the config, so a
+  tag works wherever a light group does (`self.light("gi", "white")`, a show's
+  columns). A tag can't share a name with a light or a group in `light_groups:`.
 - Each name is used only once, across switches, lights and groups.
 
 ## Banks

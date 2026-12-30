@@ -44,6 +44,7 @@ lights:
 | `default_on_color` | Color for `on()`. Default `ffffff`. |
 | `fade_ms` | Default fade time |
 | `is_wired` | `false`: it's [not in the machine yet](switches.md#not-wired-yet). Default `true`. |
+| `tags` | Names for the light. Each tag is a [light group](../modes/groups.md#groups) of the lights with it, in config order. Default none. |
 | `subtype` | `led` (the default). On [CobraPin](../hardware/cobrapin.md), `incand` is a lamp and `matrix` is a legacy lamp on its own wing. On a [FAST Retro controller](../hardware/system11.md#matrix-lamps-and-gi-strings), `matrix` is a lamp in the lamp matrix and `gi` is a GI string. |
 
 Use one of `number`, `previous`, `start_channel` or `channels`.
@@ -117,6 +118,8 @@ and blue to `22`. This is MPF's default (`duck_rgb`).
 Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 - `number`, `previous`, `start_channel`, `channels` and `type` work the same.
+- `tags` work too: each is a light group, so a show or a mode lights every light
+  with the tag by its name.
 - Color correction profiles and gamma aren't supported yet.
 - Show and mode priorities aren't supported yet: setting a color replaces
   the current one.

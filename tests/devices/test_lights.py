@@ -121,3 +121,27 @@ def describe_lights():
                 expect(light.current_color()).to_equal((255, 255, 255))
             finally:
                 rig.stop()
+
+
+def describe_light_tags():
+    def _machine(tmp_path, **tags):
+        def lights(config):
+            for name, tag in tags.items():
+                config["lights"][name] = {"number": str(len(config["lights"]) + 90), "tags": tag}
+
+        return GameRig(basic_machine(tmp_path, edit=lights))
+
+    def it_makes_a_light_group_of_each_tag_in_config_order(tmp_path):
+        rig = _machine(tmp_path, l_gi_left="gi", l_gi_right="gi, sides", l_insert="sides")
+
+        expect([light.name for light in rig.machine.light_groups["gi"]]).to_equal(
+            ["l_gi_left", "l_gi_right"]
+        )
+        expect([light.name for light in rig.machine.light_groups["sides"]]).to_equal(
+            ["l_gi_right", "l_insert"]
+        )
+        rig.stop()
+
+    def it_refuses_a_tag_named_like_a_light(tmp_path):
+        with pytest.raises(ConfigError, match="tags: l_gi_left is already the name of a light"):
+            _machine(tmp_path, l_gi_left="gi", l_gi_right="l_gi_left")

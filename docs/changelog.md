@@ -17,6 +17,9 @@ The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --v
   them: when a playfield switch shows a ball is loose while none was counted, and then if none
   was on its way.
 
+- **Lights take `tags:`,** as MPF's do: each tag is a light group of the lights with it, in config
+  order, so `self.light("gi", "white")` and a show's columns take it as they take a group.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or
