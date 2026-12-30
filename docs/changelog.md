@@ -5,9 +5,9 @@ Every push to `main` bumps the last digit (0.1.1, 0.1.2, …) and is tagged
 names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question too.
 
-The latest is **<!--version-->0.3.9<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or
   `sys11`. `wpc89` and `wpc95` are refused with a message saying they come with the first vukery
