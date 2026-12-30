@@ -105,9 +105,10 @@ MPF's logic blocks (`state_machines:`, `timers:`, `sequence_shots:`, `combo_swit
 | `autofire_coils:` | `reverse_switch` | `is_switch_reversed` |
 | `flippers:` | `use_eos` | `will_use_eos` |
 | `flippers:` | `repulse_on_eos_open` | `will_repulse_on_eos_open` |
-| `fast:`, `cobrapin:`, `ball_devices:`, `ball_saves:`, `ball_holds:`, `multiballs:`, `drop_targets:`, `drop_target_banks:`, `keyboard:` | `debug` | `is_debugging` |
+| `fast:`, `cobrapin:`, `system11:`, `ball_devices:`, `ball_saves:`, `ball_holds:`, `multiballs:`, `drop_targets:`, `drop_target_banks:`, `keyboard:` | `debug` | `is_debugging` |
 | `fast: net:` | `mute_unconfigured_switches` | `will_mute_unconfigured_switches` |
 | `fast: rgb:` | `ignore_reboot` | `will_ignore_reboot` |
+| `system11:` | `queue_c_side_while_preferred` | `will_queue_c_side_while_preferred` |
 | `cobrapin: chains:` | (MPF's `opp:` platform) | `is_opp` |
 | `keyboard:` | `toggle` | `is_toggle` |
 | `keyboard:` | `invert` | `is_inverted` |

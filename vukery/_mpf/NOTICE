@@ -203,3 +203,31 @@ tests/mpf_ported/cobrapin/test_OPP.py
 tests/mpf_ported/cobrapin/config/config2.yaml
     from: mpf/tests/machine_files/opp/config/config2.yaml @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
     permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/tests/machine_files/opp/config/config2.yaml
+
+vukery/platforms/fast/communicators/net_retro.py
+    from: mpf/platforms/fast/communicators/net_retro.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/communicators/net_retro.py
+
+vukery/platforms/fast/fast_gi.py
+    from: mpf/platforms/fast/fast_gi.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast_gi.py
+
+vukery/platforms/fast/fast_light.py
+    from: mpf/platforms/fast/fast_light.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast_light.py
+
+vukery/platforms/system11.py
+    from: mpf/platforms/system11.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/system11.py
+
+vukery/platforms/fast/fast_defines.py
+    from: lines 116-280 of mpf/platforms/fast/fast_defines.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast_defines.py#L116-L280
+
+tests/mpf_ported/fast/test_Fast_Retro.py
+    from: mpf/tests/test_Fast_Retro.py @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/tests/test_Fast_Retro.py
+
+tests/mpf_ported/fast/config/retro.yaml
+    from: mpf/tests/machine_files/fast/config/retro.yaml @ 9ef886f4f263db44704f09a87bfd11229036ab5c (MPF 0.57.6)
+    permalink: https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/tests/machine_files/fast/config/retro.yaml

@@ -110,9 +110,10 @@ Vuk me's keys.
 
 ## `config/environments/production.yaml`
 
-Merged on top when `VUK_ENV=production`: the real machine's hardware.
-`development` and `test` run on simulated platforms named after them and
-need no `hardware:` section.
+Merged on top when `VUK_ENV=production`: the real machine's hardware
+(`fast:`, `cobrapin:`, and the `system11:` A/C relay overlay for a
+[System 11 machine](../hardware/system11.md)). `development` and `test`
+run on simulated platforms named after them and need no `hardware:` section.
 
 ```yaml
 --8<-- "examples/reference/config/environments/production.yaml"

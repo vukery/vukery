@@ -234,8 +234,11 @@ class FastRig:
                 self.platform,
                 self.platform.features["max_pulse"],
             )
-        if "rgb" in self.platform.serial_connections:
-            for name, entry in (self.config.get("lights") or {}).items():
+        has_lights = self.config.get("lights") and (
+            "rgb" in self.platform.serial_connections or self.platform.is_retro
+        )
+        if has_lights:
+            for name, entry in self.config["lights"].items():
                 self.lights[name] = Light(
                     LightConfig.from_yaml(name, entry),
                     self.platform,

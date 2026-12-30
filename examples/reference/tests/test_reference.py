@@ -26,6 +26,7 @@ from vukery.devices.rules import AutofireCoil, Flipper
 from vukery.devices.segment_display import SETTINGS as SEGMENT_DISPLAY_SETTINGS
 from vukery.media import dashboard, keyboard, sounds
 from vukery.media.server import DisplayConfig
+from vukery.platforms import system11 as system11_config
 from vukery.platforms.cobrapin import coils as cobrapin_coils
 from vukery.platforms.cobrapin import config as cobrapin_config
 from vukery.platforms.fast import config as fast_config
@@ -83,6 +84,7 @@ SETTINGS: dict[tuple[str, ...], set[str]] = {
     ("fast", "rgb"): set(fast_config.RGB_SETTINGS),
     ("cobrapin",): set(cobrapin_config.SETTINGS),
     ("cobrapin", "chains", EACH): set(cobrapin_config.CHAIN_SETTINGS),
+    ("system11",): set(system11_config.SETTINGS),
     ("serial_ports", EACH): set(serial_ports.SETTINGS),
 }
 # sections that are lists, with no settings of their own
@@ -100,7 +102,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "sound pool type": sounds.POOL_TYPES,
     "FAST controller": fast_config.CONTROLLERS,
     "CobraPin coil platform_settings": tuple(cobrapin_coils.PLATFORM_SETTINGS),
-    "light subtype": ("led", "incand", "matrix"),
+    "light subtype": ("led", "incand", "matrix", "gi"),
     "logging level": tuple(log.LEVELS),
 }
 
@@ -183,3 +185,6 @@ def describe_the_reference_config():
 
             cobrapin = cobrapin_config.CobraPinConfig.from_yaml(merged["cobrapin"])
             expect([chain.opp for chain in cobrapin.chains]).to_equal([True, False])
+
+            system11 = system11_config.System11Config.from_yaml(merged["system11"])
+            expect(system11.ac_relay_delay_ms).to_equal(75)

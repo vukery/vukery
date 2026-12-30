@@ -54,6 +54,14 @@ def _platform_of(machine: Machine, config: SwitchConfig | CoilConfig | LightConf
     return machine.platform if config.is_wired else machine.unwired
 
 
+def _coil_platform(machine: Machine, config: CoilConfig) -> Any:
+    """A coil's platform: the System 11 A/C overlay when there is one and it's wired,
+    else the board."""
+    if machine.system11 is not None and config.is_wired:
+        return machine.system11
+    return _platform_of(machine, config)
+
+
 def _switches(machine: Machine) -> None:
     for name, entry in _entries(machine, "switches"):
         switch = SwitchConfig.from_yaml(name, entry)
@@ -70,7 +78,7 @@ def _coils(machine: Machine) -> None:
     most = machine.platform.features["max_pulse"]
     for name, entry in _entries(machine, "coils"):
         coil = CoilConfig.from_yaml(name, entry)
-        machine.coils[name] = Coil(coil, _platform_of(machine, coil), most)
+        machine.coils[name] = Coil(coil, _coil_platform(machine, coil), most)
         _restore_strength(machine, machine.coils[name])
     if changed := [c for c in machine.coils.values() if c.strength != NORMAL]:
         listed = ", ".join(f"{c.name} {c.strength} ({c.pulse_ms()} ms)" for c in changed)

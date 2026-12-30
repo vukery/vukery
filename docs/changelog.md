@@ -7,6 +7,21 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.8<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **FAST Retro controllers and Williams System 11:** `fast: net: controller:`
+  `sys11`, `wpc89` and `wpc95` (ported from MPF's Retro communicator and number
+  maps), System 11 switches (`s11`, `DIP3`…), coils (`c01`, `flrm`…) and matrix
+  lamps / GI strings (`subtype: matrix` with `L1:`, `subtype: gi` with `GI:`,
+  `gi_hz` and `lamp_hz` settings). And `system11:` runs MPF's A/C relay overlay
+  (`System11OverlayPlatform`) on FAST: `c01a` / `c09c` coil sides, mode 25
+  virtual relay switch (`set_relay`) or timed switching, and prefer-side events
+  and queues. MPF's `queue_c_side_while_preferred` is
+  `will_queue_c_side_while_preferred`. See
+  [System 11](hardware/system11.md), which also shows MPF's `digital_outputs:`
+  and `diverters:` as Python modes, as [COMBAT](https://github.com/deathsave/combat)
+  and [Grand Prix](https://github.com/deathsave/grand-prix) do.
+
 ## 0.3.8 (2026-12-28)
 
 - **The home page names Godot** as the game engine a pinball machine shouldn't need for simple

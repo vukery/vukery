@@ -416,7 +416,7 @@ def describe_fast_nano():
         @pytest.mark.parametrize(
             ("call", "message"),
             [
-                (lambda p: p.configure_light("1-1", subtype="matrix"), "subtype 'matrix'"),
+                (lambda p: p.configure_light("1-1", subtype="lamp"), "subtype 'lamp'"),
                 (lambda p: p.parse_light_number_to_channels("1-1", "dmx"), "subtype 'dmx'"),
                 (lambda p: p.port_idx_to_hex(1, 0, 32, "l_typo"), "first device in the chain"),
                 (lambda p: p.port_idx_to_hex(0, 1, 32, "l_typo"), "Port 0 is not valid"),

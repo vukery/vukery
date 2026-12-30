@@ -37,7 +37,7 @@ DOCS = ROOT / "docs"
 CODE = ROOT / "vukery"
 
 # all of the code's docstrings, in percent: raise it as it goes up, never lower it
-AT_LEAST = 55.0
+AT_LEAST = 57.2
 
 # where each module's members are described
 GUIDES = {

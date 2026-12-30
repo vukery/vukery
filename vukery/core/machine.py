@@ -29,7 +29,13 @@ from vukery.core.config import GameConfig, load_game_config
 from vukery.core.devices import create_devices
 from vukery.core.errors import ConfigError
 from vukery.core.events import EventManager
-from vukery.core.hosting import Hosting, create_platform
+from vukery.core.hosting import (
+    Hosting,
+    create_platform,
+    create_system11,
+    start_platform,
+    stop_platform,
+)
 from vukery.core.mode_loading import load_modes
 from vukery.core.modes import Mode, ModeController
 from vukery.core.recording import Recorder
@@ -175,6 +181,7 @@ class _Made(Hosting, Balls):
             if isinstance(self.platform, SimulatedPlatform)
             else SimulatedPlatform(self._machine, simulate_balls=False)
         )
+        self.system11 = create_system11(self._machine, self.platform)
         # the game's own boards (serial_ports:), opened as the machine starts, or not
         self.serial_ports = serial_ports(self.config.section("serial_ports"))
 
@@ -221,7 +228,7 @@ class Machine(_Made):
         self.auditor.start()
         dashboard.config(self)  # checks dashboard: playfield: names, whether or not vuk me runs
         await self.platform.soft_reset()
-        self.platform.start()
+        start_platform(self)
         self.baseline_devices()
         for device in self.ball_devices.values():
             device.start()
@@ -299,7 +306,7 @@ class Machine(_Made):
         self.prompt.stop()
         if self.recorder is not None:
             self.recorder.stop()
-        self.platform.stop()
+        stop_platform(self)
         for port in self.serial_ports.values():
             port.close()
 

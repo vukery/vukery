@@ -169,6 +169,35 @@ def replay_chimes():
 
 One pulse from code is `self.pulse("c_chime1")`.
 
+## Relays from events
+
+MPF's `digital_outputs:` are just coils turned on and off by events. Keep the
+coil and its limits in `coils.yaml` (`can_enable: true` for a coil that holds
+on at full power) and put the events in a small mode, as Grand Prix and
+[COMBAT](https://github.com/deathsave/combat) do for their relays:
+
+```python
+from vukery import Mode, on
+
+
+class GiRelay(Mode):
+    start_on = "game_started"
+    stop_on = "game_ended"
+
+    @on.event("game_started", "enable_gi")
+    def gi_on(self):
+        self.machine.coils["c_gi_relay"].enable()
+
+    @on.event("disable_gi", "service_mode_entered")
+    def gi_off(self):
+        self.machine.coils["c_gi_relay"].disable()
+```
+
+If the physical relay is inverted (energizing it turns GI *off*), swap what the
+two handlers do. On a System 11 machine with a FAST Retro controller, more
+relay and diverter examples — including inversions and System 11 GI strings —
+are on the [System 11 page](../hardware/system11.md#digital-outputs-gi-relays-and-diverters-belong-in-python-modes).
+
 ## Gates and diverters
 
 A gate held open is a coil enabled, within its [hold limits](../devices/coils.md#limits-are-enforced),
@@ -213,6 +242,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `sequence_shots:` | `Bank(..., is_in_order=True)`, a delay to start it over |
 | `spinners:` | the switch in `scoring`, and a `Counter` |
 | `score_queues:`, chimes | a `@show` with `coils=`, or `self.pulse` |
+| `digital_outputs:` | a small mode with `@on.event` calling `enable()` and `disable()` ([Relays from events](#relays-from-events)) |
 | `diverters:` held by a coil | `enable()`, a delay, `disable()` |
 | `achievements:`, `achievement_groups:` | a state machine each; a `Carousel` to pick one |
 | `random_event_player:` | `self.machine.random`, or a `Mystery` |

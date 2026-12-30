@@ -58,6 +58,39 @@ def _hardware(machine: Machine, name: str) -> Any:
     return CobraPinPlatform(machine, CobraPinConfig.from_yaml(section))
 
 
+def create_system11(machine: Machine, platform: Any) -> Any:
+    """The System 11 A/C relay overlay when ``system11:`` is set on FAST, else ``None``.
+
+    Simulated platforms (development and test) ignore ``system11:`` as they do ``fast:``.
+    """
+    section = machine.config.section("system11")
+    if not section or isinstance(platform, SimulatedPlatform):
+        return None
+
+    from vukery.platforms.fast.fast import FastHardwarePlatform
+    from vukery.platforms.system11 import System11Config, System11OverlayPlatform
+
+    if not isinstance(platform, FastHardwarePlatform):
+        raise ConfigError(
+            "system11: needs hardware: platform: fast (the A/C relay overlay runs on FAST)"
+        )
+    return System11OverlayPlatform(machine, System11Config.from_yaml(section), platform)
+
+
+def start_platform(machine: Machine) -> None:
+    """Start the platform's watchdogs and tasks, then the System 11 overlay if there is one."""
+    machine.platform.start()
+    if machine.system11 is not None:
+        machine.system11.start(machine.events, machine.coils, machine.switches)
+
+
+def stop_platform(machine: Machine) -> None:
+    """Stop the System 11 overlay first (so it stops switching the relay), then the platform."""
+    if machine.system11 is not None:
+        machine.system11.stop()
+    machine.platform.stop()
+
+
 class Hosting:
     """What a platform asks the machine for, and what the machine asks of its platform."""
 
@@ -67,16 +100,20 @@ class Hosting:
     loop: asyncio.AbstractEventLoop
     switches: SwitchController
     platform: Any
+    system11: Any
     unwired: Any
     serial_ports: dict[str, GameSerialPort]
     _calls: dict[str, Any]
 
     def platform_for(self, *devices: Any) -> Any:
-        """Where a device is: the platform, or the stand-in for what isn't wired yet (``is_wired:
-        false``), which keeps its state and reaches no hardware. A rule that needs one unwired part
-        is the stand-in's too: half a flipper on the boards is worse than none."""
+        """Where a device's hardware rules run: the System 11 overlay if there is one, else the
+        platform, or the stand-in for what isn't wired yet (``is_wired: false``), which keeps its
+        state and reaches no hardware. A rule that needs one unwired part is the stand-in's too:
+        half a flipper on the boards is worse than none."""
         wired = all(device is None or device.config.is_wired for device in devices)
-        return self.platform if wired else self.unwired
+        if not wired:
+            return self.unwired
+        return self.system11 or self.platform
 
     def will_open_serial_ports(self) -> bool:
         """Whether the game's own serial ports really open: never in test, and in development
