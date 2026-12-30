@@ -1,7 +1,7 @@
 # reference: the game: balls, players, ball saves, ball holds and multiballs.
 # vuk it --organize keeps each config section in its file.
 
-ball_holds:                       # keep balls that land in devices; let them go on events
+ball_holds:                       # smells fine: MPF's YAML, shown here; a game declares it in Python
   kicker_hold:
     hold_devices: bd_kicker
     balls: 1                      # default: the devices' capacity
@@ -19,7 +19,7 @@ ball_holds:                       # keep balls that land in devices; let them go
     hold_devices: bd_lock
     enable_events: lock_lit
 
-multiballs:
+multiballs:                       # smells fine: MPF's YAML, shown here; a game declares it in Python
   two_ball:
     balls: 2                      # balls in play
     will_add: false               # false (the default): up to balls in all; true: balls more
@@ -40,7 +40,7 @@ multiballs:
     add_a_ball_grace_period: 0    # as grace_period, for add-a-ball's (default: 0)
     is_debugging: false           # MPF's; vukery logs it under devices.multiball.<name>
 
-ball_saves:
+ball_saves:                       # smells fine: MPF's YAML, shown here; a game declares it in Python
   default:
     active_time: 10s              # how long it saves, once its timer starts (default: 0: until disabled)
     hurry_up_time: 2s             # ball_save_<name>_hurry_up this long before the end (default: 0)
@@ -58,7 +58,7 @@ game:
   balls_per_game: 3               # default: 3; the operator's balls_per_game setting starts here
   max_players: 4                  # default: 4
 
-player_vars:                      # each player's variables and their starting values (default: 0)
+player_vars:                      # smells fine: shown here; a game declares them on its modes (default: 0)
   bonus_multiplier:
     initial_value: 1
     value_type: int               # MPF's; accepted, the value keeps its own type

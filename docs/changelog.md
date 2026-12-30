@@ -23,6 +23,15 @@ The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --v
 - **Scenes take color names,** as lights do: `Text(color="white")`, `Circle(color="orange")`
   (MPF's names, the web's). They're sent as hex, so the media protocol is unchanged.
 
+- **`vuk what smells` names MPF's YAML for what's Python** (a YAML show in a mode, `ball_saves:`,
+  `ball_holds:`, `multiballs:` or `player_vars:` in the config), **and a class named for a part
+  vukery has** (`Shot`, `Counter`…) or for an MPF engine its parts replace (`Timer`,
+  `ShotGroup`, `Accrual`…). Agents migrating games wrote both and called them done.
+
+- **A show's step can let a light go,** as MPF's `stop` does: `lights={"l_match": "stop"}`, so
+  what's under the show shows again before the show ends.
+- **The shows page says to convert each MPF YAML show to an `@show`,** with one converted.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or

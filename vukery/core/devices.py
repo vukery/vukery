@@ -113,13 +113,18 @@ def _lights(machine: Machine) -> None:
         machine.lights[name] = light
     if not machine.is_platform_simulated() and (names := machine.not_wired()):
         machine.warning_log("Not wired yet, so left out: %s", ", ".join(names))
-    for name, members in machine.config.section("light_groups").items():
-        machine.light_groups[name] = LightGroup.from_yaml(name, members, machine.lights)
-    machine.light_groups.update(tagged_groups(machine.lights, machine.light_groups))
+    _light_groups(machine)
     machine.segment_displays = segment_displays(
         machine.config.section("segment_displays"),
         machine.events.post,
     )
+
+
+def _light_groups(machine: Machine) -> None:
+    """``light_groups:``, then a group for each of the lights' tags."""
+    for name, members in machine.config.section("light_groups").items():
+        machine.light_groups[name] = LightGroup.from_yaml(name, members, machine.lights)
+    machine.light_groups.update(tagged_groups(machine.lights, machine.light_groups))
 
 
 def _ball_devices(machine: Machine) -> None:

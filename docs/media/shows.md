@@ -45,7 +45,7 @@ A show that takes nothing doesn't need the call: `self.play_show(sweep)`.
 | | |
 |---|---|
 | `seconds` | how long until the next step. `HOLD` lasts until the show is stopped |
-| `lights` | each light's (or light group's) color: `{"l_match": "ffcc00"}`, or `"on"` or `"off"` |
+| `lights` | each light's (or light group's) color: `{"l_match": "ffcc00"}`, or `"on"` or `"off"`, or `"stop"` to let it go (MPF's), so what's under the show shows again |
 | `fade` | seconds its lights take to get there |
 | `coils` | one to pulse, several, or each with how many ms: `{"c_shaker": 60}`. `"enable"` and `"disable"` work too. Coils keep their limits: a show can't pulse longer than the coil allows |
 | `events` | an event or several, posted as the step runs |
@@ -190,6 +190,25 @@ arguments, as it's played), and stops with a clear message for:
 
 ## MPF's YAML shows
 
+**Moving a game from MPF, convert each YAML show to an `@show`.** A `.yaml` file
+in a mode's folder still plays, so an MPF game's shows work while you move it,
+and only for that: a vukery game never has new YAML shows, and
+[`vuk what smells`](../tools/smells.md) names every one left. The chimes below,
+converted (each step lasts until the next one's `time`):
+
+```python
+# modes/match/shows.py
+@show
+def match_chimes():
+    yield step(0.25, coils="c_chime1")
+    yield step(0.4, coils="c_chime3", lights={"l_match": "ffcc00"}, fade=0.2)
+    yield step(0, events="match_chimed")
+```
+
+A light a step doesn't name keeps the color an earlier step gave it, until the
+show stops. MPF's `stop` lets it go sooner, so what's under the show shows again:
+`lights={"l_match": "stop"}` (in YAML, `l_match: stop`).
+
 A `.yaml` file in a mode's folder is a show too, so an MPF game's shows work
 while you move them to Python. `modes/flash_score/bumper_flash.yaml` is
 `self.play_show("bumper_flash")` in its own mode, and
@@ -216,7 +235,7 @@ while you move them to Python. `modes/flash_score/bumper_flash.yaml` is
   is where the show ends, not a step. In an `@show`, each `step(seconds)` says
   its own length.
 - **`lights:`** takes a light or a group, and a color (`ff8800`), `on`, `off`,
-  or a mapping with `color:` and `fade:`.
+  `stop` (let it go), or a mapping with `color:` and `fade:`.
 - **`coils:`** takes a coil or a list (each is pulsed), or a coil with an
   `action:` (`pulse`, `enable`, `disable`). Coils keep their
   limits: a show can't pulse harder or longer than the coil allows.

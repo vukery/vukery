@@ -43,6 +43,8 @@ Run it before you commit. An LLM working on your machine should too: the
 | **Modes doing too much** | a mode that names five other modes or more, and one that imports from another mode |
 | **Modes vuk me can't cue** | an [elevated](../modes/index.md#elevated-modes) mode with no `cue`, so `vuk me` and `game.cue` can't get to it |
 | **Names that say Mode** | a class called something-`Mode` (`MultiballMode`): every mode is one. Name it for what it is; an overridden built-in, for the game (`CombatTilt`) |
+| **Still MPF's YAML** | a YAML show in a mode's folder, or `ball_saves:`, `ball_holds:`, `multiballs:` or `player_vars:` in the config. They load, so an MPF game runs while it moves, but a vukery game writes them in Python: [`@show`s](../media/shows.md), and each declared on the mode it belongs to |
+| **vukery has one** | a class named for one of vukery's parts (`Shot`, `Counter`, `Multiball`…), or for an MPF engine its parts replace (`Timer`, `ShotGroup`, `Accrual`…): use the part, or build it from parts as [Rules from parts](../modes/rules.md) shows |
 | **Chance specs can't fix** | `import random`, where `self.machine.random` can be [fixed in a spec](../testing/writing-specs.md#fixing-what-chance-picks) |
 
 A name the code builds counts as used: `f"l_lane_{n}"` is every `l_lane_`
