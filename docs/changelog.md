@@ -7,6 +7,12 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A media port in use is one line, not a traceback:** `vuk me` and `vuk us` say the port is
+  taken, by which process and in which folder (from `lsof`), and how to go on (close it, or set
+  `media: port:`). Another `vuk me` left running was the usual reason.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or

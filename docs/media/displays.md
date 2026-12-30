@@ -68,7 +68,10 @@ display in a pane of its own.
 ## The media protocol
 
 The engine and media controllers talk JSON messages over a local socket
-(port `5051`, or `media: port:` in the config). Anyone can write a media
+(port `5051`, or `media: port:` in the config). Only one game can have the port: if
+another `vuk me` or `vuk us` still holds it, `vuk` stops with one line naming that process
+and its folder (found with `lsof`), so you can close it or give this game another port. Anyone
+can write a media
 controller in any language. Messages it doesn't recognize must be ignored,
 so the protocol can grow. The protocol is version 3 (version 2 named a move's and a blink's
 yes-or-no fields `repeat`, `back`, `turns` and `fade`; version 1 had slides).
