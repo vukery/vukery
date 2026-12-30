@@ -2,10 +2,10 @@
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/fast/fast.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
-"""FAST hardware platform: Nano and Neuron controllers, and Retro (System 11, WPC).
+"""FAST hardware platform: Nano and Neuron controllers, and Retro (System 11).
 
 Changes from MPF (trimmed to what vukery supports):
-- The NET port (Nano, Neuron and Retro ``sys11`` / ``wpc89`` / ``wpc95`` controllers)
+- The NET port (Nano, Neuron and Retro ``sys11`` controllers)
   and the Nano's RGB port. EXP (Neuron expansion boards) comes next. Audio, DMD,
   segment displays, servos, steppers and shakers are gone.
 - Matrix lamps (``subtype: matrix``, ``L1:`` on Retro) and GI strings
@@ -76,8 +76,8 @@ class _Connecting(Logs):
 
     @property
     def is_retro(self) -> bool:
-        """Whether this controller is a FAST Retro (``sys11``, ``wpc89`` or ``wpc95``)."""
-        return self.machine_type in ('sys11', 'wpc89', 'wpc95')
+        """Whether this controller is a FAST Retro (``sys11``)."""
+        return self.machine_type == 'sys11'
 
     def get_info_string(self):
         """Dump info strings about boards."""

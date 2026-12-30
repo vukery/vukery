@@ -52,7 +52,7 @@ def describe_unknown_settings():
 
 
 def describe_retro_and_rate_settings():
-    @pytest.mark.parametrize("controller", ["sys11", "wpc89", "wpc95", "nano", "neuron"])
+    @pytest.mark.parametrize("controller", ["sys11", "nano", "neuron"])
     def it_accepts_the_fast_controllers_without_needing_io_boards(controller):
         cfg = NetConfig.from_yaml({"controller": controller})
         expect(cfg.controller).to_equal(controller)
@@ -64,8 +64,13 @@ def describe_retro_and_rate_settings():
         expect((cfg.gi_hz, cfg.lamp_hz)).to_equal((60, 25))
 
     def it_names_the_valid_controllers_when_one_is_unknown():
-        with pytest.raises(ConfigError, match="nano, neuron, sys11, wpc89, wpc95"):
+        with pytest.raises(ConfigError, match="nano, neuron, sys11"):
             NetConfig.from_yaml({"controller": "retro"})
+
+    @pytest.mark.parametrize("controller", ["wpc89", "wpc95"])
+    def it_refuses_wpc_until_a_game_has_one(controller):
+        with pytest.raises(ConfigError, match="first vukery game on a WPC machine"):
+            NetConfig.from_yaml({"controller": controller})
 
     @pytest.mark.parametrize("key", ["gi_hz", "lamp_hz"])
     @pytest.mark.parametrize("bad", [0, -1, True, "fast"])
