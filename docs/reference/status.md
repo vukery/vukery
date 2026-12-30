@@ -141,13 +141,14 @@ sidebar: each part links to its page, and says what comes later.
   shop. The Neuron's switches and coils pass MPF's Neuron scenarios. **Not yet:** a Neuron on a
   machine, and EXP boards (their lights).
 - **[FAST Retro and System 11](../hardware/system11.md):** the FAST Retro controller
-  (`controller: sys11`, `wpc89` or `wpc95`) with System 11 switch, coil and lamp
+  (`controller: sys11`, built for Swords of Vengeance) with System 11 switch, coil and lamp
   numbers, matrix lamps (`subtype: matrix`, `L1:`) and GI strings (`subtype: gi`,
   `GI:`), plus MPF's A/C relay overlay (`system11:`) copied from MPF's
   `System11OverlayPlatform` (mode 25 virtual relay switch or timed switching,
   `a`/`c` coil sides, prefer-side events and queues). Tested against MPF's mock
-  Retro board and virtual-time specs of the overlay; **not yet** run on a
-  physical System 11 machine. MPF's `digital_outputs:` and `diverters:` are
+  Retro board and virtual-time specs of the overlay, and runs a real machine
+  (Swords of Vengeance). **Not yet:** FAST Retro on WPC (`wpc89`, `wpc95`), until a game
+  has one. MPF's `digital_outputs:` and `diverters:` are
   [Python mode recipes](../modes/rules.md), not YAML sections.
 - **[CobraPin and legacy OPP boards](../hardware/cobrapin.md):** switches, coils,
   hardware rules, LEDs and lamps, tested against mock boards that answer as a real

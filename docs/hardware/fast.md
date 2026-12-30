@@ -7,11 +7,12 @@
     ([COMBAT](https://github.com/deathsave/combat)'s Nano, three I/O
     boards), playing games at the shop. The **Neuron**'s switches and coils
     (`controller: neuron`) pass MPF's Neuron scenarios, but haven't run a
-    machine yet. The **FAST Retro** controller (`controller: sys11`, `wpc89`
-    or `wpc95`, for Williams System 11 and WPC driver boards) is supported:
-    switches, coils, matrix lamps and GI strings, with the A/C relay overlay
-    described on the [System 11 page](system11.md). Retro is tested against
-    MPF's mock boards and specs, not yet on a physical machine. The Neuron's
+    machine yet. The **FAST Retro** controller (`controller: sys11`, for Williams
+    System 11 driver boards) is supported: switches, coils, matrix lamps and GI
+    strings, with the A/C relay overlay described on the
+    [System 11 page](system11.md). It's built for Swords of Vengeance and runs
+    that machine, and every push tests it against MPF's mock boards and specs. Retro on WPC
+    (`wpc89`, `wpc95`) comes with the first vukery game on a WPC machine. The Neuron's
     **EXP** expansion boards, and so the LEDs on them, come with the first
     game that has them.
 
@@ -41,7 +42,7 @@ fast:
 
 | Setting | Default | Notes |
 |---|---|---|
-| `controller` | (required) | `nano`, `neuron` (switches and coils, not yet run on a machine), or `sys11` / `wpc89` / `wpc95` for a FAST Retro controller (see [System 11](system11.md)) |
+| `controller` | (required) | `nano`, `neuron` (switches and coils, not yet run on a machine), or `sys11` for a FAST Retro controller on System 11 (see [System 11](system11.md)). `wpc89` and `wpc95` are refused until a vukery game has a WPC machine. |
 | `port` | `auto` | One device or a list. `auto` detects it (see below). |
 | `io_loop` | | Your I/O boards on a Nano or Neuron: a name for each, with its `model` and its `order` in the loop (starting at 1, no gaps). Leave out on a Retro controller. |
 | `baud` | `921600` | |
@@ -98,8 +99,8 @@ stops with an error if a rule breaks this.
 
 ### Retro numbers, matrix lamps and GI
 
-On a Retro controller (`controller: sys11`, `wpc89` or `wpc95`), switches,
-coils, matrix lamps and GI strings use System 11 / WPC numbers (`s11`, `DIP3`,
+On a Retro controller (`controller: sys11`), switches,
+coils, matrix lamps and GI strings use System 11 numbers (`s11`, `DIP3`,
 `c20`, `flrm`, `l12`, `G01`) instead of `io_loop` board names, and lights can
 use `subtype: matrix` and `subtype: gi`. The tables, `L1:` / `GI:` commands and
 the System 11 A/C relay overlay are on the [System 11 page](system11.md).
@@ -135,7 +136,7 @@ is older than this:
 Names vukery changed from MPF's are all in [one table](../getting-started/coming-from-mpf.md).
 
 - The `fast:` section and the switch and coil numbers work on Nano and Neuron,
-  and Retro numbers on `sys11`, `wpc89` and `wpc95`.
+  and Retro numbers on `sys11`.
 - FAST Retro controllers, matrix lamps (`subtype: matrix`) and GI (`subtype: gi`)
   are supported (see [System 11](system11.md)). The Neuron's EXP boards and FAST
   audio, DMD and segment displays aren't supported.

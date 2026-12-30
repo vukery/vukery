@@ -1,4 +1,5 @@
-"""FAST Retro controllers (``wpc95`` and ``sys11``, like Swords of Vengeance's System 11).
+"""FAST Retro controllers (``sys11``, like Swords of Vengeance's System 11). MPF's scenario runs
+as ``wpc95``; vukery runs it as ``sys11``, as it has no WPC game yet.
 
 Uses MPF's ``test_Fast_Retro.py`` expected wire traffic and ``retro.yaml`` (imported
 verbatim), plus a ``sys11`` board wired with Swords of Vengeance's own numbers.
@@ -32,7 +33,7 @@ def _mpf_startup() -> dict[str, str]:
     raise LookupError("No create_expected_commands in test_Fast_Retro.py")
 
 
-def _mock_retro(controller: str = "wpc95") -> MockFastNetRetro:
+def _mock_retro(controller: str = "sys11") -> MockFastNetRetro:
     board = MockFastNetRetro(None)
     board.autorespond_commands[f"CH:{fast_defines.HARDWARE_KEY[controller]},FF"] = "CH:P"
     board.autorespond_commands["WD:3E8"] = "WD:P"  # vukery's default watchdog is 1000 ms
@@ -62,7 +63,7 @@ def describe_fast_retro_mpf():
     def it_sends_every_startup_command_mpf_expects(rig):  # MPF: TestFastRetro.setUp
         expect(rig.unsent("com3")).to_equal({})
         expect(rig.platform.is_retro).to_be_true()
-        expect(rig.platform.machine_type).to_equal("wpc95")
+        expect(rig.platform.machine_type).to_equal("sys11")
         expect(len(rig.platform.io_boards)).to_equal(1)
         board = rig.platform.io_boards[0]
         expect(board.switch_count).to_equal(96)
@@ -128,7 +129,7 @@ def describe_retro_fades():
         channel.set_fade(0.0, now - 1, 128 / 255, now)
         rig.settle()
         other = type(channel)("24", rig.platform, 33)
-        expect(channel.get_board_name()).to_equal("FAST Retro (WPC95)")
+        expect(channel.get_board_name()).to_equal("FAST Retro (SYS11)")
         expect(channel < other).to_be_true()
         other.number = "10"
         expect(channel < other).to_be_false()
@@ -285,7 +286,7 @@ def _shutdown(loop, platform) -> None:
     loop.close()
 
 
-@pytest.mark.parametrize("controller", ["sys11", "wpc89"])
+@pytest.mark.parametrize("controller", ["sys11"])
 def test_controller_types_connect(controller):
     loop = asyncio.new_event_loop()
     board = _mock_retro(controller)

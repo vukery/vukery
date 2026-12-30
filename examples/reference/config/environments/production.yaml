@@ -7,7 +7,7 @@ hardware:
 fast:
   is_debugging: false             # log every serial message (default: false)
   net:
-    controller: nano              # nano, neuron, or sys11, wpc89, wpc95 (a FAST Retro controller)
+    controller: nano              # nano, neuron, or sys11 (a FAST Retro controller on System 11)
     port: auto                    # auto (the default), or the serial port(s): /dev/ttyACM0
     baud: 921600                  # default: 921600
     is_debugging: false           # default: false
@@ -46,7 +46,7 @@ cobrapin:                         # with hardware: platform: cobrapin (this mach
   is_debugging: false             # log every serial message (default: false)
 
 # The System 11 A/C relay overlay, for a System 11 machine on a FAST Retro controller
-# (set fast.net.controller: sys11, wpc89 or wpc95; shown here like cobrapin: above).
+# (set fast.net.controller: sys11; shown here like cobrapin: above).
 system11:
   ac_relay_driver: c_left_flipper_hold  # required: relay coil (here a real coil with hold power 1.0)
   ac_relay_delay_ms: 75                 # ms to wait for the relay with no switch (default: 75ms)

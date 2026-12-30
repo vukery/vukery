@@ -16,7 +16,7 @@ fast:
     net:
         port: com3
         is_debugging: true
-        controller: wpc95
+        controller: sys11  # vukery: MPF's scenario is wpc95; vukery has no WPC game yet
         will_mute_unconfigured_switches: true  # Until tests are updated
 
 switches:

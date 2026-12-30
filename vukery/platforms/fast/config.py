@@ -12,7 +12,9 @@ from typing import Any, cast
 from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.yaml_values import mapping
 
-CONTROLLERS = ("nano", "neuron", "sys11", "wpc89", "wpc95")
+CONTROLLERS = ("nano", "neuron", "sys11")
+# FAST Retro's WPC controllers: no vukery game has a WPC machine to try them on yet
+NOT_YET = ("wpc89", "wpc95")
 UNSUPPORTED_PORTS = {"aud", "dmd", "seg", "emu", "exp_int"}
 # Every setting each part of fast: takes (MPF's names); anything else is refused.
 SETTINGS = frozenset({"net", "rgb", "is_debugging"})
@@ -120,6 +122,11 @@ def _hz(data: dict[str, Any], key: str) -> int:
 
 def _controller(data: dict[str, Any]) -> str:
     controller = str(data.get("controller", ""))
+    if controller in NOT_YET:
+        raise ConfigError(
+            f"fast: net: controller: {controller} (FAST Retro on WPC) isn't supported by vukery "
+            "yet: it comes with the first vukery game on a WPC machine. sys11 is"
+        )
     if controller not in CONTROLLERS:
         raise ConfigError(
             f"fast: net: controller must be one of {', '.join(CONTROLLERS)}, got {controller!r}"

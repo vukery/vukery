@@ -7,6 +7,18 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.9<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or
+  `sys11`. `wpc89` and `wpc95` are refused with a message saying they come with the first vukery
+  game on a WPC machine. MPF's Retro scenario runs as `sys11`.
+- **Swords of Vengeance is named as the proof** of System 11 support, on the System 11, FAST and
+  home pages, as [COMBAT](https://github.com/deathsave/combat) is for the Nano and Grand Prix
+  for OPP boards. It has run on the machine on vukery, so the docs no longer say Retro hasn't
+  run a real machine.
+- **The System 11 overlay is vukery's own code now:** reworked from MPF's, it's checked like the rest
+  of vukery (types, lint, size rules), with what it does unchanged.
+
 ## 0.3.9 (2026-12-29)
 
 - **FAST Retro controllers and Williams System 11:** `fast: net: controller:`
