@@ -1,4 +1,4 @@
-# Copied from the Mission Pinball Framework (MPF) 0.57.6:
+# Based on the Mission Pinball Framework (MPF) 0.57.6, reworked for vukery:
 # https://github.com/missionpinball/mpf/blob/9ef886f4f263db44704f09a87bfd11229036ab5c/mpf/platforms/system11.py
 # Copyright (c) The Mission Pinball Framework team and other contributors.
 # MIT License: see vukery/_mpf/NOTICE.
@@ -32,6 +32,9 @@ from vukery.platforms.interfaces import PlatformHost
 TICK_SECONDS = 0.01           # 100 Hz, MPF's default_platform_hz
 RELAY_REPORT_MS = 20          # ms for FAST's virtual relay switch to report closed / open
 RELAY_DELAY_CALL = 'system11_ac_relay'  # one named clock call, replaced on each transition
+
+# A queued request: the board's driver (FAST's, untyped here) and what to do with it
+Queued = tuple[Any, "DriverAction"]
 
 SETTINGS = frozenset({
     "ac_relay_driver",
@@ -122,6 +125,17 @@ class DriverAction:
 class _SideState(Logs):
     """The relay's two sides, their queues and which one is live (MPF's trackers)."""
 
+    a_side_queue: set[Queued]
+    c_side_queue: set[Queued]
+    drivers_holding_a_side: set[Any]
+    drivers_holding_c_side: set[Any]
+    relay_switch: Any
+    ac_relay_driver: Any
+    drivers: dict[str, Any]
+    handlers: list[Any]
+    events: Any
+    tick_timer: Any
+
     def __init__(self, host: PlatformHost, config: System11Config, platform: Any) -> None:
         """Initialize the board."""
         self.host, self.config, self.platform = host, config, platform
@@ -136,19 +150,52 @@ class _SideState(Logs):
         self.prefer_a_side, self.ac_relay_driver = True, None
         self.drivers, self.handlers, self.events, self.tick_timer = {}, [], None, None
 
+    # Each side's work, defined by the classes below: the relay switching, the queues, the tick
+    def tick(self) -> None:
+        """Service the queues (``_DriverQueues``)."""
+        raise NotImplementedError
+
+    def driver_action(self, driver: Any, action: DriverAction, side: str) -> None:
+        """Queue a driver's action on its side (``_DriverQueues``)."""
+        raise NotImplementedError
+
+    def _enable_a_side(self) -> None:
+        raise NotImplementedError
+
+    def _enable_c_side(self) -> None:
+        raise NotImplementedError
+
+    def _on_a_side_enabled(self, **_: Any) -> None:
+        raise NotImplementedError
+
+    def _on_c_side_enabled(self, **_: Any) -> None:
+        raise NotImplementedError
+
+    def _service_a_side(self) -> None:
+        raise NotImplementedError
+
+    def _service_c_side(self) -> None:
+        raise NotImplementedError
+
+    def _disable_all_a_side_drivers(self) -> None:
+        raise NotImplementedError
+
+    def _disable_all_c_side_drivers(self) -> None:
+        raise NotImplementedError
+
     @property
-    def a_side_active(self):
+    def a_side_active(self) -> bool:
         """Return if A side cannot be switched off right away."""
         done = self.a_side_done_time + self.debounce_secs > self.host.now()
         return bool(self.drivers_holding_a_side or done)
 
     @property
-    def a_side_busy(self):
+    def a_side_busy(self) -> bool:
         """Return if A side has queued work or cannot be switched off."""
-        return self.a_side_active or self.a_side_queue
+        return self.a_side_active or bool(self.a_side_queue)
 
     @property
-    def a_side_enabled(self):
+    def a_side_enabled(self) -> bool:
         """Return true if the A side is currently enabled."""
         if self.ac_relay_in_transition:
             return False
@@ -157,29 +204,29 @@ class _SideState(Logs):
         return self._a_side_enabled
 
     @property
-    def c_side_active(self):
+    def c_side_active(self) -> bool:
         """Return if C side cannot be switched off right away."""
         done = self.c_side_done_time + self.debounce_secs > self.host.now()
         return bool(self.drivers_holding_c_side or done)
 
     @property
-    def c_side_busy(self):
+    def c_side_busy(self) -> bool:
         """Return if C side has queued work or cannot be switched off."""
-        return self.c_side_active or self.c_side_queue
+        return self.c_side_active or bool(self.c_side_queue)
 
     @property
-    def c_side_enabled(self):
+    def c_side_enabled(self) -> bool:
         """Return true if the C side is currently enabled."""
         if self.relay_switch:
             # Never enabled if the relay is in transition
-            return not self.ac_relay_in_transition and self.relay_switch.state
+            return not self.ac_relay_in_transition and bool(self.relay_switch.state)
         return self._c_side_enabled
 
 
 class _Lifecycle(_SideState):
     """Starting and stopping the overlay: relay driver, switch and preference events."""
 
-    def start(self, events, coils, switches) -> None:
+    def start(self, events: Any, coils: Any, switches: Any) -> None:
         """Attach to the machine's events, relay coil and relay switch, and start ticking."""
         self.ac_relay_driver = self._relay_coil(coils)
         name = self.config.ac_relay_switch
@@ -201,7 +248,7 @@ class _Lifecycle(_SideState):
         self.handlers = []
         self.events = None
 
-    def _relay_coil(self, coils):
+    def _relay_coil(self, coils: Any) -> Any:
         """The A/C relay coil, verified able to hold at full power (MPF's check)."""
         coil = coils.get(self.config.ac_relay_driver)
         if coil is None:
@@ -211,7 +258,7 @@ class _Lifecycle(_SideState):
         coil.hold_power(1.0)
         return coil
 
-    def _listen_relay(self, events) -> None:
+    def _listen_relay(self, events: Any) -> None:
         """Watch the relay switch and set FAST's virtual relay switch (mode 25) on it."""
         if self.relay_switch is None:
             return
@@ -225,7 +272,7 @@ class _Lifecycle(_SideState):
             self.log.debug("Configuring A/C Select Relay switch %s", self.relay_switch)
             driver.set_relay(self.relay_switch.hw, RELAY_REPORT_MS, RELAY_REPORT_MS)
 
-    def _listen_preferences(self, events) -> None:
+    def _listen_preferences(self, events: Any) -> None:
         """Listen for the prefer-A and prefer-C events."""
         self.handlers.append(
             events.add_handler(self.config.prefer_a_side_event, self._prefer_a_side)
@@ -238,12 +285,12 @@ class _Lifecycle(_SideState):
             self.config.prefer_a_side_event, self.config.prefer_c_side_event,
         )
 
-    def _prefer_a_side(self, **kwargs):
+    def _prefer_a_side(self, **_: Any) -> None:
         """Prefer A side from now on and switch to it when free."""
         self.prefer_a_side = True
         self._enable_a_side()
 
-    def _prefer_c_side(self, **kwargs):
+    def _prefer_c_side(self, **_: Any) -> None:
         """Prefer C side from now on and switch to it when free."""
         self.prefer_a_side = False
         self._enable_c_side()
@@ -252,15 +299,15 @@ class _Lifecycle(_SideState):
 class _Rules(_Lifecycle):
     """Coils and hardware rules on the overlay (MPF's pass-through and System11Driver wrap)."""
 
-    async def get_hw_switch_states(self):
+    async def get_hw_switch_states(self) -> Any:
         """Get initial hardware state from the underlying platform."""
         return await self.platform.get_hw_switch_states()
 
-    def configure_switch(self, number: str, config, platform_settings=None):
+    def configure_switch(self, number: str, config: Any, platform_settings: Any = None) -> Any:
         """Configure switch on the underlying platform."""
         return self.platform.configure_switch(number, config, platform_settings)
 
-    def configure_driver(self, config, number: str, platform_settings=None):
+    def configure_driver(self, config: Any, number: str, platform_settings: Any = None) -> Any:
         """Configure a driver; ``...a`` and ``...c`` numbers share an A/C relay side."""
         number_str = str(number)
         if number_str and number_str[-1].lower() in ('a', 'c'):
@@ -270,7 +317,7 @@ class _Rules(_Lifecycle):
             return System11Driver(number, self.drivers[number_str], self, side)
         return self.platform.configure_driver(config, number_str, platform_settings)
 
-    def _cache_driver(self, config, number_str, platform_settings) -> None:
+    def _cache_driver(self, config: Any, number_str: str, platform_settings: Any) -> None:
         """Configure the underlying driver once, the first time its base number is seen."""
         if number_str not in self.drivers:
             self.drivers[number_str] = self.platform.configure_driver(
@@ -278,7 +325,7 @@ class _Rules(_Lifecycle):
             )
 
     @staticmethod
-    def _check_if_driver_is_capable_for_rule(driver):
+    def _check_if_driver_is_capable_for_rule(driver: Any) -> None:
         """Refuse a hardware rule on an A/C-switched driver (its relay must switch first)."""
         if isinstance(driver, System11Driver):
             raise ConfigError(
@@ -287,23 +334,23 @@ class _Rules(_Lifecycle):
                 "(@on.switch + coil.pulse()) or put a hardware rule on a non-switched coil."
             )
 
-    def set_pulse_on_hit_and_release_rule(self, enable_switch, coil):
+    def set_pulse_on_hit_and_release_rule(self, enable_switch: Any, coil: Any) -> None:
         """Configure a pulse-on-hit-and-release rule on a non-switched driver."""
         self._check_if_driver_is_capable_for_rule(coil.hw_driver)
         self.platform.set_pulse_on_hit_and_release_rule(enable_switch, coil)
 
-    def set_pulse_on_hit_and_enable_and_release_rule(self, enable_switch, coil):
+    def set_pulse_on_hit_and_enable_and_release_rule(self, enable_switch: Any, coil: Any) -> None:
         """Configure a pulse-then-hold rule on a non-switched driver."""
         self._check_if_driver_is_capable_for_rule(coil.hw_driver)
         self.platform.set_pulse_on_hit_and_enable_and_release_rule(enable_switch, coil)
 
     def set_pulse_on_hit_and_release_and_disable_rule(
         self,
-        enable_switch,
-        eos_switch,
-        coil,
-        repulse_settings=None,
-    ):
+        enable_switch: Any,
+        eos_switch: Any,
+        coil: Any,
+        repulse_settings: Any = None,
+    ) -> None:
         """Configure a pulse rule cut by an off switch on a non-switched driver."""
         self._check_if_driver_is_capable_for_rule(coil.hw_driver)
         self.platform.set_pulse_on_hit_and_release_and_disable_rule(
@@ -312,23 +359,23 @@ class _Rules(_Lifecycle):
 
     def set_pulse_on_hit_and_enable_and_release_and_disable_rule(
         self,
-        enable_switch,
-        eos_switch,
-        coil,
-        repulse_settings=None,
-    ):
+        enable_switch: Any,
+        eos_switch: Any,
+        coil: Any,
+        repulse_settings: Any = None,
+    ) -> None:
         """Configure a pulse-then-hold rule cut by EOS on a non-switched driver."""
         self._check_if_driver_is_capable_for_rule(coil.hw_driver)
         self.platform.set_pulse_on_hit_and_enable_and_release_and_disable_rule(
             enable_switch, eos_switch, coil, repulse_settings
         )
 
-    def set_pulse_on_hit_rule(self, enable_switch, coil):
+    def set_pulse_on_hit_rule(self, enable_switch: Any, coil: Any) -> None:
         """Configure a pulse-on-hit rule on a non-switched driver."""
         self._check_if_driver_is_capable_for_rule(coil.hw_driver)
         self.platform.set_pulse_on_hit_rule(enable_switch, coil)
 
-    def clear_hw_rule(self, switch, coil):
+    def clear_hw_rule(self, switch: Any, coil: Any) -> None:
         """Clear a rule on a non-switched driver."""
         self._check_if_driver_is_capable_for_rule(coil.hw_driver)
         self.platform.clear_hw_rule(switch, coil)
@@ -337,14 +384,14 @@ class _Rules(_Lifecycle):
 class _DriverQueues(_Rules):
     """Side queues, their priorities and the 100 Hz tick (MPF's ``tick`` / ``driver_action``)."""
 
-    def tick(self):
+    def tick(self) -> None:
         """Service queues and return to the preferred side when the other is idle."""
         if self.prefer_a_side:
             self._tick_prefer_a()
         else:
             self._tick_prefer_c()
 
-    def _tick_prefer_a(self):
+    def _tick_prefer_a(self) -> None:
         """Tick when A side is preferred."""
         if self.a_side_queue:
             self._service_a_side()
@@ -353,7 +400,7 @@ class _DriverQueues(_Rules):
         elif self.c_side_enabled and not self.c_side_active:
             self._enable_a_side()
 
-    def _tick_prefer_c(self):
+    def _tick_prefer_c(self) -> None:
         """Tick when C side is preferred."""
         if self.c_side_queue:
             self._service_c_side()
@@ -362,7 +409,7 @@ class _DriverQueues(_Rules):
         elif self.a_side_enabled and not self.a_side_active:
             self._enable_c_side()
 
-    def driver_action(self, driver, action: DriverAction, side: str):
+    def driver_action(self, driver: Any, action: DriverAction, side: str) -> None:
         """Queue a driver action on its side and run it now if that side can run."""
         if side not in ('A', 'C'):
             raise ConfigError(f"Invalid side {side}")
@@ -371,7 +418,7 @@ class _DriverQueues(_Rules):
         else:
             self._queue_prefer_c(driver, action, side)
 
-    def _queue_prefer_a(self, driver, action: DriverAction, side: str) -> None:
+    def _queue_prefer_a(self, driver: Any, action: DriverAction, side: str) -> None:
         """Queue an action when A side is preferred (MPF's prefer_a_side branch)."""
         if side == 'A':
             self.a_side_queue.add((driver, action))
@@ -382,14 +429,14 @@ class _DriverQueues(_Rules):
             if not self.ac_relay_in_transition and not self.a_side_busy:
                 self._service_c_side()
 
-    def _queue_prefer_c(self, driver, action: DriverAction, side: str) -> None:
+    def _queue_prefer_c(self, driver: Any, action: DriverAction, side: str) -> None:
         """Queue an action when C side is preferred (MPF's not prefer_a_side branch)."""
         if side == 'C':
             self._queue_c_when_c_preferred(driver, action)
         else:
             self._queue_a_when_c_preferred(driver, action)
 
-    def _queue_c_when_c_preferred(self, driver, action: DriverAction) -> None:
+    def _queue_c_when_c_preferred(self, driver: Any, action: DriverAction) -> None:
         """Queue a C-side flasher action, dropping it if A is busy and not queued."""
         queue_c = self.config.will_queue_c_side_while_preferred
         if (self.a_side_queue or not self.c_side_enabled) and not queue_c:
@@ -398,7 +445,7 @@ class _DriverQueues(_Rules):
         if not self.ac_relay_in_transition:
             self._service_c_side()
 
-    def _queue_a_when_c_preferred(self, driver, action: DriverAction) -> None:
+    def _queue_a_when_c_preferred(self, driver: Any, action: DriverAction) -> None:
         """Queue an A-side action, dropping queued C actions to switch faster."""
         self.a_side_queue.add((driver, action))
         if not self.config.will_queue_c_side_while_preferred:
@@ -410,7 +457,7 @@ class _DriverQueues(_Rules):
 class _RelaySwitching(_DriverQueues):
     """Switching the A/C relay and moving work between the A and C sides (MPF's switching)."""
 
-    def _enable_ac_relay(self):
+    def _enable_ac_relay(self) -> None:
         """Energize the A/C relay (C side on) and mark both sides off until it settles."""
         self.ac_relay_driver.enable()
         self.ac_relay_in_transition = True
@@ -421,7 +468,7 @@ class _RelaySwitching(_DriverQueues):
                 RELAY_DELAY_CALL, self.config.ac_relay_delay_ms, self._on_c_side_enabled
             )
 
-    def _disable_ac_relay(self):
+    def _disable_ac_relay(self) -> None:
         """De-energize the A/C relay (A side on) and mark both sides off until it settles."""
         self.ac_relay_driver.disable()
         self.ac_relay_in_transition = True
@@ -434,13 +481,13 @@ class _RelaySwitching(_DriverQueues):
                 RELAY_DELAY_CALL, self.config.ac_relay_delay_ms, self._on_a_side_enabled
             )
 
-    def _enable_a_side(self):
+    def _enable_a_side(self) -> None:
         if self.prefer_a_side:
             self._enable_a_side_when_preferred()
         else:
             self._enable_a_side_when_c_preferred()
 
-    def _enable_a_side_when_preferred(self):
+    def _enable_a_side_when_preferred(self) -> None:
         """Switch to A when preferred, once C is no longer active."""
         if self.a_side_enabled or self.ac_relay_in_transition:
             return
@@ -453,14 +500,14 @@ class _RelaySwitching(_DriverQueues):
         else:
             self._on_a_side_enabled()
 
-    def _enable_a_side_when_c_preferred(self):
+    def _enable_a_side_when_c_preferred(self) -> None:
         """Switch to A while C is preferred only when C is idle."""
         if not self.ac_relay_in_transition and not self.a_side_enabled and not self.c_side_busy:
             self._disable_ac_relay()
         elif self.a_side_enabled and self.a_side_queue:
             self._service_a_side()
 
-    def _on_a_side_enabled(self):
+    def _on_a_side_enabled(self, **_: Any) -> None:
         self.ac_relay_in_transition = False
         # If A side has no queue and is not preferred, return to C side
         if not self.a_side_queue and not self.prefer_a_side:
@@ -470,13 +517,13 @@ class _RelaySwitching(_DriverQueues):
         self._a_side_enabled = True
         self._service_a_side()
 
-    def _enable_c_side(self):
+    def _enable_c_side(self) -> None:
         if self.prefer_a_side:
             self._enable_c_side_when_a_preferred()
         else:
             self._enable_c_side_when_c_preferred()
 
-    def _enable_c_side_when_a_preferred(self):
+    def _enable_c_side_when_a_preferred(self) -> None:
         """Switch to C when A is preferred, once A is no longer active."""
         if self.c_side_enabled or self.ac_relay_in_transition:
             return
@@ -489,14 +536,14 @@ class _RelaySwitching(_DriverQueues):
         else:
             self._on_c_side_enabled()
 
-    def _enable_c_side_when_c_preferred(self):
+    def _enable_c_side_when_c_preferred(self) -> None:
         """Switch to C while C is preferred only when A is idle."""
         if not self.ac_relay_in_transition and not self.c_side_enabled and not self.a_side_busy:
             self._enable_ac_relay()
         elif self.c_side_enabled and self.c_side_queue:
             self._service_c_side()
 
-    def _on_c_side_enabled(self):
+    def _on_c_side_enabled(self, **_: Any) -> None:
         self.ac_relay_in_transition = False
         # If C side is not preferred and has no queue, return to A side
         if not self.c_side_queue and self.prefer_a_side:
@@ -510,7 +557,7 @@ class _RelaySwitching(_DriverQueues):
 class System11OverlayPlatform(_RelaySwitching):
     """Overlay platform to drive System 11 machines using a FAST Retro controller."""
 
-    def _service_a_side(self):
+    def _service_a_side(self) -> None:
         if not self.a_side_queue:
             return
         if not self.a_side_enabled:
@@ -520,7 +567,7 @@ class System11OverlayPlatform(_RelaySwitching):
             driver, action = self.a_side_queue.pop()
             self._run_a_side_action(driver, action)
 
-    def _run_a_side_action(self, driver, action: DriverAction) -> None:
+    def _run_a_side_action(self, driver: Any, action: DriverAction) -> None:
         """Run one A-side action on its driver and track holds or busy-until time."""
         if action.timed_enable:
             self._a_timed_or_pulse(driver, action, timed=True)
@@ -533,7 +580,7 @@ class System11OverlayPlatform(_RelaySwitching):
             driver.disable()
             self.drivers_holding_a_side.discard(driver)
 
-    def _a_timed_or_pulse(self, driver, action: DriverAction, timed: bool) -> None:
+    def _a_timed_or_pulse(self, driver: Any, action: DriverAction, timed: bool) -> None:
         """Pulse or timed-enable on A, holding the A side until it's due to be done."""
         if timed:
             wait_ms = driver.timed_enable(action.pulse_settings, action.hold_settings) or 0
@@ -544,7 +591,7 @@ class System11OverlayPlatform(_RelaySwitching):
         wait_secs = (duration + wait_ms) / 1000.0
         self.a_side_done_time = max(self.a_side_done_time, self.host.now() + wait_secs)
 
-    def _service_c_side(self):
+    def _service_c_side(self) -> None:
         if not self.c_side_queue:
             return
         if self.ac_relay_in_transition or self.a_side_busy:
@@ -556,7 +603,7 @@ class System11OverlayPlatform(_RelaySwitching):
             driver, action = self.c_side_queue.pop()
             self._run_c_side_action(driver, action)
 
-    def _run_c_side_action(self, driver, action: DriverAction) -> None:
+    def _run_c_side_action(self, driver: Any, action: DriverAction) -> None:
         """Run one C-side action on its driver and track holds or busy-until time."""
         if action.timed_enable:
             self._c_timed_or_pulse(driver, action, timed=True)
@@ -569,7 +616,7 @@ class System11OverlayPlatform(_RelaySwitching):
             driver.disable()
             self.drivers_holding_c_side.discard(driver)
 
-    def _c_timed_or_pulse(self, driver, action: DriverAction, timed: bool) -> None:
+    def _c_timed_or_pulse(self, driver: Any, action: DriverAction, timed: bool) -> None:
         """Pulse or timed-enable on C, holding the C side for the pulse duration."""
         if timed:
             driver.timed_enable(action.pulse_settings, action.hold_settings)
@@ -581,14 +628,14 @@ class System11OverlayPlatform(_RelaySwitching):
         """Hold the C side busy for the pulse duration (MPF's C-side busy time)."""
         self.c_side_done_time = max(self.c_side_done_time, self.host.now() + duration_ms / 1000.0)
 
-    def _disable_all_c_side_drivers(self):
+    def _disable_all_c_side_drivers(self) -> None:
         if self.c_side_active:
             for driver in self.drivers_holding_c_side:
                 driver.disable()
             self.drivers_holding_c_side = set()
             self.c_side_done_time = 0
 
-    def _disable_all_a_side_drivers(self):
+    def _disable_all_a_side_drivers(self) -> None:
         if self.a_side_active:
             for driver in self.drivers_holding_a_side:
                 driver.disable()
@@ -603,7 +650,13 @@ class System11Driver:
     queues so the A/C relay switches sides first.
     """
 
-    def __init__(self, number, platform_driver, overlay, side) -> None:
+    def __init__(
+        self,
+        number: str,
+        platform_driver: Any,
+        overlay: _SideState,
+        side: str,
+    ) -> None:
         """Initialize driver."""
         self.number = number
         self.config = platform_driver.config
@@ -611,32 +664,32 @@ class System11Driver:
         self.overlay = overlay
         self.side = side
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Pretty print."""
         return f"System11Driver.{self.number}"
 
-    def get_board_name(self):
+    def get_board_name(self) -> str:
         """Return name of driver board."""
         return self.platform_driver.get_board_name()
 
-    def pulse(self, pulse_settings):
+    def pulse(self, pulse_settings: Any) -> int:
         """Pulse driver through the relay; returns -1 since the start time depends on the relay."""
         self.overlay.driver_action(
             self.platform_driver, DriverAction(pulse_settings, None), self.side
         )
         return -1
 
-    def enable(self, pulse_settings, hold_settings):
+    def enable(self, pulse_settings: Any, hold_settings: Any) -> None:
         """Enable driver through the relay."""
         self.overlay.driver_action(
             self.platform_driver, DriverAction(pulse_settings, hold_settings), self.side
         )
 
-    def disable(self):
+    def disable(self) -> None:
         """Disable driver through the relay."""
         self.overlay.driver_action(self.platform_driver, DriverAction(None, None), self.side)
 
-    def timed_enable(self, pulse_settings, hold_settings):
+    def timed_enable(self, pulse_settings: Any, hold_settings: Any) -> None:
         """Pulse and hold for a duration through the relay."""
         self.overlay.driver_action(
             self.platform_driver, DriverAction(pulse_settings, hold_settings, True), self.side

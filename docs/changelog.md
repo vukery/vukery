@@ -16,6 +16,8 @@ The latest is **<!--version-->0.3.9<!--/version-->**. Check yours with `vuk --ve
   home pages, as [COMBAT](https://github.com/deathsave/combat) is for the Nano and Grand Prix
   for OPP boards. It has run on the machine on vukery, so the docs no longer say Retro hasn't
   run a real machine.
+- **The System 11 overlay is vukery's own code now:** reworked from MPF's, it's checked like the rest
+  of vukery (types, lint, size rules), with what it does unchanged.
 
 ## 0.3.9 (2026-12-29)
 

@@ -84,7 +84,6 @@ extend-exclude = [
     "vukery/platforms/fast/fast_port_detector.py",
     "vukery/platforms/fast/fast_switch.py",
     "vukery/platforms/fast/fast.py",
-    "vukery/platforms/system11.py",
 ]
 
 [tool.ruff.lint]
@@ -122,7 +121,6 @@ exclude = [
     "vukery/platforms/fast/fast_port_detector.py",
     "vukery/platforms/fast/fast_switch.py",
     "vukery/platforms/fast/fast.py",
-    "vukery/platforms/system11.py",
 ]
 
 [tool.coverage.run]
