@@ -32,6 +32,11 @@ The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --v
   what's under the show shows again before the show ends.
 - **The shows page says to convert each MPF YAML show to an `@show`,** with one converted.
 
+- **Coming from MPF says how to move a game's screens and logic:** account for every screen,
+  animation, video and effect in the old media controller; shows, ball saves and multiballs
+  become Python; MPF's logic blocks come from parts. A new machine's `AGENTS.md` says the same,
+  and that a game nobody has seen in `vuk me` isn't done.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or

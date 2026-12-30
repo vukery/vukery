@@ -29,7 +29,11 @@ with the short version in its `AGENTS.md`.
   Any other is an error.
 - **Multiballs, ball saves, ball holds, player variables and shows are
   Python,** declared on the mode they belong to. MPF's YAML for them works, so a
-  game can move over a piece at a time, but new ones aren't written that way.
+  game can move over a piece at a time, but new ones aren't written that way, and a
+  migration converts it: [`vuk what smells`](../tools/smells.md) lists what's left.
+- **A game builds from vukery's parts,** and MPF's logic blocks, timers and shot
+  profiles from them ([Rules from parts](../modes/rules.md)), never from a copy of
+  MPF's engines.
 
 ## How a mode is written
 
@@ -362,6 +366,7 @@ A coding agent sees what `vuk me` shows by running
 `print(await machine.media.screenshots())` in it with
 [`vuk with`](../tools/cli.md#vuk-with): every window, saved in `data/screenshots/`. Look at
 the scenes there, not only at the specs: a scene that's never seen is easy to get wrong.
+Where `vuk me` can't open a window, the game hasn't been seen, and isn't done.
 
 ## Code layout
 

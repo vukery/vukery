@@ -46,13 +46,21 @@ vuk over --logs         # the machine's last game, played again here, with both 
 - **YAML, in `config/`, is for the hardware,** displays, sounds' settings and
   operator settings, each section in its own file. A switch, coil or light that
   isn't in the machine yet is `is_wired: false`: never make up a number.
+- **Everything a game does is Python:** shows are `@show` functions, and ball saves,
+  multiballs, ball holds and player variables are declared on the mode they belong to.
+  MPF's YAML for them still loads, only so an MPF game runs while it moves: convert it.
+  `vuk what smells` lists what's left.
+- **Build from vukery's parts** (`Shot`, `Bank`, `Counter`, `Ladder`, `Multiball`…), and
+  MPF's logic blocks, timers and shot profiles from them (vukery.com's Rules from parts).
+  Never a copy of MPF's engines in `modes/shared/`: `vuk what smells` names those too.
 - **Every switch and light has a place in `config/dashboard.yaml`,** so `vuk me`
   shows the whole machine: `[x, y]` from 0 to 1, from the bottom-left of
   `assets/images/playfield.jpg`. Write them from the picture, or drag them in
   `vuk me`.
 - **Look at what you made.** With `vuk me` running, `vuk with see.py` runs a script in the
   game; `print(await machine.media.screenshots())` in it saves every window in
-  `data/screenshots/`. Look at the scenes there, not only at the specs.
+  `data/screenshots/`. Look at the scenes there, not only at the specs. If `vuk me` can't
+  open a window where you are, you haven't seen the game: say so, and don't call it done.
 - **Assets** are used by file name: `assets/sounds/voice/jackpot.ogg` is
   `self.play_sound("jackpot")`.
 - **A sound on a switch or an event is an entry in the mode's `sounds`
