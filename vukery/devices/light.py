@@ -20,7 +20,7 @@ from typing import Any, cast
 
 from vukery.core.errors import ConfigError, unknown_settings
 from vukery.core.log import Logs
-from vukery.core.yaml_values import number_of, yes_or_no
+from vukery.core.yaml_values import names, number_of, yes_or_no
 from vukery.devices.color_names import NAMED_RGB_COLORS
 
 COLOR_NAMES = {"r": "red", "g": "green", "b": "blue", "w": "white"}
@@ -81,6 +81,7 @@ class LightConfig:
     default_on_color: str = "ffffff"
     fade_ms: int | None = None
     is_wired: bool = True   # false: not yet, so the hardware never hears of it
+    tags: tuple[str, ...] = ()  # each tag is a light group of the lights with it, in config order
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> LightConfig:
@@ -92,6 +93,7 @@ class LightConfig:
             key: (str(value) if key in ("number", "start_channel") else value)
             for key, value in data.items()
         }
+        values["tags"] = names(data.get("tags"), f"lights: {name}: tags")
         if not yes_or_no(data.get("is_wired", True), f"lights: {name}: is_wired"):
             # how it's going to be connected (its channels, the light before it…) comes later
             values = {key: value for key, value in values.items() if key not in CONNECTION}

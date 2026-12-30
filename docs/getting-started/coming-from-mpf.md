@@ -26,6 +26,40 @@ Godot `canvas_item` shader is ported to line by line. What a GMC node draws in
 `_draw()` becomes [shapes](../media/scenes.md#shapes-line-polygon-circle-arc),
 named after the same calls.
 
+### Account for every one
+
+Before calling a migration done, list what the old media controller draws and
+say where each went. In a GMC (Godot) project, open every `.tscn` in it and
+note each:
+
+- **screen** (a slide, or a `Control` menu or overlay): a [scene](../media/scenes.md),
+  with the same layout and the same values;
+- **picture or text**: an `Image` or `Text`;
+- **video** (`VideoStreamPlayer`, a cutscene): a `Video`;
+- **animation** (`AnimationPlayer`, a `Tween`, `AnimatedSprite2D` frames): a
+  [move, blink or appearing](../media/scenes.md#animations-moves-blinks-and-appearing),
+  or nested scenes shown in turn;
+- **effect** (`ShaderMaterial`, `CPUParticles2D` / `GPUParticles2D`, an
+  `_draw()`): a [shader](../media/scenes.md#shader) (particles too, as sparks
+  in it) or [shapes](../media/scenes.md#shapes-line-polygon-circle-arc).
+
+An MPF-MC game's slides and widgets go the same way. Nothing is left as "static"
+or "simplified" without saying what it was and why.
+
+## Moving the logic
+
+Everything a game does is Python, as if it had been written for vukery: the MPF
+version says how it should behave, never how the code is laid out.
+
+- **Shows** become `@show` functions in `shows.py` (one
+  [converted](../media/shows.md#mpfs-yaml-shows)); ball saves, multiballs, ball
+  holds and player variables are declared on the mode they belong to. MPF's YAML
+  for them still loads while a game moves, and
+  [`vuk what smells`](../tools/smells.md) lists what's left.
+- **MPF's logic blocks, timers, shot profiles and sequence shots** are a few
+  lines of a mode, from vukery's parts: see [Rules from parts](../modes/rules.md).
+  A copy of MPF's engine for one of them is a smell.
+
 ## In game code
 
 | Where | MPF | vukery |

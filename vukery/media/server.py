@@ -8,6 +8,7 @@ changed.
 
 import asyncio
 import contextlib
+import errno
 import json
 import random
 from collections.abc import Callable, Collection
@@ -20,7 +21,7 @@ from vukery.core.cue import Cue
 from vukery.core.errors import ConfigError
 from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
-from vukery.media import dashboard, fonts, images, protocol, shaders, videos
+from vukery.media import dashboard, fonts, images, ports, protocol, shaders, videos
 from vukery.media.scenes import Move, Scene, images_in, shaders_in, videos_in
 from vukery.media.sounds import Sound
 
@@ -771,12 +772,19 @@ class MediaServer(_Screenshotting):
         self.shaders = shaders.to_data(game_dir)
 
     async def serve(self) -> None:
-        self._server = await asyncio.start_server(
-            self._connection,
-            "127.0.0.1",
-            self.port,
-            limit=protocol.LINE_LIMIT,
-        )
+        """Listen for media controllers. A port that's taken ends the run with one line, saying
+        what holds it."""
+        try:
+            self._server = await asyncio.start_server(
+                self._connection,
+                "127.0.0.1",
+                self.port,
+                limit=protocol.LINE_LIMIT,
+            )
+        except OSError as e:
+            if e.errno != errno.EADDRINUSE:
+                raise
+            raise ports.taken(self.port) from None
         self.info_log("Media controllers can connect on 127.0.0.1:%s", self.port)
 
     async def _connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:

@@ -65,6 +65,40 @@ SPINS = """
 """
 
 
+HURRY = """
+    from vukery import Mode, on
+
+    TICKS, MORE = 30, 10
+
+
+    class Hurry(Mode):
+        start_on = "hurry_start"                  # MPF's start_running control event
+
+        def mode_start(self):
+            self.left = TICKS
+            self.every("tick", 1, self.tick)
+
+        def tick(self):
+            self.left -= 1
+            self.post("timer_hurry_tick", ticks_remaining=self.left)
+            if self.left <= 0:
+                self.post("timer_hurry_complete")
+                self.stop()
+
+        @on.event("hurry_add")                    # add, as MPF's add control event
+        def add(self):
+            self.left += MORE
+
+        @on.event("hurry_pause")                  # stop, without ending it
+        def pause(self):
+            self.cancel_delay("tick")
+
+        @on.event("hurry_resume")
+        def resume(self):
+            self.every("tick", 1, self.tick)
+"""
+
+
 @pytest.fixture
 def play(tmp_path):
     """A game of the lanes example with ``mode`` as its base mode, stopped after the spec."""
@@ -124,3 +158,32 @@ def describe_spinners():
         game.switch("s_lane_b", times=7)
         expect(game).to_have_posted("luxury_step", times=2)
         expect(game.player.score).to_equal(700)
+
+
+@pytest.fixture
+def timer(tmp_path):
+    """The lanes example with the hurry-up timer's mode in it."""
+    rig = GameRig(basic_machine(tmp_path, example="lanes", files={"modes/hurry/mode.py": HURRY}))
+    rig.start_game()
+    yield rig
+    rig.stop()
+
+
+def describe_mpfs_timer_with_its_control_events():
+    def it_ticks_and_ends(timer):
+        timer.post("hurry_start")
+        timer.advance(3)
+        expect(timer.last_posted("timer_hurry_tick")).to_equal({"ticks_remaining": 27})
+        timer.advance(27)
+        expect(timer).to_have_posted("timer_hurry_complete")
+        expect(timer.mode("hurry")).to_be_stopped()
+
+    def it_pauses_and_takes_more_time(timer):
+        timer.post("hurry_start")
+        timer.advance(5)
+        timer.post("hurry_pause")
+        timer.advance(10)
+        timer.post("hurry_add")
+        timer.post("hurry_resume")
+        timer.advance(1)
+        expect(timer.last_posted("timer_hurry_tick")).to_equal({"ticks_remaining": 34})

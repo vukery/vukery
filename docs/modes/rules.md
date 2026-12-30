@@ -55,6 +55,48 @@ class UnderRed(Mode):
         self.stop()
 ```
 
+### MPF's timer, with its control events
+
+A `timers:` entry that ticks, is started, paused and given more time by events, and
+posts its own events, is a small mode of its own: `self.every` is the tick, and
+cancelling it is the pause.
+
+```python
+from vukery import Mode, on
+
+TICKS, MORE = 30, 10
+
+
+class Hurry(Mode):
+    start_on = "hurry_start"                  # MPF's start_running control event
+
+    def mode_start(self):
+        self.left = TICKS
+        self.every("tick", 1, self.tick)
+
+    def tick(self):
+        self.left -= 1
+        self.post("timer_hurry_tick", ticks_remaining=self.left)
+        if self.left <= 0:
+            self.post("timer_hurry_complete")
+            self.stop()
+
+    @on.event("hurry_add")                    # add, as MPF's add control event
+    def add(self):
+        self.left += MORE
+
+    @on.event("hurry_pause")                  # stop, without ending it
+    def pause(self):
+        self.cancel_delay("tick")
+
+    @on.event("hurry_resume")
+    def resume(self):
+        self.every("tick", 1, self.tick)
+```
+
+`timer_hurry_tick` and `timer_hurry_complete` are MPF's names, so a scene or a show
+already listening for them works. A timer that only ends something is `stop_after`.
+
 ## Both flippers held
 
 Both flipper buttons down post `flipper_cancel`; held is a delay that letting either go
@@ -237,7 +279,11 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | MPF | vukery |
 |---|---|
 | `state_machines:` | a `Ladder` or `Counter` in a line; branching, a player variable, `match` and a keyed show ([State machines](groups.md#state-machines)) |
-| `timers:` | `stop_after`, `self.stop(after=)`, `self.delay`, `self.every`, `self.count_from` |
+| `timers:` | `stop_after`, `self.stop(after=)`, `self.delay`, `self.every`, `self.count_from`; with control events, [a small mode](#mpfs-timer-with-its-control-events) |
+| `shot_groups:` with `rotate_left_events` | a `Bank` with `rotate_left_on` / `rotate_right_on` ([lane change](groups.md#banks)) |
+| `shot_profiles:` with more states than lit and unlit | a `Ladder` on the shot's light, or a [state machine](groups.md#state-machines) |
+| `accruals:` (each, in any order) | a `Bank` |
+| `counters:` | a `Counter` |
 | `combo_switches:` (both flippers) | `flipper_cancel`, a delay, cancelled on either flipper's `_inactive` |
 | `sequence_shots:` | `Bank(..., is_in_order=True)`, a delay to start it over |
 | `spinners:` | the switch in `scoring`, and a `Counter` |

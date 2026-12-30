@@ -25,6 +25,7 @@ from itertools import chain
 from pathlib import Path
 from typing import Any, cast
 
+import vukery
 from vukery.core.config import GameConfig, load_game_config
 from vukery.core.cue import elevated
 from vukery.core.mode_loading import BUILT_IN_MODES, NOT_MODES, OPTIONAL_MODES, game_modes
@@ -33,6 +34,9 @@ from vukery.devices.color_names import NAMED_RGB_COLORS
 from vukery.event_names import NAMED_FOR_THE_MODE, POSTS, vukerys_own
 from vukery.modes.maintenance import Maintenance
 from vukery.sizes import too_big
+
+# vukery's own parts, which a game uses rather than writes
+PARTS = frozenset(vukery.__all__) - {"Mode", "on", "BLOCK", "__version__"}
 
 FINE = re.compile(r"#.*\bsmells fine\b")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -769,6 +773,63 @@ def mode_names(game: Game) -> Iterator[Smell]:
                 )
 
 
+# what a game declares in Python, on the mode it belongs to; MPF's YAML for it only keeps an MPF
+# game running while it moves
+PYTHON_SECTIONS = {
+    "ball_saves": "BallSave(...)",
+    "ball_holds": "BallHold(...)",
+    "multiballs": "Multiball(...)",
+    "player_vars": "player_vars = {...}",
+}
+# MPF's engines, which a game builds from vukery's parts instead
+MPF_ENGINES = frozenset({
+    "Timer", "ShotGroup", "ShotProfile", "Accrual", "SequenceShot", "Sequence", "StateMachine",
+    "ComboSwitch", "LogicBlock", "CounterLogic", "RandomPicker", "Randomizer", "QueueRelay",
+})
+
+
+def yaml_for_python(game: Game) -> Iterator[Smell]:
+    """MPF's YAML for what a vukery game writes in Python: shows, ball saves, multiballs…"""
+    for path in sorted((game.folder / "modes").rglob("*.yaml")):
+        yield Smell(
+            "Still MPF's YAML",
+            game.where(path, 1),
+            "a YAML show: write it as a @show in this mode's shows.py",
+        )
+    for section, declared in PYTHON_SECTIONS.items():
+        if game.config.data.get(section):
+            path, line = _section_line(game, section)
+            yield Smell(
+                "Still MPF's YAML",
+                game.where(path, line),
+                f"{section}: declare each on the mode it belongs to, {declared}",
+            )
+
+
+def _section_line(game: Game, section: str) -> tuple[Path, int]:
+    """The line that starts a config section."""
+    starts = re.compile(rf"{section}:")
+    for path in sorted((game.folder / "config").rglob("*.yaml")):
+        for number, line in enumerate(path.read_text().splitlines(), start=1):
+            if starts.match(line):
+                return path, number
+    return game.folder / "config", 0
+
+
+def own_parts(game: Game) -> Iterator[Smell]:
+    """A game's class named for one of vukery's parts, or for an MPF engine parts replace."""
+    for source in game.sources:
+        classes = [node for node in ast.walk(source.tree) if isinstance(node, ast.ClassDef)]
+        for node in classes:
+            if node.name in PARTS:
+                says = f"vukery has a {node.name}: use it (and its options) rather than your own"
+            elif node.name in MPF_ENGINES:
+                says = f"MPF's {node.name} is a few lines of a mode: see Rules from parts"
+            else:
+                continue
+            yield Smell("vukery has one", game.where(source.path, node.lineno), says)
+
+
 @dataclass(frozen=True)
 class Thing:
     """Something with a name that posts events named for it: a switch, a mode, a bank…"""
@@ -899,6 +960,8 @@ CHECKS = (
     cueless,
     own_chance,
     mode_names,
+    yaml_for_python,
+    own_parts,
 )
 
 

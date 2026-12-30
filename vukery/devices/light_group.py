@@ -67,3 +67,23 @@ class LightGroup:
     def remove(self, key: str | None, fade_ms: int | None = None) -> None:
         for light in self.lights:
             light.remove(key, fade_ms)
+
+
+def tagged_groups(
+    lights: Mapping[str, Light],
+    groups: Mapping[str, LightGroup],
+) -> dict[str, LightGroup]:
+    """A light group for each of the lights' tags (MPF's light tags), its lights in config order.
+    A tag can't be a light's name, or a group's ``light_groups:`` already has."""
+    tagged: dict[str, list[Light]] = {}
+    for light in lights.values():
+        for tag in light.config.tags:
+            tagged.setdefault(tag, []).append(light)
+
+    for tag, members in tagged.items():
+        if tag in lights or tag in groups:
+            raise ConfigError(
+                f"lights: {members[0].name}: tags: {tag} is already the name of a light or of "
+                "a light group in light_groups:. Tag it with another name"
+            )
+    return {tag: LightGroup(tag, members) for tag, members in tagged.items()}

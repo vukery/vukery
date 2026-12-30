@@ -19,7 +19,7 @@ from vukery.devices.drop_target import (
     DropTargetConfig,
 )
 from vukery.devices.light import Light, LightConfig
-from vukery.devices.light_group import LightGroup
+from vukery.devices.light_group import LightGroup, tagged_groups
 from vukery.devices.multiball import Multiball, MultiballConfig
 from vukery.devices.rules import AutofireCoil, Flipper
 from vukery.devices.segment_display import segment_displays
@@ -113,12 +113,18 @@ def _lights(machine: Machine) -> None:
         machine.lights[name] = light
     if not machine.is_platform_simulated() and (names := machine.not_wired()):
         machine.warning_log("Not wired yet, so left out: %s", ", ".join(names))
-    for name, members in machine.config.section("light_groups").items():
-        machine.light_groups[name] = LightGroup.from_yaml(name, members, machine.lights)
+    _light_groups(machine)
     machine.segment_displays = segment_displays(
         machine.config.section("segment_displays"),
         machine.events.post,
     )
+
+
+def _light_groups(machine: Machine) -> None:
+    """``light_groups:``, then a group for each of the lights' tags."""
+    for name, members in machine.config.section("light_groups").items():
+        machine.light_groups[name] = LightGroup.from_yaml(name, members, machine.lights)
+    machine.light_groups.update(tagged_groups(machine.lights, machine.light_groups))
 
 
 def _ball_devices(machine: Machine) -> None:

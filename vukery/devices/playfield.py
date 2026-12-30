@@ -14,7 +14,9 @@ As MPF's playfield device:
   the device that ejects to the playfield on the trough's way there), which
   asks the devices before it for a ball if it has none.
 
-Events: ``playfield_ball_count_change`` (``balls``, ``change``).
+Events: ``playfield_ball_count_change`` (``balls``, ``change``); ``playfield_active`` when a
+playfield switch shows a ball is loose while none was counted, and
+``unexpected_ball_on_playfield`` then if none was on its way (MPF's events).
 """
 
 import asyncio
@@ -160,10 +162,18 @@ class Playfield(Logs):
 
     def switch_hit(self) -> None:
         """A playfield switch: a ball's here. While it thought it had none, that confirms an
-        eject."""
+        eject, and posts ``playfield_active`` (and ``unexpected_ball_on_playfield`` if no ball
+        was on its way), as MPF's playfield does."""
         if self._balls <= 0:
-            self.ball_arrived()
+            self._now_active()
         self.machine.ball_search.playfield_active()
+
+    def _now_active(self) -> None:
+        was_expected = bool(self.incoming)
+        self.ball_arrived()
+        self.machine.events.post("playfield_active")
+        if not was_expected:
+            self.machine.events.post("unexpected_ball_on_playfield")
 
     # --- serving balls
 

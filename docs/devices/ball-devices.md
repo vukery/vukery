@@ -207,6 +207,8 @@ MPF's, each naming its target, source and device:
 | `balldevice_<name>_ball_missing`, `balldevice_ball_missing` | a ball it had is gone |
 | `balldevice_balls_available` | a device has a ball for a device waiting for one |
 | `playfield_ball_count_change` | the playfield's count changed (`balls`, `change`) |
+| `playfield_active` | a playfield switch shows a ball is loose while none was counted: the ball served has arrived (MPF's event) |
+| `unexpected_ball_on_playfield` | the same, when no ball was on its way to the playfield (MPF's event) |
 
 ## Coming from MPF
 

@@ -7,6 +7,39 @@ names that repeated their place, and made every yes or no a question (see
 
 The latest is **<!--version-->0.3.10<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A media port in use is one line, not a traceback:** `vuk me` and `vuk us` say the port is
+  taken, by which process and in which folder (from `lsof`), and how to go on (close it, or set
+  `media: port:`). Another `vuk me` left running was the usual reason.
+
+- **`playfield_active` and `unexpected_ball_on_playfield`** are posted, as MPF's playfield posts
+  them: when a playfield switch shows a ball is loose while none was counted, and then if none
+  was on its way.
+
+- **Lights take `tags:`,** as MPF's do: each tag is a light group of the lights with it, in config
+  order, so `self.light("gi", "white")` and a show's columns take it as they take a group.
+
+- **Scenes take color names,** as lights do: `Text(color="white")`, `Circle(color="orange")`
+  (MPF's names, the web's). They're sent as hex, so the media protocol is unchanged.
+
+- **`vuk what smells` names MPF's YAML for what's Python** (a YAML show in a mode, `ball_saves:`,
+  `ball_holds:`, `multiballs:` or `player_vars:` in the config), **and a class named for a part
+  vukery has** (`Shot`, `Counter`…) or for an MPF engine its parts replace (`Timer`,
+  `ShotGroup`, `Accrual`…). Agents migrating games wrote both and called them done.
+
+- **A show's step can let a light go,** as MPF's `stop` does: `lights={"l_match": "stop"}`, so
+  what's under the show shows again before the show ends.
+- **The shows page says to convert each MPF YAML show to an `@show`,** with one converted.
+
+- **Coming from MPF says how to move a game's screens and logic:** account for every screen,
+  animation, video and effect in the old media controller; shows, ball saves and multiballs
+  become Python; MPF's logic blocks come from parts. A new machine's `AGENTS.md` says the same,
+  and that a game nobody has seen in `vuk me` isn't done.
+
+- **Rules from parts has MPF's timer with its control events,** as a small mode, and rows for
+  `shot_groups:` that rotate, `shot_profiles:` with more states, `accruals:` and `counters:`.
+
 ## 0.3.10 (2026-12-30)
 
 - **FAST Retro on WPC isn't accepted yet:** `fast: net: controller:` takes `nano`, `neuron` or

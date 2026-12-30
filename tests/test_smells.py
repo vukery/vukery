@@ -383,3 +383,51 @@ def describe_vuk_what_smells():
             'def hunt(self):  # smells fine: a test\n' + steps
         ))
         expect(main(["-C", str(folder), "what", "smells", "--strict"])).to_equal(0)
+
+
+def describe_mpfs_yaml_for_what_is_python():
+    def it_names_a_yaml_show_in_a_mode(sniff):
+        files = {
+            **_hunt("pass"),
+            "modes/hunt/flash.yaml": "- time: 0\n  lights:\n    l_shoot_again: red\n",
+        }
+
+        found = _about(sniff(files=files), "YAML show")
+
+        expect(found).to_equal(
+            ["modes/hunt/flash.yaml:1: a YAML show: write it as a @show in this mode's shows.py"]
+        )
+
+    def it_names_ball_saves_and_multiballs_kept_in_the_config(sniff):
+        def edit(config):
+            config["ball_saves"] = {"save": {"active_time": "5s"}}
+            config["multiballs"] = {"mb": {"ball_count": 2}}
+
+        found = _about(sniff(edit=edit), "declare each")
+
+        expect([line.split(": ", 1)[1] for line in found]).to_equal(
+            [
+                "ball_saves: declare each on the mode it belongs to, BallSave(...)",
+                "multiballs: declare each on the mode it belongs to, Multiball(...)",
+            ]
+        )
+
+
+def describe_a_part_vukery_has():
+    def it_names_a_class_called_for_one_of_vukerys_parts(sniff):
+        files = {"modes/shared/parts.py": "class Shot:\n    pass\n\n\nclass Timer:\n    pass\n"}
+
+        found = _about(sniff(files=files), "parts.py")
+
+        expect(found).to_equal(
+            [
+                (
+                    "modes/shared/parts.py:1: vukery has a Shot: use it (and its options) rather "
+                    "than your own"
+                ),
+                (
+                    "modes/shared/parts.py:5: MPF's Timer is a few lines of a mode: see Rules from "
+                    "parts"
+                ),
+            ]
+        )

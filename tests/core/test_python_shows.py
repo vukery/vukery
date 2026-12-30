@@ -113,6 +113,18 @@ def describe_playing_one():
         game.advance(0.5)
         expect(_colors(game)).to_equal([BLACK, RED])
 
+    def it_lets_a_light_go_on_stop_so_what_is_under_it_shows(game):
+        @show
+        def let_go():
+            yield step(1, lights={"l_one": "ff0000"})
+            yield step(HOLD, lights={"l_one": "stop"})
+
+        game.machine.lights["l_one"].color("0000ff")
+        game.mode("lights").play(let_go, priority=10)
+        expect(_colors(game)).to_equal([RED, BLACK])
+        game.advance(1)
+        expect(_colors(game)).to_equal([(0, 0, 255), BLACK])
+
     def it_stops_with_its_mode(game):
         game.mode("lights").play(_shows(game).sweep("ff0000"))
         game.mode("lights").stop()
