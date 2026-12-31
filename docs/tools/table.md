@@ -138,6 +138,7 @@ walls:                            # black: a polygon, 3 points or more
   left_inlane_guide: {points: [[0.08, 0.36], [0.095, 0.37], [0.095, 0.185], [0.255, 0.11]]}
 slingshots:                       # black, its kicking face blue, from its first point to its last
   s_left_sling: {points: [[0.17, 0.32], [0.17, 0.215], [0.25, 0.175]]}
+  s_right_sling: {points: [[0.73, 0.32], [0.73, 0.215], [0.65, 0.175]], posts: 0.0185}
 pops:                             # blue
   s_pop_left: {at: [0.33, 0.69], radius: 0.04}
 targets:                          # yellow
@@ -165,6 +166,10 @@ playfield, sizes are in playfield widths and angles are in degrees.
 - **The playfield** is floor inside its `outline`, with the walls on it. **A level up** is
   wall, with its ramps' floor on it, `width` wide along their `points`. A ramp is on the level
   named for it, unless it says `level:`. Any other part goes on a level up with `level:`.
+- **A slingshot with `posts`** has its points at its posts' middles, `posts` their radius
+  (0.0185 is a ¾" post on a 20¼" playfield): its rubber wraps round each post and runs
+  straight between them, and its kicking face is the rubber's outside, from its first post to
+  its last. Without `posts`, it's the outline its points make, corners and all.
 - **Targets, drop targets, rollovers and spinners** are boxes: `width` across their front,
   `depth` front to back, their front looking `angle` (default 270: down the table). Left out,
   a drop target or target is 0.05 by 0.012, a rollover 0.024 by 0.048, and a spinner 0.08 by

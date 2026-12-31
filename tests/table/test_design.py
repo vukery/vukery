@@ -59,6 +59,15 @@ def describe_reading_a_design():
         expect(design.parts[0].shape).to_equal(Line(((0.1, 0.5), (0.2, 0.5)), 0.01, 90.0))
 
 
+    def it_reads_a_slingshots_posts_and_writes_them_back():
+        design = checked({"design": 1, "slingshots": {"s": {"points": SLING, "posts": 0.0185}}})
+        expect(design.parts[0].shape.posts).to_equal(0.0185)
+        expect(checked(parse_yaml(written(design)))).to_equal(design)
+
+    def it_refuses_posts_on_a_wall_and_posts_that_arent_a_size():
+        expect(_refused({"walls": {"w": {"points": SLING, "posts": 0.02}}})).to_contain("posts")
+        expect(_refused({"slingshots": {"s": {"points": SLING, "posts": 0}}})).to_contain("posts")
+
 def describe_a_design_refused():
     def it_needs_its_format():
         with pytest.raises(ConfigError) as error:

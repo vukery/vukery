@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 from vukery.table.config import PLAYFIELD
 from vukery.table.design import Box, Design, Disc, Line, Outline, Part, Point, Polygon, Strip
 from vukery.table.field import ACROSS
+from vukery.table.rubber import face, outline
 
 BLACK, WHITE = (0, 0, 0), (255, 255, 255)
 PAINTS = {
@@ -55,8 +56,8 @@ def _ground(design: Design, level: str, across: int) -> tuple[Image.Image, _Pen]
 def _under(pen: _Pen, part: Part) -> None:
     """A wall's or a slingshot's black, or a ramp's floor."""
     match part.shape:
-        case Polygon(points):
-            pen.polygon(points, BLACK)
+        case Polygon() as wall:
+            pen.polygon(outline(wall), BLACK)              # a slingshot's, round its posts
         case Strip(points, width):
             pen.strip(points, width, WHITE)
         case _:
@@ -67,8 +68,8 @@ def _painted(pen: _Pen, part: Part) -> None:
     """What's painted on the walls: a slingshot's face, a pop, a box, a gate."""
     paint = PAINTS.get(part.kind, RED)
     match part.shape:
-        case Polygon(points) if part.kind == "slingshots":   # its face: first point to last
-            pen.line((points[0], points[-1]), FACE, paint)
+        case Polygon() as sling if part.kind == "slingshots":   # its face: first post to last
+            pen.line(face(sling), FACE, paint)
         case Disc() | Box() as patch:
             pen.patch(patch, paint)
         case Line() as gate:

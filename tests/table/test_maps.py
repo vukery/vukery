@@ -57,6 +57,12 @@ def describe_the_playfields_map():
         expect(paint(*_at(image, (0.4, 0.45)))).to_equal("blue")
         expect(_at(image, (0.3, 0.45))).to_equal((0, 0, 0))     # its other sides are black
 
+    def it_wraps_a_slingshots_rubber_round_its_posts_and_paints_its_face_outside(tmp_path):
+        posts = [[0.2, 0.3], [0.2, 0.2], [0.3, 0.15]]
+        playfield = _drawn(slingshots={"s": {"points": posts, "posts": 0.02}})["playfield"]
+        expect(_at(playfield, (0.185, 0.25))).to_equal((0, 0, 0))   # round the posts' side
+        expect(_at(playfield, (0.265, 0.235))).to_equal((0, 0, 255))  # its face, out a post
+
     def it_turns_a_box_with_its_angle():
         image = _drawn(targets={"s_t": {"at": [0.5, 0.5], "width": 0.2, "angle": 45}})["playfield"]
         expect(paint(*_at(image, (0.45, 0.525)))).to_equal("yellow")

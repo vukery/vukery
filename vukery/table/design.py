@@ -32,7 +32,7 @@ FACING = 270.0                # a box's front looks down the table, at the flipp
 # each kind of part, and the settings it takes
 SETTINGS = {
     "walls": {"points", "level"},
-    "slingshots": {"points", "level"},
+    "slingshots": {"points", "posts", "level"},
     "pops": {"at", "radius", "level"},
     **{kind: {"at", "width", "depth", "angle", "level"} for kind in BOXES},
     "gates": {"ends", "way", "thickness", "level"},
@@ -54,9 +54,12 @@ class Outline:
 
 @dataclass(frozen=True)
 class Polygon:
-    """A wall, or a slingshot (whose kicking face runs from its first point to its last)."""
+    """A wall, or a slingshot (whose kicking face runs from its first point to its last). A
+    slingshot that gives ``posts``, their radius, has its points at its posts' middles, and its
+    rubber wrapped round them (see :mod:`vukery.table.rubber`)."""
 
     points: tuple[Point, ...]
+    posts: float | None = None
 
 
 @dataclass(frozen=True)
@@ -228,8 +231,10 @@ def _shape(kind: str, settings: dict[str, Any], where: str) -> Shape:
 
 
 def _polygon(kind: str, settings: dict[str, Any], where: str) -> Polygon:
-    """A wall, or a slingshot."""
-    return Polygon(_points(settings.get("points"), where, least=3))
+    """A wall, or a slingshot: round its posts, if it gives them."""
+    posts = settings.get("posts")
+    radius = None if posts is None else _size(posts, f"{where}: posts")
+    return Polygon(_points(settings.get("points"), where, least=3), radius)
 
 
 def _disc(kind: str, settings: dict[str, Any], where: str) -> Disc:
