@@ -105,7 +105,11 @@ def describe_a_video_in_a_scene():
         inner = Scene(Video("small", width=0.5)).placed(width=0.5)
         expect(videos_in(Scene(Video("big"), inner).to_data())).to_equal({"big", "small"})
 
-    @pytest.mark.parametrize("make", [lambda: Video(""), lambda: Video("a", width=0)])
+    @pytest.mark.parametrize("make", [
+        lambda: Video(""),
+        lambda: Video("a", width=0),
+        lambda: Video("a", x="left"),
+    ])
     def it_refuses_one_that_makes_no_sense(make):
         with pytest.raises(ConfigError):
             make()
@@ -189,6 +193,12 @@ def describe_playing_one():
         book.close()
         expect([p.closed for p in played]).to_equal([True, True])
 
+    def it_tells_the_pictures_whether_to_repeat():
+        book, state, _, played = _book()
+        item = DrawVideo("intro", 0.5, 0.5, 1.0, 1.0, 0.0, will_repeat=True)
+        book.picture(state, "main", item)
+        expect(played[0].will_repeat).to_be_true()
+
     def it_reads_no_more_than_the_display_shows():
         book, state, _, played = _book()
         book.most = (800, 480)
@@ -235,6 +245,16 @@ def describe_decoding_one():
                 expect(pictures.begun.wait(10)).to_be_true()
             finally:
                 pictures.close()
+
+    def it_starts_again_when_it_repeats(tmp_path):
+        pictures = Pictures(str(_clip(tmp_path)), 32, 24)
+        try:
+            pictures.will_repeat = True
+            again = _at(pictures, 1.2)                       # the third picture, the second time
+            expect(pictures.number).to_be_greater_than(11)
+            expect(max(again)).to_be_less_than(10)
+        finally:
+            pictures.close()
 
     def it_stays_on_the_last_one(tmp_path):
         pictures = Pictures(str(_clip(tmp_path)), 32, 24)

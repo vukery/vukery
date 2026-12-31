@@ -34,6 +34,9 @@ with the short version in its `AGENTS.md`.
 - **A game builds from vukery's parts,** and MPF's logic blocks, timers and shot
   profiles from them ([Rules from parts](../modes/rules.md)), never from a copy of
   MPF's engines.
+- **A game uses vukery's public names only:** nothing that starts with `_`
+  (`machine._…`), and no function of its own put in place of one of vukery's. When a
+  game can't do without that, vukery is missing something: say so, and write it down.
 
 ## How a mode is written
 

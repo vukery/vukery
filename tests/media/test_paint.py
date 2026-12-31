@@ -7,7 +7,7 @@ from typing import ClassVar
 
 import pytest
 
-from vukery.mc.paint import Box, Lettering, Paint
+from vukery.mc.paint import Box, Lettering, Look, Paint
 from vukery.testing import expect
 
 
@@ -42,6 +42,26 @@ class Rectangle(Made):
         super().__init__(position=(x, y), width=width, height=height, color=color)
 
 
+class Sprite(Made):
+    def __init__(self, image, x, y):
+        super().__init__(image=image, position=(x, y), color=(255, 255, 255, 255))
+
+
+class Region(SimpleNamespace):
+    """Stands in for a part of a texture: where it is in it."""
+
+
+class Picture(SimpleNamespace):
+    """Stands in for a picture: its size, and its texture's parts."""
+
+    def get_texture(self):
+        return SimpleNamespace(get_region=lambda x, y, width, height: Region(
+            at=(x, y),
+            width=width,
+            height=height,
+        ))
+
+
 class RoundedRectangle(Made):
     def __init__(self, x, y, width, height, radius, segments, color):
         super().__init__(
@@ -60,7 +80,7 @@ def paint(monkeypatch):
     pyglet = types.ModuleType("pyglet")
     pyglet.text = SimpleNamespace(Label=Label)
     pyglet.shapes = SimpleNamespace(Rectangle=Rectangle, RoundedRectangle=RoundedRectangle)
-    pyglet.sprite = SimpleNamespace(Sprite=Made)
+    pyglet.sprite = SimpleNamespace(Sprite=Sprite)
     monkeypatch.setitem(sys.modules, "pyglet", pyglet)
     return Paint()
 
@@ -138,18 +158,44 @@ def describe_paint():
         picture = SimpleNamespace(width=100, height=50)
         for opacity in (255, 128):
             paint.start("main")
-            paint.picture(picture, Box(5, 6, 200, 25), opacity, rotation=-30)
+            paint.picture(picture, Box(5, 6, 200, 25), Look(opacity, rotation=-30))
         expect(len(Made.made)).to_equal(1)
         last = Made.drawn[1]
         expect((last["scale_x"], last["scale_y"], last["rotation"])).to_equal((2, 0.5, -30))
-        expect(last["opacity"]).to_equal(128)
+        expect(last["color"]).to_equal((255, 255, 255, 128))
+
+    def it_tints_a_picture_and_keeps_how_solid_it_is(paint):
+        paint.start("main")
+        paint.picture(SimpleNamespace(width=10, height=10), Box(0, 0, 10, 10), Look(
+            128,
+            tint=(255, 0, 0),
+        ))
+        expect(Made.drawn[0]["color"]).to_equal((255, 0, 0, 128))
+
+    def it_draws_part_of_a_picture_by_its_center(paint):
+        picture = Picture(width=200, height=100)
+        paint.start("main")
+        paint.picture(picture, Box(0, 0, 50, 100), Look(part=(0.5, 0.0, 0.25, 1.0)))
+        shown = Made.drawn[0]["image"]
+        expect((shown.at, shown.width, shown.height)).to_equal(((100, 0), 50, 100))
+        expect((shown.anchor_x, shown.anchor_y)).to_equal((25, 50))
+        expect(Made.drawn[0]["scale_x"]).to_equal(1)
+
+    def it_keeps_a_part_and_changes_it_on_the_same_sprite(paint):
+        picture = Picture(width=200, height=100)
+        for shown in (0.5, 0.5, 0.25):
+            paint.start("main")
+            paint.picture(picture, Box(0, 0, 50, 100), Look(part=(0.0, 0.0, shown, 1.0)))
+        expect(len(Made.made)).to_equal(1)
+        expect(Made.drawn[0]["image"]).to_be(Made.drawn[1]["image"])
+        expect(Made.drawn[2]["image"].width).to_equal(50)
 
     def it_forgets_a_video_thats_over(paint):
         picture = SimpleNamespace(width=100, height=50)
         paint.start("main")
-        paint.picture(picture, Box(0, 0, 100, 50), 255)
+        paint.picture(picture, Box(0, 0, 100, 50))
         paint.forget(picture)
         expect(Made.made[0].deleted).to_be_true()
         paint.start("main")
-        paint.picture(picture, Box(0, 0, 100, 50), 255)
+        paint.picture(picture, Box(0, 0, 100, 50))
         expect(len(Made.made)).to_equal(2)

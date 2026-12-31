@@ -22,6 +22,9 @@ from vukery.core.yaml_values import mapping
 OFFSTAGE = {"left": (-1.0, 0.0), "right": (1.0, 0.0), "top": (0.0, 1.0), "bottom": (0.0, -1.0)}
 # seconds: an image drawn longer ago than this is on a scene that has come up again: no crossfade
 FRESH = 0.25
+# an actor's numbers that can be live values, read as it's drawn
+LIVE = ("x", "y", "width", "height", "size", "opacity", "rotation", "shown")
+KEPT_AS = "kept_as"     # an actor with its live numbers read: the one it was read from
 
 
 class _Formatter(string.Formatter):
@@ -73,10 +76,16 @@ class DrawRect:
     corners: tuple[str, ...] = ()     # which: bottom_left, top_left, top_right, bottom_right
 
 
+# all of a picture: its left, bottom, width and height, as fractions of it
+WHOLE = (0.0, 0.0, 1.0, 1.0)
+
+
 @dataclass(frozen=True)
 class DrawImage:
-    """An image, placed: its center and size in fractions of the display, and how far it's turned
-    around its center, in degrees counterclockwise."""
+    """An image, placed: its center and size in fractions of the display, how far it's turned
+    around its center, in degrees counterclockwise, the part of its picture shown (left, bottom,
+    width, height, as fractions of it: a frame of a sheet, a meter's fill), and the color its own
+    are multiplied by."""
 
     image: str
     x: float
@@ -85,6 +94,8 @@ class DrawImage:
     height: float
     opacity: float = 1.0
     angle: float = 0.0
+    part: tuple[float, float, float, float] = WHOLE
+    tint: str = "ffffff"
 
 
 @dataclass(frozen=True)
@@ -99,6 +110,7 @@ class DrawVideo:
     height: float
     seconds: float
     opacity: float = 1.0
+    will_repeat: bool = False
 
 
 @dataclass(frozen=True)
@@ -229,7 +241,15 @@ def _moved(actor: dict[str, Any], t: float) -> tuple[float, float]:
         return x0, y0
     p, _ = _leg(motion, t)
     over = 4 * float(motion.get("arch", 0.0)) * p * (1 - p)    # a parabola: all of it halfway
-    return x0 + (float(motion["x"]) - x0) * p, y0 + (float(motion["y"]) - y0) * p + over
+    x1, y1 = _to(actor, "x"), _to(actor, "y")
+    return x0 + (x1 - x0) * p, y0 + (y1 - y0) * p + over
+
+
+def _to(actor: dict[str, Any], side: str) -> float:
+    """Where an actor's move goes across (or up): where it's placed, if the move says none (it's
+    placed by a live value)."""
+    end = actor["motion"].get(side)
+    return float(actor.get(side, 0.5)) if end is None else float(end)
 
 
 def _heading(actor: dict[str, Any], t: float, shape: float) -> float:
@@ -239,9 +259,9 @@ def _heading(actor: dict[str, Any], t: float, shape: float) -> float:
     if not motion or not motion.get("will_turn"):
         return 0.0
     p, returning = _leg(motion, t)
-    dx = (float(motion["x"]) - float(actor.get("x", 0.5))) * shape
+    dx = (_to(actor, "x") - float(actor.get("x", 0.5))) * shape
     climb = 4 * float(motion.get("arch", 0.0)) * (1 - 2 * p)
-    dy = float(motion["y"]) - float(actor.get("y", 0.5)) + climb
+    dy = _to(actor, "y") - float(actor.get("y", 0.5)) + climb
     if returning:
         dx, dy = -dx, -dy
     return math.degrees(math.atan2(dy, dx))
@@ -259,6 +279,82 @@ def _opacity(actor: dict[str, Any], t: float) -> float:
     if blink.get("will_fade"):                    # out, then back in
         return 1 - phase / every if phase < every else phase / every - 1
     return 1.0 if phase < every else 0.0
+
+
+Part = tuple[float, float, float, float]   # left, bottom, width, height, as fractions of a picture
+
+
+def _cell(sheet: Any, t: float) -> Part:
+    """The frame of a sheet shown ``t`` seconds into it: all of the picture, for an image with
+    none."""
+    if not sheet:
+        return WHOLE
+    columns, rows = int(sheet["columns"]), int(sheet.get("rows") or 1)
+    number = _frame_number(sheet, int(sheet.get("frames") or columns * rows), t)
+    column, row = number % columns, number // columns      # rows are counted from the top
+    return column / columns, 1 - (row + 1) / rows, 1 / columns, 1 / rows
+
+
+def _frame_number(sheet: dict[str, Any], frames: int, t: float) -> int:
+    """Which of a sheet's frames is shown ``t`` seconds in: once through, then the last, unless it
+    repeats; there and back, with ``will_return``."""
+    played = int(max(t, 0.0) * float(sheet.get("rate") or 24.0))
+    is_repeating = bool(sheet.get("will_repeat"))
+    if not sheet.get("will_return"):
+        return played % frames if is_repeating else min(played, frames - 1)
+
+    there_and_back = max(2 * frames - 2, 1)
+    played = played % there_and_back if is_repeating else min(played, there_and_back)
+    return played if played < frames else there_and_back - played
+
+
+def _shown(actor: dict[str, Any]) -> Part:
+    """The part of a picture (a frame of it) a meter shows: ``shown`` of it, from its side."""
+    shown = min(max(float(actor.get("shown", 1.0)), 0.0), 1.0)
+    match actor.get("shown_from", "left"):
+        case "right":
+            return 1 - shown, 0.0, shown, 1.0
+        case "top":
+            return 0.0, 1 - shown, 1.0, shown
+        case "bottom":
+            return 0.0, 0.0, 1.0, shown
+        case _:
+            return 0.0, 0.0, shown, 1.0
+
+
+def _within(cell: Part, crop: Part) -> Part:
+    """A part of a frame, as a part of the whole picture."""
+    left, bottom, width, height = cell
+    return left + crop[0] * width, bottom + crop[1] * height, crop[2] * width, crop[3] * height
+
+
+def _middle(crop: Part, box: tuple[float, float]) -> tuple[float, float]:
+    """The middle of what a meter shows, from the image's middle, in the display's fractions."""
+    return (crop[0] + crop[2] / 2 - 0.5) * box[0], (crop[1] + crop[3] / 2 - 0.5) * box[1]
+
+
+def _pivot(actor: dict[str, Any], box: tuple[float, float]) -> tuple[float, float]:
+    """What an image turns about, from its middle, in the display's fractions."""
+    px, py = actor.get("pivot") or (0.5, 0.5)
+    return (float(px) - 0.5) * box[0], (float(py) - 0.5) * box[1]
+
+
+def _turned(
+    at: tuple[float, float],
+    pivot: tuple[float, float],
+    angle: float,
+    aspect: float,
+) -> tuple[float, float]:
+    """Where a point of an image (from its middle) is once it's turned ``angle`` degrees
+    counterclockwise about its pivot. ``aspect``: the display's width / height, so it turns as it
+    looks, not in fractions."""
+    if not angle:
+        return at
+    turn = math.radians(angle)
+    x, y = (at[0] - pivot[0]) * aspect, at[1] - pivot[1]
+    turned_x = x * math.cos(turn) - y * math.sin(turn)
+    turned_y = x * math.sin(turn) + y * math.cos(turn)
+    return pivot[0] + turned_x / aspect, pivot[1] + turned_y
 
 
 def _later(placed: tuple[float, float, _Clock], after: float) -> tuple[float, float, _Clock]:
@@ -569,7 +665,7 @@ class _Picturing(_Filling):
     def _images(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:
         """An image, over the one it's crossfading from, if it is."""
         name = self._image_name(actor)
-        if name is None:
+        if name is None or not all(_shown(actor)[2:]):
             return []
         before, done = self._fading(actor, name)
         shown = self._picture(actor, name, spot, frame)
@@ -578,10 +674,19 @@ class _Picturing(_Filling):
         return [self._picture(actor, before, spot, frame), replace(shown, opacity=spot.seen * done)]
 
     def _picture(self, actor: dict[str, Any], name: str, spot: _Spot, frame: _Frame) -> DrawImage:
+        """An image's picture placed: one frame of its sheet, as much of it as it shows, turned
+        about its pivot and tinted."""
         _, _, width, height = frame.region
-        angle = _heading(actor, spot.t, width * self._aspect / height)
-        box = self._image_box(actor, name, width, height)
-        return DrawImage(name, spot.x, spot.y, *box, spot.seen, angle)
+        cell, crop = _cell(actor.get("sheet"), spot.t), _shown(actor)
+        box = self._image_box(actor, name, (width, height), cell)
+        heading = _heading(actor, spot.t, width * self._aspect / height)
+        angle = heading + float(actor.get("rotation") or 0.0)
+        dx, dy = _turned(_middle(crop, box), _pivot(actor, box), angle, self._aspect)
+        tint, _ = self._color(actor.get("tint"), "ffffff")
+
+        x, y = spot.x + dx, spot.y + dy
+        size = box[0] * crop[2], box[1] * crop[3]
+        return DrawImage(name, x, y, *size, spot.seen, angle, _within(cell, crop), tint)
 
     def _image_name(self, actor: dict[str, Any]) -> str | None:
         """The picture an image shows: none for a value that names no picture (yet)."""
@@ -598,18 +703,21 @@ class _Picturing(_Filling):
             return []
         pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
         w, h = image_box(actor, frame.region[2:], pixels, self._aspect)
-        return [DrawVideo(name, spot.x, spot.y, w, h, max(spot.t, 0.0), spot.seen)]
+        seconds = max(spot.t, 0.0)
+        will_repeat = bool(actor.get("will_repeat"))
+        return [DrawVideo(name, spot.x, spot.y, w, h, seconds, spot.seen, will_repeat)]
 
     def _image_box(
         self,
         actor: dict[str, Any],
         name: str,
-        width: float,
-        height: float,
+        region: tuple[float, float],
+        cell: Part,
     ) -> tuple[float, float]:
+        """An image's size, all of it (one frame of a sheet), in the display's fractions."""
         known = mapping(self.images.get(name))
-        pixels = (float(known.get("width", 1)), float(known.get("height", 1)))
-        return image_box(actor, (width, height), pixels, self._aspect)
+        pixels = (float(known.get("width", 1)) * cell[2], float(known.get("height", 1)) * cell[3])
+        return image_box(actor, region, pixels, self._aspect)
 
     def _fading(self, actor: dict[str, Any], name: str) -> tuple[str | None, float]:
         """The picture it's fading from (none: no picture by that name), and how far."""
@@ -638,9 +746,10 @@ class _Picturing(_Filling):
         return kept.before, done
 
     def _kept(self, actor: dict[str, Any], name: str, now: float) -> _Crossfade:
-        kept = self._crossfades.get(id(actor))
+        key = int(actor.get(KEPT_AS) or id(actor))
+        kept = self._crossfades.get(key)
         if kept is None or now - kept.drawn_at > FRESH:
-            kept = self._crossfades[id(actor)] = _Crossfade(name, None, now, now)
+            kept = self._crossfades[key] = _Crossfade(name, None, now, now)
         return kept
 
 
@@ -750,7 +859,12 @@ class _Flattening(_Shaping):
             rect = replace(rect, radius=radius * height, corners=corners)
         return [rect]
 
-    def _actor(self, actor: dict[str, Any], clock: _Clock, frame: _Frame) -> list[Draw]:
+    def _actor(self, given: dict[str, Any], clock: _Clock, frame: _Frame) -> list[Draw]:
+        """An actor, with its live numbers read, placed and drawn."""
+        actor = self._resolved(given)
+        return [] if actor is None else self._placed_actor(actor, clock, frame)
+
+    def _placed_actor(self, actor: dict[str, Any], clock: _Clock, frame: _Frame) -> list[Draw]:
         entrance = float(actor["enter"]["seconds"]) if "enter" in actor and clock.entering else 0.0
         placed = _placement(actor, clock, entrance)
         if placed is None:
@@ -772,6 +886,17 @@ class _Flattening(_Shaping):
             "scene": self._scene,
         }.get(str(actor.get("type")))
         return [] if draw is None else draw(actor, spot, frame)
+
+    def _resolved(self, actor: dict[str, Any]) -> dict[str, Any] | None:
+        """An actor with its live numbers (``x="{battle.x}"``) read. None while one of them isn't
+        a number yet: it isn't drawn, as an image whose name names no picture isn't."""
+        live = {key: actor[key] for key in LIVE if isinstance(actor.get(key), str)}
+        if not live:
+            return actor
+        numbers = {key: _number(self._fill(str(value))) for key, value in live.items()}
+        if None in numbers.values():
+            return None
+        return actor | numbers | {KEPT_AS: id(actor)}
 
     def _text(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:
         color, solid = self._color(actor.get("color"), "ffffff")
@@ -943,7 +1068,8 @@ def _spot(
 ) -> _Spot | None:
     """Where an actor is ``t`` seconds after it entered, and how visible. None: blinked off
     (nothing inside it shows either)."""
-    seen = frame.opacity * _opacity(actor, t) * _appearing(actor, t)
+    own = min(max(float(actor.get("opacity", 1.0)), 0.0), 1.0)
+    seen = frame.opacity * own * _opacity(actor, t) * _appearing(actor, t)
     if seen <= 0:
         return None
     ax, ay = _moved(actor, t)

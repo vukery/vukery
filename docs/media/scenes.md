@@ -137,7 +137,9 @@ names which: `"bottom_left"`, `"top_left"`, `"top_right"` and `"bottom_right"`
 **Placing a scene inside another:**
 `ball_info().placed(x=0.75, y=0.15, width=0.4, height=0.25)`. Its center goes
 at `x`, `y`, and it's `width` and `height` of its parent, as fractions. Its
-actors are placed in it in turn, so everything scales together.
+actors are placed in it in turn, so everything scales together. `opacity=`
+fades it, with everything in it. Each of these can be a [live
+number](#numbers-from-values): a scene placed at `x="{quake.x}"` shakes with all it holds.
 
 #### See-through colors
 
@@ -162,6 +164,7 @@ return Scene(Image("explosion"), dimmed.placed())
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
 | `outline_width` | `0` | A border around each letter, this many of the display's pixels wide, so it reads over a busy picture |
 | `outline_color` | `"000000"` | The border's color |
+| `opacity` | `1` | How visible it is, from 0 (not at all) to 1 |
 
 ```python
 Text("{green_flag.countdown}", size=0.6, color="ff003b", outline_width=5)   # black around it
@@ -188,6 +191,46 @@ def attract():
 | `x`, `y` | `0.5`, `0.5` | Where its center goes, as a fraction of its scene |
 | `width`, `height` | as big as fits | Fractions of its scene. Give one and the other follows the image's proportions; give both to stretch it |
 | `crossfade` | none | Seconds: when its name changes (it holds a live value), the new picture fades in over the old one instead of taking its place at once |
+| `opacity` | `1` | How visible it is, from 0 (not at all) to 1 |
+| `rotation` | `0` | Degrees, counterclockwise, about its `pivot` |
+| `pivot` | `(0.5, 0.5)` | The point it turns about, as fractions of it from its bottom left: `(0.5, 0)` is the middle of its bottom edge |
+| `tint` | `"ffffff"` | A color its own are multiplied by: white leaves them be, `"ff8080"` reddens it. A color name or a [value](#values-from-modes) too |
+| `shown` | `1` | How much of it is shown, from 0 to 1: a meter |
+| `shown_from` | `"left"` | The side it's shown from: `left`, `right`, `top` or `bottom` |
+
+Any of its numbers (`x`, `y`, `width`, `height`, `opacity`, `rotation`, `shown`) can be a
+[live number](#numbers-from-values), so a mode moves, turns, fills and fades it:
+
+```python
+Image("health-fill", x=0.3, y=0.9, width=0.4, shown="{battle.health}")   # a meter
+Image("arm", x="{knight.x}", y=0.4, rotation="{knight.swing}", pivot=(0.5, 0.0))
+```
+
+A meter keeps its picture where it is and shows less of it: its `shown_from` end stays put, and
+the picture isn't squashed.
+
+#### Sprite sheets
+
+`.plays()` shows the pictures side by side in an image's file one after another, as a
+flipbook does: an explosion, a bird flapping, a wipe from one scene to the next.
+
+```python
+Image("puff", x=0.8, width=0.2).plays(columns=6, rate=24)                     # once, then the last
+Image("bird", x=0.3, y=0.7, width=0.1).plays(columns=4, rows=2, will_repeat=True)
+```
+
+| Option | Default | |
+|---|---|---|
+| `columns` | (required) | Pictures across the file |
+| `rows` | `1` | Pictures down it: they're read left to right, then top to bottom |
+| `frames` | all of them | How many there are, when the last row isn't full |
+| `rate` | `24` | Pictures a second |
+| `will_repeat` | `False` | Play again and again (without it, it plays once and stays on its last picture) |
+| `will_return` | `False` | Play there and back again |
+
+It starts once its actor has appeared and entered, as a move does, and its `width` and
+`height` are one picture's. To take it away once it's played, give it
+`.appears(seconds=...)`. It moves, turns, fades and tints as any image does.
 
 `Image("flag-{green_flag.countdown}", crossfade=0.8)` fades each flag into the
 next as the countdown goes. A scene that comes up starts with the picture it has
@@ -217,7 +260,10 @@ def intro():
 - It plays once, from the beginning, each time its scene is shown, and stays
   on its last picture. Show the next scene when it's over:
   `self.delay("intro", 12, self.show_high_scores)`.
-- It takes `x`, `y`, `width` and `height` as an image does, and is sized the
+- `Video("waves", will_repeat=True)` plays it again and again: a background that
+  loops. The next play starts as one ends; on a small computer its first picture
+  can be a moment late.
+- It takes `x`, `y`, `width`, `height` and `opacity` as an image does, and is sized the
   same way. It enters, exits, moves and blinks like any actor.
 - **Its own sound isn't played.** Play a sound as you show the scene.
 - The media controller decodes it with the `ffmpeg` command, as it does
@@ -273,8 +319,12 @@ def hurry_up():
   names no image (`""`), the shader isn't drawn, as an image isn't. The other
   channels are empty.
 - It fills its scene unless it's given `x`, `y`, `width` and `height`
-  (fractions of the scene, as a picture's are). It enters, exits, moves and blinks like any
-  actor, and its alpha is multiplied by its opacity.
+  (fractions of the scene, as a picture's are; each can be a [live
+  number](#numbers-from-values)). It enters, exits, moves and blinks like any actor, and its
+  alpha is multiplied by its opacity (`opacity=`, and its blinking and fading).
+- **Before writing one, look at what images do:** a picture placed, moved, turned, faded or
+  tinted by a mode's values, a meter and a sprite sheet are all an [`Image`](#image). A shader
+  is for what's drawn pixel by pixel: fire, ripples, light.
 - vukery checks each shader a scene shows is in `assets/shaders/` and has a
   `mainImage` when the machine starts. The graphics card compiles it the first
   time it's shown: one that doesn't compile is logged under `mc.shaders`, with
@@ -538,6 +588,29 @@ For colors, until the value holds 6 (or 8) hex digits, the text is white and the
 background. The [maintenance mode](../modes/built-in/maintenance.md)'s switch
 test colors its slots this way.
 
+#### Numbers from values
+
+An actor's numbers can be published values too: where it is, its size, how visible it is, how
+far an image is turned and how much of it is shown. The actor follows them as they're
+published, so a mode moves things about the display with `self.publish`:
+
+```python
+Image("knight", x="{battle.knight_x}", y=0.3, width=0.2, opacity="{battle.knight_fade}")
+self.publish(knight_x=0.25, knight_fade=1.0)        # in the battle mode, as often as it likes
+```
+
+| Actor | Numbers that can be values |
+|---|---|
+| any actor | `x`, `y`, `opacity` |
+| `Text` | `size` |
+| `Image`, `Video`, `Shader`, a placed `Scene` | `width`, `height` |
+| `Image` | `rotation`, `shown` |
+
+Until each holds a number, the actor isn't drawn. A value is a whole number, as
+`{battle.knight_x}`: no formatting. An actor placed by a value still `.moves()`, from wherever
+the value puts it. A shader's own uniforms take values as its
+[`values=`](#shader) say.
+
 #### Counting
 
 A number that counts as the scene shows it (a hurry-up's worth running down,
@@ -619,6 +692,11 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., will_repeat=True)` |
 | `animations:` on `x` and `y` together, for a curve | `.moves(..., arch=...)` |
 | `animations:` on `opacity` (pulsate, flash) | `.blinks(every=..., will_fade=True)`, or without `will_fade` for on and off |
+| a widget's `opacity`, `rotation`, `scale` | `opacity=`, `rotation=` (with `pivot=`), `width=`; each can follow a [value](#numbers-from-values) |
+| widget `animations:` a mode drives (a widget moved by events) | [numbers from values](#numbers-from-values), published as it goes |
+| an `image` widget of an animated picture (`fps`, `loops`) | an image `.plays(columns=..., rate=..., will_repeat=...)` from a [sprite sheet](#sprite-sheets) |
+| a `video` widget's `loops`, `end_behavior: loop` | `Video(..., will_repeat=True)` |
+| a meter: a picture shown up to a value (a `rectangle` grown by `animations:` on `width`) | `Image(..., shown="{mode.fill}")` |
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |
 | the machine variables `player1_score`… (the last game's scores, in attract) | `{players[1].score}`…: the last game's until the next starts |

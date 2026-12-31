@@ -3,7 +3,8 @@
 Each showing of a video has an ``ffmpeg`` of its own, and a thread that reads
 its pictures a little ahead, so a slow disk doesn't hold up the displays. Which
 one to draw goes by the clock: one that's late is skipped, and the last one
-stays once the video's over.
+stays once the video's over. One that repeats starts again as it ends: its
+reader starts the next ``ffmpeg`` while the pictures read ahead are shown.
 
 Starting an ``ffmpeg`` can take seconds on a small computer. So every video's
 next showing is opened ahead of time, with its first pictures read: as the
@@ -32,14 +33,17 @@ class Pictures:
         self.file, self.width, self.height = file, width, height
         self.rate = 0.0                       # pictures a second, once it's known
         self.number = -1                      # the picture we're on
+        self.will_repeat = False              # start again when it's over (set as it's shown)
         self._ready: queue.Queue[bytes] = queue.Queue(AHEAD)
         self.begun = threading.Event()        # the first one's here (or there won't be any)
+        self._shown = threading.Event()       # it's on a display: whether it repeats is known
         self._closed = threading.Event()
         self._reader = threading.Thread(target=self._read, name="video", daemon=True)
         self._reader.start()
 
     def at(self, seconds: float) -> bytes | None:
         """The picture to change to ``seconds`` in, or None to keep the one that's there."""
+        self._shown.set()
         latest: bytes | None = None
         while self.number < 0 or self.number < int(seconds * self.rate):
             try:
@@ -53,30 +57,49 @@ class Pictures:
         self._closed.set()
 
     def _read(self) -> None:
-        process: subprocess.Popen[bytes] | None = None
         try:
             self.rate = decode.frame_rate(self.file)
+            read = self._play_through()
+            # again, if it repeats: not if it had no pictures, or it would start over and over
+            while read and self._will_repeat():
+                read = self._play_through()
+        except (OSError, decode.SoundDecodeError) as e:
+            log.warning("Can't play video %s: %s", self.file, e)
+        finally:
+            self.begun.set()
+
+    def _will_repeat(self) -> bool:
+        """Whether to read it again, once it's on a display: one read ahead of its showing may be
+        over before it's known."""
+        while not self._closed.is_set() and not self._shown.wait(0.1):
+            pass
+        return self.will_repeat and not self._closed.is_set()
+
+    def _play_through(self) -> int:
+        """The video, once: how many pictures it had."""
+        process: subprocess.Popen[bytes] | None = None
+        try:
             process = subprocess.Popen(
                 decode.picture_arguments(self.file, self.width, self.height),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
-            self._pass_on(process)
-        except (OSError, decode.SoundDecodeError) as e:
-            log.warning("Can't play video %s: %s", self.file, e)
+            return self._pass_on(process)
         finally:
-            self.begun.set()
             _kill(process)
 
-    def _pass_on(self, process: subprocess.Popen[bytes]) -> None:
-        """Each picture ffmpeg reads, until the video's over or it's closed."""
+    def _pass_on(self, process: subprocess.Popen[bytes]) -> int:
+        """Each picture ffmpeg reads, until the video's over or it's closed: how many."""
         assert process.stdout is not None
         length = self.width * self.height * 3
+        read = 0
         while not self._closed.is_set():
             picture = process.stdout.read(length)
             if len(picture) < length:
-                return
+                break
             self._hand_over(picture)
+            read += 1
+        return read
 
     def _hand_over(self, picture: bytes) -> None:
         while not self._closed.is_set():
@@ -159,6 +182,7 @@ class VideoBook:
         showing = self._showing_of(state, display, item)
         showing.seconds, showing.drawn_at = item.seconds, state.now()
         pictures = showing.pictures
+        pictures.will_repeat = item.will_repeat
         if (picture := pictures.at(item.seconds)) is not None:
             showing.texture = self._texture(
                 picture,

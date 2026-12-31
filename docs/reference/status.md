@@ -46,6 +46,9 @@ sidebar: each part links to its page, and says what comes later.
 - **[Carousels](../modes/carousels.md):** scenes in turn, each for a while, turned by hand
   either way, sliding in from that side, a show as it turns; several items sharing a scene with
   their own values.
+- **[Handing the machine over](../modes/handing-over.md):** a mode takes the switches (sharing
+  some), ball search stopping, and gives them back as at power-on, balls collected; running
+  another program from a mode is a recipe. It has run only in `vuk me` so far.
 - **[Skill shots](../modes/skill-shots.md):** lit by the ball's launch, or a window before
   it, hit or missed, blocking, a show while lit.
 - **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, shows
@@ -81,13 +84,14 @@ sidebar: each part links to its page, and says what comes later.
   long as the show (sounds play out); MPF's `show_player` options, YAML shows (lights, coils
   and events), tokens and built-in shows.
 - **[Scenes](../media/scenes.md):** texts, outlined texts, images (PNG and JPEG,
-  crossfading when their name changes), videos (MP4 and MOV, without their sound),
+  crossfading when their name changes, turned about a pivot, tinted, shown in part as meters,
+  and sprite sheets), videos (MP4 and MOV, without their sound, once or looping),
   GLSL shaders written as Shadertoy's are (their uniforms from live values, reading a
-  picture), shapes (lines, polygons, circles, arcs) and nested scenes, on any number of displays; priorities, overlays, rounded
-  corners, scenes that push each other out, entrances and exits, moves, blinks and appearing,
-  live player values, numbers that count, fonts; attract waits until every display
-  has loaded; the media protocol (version 3). **Not yet:** sprite sheets, sound in
-  scenes, and shaders reading a display's picture.
+  picture), shapes (lines, polygons, circles, arcs) and nested scenes, on any number of
+  displays; priorities, overlays, rounded corners, scenes that push each other out, entrances
+  and exits, moves, blinks and appearing, opacity, live player values, actors' numbers from
+  values, numbers that count, fonts; attract waits until every display has loaded; the media
+  protocol (version 3). **Not yet:** sound in scenes, and shaders reading a display's picture.
 - **[Sound](../media/sound.md):** sounds from `assets/sounds/` (a folder for each
   track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks;
   `play_sound` with MPF's `sound_player` options; a mode's `sounds` table and its

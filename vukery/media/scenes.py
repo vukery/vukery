@@ -113,6 +113,55 @@ def _with[T](actor: T, **changes: Any) -> T:
     return changed
 
 
+# a number, or a value a mode publishes that holds one, read as it's drawn: "{battle.x}"
+Number = float | str
+
+
+def _is_live(value: object) -> bool:
+    return isinstance(value, str) and VALUE.fullmatch(value) is not None
+
+
+def _check_numbers(what: str, **numbers: object) -> None:
+    """Each is a number or a live value (``"{mode.key}"``)."""
+    for name, value in numbers.items():
+        if _is_live(value) or (isinstance(value, int | float) and not isinstance(value, bool)):
+            continue
+        raise ConfigError(
+            f"{what}: {name} is a number, or a live value that holds one (\"{{mode.key}}\"), "
+            f"not {value!r}"
+        )
+
+
+def _check_sizes(what: str, **sizes: object) -> None:
+    """Each is above 0, a live value, or not given."""
+    given = {name: value for name, value in sizes.items() if value is not None}
+    _check_numbers(what, **given)
+    for name, value in given.items():
+        if not _is_live(value) and cast(float, value) <= 0:
+            raise ConfigError(f"{what}: {name} must be above 0, not {value}")
+
+
+# what an actor's data leaves out when it's what the media controller takes anyway
+_UNSAID: dict[str, Any] = {
+    "opacity": 1.0,
+    "rotation": 0.0,
+    "pivot": (0.5, 0.5),
+    "tint": "ffffff",
+    "shown": 1.0,
+    "shown_from": "left",
+    "will_repeat": False,
+}
+
+
+def _said(data: dict[str, Any]) -> dict[str, Any]:
+    """An actor's data without what's unset, or set to what's taken anyway."""
+    return {
+        key: value
+        for key, value in data.items()
+        if value is not None and (key not in _UNSAID or value != _UNSAID[key])
+    }
+
+
 @dataclass(frozen=True)
 class Move:
     """How an actor enters or exits: from or to a side, over some seconds."""
@@ -131,8 +180,8 @@ class Move:
 class Motion:
     """Where an actor moves to from where it's placed, how long it takes, and whether it repeats."""
 
-    x: float
-    y: float
+    x: float | None             # None: it stays where its live x is
+    y: float | None
     seconds: float
     will_repeat: bool = False
     will_return: bool = False   # there and back again, instead of jumping back to the start
@@ -142,6 +191,11 @@ class Motion:
     def __post_init__(self) -> None:
         if self.seconds <= 0:
             raise ConfigError(f"A move takes some time, not {self.seconds}")
+
+
+def _start(value: Number) -> float | None:
+    """Where a move starts across (or up): where it's placed, or None while that's a live value."""
+    return None if isinstance(value, str) else value
 
 
 @dataclass(frozen=True)
@@ -182,10 +236,15 @@ class Appear:
 
 @dataclass(frozen=True)
 class Actor:
-    """Anything in a scene. Every actor is placed and moves the same way."""
+    """Anything in a scene. Every actor is placed and moves the same way.
 
-    x: float = 0.5
-    y: float = 0.5
+    ``x``, ``y`` and its sizes can be live values that hold numbers (``x="{battle.knight_x}"``),
+    read as it's drawn, so a mode moves it by publishing them. ``opacity``: how visible it is, from
+    0 to 1 (a live value too), with everything inside it."""
+
+    x: Number = 0.5
+    y: Number = 0.5
+    opacity: Number = field(default=1.0, kw_only=True)
     enter: Move | None = field(default=None, kw_only=True)
     exit: Move | None = field(default=None, kw_only=True)
     motion: Motion | None = field(default=None, kw_only=True)
@@ -225,8 +284,8 @@ class Actor:
         return _with(
             self,
             motion=Motion(
-                self.x if x is None else x,
-                self.y if y is None else y,
+                _start(self.x) if x is None else x,
+                _start(self.y) if y is None else y,
                 seconds,
                 will_repeat,
                 will_return,
@@ -260,7 +319,7 @@ class Text(Actor):
     ``outline_color`` (MPF's names), so it reads over a busy picture."""
 
     text: str = ""
-    size: float = 0.1
+    size: Number = 0.1
     color: str = "ffffff"
     anchor: str = "center"  # left, center or right: which part of the text is at x
     # a font in assets/fonts/ by file name, or a system font; none: its scene's
@@ -271,15 +330,16 @@ class Text(Actor):
     def __init__(  # smells fine: a game's words for a text, each by name
         self,
         text: str,
-        x: float = 0.5,
-        y: float = 0.5,
-        size: float = 0.1,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        size: Number = 0.1,
         color: str = "ffffff",
         anchor: str = "center",
         *,
         font: str | None = None,
         outline_width: float = 0.0,
         outline_color: str = "000000",
+        opacity: Number = 1.0,
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
@@ -289,7 +349,10 @@ class Text(Actor):
             raise ConfigError(f"Text anchor must be left, center or right, got {anchor!r}")
         if outline_width < 0:
             raise ConfigError(f"A text's outline_width is pixels, 0 or more, not {outline_width}")
+        _check_numbers(f"Text {text!r}", x=x, y=y, opacity=opacity)
+        _check_sizes(f"Text {text!r}", size=size)
         for name, value in (
+            ("opacity", opacity),
             ("outline_width", outline_width),
             ("outline_color", _color(outline_color)),
             ("text", text),
@@ -310,7 +373,38 @@ class Text(Actor):
         data = {"type": "text", **asdict(self)}
         if not self.outline_width:
             del data["outline_width"], data["outline_color"]
-        return {k: v for k, v in data.items() if v is not None}
+        return _said(data)
+
+
+@dataclass(frozen=True)
+class Sheet:
+    """An image's pictures side by side in one file (a sprite sheet), played one after another:
+    ``columns`` across and ``rows`` down, read left to right, then top to bottom; ``frames`` of
+    them (all, unless fewer), ``rate`` a second. It plays once and stays on its last picture, unless
+    ``will_repeat``; ``will_return`` plays it there and back again."""
+
+    columns: int
+    rows: int = 1
+    frames: int | None = None
+    rate: float = 24.0
+    will_repeat: bool = False
+    will_return: bool = False
+
+    def __post_init__(self) -> None:
+        if self.columns < 1 or self.rows < 1:
+            raise ConfigError(
+                f"A sheet has 1 or more columns and rows, not {self.columns} by {self.rows}"
+            )
+        if self.frames is not None and not 1 <= self.frames <= self.columns * self.rows:
+            raise ConfigError(
+                f"A sheet of {self.columns} by {self.rows} has 1 to {self.columns * self.rows} "
+                f"frames, not {self.frames}"
+            )
+        if self.rate <= 0:
+            raise ConfigError(f"A sheet plays some pictures a second, not {self.rate}")
+
+
+SHOWN_FROM = SIDES
 
 
 @dataclass(frozen=True)
@@ -323,37 +417,49 @@ class Image(Actor):
 
     ``crossfade``: when its name changes, the new picture fades in over the old one for this many
     seconds, instead of taking its place at once.
+
+    ``rotation``: turned this many degrees counterclockwise, about its ``pivot`` (a point in it, as
+    fractions of it from its bottom left: its middle, unless given). ``tint``: a color its own are
+    multiplied by (white leaves them be). ``shown``: how much of it is shown, from 0 to 1, from its
+    ``shown_from`` side: a meter. Each number can be a live value.
     """
 
     image: str = ""
-    width: float | None = None
-    height: float | None = None
+    width: Number | None = None
+    height: Number | None = None
     crossfade: float | None = None
+    rotation: Number = 0.0
+    pivot: tuple[float, float] = (0.5, 0.5)
+    tint: str = "ffffff"
+    shown: Number = 1.0
+    shown_from: str = "left"
+    sheet: Sheet | None = None
 
     def __init__(  # smells fine: a game's words for an image, each by name
         self,
         image: str,
-        x: float = 0.5,
-        y: float = 0.5,
-        width: float | None = None,
-        height: float | None = None,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        width: Number | None = None,
+        height: Number | None = None,
         *,
         crossfade: float | None = None,
+        opacity: Number = 1.0,
+        rotation: Number = 0.0,
+        pivot: tuple[float, float] = (0.5, 0.5),
+        tint: str = "ffffff",
+        shown: Number = 1.0,
+        shown_from: str = "left",
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
         blink: Blink | None = None,
     ):
-        if not isinstance(cast(object, image), str) or not image.strip():
-            raise ConfigError(
-                "An image is a name (a file in assets/images/, without its extension), "
-                f"not {image!r}"
-            )
-        for name, value in (("width", width), ("height", height)):
-            if value is not None and value <= 0:
-                raise ConfigError(f"Image {image!r}: {name} must be above 0, not {value}")
-        if crossfade is not None and crossfade <= 0:
-            raise ConfigError(f"Image {image!r}: crossfade is seconds above 0, not {crossfade}")
+        _check_image(image, crossfade)
+        what = f"Image {image!r}"
+        _check_numbers(what, x=x, y=y, opacity=opacity, rotation=rotation, shown=shown)
+        _check_sizes(what, width=width, height=height)
+        _check_look(what, pivot, shown_from)
         for name, value in (
             ("image", image),
             ("x", x),
@@ -361,6 +467,13 @@ class Image(Actor):
             ("width", width),
             ("height", height),
             ("crossfade", crossfade),
+            ("opacity", opacity),
+            ("rotation", rotation),
+            ("pivot", (float(pivot[0]), float(pivot[1]))),
+            ("tint", _color(tint)),
+            ("shown", shown),
+            ("shown_from", shown_from),
+            ("sheet", None),
             ("enter", enter),
             ("exit", exit),
             ("motion", motion),
@@ -368,32 +481,72 @@ class Image(Actor):
         ):
             object.__setattr__(self, name, value)
 
+    def plays(  # smells fine: a game's words for a sprite sheet, each by name
+        self,
+        columns: int,
+        rows: int = 1,
+        frames: int | None = None,
+        rate: float = 24.0,
+        will_repeat: bool = False,
+        will_return: bool = False,
+    ) -> Self:
+        """Show the pictures side by side in its file one after another (a sprite sheet): see
+        ``Sheet``. It starts once it has appeared and entered, as a move does, and its
+        ``width`` and ``height`` are one picture's."""
+        sheet = Sheet(columns, rows, frames, rate, will_repeat, will_return)
+        return _with(self, sheet=sheet)
+
     def to_data(self) -> dict[str, Any]:
         data = {"type": "image", **asdict(self)}
-        return {k: v for k, v in data.items() if v is not None}
+        return _said(data)
+
+
+def _check_image(image: str, crossfade: float | None) -> None:
+    if not isinstance(cast(object, image), str) or not image.strip():
+        raise ConfigError(
+            "An image is a name (a file in assets/images/, without its extension), "
+            f"not {image!r}"
+        )
+    if crossfade is not None and crossfade <= 0:
+        raise ConfigError(f"Image {image!r}: crossfade is seconds above 0, not {crossfade}")
+
+
+def _check_look(what: str, pivot: tuple[float, float], shown_from: str) -> None:
+    point = cast(object, pivot)
+    is_point = isinstance(point, tuple | list) and len(cast(tuple[Any, ...], point)) == 2
+    if not is_point or not all(isinstance(v, int | float) for v in cast(tuple[Any, ...], point)):
+        raise ConfigError(f"{what}: pivot is a point in it, (x, y) from 0 to 1, not {pivot!r}")
+    if shown_from not in SHOWN_FROM:
+        raise ConfigError(
+            f"{what}: shown_from is a side ({', '.join(SHOWN_FROM)}), not {shown_from!r}"
+        )
 
 
 @dataclass(frozen=True)
 class Video(Actor):
     """A video from ``assets/videos/``, by file name, its center at ``x``, ``y``.
 
-    It plays once, from the beginning, each time its scene is shown, and stays on its last picture.
-    Its own sound isn't played: play a sound with it. ``width`` and ``height`` are an image's:
-    neither, as big as fits; one, in proportion; both, stretched.
+    It plays once, from the beginning, each time its scene is shown, and stays on its last picture;
+    ``will_repeat`` plays it again and again. Its own sound isn't played: play a sound with it.
+    ``width`` and ``height`` are an image's: neither, as big as fits; one, in proportion; both,
+    stretched.
     """
 
     video: str = ""
-    width: float | None = None
-    height: float | None = None
+    width: Number | None = None
+    height: Number | None = None
+    will_repeat: bool = False
 
     def __init__(  # smells fine: a game's words for a video, each by name
         self,
         video: str,
-        x: float = 0.5,
-        y: float = 0.5,
-        width: float | None = None,
-        height: float | None = None,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        width: Number | None = None,
+        height: Number | None = None,
         *,
+        will_repeat: bool = False,
+        opacity: Number = 1.0,
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
@@ -404,15 +557,16 @@ class Video(Actor):
                 "A video is a name (a file in assets/videos/, without its extension), "
                 f"not {video!r}"
             )
-        for name, value in (("width", width), ("height", height)):
-            if value is not None and value <= 0:
-                raise ConfigError(f"Video {video!r}: {name} must be above 0, not {value}")
+        _check_numbers(f"Video {video!r}", x=x, y=y, opacity=opacity)
+        _check_sizes(f"Video {video!r}", width=width, height=height)
         for name, value in (
             ("video", video),
             ("x", x),
             ("y", y),
             ("width", width),
             ("height", height),
+            ("will_repeat", bool(will_repeat)),
+            ("opacity", opacity),
             ("enter", enter),
             ("exit", exit),
             ("motion", motion),
@@ -422,7 +576,7 @@ class Video(Actor):
 
     def to_data(self) -> dict[str, Any]:
         data = {"type": "video", **asdict(self)}
-        return {k: v for k, v in data.items() if v is not None}
+        return _said(data)
 
 
 Point = tuple[float, float]
@@ -441,7 +595,7 @@ class Shape(Actor):
         data = {"type": type(self).__name__.lower(), **asdict(self)}
         if "points" in data:
             data["points"] = [list(point) for point in data["points"]]
-        return {k: v for k, v in data.items() if v is not None}
+        return _said(data)
 
 
 @dataclass(frozen=True)
@@ -569,28 +723,31 @@ class Shader(Actor):
     """
 
     shader: str = ""
-    width: float = 1.0
-    height: float = 1.0
+    width: Number = 1.0
+    height: Number = 1.0
     picture: str | None = None
     values: dict[str, Uniform] | None = None
 
     def __init__(  # smells fine: a game's words for a shader, each by name
         self,
         shader: str,
-        x: float = 0.5,
-        y: float = 0.5,
-        width: float = 1.0,
-        height: float = 1.0,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        width: Number = 1.0,
+        height: Number = 1.0,
         *,
         picture: str | None = None,
         values: dict[str, Uniform] | None = None,
+        opacity: Number = 1.0,
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
         blink: Blink | None = None,
     ):
         _check_shader(shader, (width, height), picture, values)
+        _check_numbers(f"Shader {shader!r}", x=x, y=y, opacity=opacity)
         for name, value in (
+            ("opacity", opacity),
             ("shader", shader),
             ("x", x),
             ("y", y),
@@ -607,12 +764,12 @@ class Shader(Actor):
 
     def to_data(self) -> dict[str, Any]:
         data = {"type": "shader", **asdict(self)}
-        return {k: v for k, v in data.items() if v is not None}
+        return _said(data)
 
 
 def _check_shader(
     shader: str,
-    size: tuple[float, float],
+    size: tuple[Number, Number],
     picture: str | None,
     values: dict[str, Uniform] | None,
 ) -> None:
@@ -621,9 +778,7 @@ def _check_shader(
             "A shader is a name (a file in assets/shaders/, without its extension), "
             f"not {shader!r}"
         )
-    for name, value in zip(("width", "height"), size, strict=True):
-        if value <= 0:
-            raise ConfigError(f"Shader {shader!r}: {name} must be above 0, not {value}")
+    _check_sizes(f"Shader {shader!r}", width=size[0], height=size[1])
     if picture is not None and (not isinstance(cast(object, picture), str) or not picture.strip()):
         raise ConfigError(f"Shader {shader!r}: picture is an image's name, not {picture!r}")
     for uniform, value in (values or {}).items():
@@ -669,6 +824,7 @@ _PLACE = {
     "y": 0.5,
     "width": 1.0,
     "height": 1.0,
+    "opacity": 1.0,
     "enter": None,
     "exit": None,
     "motion": None,
@@ -696,8 +852,8 @@ class Scene(Actor):
 
     actors: tuple[Actor, ...] = ()
     background: str | None = None
-    width: float = 1.0
-    height: float = 1.0
+    width: Number = 1.0
+    height: Number = 1.0
     # for the texts in it (and in scenes inside it) that don't name their own
     font: str | None = None
     corner_radius: float = 0.0
@@ -725,18 +881,20 @@ class Scene(Actor):
         for name, value in (_PLACE | rounded).items():
             object.__setattr__(self, name, value)
 
-    def placed(
+    def placed(  # smells fine: a game's words for where a scene goes, each by name
         self,
-        x: float = 0.5,
-        y: float = 0.5,
-        width: float = 1.0,
-        height: float = 1.0,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        width: Number = 1.0,
+        height: Number = 1.0,
+        opacity: Number = 1.0,
     ) -> Scene:
         """Put this scene inside another: its center at ``x``, ``y``, this wide and tall
-        (fractions)."""
-        if width <= 0 or height <= 0:
-            raise ConfigError("A placed scene needs a width and height above 0")
-        return _with(self, x=x, y=y, width=width, height=height)
+        (fractions), this visible (0 to 1), with everything in it. Each can be a live value: a
+        scene placed at ``x="{quake.x}"`` shakes with all it holds."""
+        _check_numbers("A placed scene", x=x, y=y, opacity=opacity)
+        _check_sizes("A placed scene", width=width, height=height)
+        return _with(self, x=x, y=y, width=width, height=height, opacity=opacity)
 
     def to_data(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -750,6 +908,8 @@ class Scene(Actor):
         if self.corner_radius:
             data["corner_radius"] = self.corner_radius
             data["corners"] = list(self.corners)
+        if self.opacity != 1.0:
+            data["opacity"] = self.opacity
         for key, value in (
             ("background", self.background),
             ("font", self.font),
