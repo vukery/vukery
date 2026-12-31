@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from typing import Any
 
 Color = tuple[int, int, int, int]
+Part = tuple[float, float, float, float]       # left, bottom, width, height: fractions of a picture
+WHOLE: Part = (0.0, 0.0, 1.0, 1.0)
 Corners = tuple[float, float, float, float]     # a value for each corner, in pyglet's order
 # pyglet's order for a rounded rectangle's corners, clockwise from the bottom left
 CORNERS = ("bottom_left", "top_left", "top_right", "bottom_right")
@@ -40,8 +42,20 @@ class Lettering:
     color: Color
 
 
+@dataclass(frozen=True)
+class Look:
+    """How a picture is drawn: how solid (0 to 255), how far it's turned (degrees clockwise, as
+    pyglet turns), the part of it that's shown, and the color it's multiplied by."""
+
+    opacity: int = 255
+    rotation: float = 0.0
+    part: Part = WHOLE
+    tint: tuple[int, int, int] = (255, 255, 255)
+
+
 class Paint:
     def __init__(self) -> None:
+        self._parts: dict[tuple[int, tuple[int, ...]], Any] = {}
         self._kept: dict[tuple[Any, ...], list[Any]] = {}
         self._used: dict[tuple[Any, ...], int] = {}
         self._display = ""
@@ -91,36 +105,60 @@ class Paint:
             kept[number] = (shape, _rounded(box, color, radii))
         _changed(kept[number][1], box, color)
 
-    def picture(self, picture: Any, box: Box, opacity: int, rotation: float = 0.0) -> None:
-        """An image or a video's texture, its center at the box's ``x``, ``y``."""
+    def picture(self, picture: Any, box: Box, look: Look = Look()) -> None:
+        """An image or a video's texture (the part of it ``look`` shows), its center at the box's
+        ``x``, ``y``."""
         kept, number = self._next("picture", id(picture))
+        shown = self._part(picture, look.part)
         if number == len(kept):
             import pyglet
 
-            kept.append(pyglet.sprite.Sprite(picture, box.x, box.y))
-        sprite = kept[number]
-        sprite.update(
-            x=box.x,
-            y=box.y,
-            rotation=rotation,
-            scale_x=box.width / picture.width,
-            scale_y=box.height / picture.height,
-        )
-        if sprite.opacity != opacity:
-            sprite.opacity = opacity
-        sprite.draw()
+            kept.append(pyglet.sprite.Sprite(shown, box.x, box.y))
+        _sprite(kept[number], shown, box, look)
+
+    def _part(self, picture: Any, part: Part) -> Any:
+        """The part of a picture shown, placed by its center: kept, by the pixels it covers."""
+        if part == WHOLE:
+            return picture
+        width, height = picture.width, picture.height
+        left, bottom = round(part[0] * width), round(part[1] * height)
+        pixels = (left, bottom, max(1, round(part[2] * width)), max(1, round(part[3] * height)))
+        if (key := (id(picture), pixels)) not in self._parts:
+            region = picture.get_texture().get_region(*pixels)
+            region.anchor_x, region.anchor_y = pixels[2] // 2, pixels[3] // 2
+            self._parts[key] = region
+        return self._parts[key]
 
     def forget(self, picture: Any) -> None:
         """A picture that won't be drawn again (a video that's over)."""
         for key in [key for key in self._kept if key[1:] == ("picture", id(picture))]:
             for sprite in self._kept.pop(key):
                 sprite.delete()
+        for key in [key for key in self._parts if key[0] == id(picture)]:
+            del self._parts[key]
 
     def text(self, text: str, x: int, y: int, lettering: Lettering) -> None:
         kept, number = self._next("text", lettering.font, lettering.size, lettering.anchor)
         if number == len(kept):
             kept.append(_label(text, x, y, lettering))
         _relabeled(kept[number], text, (x, y), lettering.color)
+
+
+def _sprite(sprite: Any, shown: Any, box: Box, look: Look) -> None:
+    """A kept sprite, showing ``shown``, moved, sized, turned and colored, then drawn."""
+    if sprite.image is not shown:
+        sprite.image = shown
+    sprite.update(
+        x=box.x,
+        y=box.y,
+        rotation=look.rotation,
+        scale_x=box.width / shown.width,
+        scale_y=box.height / shown.height,
+    )
+    # pyglet's color holds its opacity: one set without it is solid
+    if tuple(sprite.color) != (color := (*look.tint, look.opacity)):
+        sprite.color = color
+    sprite.draw()
 
 
 def _relabeled(label: Any, text: str, at: tuple[int, int], color: Color) -> None:

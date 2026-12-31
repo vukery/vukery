@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from vukery.core.log import get_logger
-from vukery.mc.paint import Box, Lettering, Paint
+from vukery.mc.paint import Box, Lettering, Look, Paint
 from vukery.mc.shading import ShaderBook
 from vukery.mc.shapes import ShapeBook
 from vukery.mc.state import (
@@ -345,12 +345,13 @@ class _Painter:
     def _picture(self, item: DrawImage | DrawVideo, box: Box) -> None:
         if isinstance(item, DrawImage):
             picture = self.brushes.images.image(self.state, item.image)
-            rotation = -item.angle             # pyglet's is clockwise
+            # pyglet turns clockwise
+            look = Look(_alpha(item.opacity), -item.angle, item.part, _rgb(item.tint))
         else:
             picture = self.brushes.images.videos.picture(self.state, self.display, item)
-            rotation = 0.0
+            look = Look(_alpha(item.opacity))
         if picture is not None:
-            self.paint.picture(picture, _placed(item, box), _alpha(item.opacity), rotation)
+            self.paint.picture(picture, _placed(item, box), look)
 
     def _text(self, item: DrawText, box: Box) -> None:
         """A text, over its outline: the text in its outline's color, all the way around it."""

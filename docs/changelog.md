@@ -8,6 +8,24 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.0<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+What Swords of Vengeance drew with shaders of its own, images now do:
+
+- **Numbers from values:** an actor's `x`, `y` and `opacity`, a text's `size`, and the
+  `width` and `height` of images, videos, shaders and placed scenes can be published values
+  (`x="{battle.knight_x}"`), so a mode moves, sizes and fades them with `self.publish`. A
+  scene placed at a value shakes with all it holds. See
+  [Numbers from values](media/scenes.md#numbers-from-values).
+- **`opacity=`** on texts, images, videos, shaders and placed scenes.
+- **Images turn, tint and fill:** `rotation=` (degrees, about `pivot=`), `tint=` (a color
+  its own are multiplied by) and `shown=` with `shown_from=` (a meter: part of the picture,
+  from a side, not squashed).
+- **Sprite sheets:** `Image("puff").plays(columns=6, rate=24)` shows the pictures side by
+  side in a file one after another, once, again and again (`will_repeat`) or there and back
+  (`will_return`). See [Sprite sheets](media/scenes.md#sprite-sheets).
+- **Looping videos:** `Video("waves", will_repeat=True)`.
+
 ## 0.4.0 (2026-12-30)
 
 - **A media port in use is one line, not a traceback:** `vuk me` and `vuk us` say the port is

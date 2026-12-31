@@ -424,7 +424,7 @@ def describe_scene_functions():
             (lambda: Text("A").exits("left", seconds=0), "takes some time"),
             (lambda: Text("A", anchor="middle"), "left, center or right"),
             (lambda: Scene(background="purplish"), "Not a color"),
-            (lambda: Scene().placed(width=0), "width and height above 0"),
+            (lambda: Scene().placed(width=0), "width must be above 0"),
         ],
     )
     def it_explains_a_mistake(make, message):
