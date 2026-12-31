@@ -1,9 +1,10 @@
 # Scenes
 
-!!! note "0.2.x"
-    Scenes with text, images, videos and nested scenes, entrances and exits, moves
-    and blinks, on one or more displays, drawn by the pyglet media controller.
-    Sprite sheets and sound in scenes come later. The complete examples are
+!!! note "What works"
+    Scenes with texts, images (and sprite sheets), videos, shaders, shapes and nested
+    scenes, entrances and exits, moves and blinks, on one or more displays, drawn by the
+    pyglet media controller. Sound in scenes, and shaders reading a display's picture,
+    come later. The complete examples are
     [`examples/display` and `examples/dual_display`](../getting-started/examples.md).
 
 A scene is what a display shows: texts, images, videos and other scenes, built in

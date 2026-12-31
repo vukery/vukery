@@ -1,6 +1,6 @@
 # Tilt
 
-!!! note "0.2.x"
+!!! note "What works"
     Built: warnings, tilt, slam tilt, settling, the look. As MPF's `tilt`
     mode, and specced with MPF's tilt scenarios.
 

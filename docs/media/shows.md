@@ -1,6 +1,6 @@
 # Shows
 
-!!! note "0.4.x"
+!!! note "What works"
     Shows drive lights, coils, events, sounds, scenes and other shows over time,
     in Python. YAML shows have lights, coils and events.
 

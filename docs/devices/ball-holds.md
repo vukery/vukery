@@ -1,6 +1,6 @@
 # Ball holds
 
-!!! note "0.2.x"
+!!! note "What works"
     MPF's `ball_holds:` device: holding balls in ball devices, releasing
     one, all, or one if full, resetting at the ball's start and end, and
     events with delays. Specced with MPF's ball hold scenarios.

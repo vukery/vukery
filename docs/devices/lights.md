@@ -1,6 +1,6 @@
 # Lights
 
-!!! note "0.2.x"
+!!! note "What works"
     Lights are built and tested on the FAST Nano's RGB port: channel
     numbering, colors (hex, or MPF's color names), fades, RGBW, and MPF's
     priority stack (shows and modes restoring the color underneath).
@@ -120,6 +120,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 - `number`, `previous`, `start_channel`, `channels` and `type` work the same.
 - `tags` work too: each is a light group, so a show or a mode lights every light
   with the tag by its name.
+- MPF's priority stack works the same: the highest priority's color shows, and
+  what's under it comes back when it's given back.
 - Color correction profiles and gamma aren't supported yet.
-- Show and mode priorities aren't supported yet: setting a color replaces
-  the current one.

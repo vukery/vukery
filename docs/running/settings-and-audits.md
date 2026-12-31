@@ -1,6 +1,6 @@
 # Settings, machine variables and audits
 
-!!! note "0.2.x"
+!!! note "What works"
     vukery keeps machine variables, operator settings and audits, and saves
     them in `data/`. The [maintenance mode](../modes/built-in/maintenance.md)
     changes settings and shows the audits on the machine, and `vuk what
@@ -190,6 +190,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `self.machine.auditor.audit(...)`, `report_missing_switches()` | `audit(...)`, `missing_switches()` |
 | `data/machine_vars.yaml`, `data/audits.yaml` | the same files (machine variables are saved as `name: value`) |
 | machine variable `expire_secs` | not yet |
-| `audit: shots`, `audit_shots` | not yet (vukery has no shots) |
+| `audit: shots`, `audit_shots` | not yet ([shots](../modes/shots.md) aren't audited) |
 | machine variables `audits_switches_<name>` and the like | not yet: read `machine.auditor.get(...)` |
 | the service mode's settings and audits menus | the [maintenance mode](../modes/built-in/maintenance.md)'s adjustments and audits pages |

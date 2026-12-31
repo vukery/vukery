@@ -35,7 +35,8 @@ you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
 > **Status: <!--version-->0.4.4<!--/version-->.** A game engine, scoring, displays, sound and the
-> FAST Nano, CobraPin and legacy OPP boards are in, with four example games.
+> FAST Nano, FAST Retro (on System 11), CobraPin and legacy OPP boards are in, with five
+> example games.
 > Two real machines play on it: [COMBAT](https://github.com/deathsave/combat)
 > and [Grand Prix](https://github.com/deathsave/grand-prix) (see
 > [Machines](https://github.com/vukery/vukery/blob/main/docs/reference/machines.md)). See the
@@ -45,8 +46,8 @@ a great choice.
 ## The opinions
 
 - **Game logic is Python.** YAML describes the machine (hardware, wiring,
-  devices, settings) and never contains `if` statements or scenes. Shows,
-  which are timed data, are YAML files in their mode's folder.
+  devices, settings) and never contains `if` statements, scenes or shows.
+  Shows are `@show` functions in their mode's `shows.py`.
 - **Simple.** One way to do things, with names that say what they do.
   There's no `CustomCode`: everything that hooks into the machine is a
   `Mode`.

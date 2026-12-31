@@ -1,6 +1,6 @@
 # Credits
 
-!!! note "0.2.x"
+!!! note "What works"
     Built: coins, pricing, what a game costs, awards, earnings, the screens.
     Tried in specs, not with a coin mech yet. MPF's credit expiration times, coin
     lockout output, service credit switch and tokens come later.

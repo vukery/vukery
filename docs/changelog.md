@@ -8,6 +8,13 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.4<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **The docs caught up:** a page's "What works" box (it said "0.2.x") no longer calls built
+  things later: add-a-ball, sprite sheets, shaders, shapes and sounds in shows. Lights' priority
+  stack, the home page's shows (Python, not YAML), FAST Retro and the five example games are as
+  they are.
+
 ## 0.4.4 (2026-12-30)
 
 - **A shader's own defaults, every time:** a value an actor's `values=` leaves out is the

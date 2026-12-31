@@ -1,6 +1,6 @@
 # Ball saves
 
-!!! note "0.2.x"
+!!! note "What works"
     MPF's `ball_saves:` device: timer, hurry-up, grace period, how many
     balls, only the last ball, eject delay. Specced with MPF's ball save
     scenarios. Early saves, delayed ejects and saving into ball locks come

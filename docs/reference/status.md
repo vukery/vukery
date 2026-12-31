@@ -13,7 +13,7 @@ sidebar: each part links to its page, and says what comes later.
   modes, the game loop (players, balls, turns, extra balls; `is_ball_in_play`,
   `is_ball_ending`), attract, switches, player variables, config with environments.
 - **[Examples](../getting-started/examples.md):** `examples/basic` (no media),
-  `examples/display` (one display), `examples/dual_display` (two displays),
+  `examples/comets` (a whole table to play in `vuk me`), `examples/display` (one display), `examples/dual_display` (two displays),
   `examples/lanes` (groups, a bank and a ladder) and `examples/reference` (every
   config setting).
 - **[Names](../getting-started/coming-from-mpf.md):** MPF's, except names that
@@ -34,10 +34,10 @@ sidebar: each part links to its page, and says what comes later.
   on a group, with `index`), light groups, `Bank` (lane change, in order), `Ladder`
   (up or down, lighting or putting out) and `Counter`, each kept per player, with named
   steps and a game's own look. State machines from these parts, in a line or branching.
+  **Not yet:** ordering a group by where it sits on the playfield.
 - **[Rules from parts](../modes/rules.md):** MPF's logic blocks as recipes, each from a game that
   runs it: state machines, timers and hurry-ups, both flippers held, shots in a row, combos,
   spinners, chimes, gates held by a coil, achievements and chance.
-  **Not yet:** ordering by playfield position.
 - **[Shots](../modes/shots.md):** lit on events, hit by switches or events while lit, for a time
   or until hit, missed on events, blocking, a show while lit, kept per player or not; a subclass's
   own hit. Skill shots and extra balls are shots.
@@ -96,7 +96,7 @@ sidebar: each part links to its page, and says what comes later.
   track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks;
   `play_sound` with MPF's `sound_player` options; a mode's `sounds` table and its
   `Music`; priorities, queueing, stealing, loops, fades, crossfades and ducking;
-  events as a sound starts and ends. **Not yet:** markers, and sounds in shows.
+  events as a sound starts and ends; sounds in shows. **Not yet:** markers.
 
 ## Devices
 
@@ -199,6 +199,7 @@ sidebar: each part links to its page, and says what comes later.
 - **[Replaying a game](../tools/over.md) (`vuk over`)**,
   **[what smells](../tools/smells.md)**, **[what survives](../tools/survives.md)** and
   **[what it weighs](../tools/weighs.md).**
+
 ## Reference
 
 - **[Configuration reference](config.md):** every setting in one specced machine;

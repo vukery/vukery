@@ -1,6 +1,6 @@
 # Mystery awards
 
-!!! note "0.2.x"
+!!! note "What works"
     Built: prizes by chance with weights, the next prize when one can't be given,
     never the same twice in a row (if asked), a spin with vukery's own tick and the
     prizes' scenes in a reel (or the word MYSTERY), or none at all. Later: a fixed order, for competition play.

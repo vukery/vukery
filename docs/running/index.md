@@ -1,6 +1,6 @@
 # Running a machine
 
-!!! note "0.2.x"
+!!! note "What works"
     [COMBAT](https://github.com/deathsave/combat) (a FAST Nano) and
     [Grand Prix](https://github.com/deathsave/grand-prix) (legacy OPP boards
     and a CobraPin) run on [vukery-os](vukery-os.md).

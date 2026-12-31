@@ -1,6 +1,6 @@
 # Match
 
-!!! note "0.2.x"
+!!! note "What works"
     Built: the match number, its events, the `match_percentage` setting, the
     screen. With the [credits](credits.md) mode, each player who matched gets a
     credit. On free play, a match is for show.

@@ -1,6 +1,6 @@
 # Coils
 
-!!! note "0.2.x"
+!!! note "What works"
     Coils are built and tested on the FAST Nano (pulse, enable, timed
     enable, limits). [Flippers](flippers.md) and autofire coils (slingshots,
     pop bumpers) drive them as hardware rules.

@@ -1,6 +1,6 @@
 # Configuration reference
 
-!!! note "0.2.x"
+!!! note "What works"
     Complete for vukery <!--version-->0.4.4<!--/version-->: every setting it takes is on this page. Its specs
     fail when vukery gains a setting this page doesn't show.
 

@@ -1,6 +1,6 @@
 # Segment displays
 
-!!! note "0.2.x"
+!!! note "What works"
     Segment displays are built and tested on [Grand
     Prix](https://github.com/deathsave/grand-prix)'s four MyPinballs score
     displays: the text stack, modes' texts, flashing, and `vuk me` drawing

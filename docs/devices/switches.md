@@ -1,6 +1,6 @@
 # Switches
 
-!!! note "0.2.x"
+!!! note "What works"
     Built: MPF's `switches:` settings, NO and NC switches, FAST debounce,
     tags, the events a switch posts, and switch groups.
 

@@ -1,6 +1,6 @@
 # Logging
 
-!!! note "0.2.x"
+!!! note "What works"
     Logging is built, tested, and started by `vuk me` and `vuk us`.
 
 vukery's logs look like MPF's, but each environment writes to one file

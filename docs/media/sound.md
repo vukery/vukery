@@ -1,9 +1,9 @@
 # Sound
 
-!!! note "0.2.x"
+!!! note "What works"
     Sounds, sound pools and tracks, played by modes, mixed with MPF's rules
     (priorities, queueing, loops, fades, ducking) and played by the pyglet
-    media controller. Sounds in shows, markers and the other MPF sound
+    media controller, and by [shows](shows.md). Markers and the other MPF sound
     settings come later; vukery stops with an error if your config uses one.
 
 ## Sound files
