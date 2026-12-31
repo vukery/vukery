@@ -86,6 +86,10 @@ class Jailbreak(Mode):
   each ball, whoever's playing.
 - **The multiball** takes the balls it holds first: give it the lock's devices as `ball_locks`.
 - **Starting over:** `reset_on`'s events, or `self.lock.reset_count()`.
+- **Shared by every player:** `locked_ball_counting_strategy="physical_only"` (MPF's) counts
+  the balls the lock holds, whoever locked them, and keeps them from ball to ball until the
+  game ends. The next player finds them there, a ball they lock adds to them, and their
+  multiball takes them all. There's no player variable; `self.lock.locked` is the count.
 
 | Setting | Default | |
 |---|---|---|
@@ -94,6 +98,7 @@ class Jailbreak(Mode):
 | `reset_on` | | events that start the player's count over |
 | `will_start_with_mode` | `true` | `false`: the mode enables it (`self.lock.enable()`) when it's lit |
 | `will_keep_balls` | `true` | in a game of one, keep the balls from ball to ball; `false`: let them go as each ball ends |
+| `locked_ball_counting_strategy` | `"virtual_only"` | each player's count; `"physical_only"`: what it holds, every player's |
 | `name` | the mode's | its events and player variable |
 
 Events (MPF's): `multiball_lock_<name>_locked_ball` (`balls_locked`, the player's) and
@@ -201,7 +206,7 @@ A `MultiballLock` is MPF's `multiball_locks:` device, with these differences:
 | `reset_count_for_current_player_events` | `reset_on` | shorter; it's always the current player's |
 | `reset_all_counts_events` | (none) | not needed yet: every game so far starts its players' counts over one at a time |
 | `balls_to_replace` (`-1`: every one) | every locked ball is replaced | MPF's default; no game here locks a ball without giving another |
-| `locked_ball_counting_strategy` (`virtual_only` by default) | the player's count, always (`virtual_only`) | MPF's default. The others (counting only what's physically there) haven't been needed |
+| `locked_ball_counting_strategy` (`virtual_only` by default) | the same, `virtual_only` or `physical_only` | MPF's two that games use; `min_virtual_physical` and `no_virtual` haven't been needed |
 | `empty_lock_devices_on_ball_end` (`false`) | one player: the balls stay locked until the game's last ball ends. More: the lock lets them go as each ball ends. `will_keep_balls=False`: each ball, always | alone, the next ball is the player's own, so their balls wait in the lock, as MPF's do. With more players, another player's balls never sit in your lock (MPF lets the next player's shot knock one out, and counts it theirs): the holes let go and wait for those balls to drain, and the count stays the player's, so their multiball takes what it's missing from the trough |
 | `source_devices`, `source_playfield` | (none) | a replacement comes from the trough, as `playfield.add_ball()` serves any ball |
 | `priority` | (none) | a lock claims a ball before the ball device does; two holds on one device haven't come up |

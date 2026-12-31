@@ -38,6 +38,7 @@ from vukery.devices.ball_save import BallSaveConfig
 from vukery.devices.multiball import Multiball as MultiballDevice
 from vukery.devices.multiball import MultiballConfig
 from vukery.devices.multiball_lock import MultiballLock as MultiballLockDevice
+from vukery.devices.multiball_lock import SharedLock
 from vukery.shows import show, step
 
 if TYPE_CHECKING:
@@ -284,11 +285,27 @@ class BallHold(Part[BallHoldDevice]):
             device.release_all()
 
 
+def _lock_kind(strategy: str) -> type[MultiballLockDevice]:
+    """MPF's counting strategies vukery has: each player's count, or what the lock holds."""
+    match strategy:
+        case "virtual_only":
+            return MultiballLockDevice
+        case "physical_only":
+            return SharedLock
+        case _:
+            raise ValueError(
+                "MultiballLock: locked_ball_counting_strategy is virtual_only or physical_only, "
+                f"not {strategy!r}"
+            )
+
+
 class MultiballLock(BallHold):
     """A ball hold that counts the player's balls locked, up to ``balls``, replacing each with
     another to play on (``vukery.devices.multiball_lock``). ``reset_on``: events that start the
     player's count over (its multiball's start). ``will_keep_balls``: in a one-player game, the
-    balls stay locked from ball to ball (with more players, they're let go as each ball ends)."""
+    balls stay locked from ball to ball (with more players, they're let go as each ball ends).
+    ``locked_ball_counting_strategy`` (MPF's): ``"virtual_only"``, each player's count, or
+    ``"physical_only"``, what it holds, every player's, kept until the game ends."""
 
     def __init__(  # smells fine: a game's words for a lock, each by name
         self,
@@ -298,16 +315,18 @@ class MultiballLock(BallHold):
         will_start_with_mode: bool = True,
         name: str = "",
         will_keep_balls: bool = True,
+        locked_ball_counting_strategy: str = "virtual_only",
     ) -> None:
         super().__init__(lock_devices, balls, will_start_with_mode=will_start_with_mode, name=name)
         self.reset_on = _names(reset_on)
         self.will_keep_balls = will_keep_balls
+        self.device = _lock_kind(locked_ball_counting_strategy)
 
     def bind(self, mode: Mode) -> MultiballLockDevice:
         machine = mode.machine
         name = self.device_name or mode.name
         config = BallHoldConfig.from_yaml(name, dict(self.settings), machine.ball_devices)
-        lock = MultiballLockDevice(config, machine, self.reset_on, self.will_keep_balls)
+        lock = self.device(config, machine, self.reset_on, self.will_keep_balls)
         _add(machine.ball_holds, name, lock, "ball hold")
         return lock
 

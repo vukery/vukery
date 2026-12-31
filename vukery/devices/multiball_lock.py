@@ -19,6 +19,10 @@ one, the next ball is theirs too, so it keeps them, until the game's last ball e
 the lock's devices, takes the balls it holds first, then the rest from the trough.
 ``reset_count()``, or ``reset_on``'s events, start the player's count over.
 
+**Shared by every player** (MPF's ``locked_ball_counting_strategy: physical_only``): the count
+is the balls it holds, and it keeps them from ball to ball, whoever's playing, until the game
+ends. A ball the next player locks adds to what's there, and their multiball takes them all.
+
 Events (MPF's): ``multiball_lock_<name>_locked_ball`` (``balls_locked``: the player's; MPF's
 ``total_balls_locked``), and
 ``multiball_lock_<name>_full`` (``balls``).
@@ -151,3 +155,54 @@ class MultiballLock(BallHold):
     def _player(self) -> Any:
         game = self.machine.game
         return game.player if game is not None else None
+
+
+class SharedLock(MultiballLock):
+    """A lock every player shares (MPF's ``physical_only``): what it holds is everyone's, kept
+    from ball to ball until the game ends."""
+
+    def __init__(
+        self,
+        config: BallHoldConfig,
+        machine: Machine,
+        reset_on: tuple[str, ...] = (),
+        will_keep_balls: bool = True,
+    ):
+        super().__init__(config, machine, reset_on, will_keep_balls=True)   # always, shared
+        del will_keep_balls
+
+    @property
+    def locked(self) -> int:
+        """The balls it holds, whoever locked them."""
+        return self.balls_held
+
+    def is_keeping(self) -> bool:
+        """It keeps its balls as each ball ends, but the game's last."""
+        game = self.machine.game
+        if not (self._is_between_balls and game and game.player):
+            return False
+        return not (_is_last_ball(game) or game.is_slam_tilted or game.is_ending)
+
+    def _ball_starting(self, **_: Any) -> None:
+        self._is_between_balls = False
+
+    def count_from_none(self) -> None:
+        """Nothing to start: the count is the lock's."""
+
+    def reset_count(self) -> None:
+        """Nothing to start over: the count is what it holds."""
+
+    def _lock(self, balls: int) -> None:
+        self.info_log("Locked %s ball(s): %s locked", balls, self.locked)
+        self._replace(balls)
+        events = self.machine.events
+        events.post(f"multiball_lock_{self.name}_locked_ball", balls_locked=self.locked)
+        if self.is_lock_full():
+            events.post(f"multiball_lock_{self.name}_full", balls=self.locked)
+
+
+def _is_last_ball(game: Any) -> bool:
+    """The game's last player is on their last ball, with no extra ball to come."""
+    player = game.player
+    is_last_player = player is game.players[-1]
+    return is_last_player and player.ball >= game.balls_per_game and not player.extra_balls

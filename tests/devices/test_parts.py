@@ -327,6 +327,48 @@ def describe_a_multiball_locks_balls_between_balls():
         game.stop()
 
 
+SHARED = 'lock = MultiballLock("bd_lock", balls=2, locked_ball_counting_strategy="physical_only")'
+
+
+def describe_a_lock_every_player_shares():               # MPF's physical_only
+    def it_keeps_its_balls_for_the_next_player(tmp_path):
+        game = _rig(tmp_path, SHARED)
+        game.start_game(players=2)
+        game.settle()
+        game.post("frenzy")
+        _lock_a_ball(game)
+        _end_the_ball(game)
+        game.post("frenzy")                                   # player 2's
+        expect(game.game.player.number).to_equal(2)
+        expect(game.machine.coils["c_lock"].pulses).to_equal(0)
+        expect(game.mode("frenzy").lock.locked).to_equal(1)    # player 1's ball, there for them
+        game.stop()
+
+    def it_counts_what_it_holds_whoever_locked_it(tmp_path):
+        game = _rig(tmp_path, SHARED)
+        game.start_game(players=2)
+        game.settle()
+        game.post("frenzy")
+        _lock_a_ball(game)
+        expect(game.last_posted("multiball_lock_frenzy_locked_ball")).to_equal({"balls_locked": 1})
+        expect(game.player.get("frenzy_locked")).to_be_none()     # no player's count
+        game.stop()
+
+    def it_lets_them_go_as_the_game_ends(tmp_path):
+        game = _rig(tmp_path, SHARED.replace("balls=2", "balls=1"))
+        _start(game)
+        _lock_a_ball(game)
+        game.play_out()
+        expect(game.machine.coils["c_lock"].pulses).to_equal(1)
+        game.stop()
+
+    def it_explains_a_strategy_it_hasnt(tmp_path):
+        from vukery import MultiballLock
+
+        with pytest.raises(ValueError, match="virtual_only or physical_only"):
+            MultiballLock("bd_lock", locked_ball_counting_strategy="min_virtual_physical")
+
+
 def describe_a_ball_hold():
     def it_lets_its_balls_go_with_its_mode(tmp_path):
         game = _rig(tmp_path, 'hold = BallHold("bd_lock")')
