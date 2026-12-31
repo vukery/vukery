@@ -559,9 +559,11 @@ class _Playing(_Showing):
         it's over. When the mode stops, its sounds stop or finish their loop
         (the sound's ``mode_end_action``).
         """
-        sound = _one_of(sound, self.machine.random)
-        if self.machine.media is not None:
-            self.machine.media.play_sound(
+        media = self.machine.media
+        # sound picks are the media's, as a pool's are: a spec's game.random(...) is for the rules
+        sound = _one_of(sound, media.random if media is not None else random.Random())
+        if media is not None:
+            media.play_sound(
                 self._mode,
                 sound,
                 volume=volume,
