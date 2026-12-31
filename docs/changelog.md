@@ -12,7 +12,8 @@ The latest is **<!--version-->0.4.12<!--/version-->**. Check yours with `vuk --v
 
 - **`play_sound([...])` picks with the media's chance,** as a sound pool does: a spec's
   `game.random(...)` stays for the rules.
-- **`Music(..., volume=0.3)`**: a mode's music quieter (or as loud) as `play_sound`'s volume.
+- **The high score publishes `{high_score.seconds_left}`,** the time left to enter initials.
+- **`Music(..., volume=0.3)`**: a share of the sound's own volume, as `play_sound`'s `volume` is.
 - **`vuk it .` makes the folder you're in a machine,** keeping its files: a game moving from MPF.
   Nothing is written over, and a folder with a `config/` of its own gets no example config.
 - **`machine.random.sample` and `.shuffle`** pick one `choice` an item, so a spec fixes them

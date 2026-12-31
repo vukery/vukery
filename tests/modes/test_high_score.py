@@ -118,6 +118,14 @@ def describe_high_score():
         finally:
             again.stop()
 
+    def it_counts_down_the_time_left_for_the_scene(game):
+        _play(game, [11])
+        before = int(game.display.values["high_score"]["seconds_left"])
+        game.advance(5)
+        left = int(game.display.values["high_score"]["seconds_left"])
+        expect(before).to_be_greater_than(15)                      # of 20
+        expect(left).to_equal(before - 5)
+
     def it_gives_up_waiting_for_initials(game):
         _play(game, [11])
         game.advance(20)

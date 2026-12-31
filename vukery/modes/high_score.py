@@ -24,7 +24,8 @@ Or replaces it (a game's own ``high_score`` mode that isn't a subclass).
 
 **Scenes** read what it publishes: ``{high_score.player}``,
 ``{high_score.award}``, ``{high_score.initials}``, ``{high_score.letter}``
-(the one being chosen, or BACK or END), ``{high_score.name}``, ``{high_score.value}``,
+(the one being chosen, or BACK or END), ``{high_score.seconds_left}`` (to enter them, counting
+down), ``{high_score.name}``, ``{high_score.value}``,
 ``{high_score.formatted}``, and the tables as MPF's machine variables do:
 ``{high_score.score1_name}``, ``{high_score.score1_value}``,
 ``{high_score.score1_label}``, ``{high_score.score1_formatted}``.
@@ -431,7 +432,10 @@ class HighScore(_Recording, built_in=True):
         self._initials = Initials()
         first = next(a for a in self._awards if a.player == player)
         self.ask_initials(player, first)
-        self.delay("initials", self.enter_initials_seconds, self.finish_initials)
+        seconds = self.enter_initials_seconds
+        # {high_score.seconds_left}: the time they have, counting down
+        self.count_from("seconds_left", round(seconds), to=0, seconds=seconds, every=1, step=1)
+        self.delay("initials", seconds, self.finish_initials)
 
     def ask_initials(self, player: int, award: Award) -> None:
         """Step: a player is asked for their initials, for ``award`` (their best)."""
