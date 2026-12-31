@@ -27,6 +27,19 @@ def describe_machine_random():
         expect(any(chance.chance(0) for _ in range(100))).to_be_false()
         expect(all(chance.chance(100) for _ in range(100))).to_be_true()
 
+    def it_samples_and_shuffles_by_chance():
+        chance = MachineRandom(seed=1)
+        picked = chance.sample(["a", "b", "c", "d"], 2)
+        lanes = ["a", "b", "c", "d"]
+        chance.shuffle(lanes)
+        expect(len(set(picked))).to_equal(2)
+        expect(sorted(lanes)).to_equal(["a", "b", "c", "d"])
+        expect(sorted(chance.sample(["a", "b"], 3, counts=[1, 2]))).to_equal(["a", "b", "b"])
+
+    def it_explains_a_sample_too_big():
+        with pytest.raises(ValueError, match="3 of 2"):
+            MachineRandom(seed=1).sample(["a", "b"], 3)
+
     def it_is_the_same_from_the_same_seed():
         expect([MachineRandom(seed=7).randint(1, 100) for _ in range(3)]).to_equal(
             [MachineRandom(seed=7).randint(1, 100) for _ in range(3)]
@@ -42,6 +55,14 @@ def describe_game_random():
         expect(chance.randint(1, 6)).to_equal(3)
         expect(chance.random()).to_equal(0.5)
         expect(chance.forced).to_equal([])
+
+    def it_fixes_a_sample_and_a_shuffle_one_item_at_a_time(game):   # each item is a choice
+        game.random("c", "a", "b", "a", "c")
+        chance = game.machine.random
+        lanes = ["a", "b", "c"]
+        expect(chance.sample(["a", "b", "c"], 2)).to_equal(["c", "a"])
+        chance.shuffle(lanes)
+        expect(lanes).to_equal(["b", "a", "c"])
 
     def it_picks_by_chance_again_once_the_fixed_picks_are_used(game):
         game.random("a")

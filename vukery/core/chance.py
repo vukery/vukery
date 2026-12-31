@@ -10,8 +10,8 @@ a randomly lit lane, the match number)::
 It's a ``random.Random``, so everything ``random`` has is there. A spec fixes
 what comes next with ``game.random(...)`` (see ``vukery.testing``): the next
 ``chance``, ``choice``, ``randint`` and ``random`` calls return those values, in
-order, and a value a call couldn't return (a choice that isn't offered) fails
-the spec at that call.
+order (``sample`` and ``shuffle`` are one ``choice`` an item), and a value a call
+couldn't return (a choice that isn't offered) fails the spec at that call.
 
 Specs record the picks they leave to chance (``LEFT_TO_CHANCE``), and ``vuk you`` can make
 every pick at one line give one outcome (``OUTCOMES``), to find the one a flaky spec fails on.
@@ -25,7 +25,7 @@ folder (``modes/pit/mode.py:42``) or to vukery's (``vukery/modes/match.py:108``)
 import inspect
 import random
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, MutableSequence, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
@@ -134,7 +134,39 @@ class ForcedPickError(AssertionError):
     """A spec fixed a value that the next pick can't return."""
 
 
-class MachineRandom(random.Random):
+def _counted[U](population: Sequence[U], counts: Iterable[int]) -> list[U]:
+    """Each one as many times as its count, as ``random.sample``'s ``counts`` says."""
+    return [item for item, count in zip(population, counts, strict=True) for _ in range(count)]
+
+
+class _Several(random.Random):
+    """Picks of several: each item a ``choice``, as the machine makes it (fixed, recorded,
+    replayed)."""
+
+    def sample(
+        self,
+        population: Sequence[T],
+        k: int,
+        *,
+        counts: Iterable[int] | None = None,
+    ) -> list[T]:
+        """``k`` of them, each a ``choice`` of what's left: a spec fixes them as it fixes choices
+        (``game.random("b", "a")``), and a recording replays them."""
+        left = list(population) if counts is None else _counted(population, counts)
+        if not 0 <= k <= len(left):
+            raise ValueError(f"sample: {k} of {len(left)}")
+        picked: list[T] = []
+        for _ in range(k):
+            picked.append(one := self.choice(left))
+            left.remove(one)
+        return picked
+
+    def shuffle(self, x: MutableSequence[Any]) -> None:
+        """Put them in a new order, in place: one ``choice`` after another, as ``sample`` does."""
+        x[:] = self.sample(x, len(x))
+
+
+class MachineRandom(_Several):
     def __init__(self, seed: int | None = None) -> None:
         super().__init__(seed)
         self._forced: deque[Any] = deque()

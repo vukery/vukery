@@ -125,7 +125,8 @@ if self.machine.random.chance(25):      # a 25% chance
 mystery's, a built-in's. (A sound pool's picks and `play_sound([...])`'s aren't the rules':
 they're the media's, and leave these alone.) Each value goes to one
 `chance` (`True` or `False`), `choice` (one of what it's offered), `randint`
-(an int in its range) or `random` (a float) call. Once they're used, picks are
+(an int in its range) or `random` (a float) call. `sample(lanes, 2)` and `shuffle(lanes)` are a
+`choice` for each item, so `game.random("c", "a")` fixes a sample of two. Once they're used, picks are
 by chance again. A value the call can't return fails the spec at that call,
 saying which call it was:
 
