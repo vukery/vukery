@@ -67,7 +67,8 @@ as vukery holds itself:
   More often means some of them belong together, as an object.
 
 Her rule for breaking them: you may, if you can talk your pair into it. Here,
-that's `# smells fine` on the class or `def` line, and why.
+that's `# smells fine` on the class or `def` line, and why. A header over several lines can
+have it on any of them, down to the `):` line, where `ruff format` moves it.
 
 ### In CI
 

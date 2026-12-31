@@ -12,6 +12,8 @@ The latest is **<!--version-->0.4.12<!--/version-->**. Check yours with `vuk --v
 
 - **`play_sound([...])` picks with the media's chance,** as a sound pool does: a spec's
   `game.random(...)` stays for the rules.
+- **`vuk what smells` reads `# smells fine` anywhere in a `def` or `class` header,** down to the
+  `):` line, where `ruff format` moves it.
 - **Docs:** which scene wins at the same priority, overlays over every scene, adjusters that
   multiply each other, `mode_game_started` before there's a player, `cue.plunge()` not starting a
   game, when a player variable's event runs in a spec, and what the rig leaves to a spec (drop
