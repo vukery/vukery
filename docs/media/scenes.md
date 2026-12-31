@@ -164,10 +164,13 @@ return Scene(Image("explosion"), dimmed.placed())
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
 | `outline_width` | `0` | A border around each letter, this many of the display's pixels wide, so it reads over a busy picture |
 | `outline_color` | `"000000"` | The border's color |
+| `shadow_offset` | `0` | A copy of it under it (and its outline), this many of the display's pixels down and to the right, so it stands out over a picture of many colors |
+| `shadow_color` | `"000000"` | The shadow's color |
 | `opacity` | `1` | How visible it is, from 0 (not at all) to 1 |
 
 ```python
 Text("{green_flag.countdown}", size=0.6, color="ff003b", outline_width=5)   # black around it
+Text("Laps: {player.lap_count}", size=0.08, shadow_offset=2)                # black under it
 ```
 
 ### `Image`

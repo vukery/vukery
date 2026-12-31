@@ -316,7 +316,10 @@ class Text(Actor):
     """A line of text. ``size`` is its height, as a fraction of its scene's.
 
     ``outline_width``: a border this many of the display's pixels wide around each letter, in
-    ``outline_color`` (MPF's names), so it reads over a busy picture."""
+    ``outline_color`` (MPF's names), so it reads over a busy picture.
+
+    ``shadow_offset``: a copy of it under it (and its outline), this many of the display's pixels
+    down and to the right, in ``shadow_color``, so it stands out over a picture of many colors."""
 
     text: str = ""
     size: Number = 0.1
@@ -326,6 +329,8 @@ class Text(Actor):
     font: str | None = None
     outline_width: float = 0.0
     outline_color: str = "000000"
+    shadow_offset: float = 0.0
+    shadow_color: str = "000000"
 
     def __init__(  # smells fine: a game's words for a text, each by name
         self,
@@ -339,6 +344,8 @@ class Text(Actor):
         font: str | None = None,
         outline_width: float = 0.0,
         outline_color: str = "000000",
+        shadow_offset: float = 0.0,
+        shadow_color: str = "000000",
         opacity: Number = 1.0,
         enter: Move | None = None,
         exit: Move | None = None,
@@ -347,14 +354,17 @@ class Text(Actor):
     ):
         if anchor not in ("left", "center", "right"):
             raise ConfigError(f"Text anchor must be left, center or right, got {anchor!r}")
-        if outline_width < 0:
-            raise ConfigError(f"A text's outline_width is pixels, 0 or more, not {outline_width}")
+        for name, pixels in (("outline_width", outline_width), ("shadow_offset", shadow_offset)):
+            if pixels < 0:
+                raise ConfigError(f"A text's {name} is pixels, 0 or more, not {pixels}")
         _check_numbers(f"Text {text!r}", x=x, y=y, opacity=opacity)
         _check_sizes(f"Text {text!r}", size=size)
         for name, value in (
             ("opacity", opacity),
             ("outline_width", outline_width),
             ("outline_color", _color(outline_color)),
+            ("shadow_offset", shadow_offset),
+            ("shadow_color", _color(shadow_color)),
             ("text", text),
             ("x", x),
             ("y", y),
@@ -373,6 +383,8 @@ class Text(Actor):
         data = {"type": "text", **asdict(self)}
         if not self.outline_width:
             del data["outline_width"], data["outline_color"]
+        if not self.shadow_offset:
+            del data["shadow_offset"], data["shadow_color"]
         return _said(data)
 
 

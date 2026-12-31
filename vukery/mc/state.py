@@ -60,6 +60,8 @@ class DrawText:
     font: str | None = None   # the name it was given (or its scene's, its mode's, media: font:)
     outline: float = 0.0              # its outline's width, in fractions of the display's height
     outline_color: str = "000000"
+    shadow: float = 0.0               # how far down and right its shadow is, the same way
+    shadow_color: str = "000000"
 
 
 @dataclass(frozen=True)
@@ -901,6 +903,7 @@ class _Flattening(_Shaping):
     def _text(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:
         color, solid = self._color(actor.get("color"), "ffffff")
         outline_color, _ = self._color(actor.get("outline_color"), "000000")
+        shadow_color, _ = self._color(actor.get("shadow_color"), "000000")
         return [
             DrawText(
                 self._fill(str(actor["text"])),
@@ -913,6 +916,8 @@ class _Flattening(_Shaping):
                 actor.get("font") or frame.font,
                 float(actor.get("outline_width") or 0) / self._pixels_high,
                 outline_color,
+                float(actor.get("shadow_offset") or 0) / self._pixels_high,
+                shadow_color,
             )
         ]
 

@@ -354,21 +354,30 @@ class _Painter:
             self.paint.picture(picture, _placed(item, box), look)
 
     def _text(self, item: DrawText, box: Box) -> None:
-        """A text, over its outline: the text in its outline's color, all the way around it."""
+        """A text, over its outline (the text in its outline's color, all the way around it), over
+        its shadow (the text in its shadow's color, down and to the right)."""
         x, y = box.x + item.x * box.width, box.y + item.y * box.height
-        reach = item.outline * box.height
+        reach, drop = item.outline * box.height, item.shadow * box.height
         outline = Lettering(
             max(int(item.size * box.height * 0.75), 1),
             self.brushes.fonts.family(self.state, item.font),
             item.anchor,
             (*_rgb(item.outline_color), _alpha(item.opacity)),
         )
+        if drop:            # pyglet's y goes up
+            shadow = replace(outline, color=(*_rgb(item.shadow_color), _alpha(item.opacity)))
+            self.paint.text(item.text, int(x + drop), int(y - drop), shadow)
+        self._outline(item.text, (x, y), reach, outline)
+        color = (*_rgb(item.color), _alpha(item.opacity))
+        self.paint.text(item.text, int(x), int(y), replace(outline, color=color))
+
+    def _outline(self, text: str, at: tuple[float, float], reach: float, look: Lettering) -> None:
+        """The text, ``reach`` away from where it goes, all the way around it."""
+        x, y = at
         for step in range(OUTLINE_STEPS if reach else 0):
             turn = 2 * math.pi * step / OUTLINE_STEPS
             around = int(x + reach * math.cos(turn)), int(y + reach * math.sin(turn))
-            self.paint.text(item.text, *around, outline)
-        color = (*_rgb(item.color), _alpha(item.opacity))
-        self.paint.text(item.text, int(x), int(y), replace(outline, color=color))
+            self.paint.text(text, *around, look)
 
 
 def _placed(item: DrawRect | DrawImage | DrawVideo | DrawShader, box: Box) -> Box:
