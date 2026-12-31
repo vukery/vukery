@@ -6,7 +6,14 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.10<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.11<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.11 (2026-12-31)
+
+- **A wall can be a rail.** A wall in a
+  [design](tools/table.md#drawing-the-maps-from-a-design-vuk-out) that gives `width` is
+  black, that wide, along its points: a line drawn, not an outline. Without `width`, nothing
+  changes.
 
 ## 0.4.10 (2026-12-31)
 
