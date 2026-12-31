@@ -6,7 +6,13 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.7<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.8<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.8 (2026-12-31)
+
+- **[`vuk playground`](tools/table.md#editing-the-design-in-3d-vuk-playground) adds parts
+  from a palette:** a part chosen along the bottom of the window (or with 1 to 9) follows the
+  mouse, and a click places it. The docs say so.
 
 ## 0.4.7 (2026-12-31)
 
