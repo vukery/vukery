@@ -314,8 +314,9 @@ def hurry_up():
   numbers for a vector, or a [live value](#live-values) that holds a number
   (`{"flash": "{radstorm.flash}"}`, from a mode's
   [published values](#values-from-modes)). One that doesn't hold a number yet
-  leaves the shader's own default. GLSL allows defaults on uniforms
-  (`uniform float flash = 0.0;`).
+  leaves the shader's own default, and so does one `values=` leaves out, even
+  when another actor drawn with the same shader set it. GLSL allows defaults on
+  uniforms (`uniform float flash = 0.0;`).
 - **`picture=`** is an image from `assets/images/` the shader reads as
   `iChannel0`, the right way up: `texture(iChannel0, fragCoord / iResolution.xy)`
   is the picture. Its name can hold live values, as an image's can; while it

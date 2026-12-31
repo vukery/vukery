@@ -270,6 +270,31 @@ def describe_drawing_a_shader():
 
         expect(_pixel(drawn, 0.25, 0.5)[0]).to_be_close_to(127, 1)
 
+    def it_gives_an_actor_without_a_value_the_shaders_own_not_the_last_ones(window, tmp_path):
+        dimmed = Shader("halves", values={"brightness": 0.5})
+        brushes = _brushes(window)
+        _drawn(window, tmp_path, HALVES, shader=dimmed, brushes=brushes)
+
+        drawn = _drawn(window, tmp_path, HALVES, shader=Shader("halves"), brushes=brushes)
+
+        expect(_pixel(drawn, 0.25, 0.5)).to_equal((255, 0, 0, 255))   # its brightness = 1.0
+
+    def it_gives_a_vectors_own_back_whole(window, tmp_path):
+        source = """
+uniform vec2 tint = vec2(1.0, 0.5);
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    fragColor = vec4(tint, 0.0, 1.0);
+}
+"""
+        brushes = _brushes(window)
+        tinted = Shader("halves", values={"tint": (0.0, 0.0)})
+        _drawn(window, tmp_path, source, shader=tinted, brushes=brushes)
+
+        drawn = _drawn(window, tmp_path, source, shader=Shader("halves"), brushes=brushes)
+
+        expect(_pixel(drawn, 0.5, 0.5)[:2]).to_equal((255, 128))
+
     def it_reads_its_picture_the_right_way_up(window, tmp_path):
         source = """
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {

@@ -8,6 +8,13 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.3<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A shader's own defaults, every time:** a value an actor's `values=` leaves out is the
+  shader's own default (`uniform float brightness = 1.0;`). Before, it was whatever the last
+  actor drawn with that shader gave it, as the graphics card keeps it: Grand Prix's pit went
+  dark after a picture had arrived dimmed.
+
 ## 0.4.3 (2026-12-30)
 
 - **`vuk what smells` follows a mode's classes all the way down** for its cue: a mode built on a

@@ -14,7 +14,9 @@ Each file is wrapped in Shadertoy's uniforms (``iResolution``, ``iTime``, ``iTim
 ``iSampleRate``, ``iChannel0`` to ``iChannel3``), so a Shadertoy shader runs as it is; one that
 declares them itself has those lines left out. ``iChannel0`` is the actor's ``picture``, the others
 are empty, and ``iMouse`` is always 0. Its own uniforms are set from the actor's ``values``; one the
-shader doesn't use is left out (the graphics card drops it). Its color's alpha is how solid it
+shader doesn't use is left out (the graphics card drops it), and one the actor doesn't give is the
+shader's own (``uniform float brightness = 1.0;``, or 0), not what another actor drawn with the
+same shader gave it. Its color's alpha is how solid it
 is, times the actor's opacity.
 
 A shader that doesn't compile is logged once, with what the graphics card said, and isn't drawn:
@@ -56,6 +58,7 @@ SHADERTOYS = (
     ("sampler2D", "iChannel3"),
 )
 NAMES = "|".join(name.split("[")[0] for _, name in SHADERTOYS)
+GIVEN = {*NAMES.split("|"), "vukery_opacity"}   # every frame: the rest are the shader's own
 # a line of the shader's own that declares one of Shadertoy's (an export that includes them)
 DECLARED = re.compile(rf"^\s*uniform\s+\w+\s+({NAMES})\b[^;]*;\s*$", re.MULTILINE)
 VERSION = re.compile(r"^\s*#version\b.*$", re.MULTILINE)
@@ -110,6 +113,7 @@ class ShaderBook:
 
     def __init__(self) -> None:
         self._programs: dict[str, Any] = {}
+        self._own: dict[str, dict[str, Any]] = {}
         self._quads: dict[tuple[str, str, int], Any] = {}
         self._used: dict[tuple[str, str], int] = {}
         self._display, self._pixel_ratio = "", 1.0
@@ -131,13 +135,15 @@ class ShaderBook:
         _blending()
         program.use()
         try:
-            _draw(program, quad, _uniforms(item, size, picture), picture)
+            _draw(program, quad, self._own[item.shader] | _uniforms(item, size, picture), picture)
         finally:
             program.stop()
 
     def _program(self, files: dict[str, Any], name: str) -> Any:
         if name not in self._programs:
-            self._programs[name] = _compiled(name, files.get(name))
+            program = _compiled(name, files.get(name))
+            self._programs[name] = program
+            self._own[name] = _own(program) if program is not None else {}
         return self._programs[name]
 
     def _quad(self, program: Any, name: str, box: Box) -> Any:
@@ -172,6 +178,22 @@ def _compiled(name: str, known: Any) -> Any:
     except (OSError, ShaderException) as e:
         log.error("Shader %r (%s) didn't compile, so it isn't drawn: %s", name, known["file"], e)
         return None
+
+
+def _own(program: Any) -> dict[str, Any]:
+    """The shader's own uniforms (not arrays), as it starts them: it keeps the last values it was
+    given, so each actor without one is given these again."""
+    own = {
+        name: program[name]
+        for name, uniform in program.uniforms.items()
+        if name not in GIVEN and uniform["size"] == 1
+    }
+    # a vector reads back as a list, which would be taken for an array
+    return {name: _whole(value) for name, value in own.items()}
+
+
+def _whole(value: Any) -> Any:
+    return tuple(cast(list[Any], value)) if isinstance(value, list) else value
 
 
 def _draw(program: Any, quad: Any, uniforms: dict[str, Any], picture: Any) -> None:
