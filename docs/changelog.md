@@ -8,6 +8,12 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.2<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`vuk what smells` follows a mode's classes all the way down** for its cue: a mode built on a
+  class built on one with a `cue` is cued too, so it's no longer listed as one `vuk me` can't
+  cue.
+
 ## 0.4.2 (2026-12-30)
 
 - **A text's shadow:** `Text(shadow_offset=2)` draws a copy of it under it, so many of the

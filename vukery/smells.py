@@ -728,13 +728,18 @@ def _strings_of(value: str | Iterable[str]) -> tuple[str, ...]:
 
 
 def _cued_bases(game: Game) -> set[str]:
-    """The game's classes that say how to cue: a mode built on one is cued too."""
-    return {
-        node.name
+    """The game's classes that say how to cue, or are built on one that does, however far down:
+    a mode built on one is cued too."""
+    classes = [
+        node
         for source in game.sources
         for node in ast.walk(source.tree)
-        if isinstance(node, ast.ClassDef) and _does_define(node, "cue")
-    }
+        if isinstance(node, ast.ClassDef)
+    ]
+    cued: set[str] = set()
+    while more := {cls.name for cls in classes if _is_cued(cls, cued)} - cued:
+        cued |= more
+    return cued
 
 
 def _is_cued(cls: ast.ClassDef, cued_bases: set[str]) -> bool:

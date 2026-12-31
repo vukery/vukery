@@ -41,7 +41,7 @@ Run it before you commit. An LLM working on your machine should too: the
 | **Written twice** | two functions with the same steps, whatever names and numbers are in them |
 | **Classes doing too much**, **Functions doing too much**, **Too many parameters** | [Sandi Metz's rules](https://thoughtbot.com/blog/sandi-metz-rules-for-developers), for Python: a class over 100 lines of code, a function over 10 steps, and more than 4 parameters. See below |
 | **Modes doing too much** | a mode that names five other modes or more, and one that imports from another mode |
-| **Modes vuk me can't cue** | an [elevated](../modes/index.md#elevated-modes) mode with no `cue`, so `vuk me` and `game.cue` can't get to it |
+| **Modes vuk me can't cue** | an [elevated](../modes/index.md#elevated-modes) mode with no `cue`, so `vuk me` and `game.cue` can't get to it (one built on a class with a `cue`, however far down, has one) |
 | **Names that say Mode** | a class called something-`Mode` (`MultiballMode`): every mode is one. Name it for what it is; an overridden built-in, for the game (`CombatTilt`) |
 | **Still MPF's YAML** | a YAML show in a mode's folder, or `ball_saves:`, `ball_holds:`, `multiballs:` or `player_vars:` in the config. They load, so an MPF game runs while it moves, but a vukery game writes them in Python: [`@show`s](../media/shows.md), and each declared on the mode it belongs to |
 | **vukery has one** | a class named for one of vukery's parts (`Shot`, `Counter`, `Multiball`…), or for an MPF engine its parts replace (`Timer`, `ShotGroup`, `Accrual`…): use the part, or build it from parts as [Rules from parts](../modes/rules.md) shows |

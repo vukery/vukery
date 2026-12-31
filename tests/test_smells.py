@@ -340,6 +340,25 @@ class Hurry(Mode):
     def it_leaves_a_mode_that_comes_with_the_ball(sniff):
         expect(_about(sniff(_hunt("pass")), "def cue")).to_equal([])
 
+    def it_leaves_one_built_on_a_cued_class_however_far_down(sniff):
+        shared = """
+from vukery import Mode
+
+
+class Quest(Mode):
+    def cue(self, cue):
+        cue.post("quest_picked")
+
+
+class Hurried(Quest):
+    pass
+"""
+        files = {
+            "modes/shared/quest.py": shared,
+            "modes/hurry/mode.py": ELEVATED.replace("(Mode)", "(Hurried)").replace("{cue}", ""),
+        }
+        expect(_about(sniff(files), "def cue")).to_equal([])
+
 
 def describe_on_purpose():
     def it_leaves_out_a_line_that_says_so(sniff):
