@@ -32,13 +32,14 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from vukery.core.clock import Timer
 from vukery.core.counting import Count, Span
-from vukery.core.errors import ConfigError, RenamedState
+from vukery.core.errors import ConfigError, RenamedState, VukeryError
 from vukery.core.events import BLOCK, Block, Handler, parameters, told
 from vukery.core.groups import Part, lights_named
 from vukery.core.log import Logs
 from vukery.core.scoring import Entry, entries, facility, resolve
 from vukery.core.shows import Show
 from vukery.core.soundboard import Sound, soundboard
+from vukery.core.switches import Taken
 from vukery.media.scenes import Move, SceneFunction, scene_name
 from vukery.shows import flash as flashing
 
@@ -855,7 +856,43 @@ class _Hooking(_Scoring):
 
 
 
-class Mode(_Hooking):
+class _Handing(_Hooking):
+    """A mode that hands the machine to something else for a while: another program playing the
+    game, say."""
+
+    def take_switches(
+        self,
+        handler: Callable[[str, bool], Any],
+        sharing: Iterable[str] = (),
+    ) -> None:
+        """From now on, every switch change goes to ``handler(name, is_active)``, and the machine's
+        ball devices, targets and modes (this one's ``@on.switch`` too) don't see it: their
+        events aren't posted. Those it's ``sharing`` (start, say) are seen as well. Ball search
+        stops: it can't tell a ball has moved. The controller's own rules (flippers, slingshots)
+        go on as they are, and coils keep their limits.
+
+        The switches come back when the mode stops, or with ``give_switches_back()``."""
+        switches = self.machine.switches
+        if switches.taken is not None and switches.taken.by != self.name:
+            raise VukeryError(f"{self.name} can't take the switches: {switches.taken.by} has them")
+        shared = frozenset(sharing)
+        for name in shared:
+            switches[name]                     # a switch that isn't there says so now
+        switches.taken = Taken(self.name, handler, shared)
+        self.machine.ball_search.disable()
+
+    def give_switches_back(self) -> None:
+        """The machine's again, as at power-on: its devices read their switches as they are now,
+        without events, and a ball left in a hole goes home (``machine.collect_balls()``)."""
+        switches = self.machine.switches
+        if switches.taken is None or switches.taken.by != self.name:
+            return
+        switches.taken = None
+        self.machine.baseline_devices()
+        self.machine.collect_balls()
+
+
+class Mode(_Handing):
     """Base class for modes. Subclass it and set the class attributes."""
 
     def mode_start(self) -> None:
@@ -954,6 +991,7 @@ class Mode(_Hooking):
         for part in self._parts():
             inspect.getattr_static(type(self), part).mode_stopped(self)
         self._give_back()
+        self.give_switches_back()
 
     def _unhook_switches(self) -> None:
         self.events.remove_handlers(self._switch_handlers)

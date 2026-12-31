@@ -50,6 +50,7 @@ GUIDES = {
         "devices/lights.md",
         "devices/segment-displays.md",
         "hardware/serial-ports.md",
+        "modes/handing-over.md",
     ),
     "vukery.core.events": ("modes/scoring.md", "modes/index.md"),
     "vukery.core.log": ("running/logging.md",),

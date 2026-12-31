@@ -25,6 +25,13 @@ What Swords of Vengeance drew with shaders of its own, images now do:
   side in a file one after another, once, again and again (`will_repeat`) or there and back
   (`will_return`). See [Sprite sheets](media/scenes.md#sprite-sheets).
 - **Looping videos:** `Video("waves", will_repeat=True)`.
+- **Handing the machine over:** `self.take_switches(handler, sharing=...)` sends every switch
+  change to a mode's handler instead of the machine's devices and modes, and stops ball search;
+  `self.give_switches_back()`, or the mode stopping, gives the machine back as at power-on, with
+  `machine.collect_balls()` sending a ball left in a hole home. Swords of Vengeance had to reach
+  into vukery to play its original ROM this way. See
+  [Handing the machine over](modes/handing-over.md), with a recipe for running another program
+  from a mode.
 
 ## 0.4.0 (2026-12-30)
 

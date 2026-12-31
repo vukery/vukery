@@ -102,10 +102,11 @@ class _Collecting(_Searching):
             if "home" in d.config.tags or "trough" in d.config.tags
         ]
 
-    def _collect_balls_soon(self, **_: Any) -> None:
-        """The machine has started (after an update, say): once the switches have been still long
-        enough to count, a ball left in a hole or a plunger lane since last time goes home, and
-        with ``machine: balls_installed``, a ball no device holds is searched for."""
+    def collect_balls(self) -> None:
+        """As at power-on: once the switches have been still long enough to count, a ball left in
+        a hole or a plunger lane goes home, and with ``machine: balls_installed``, a ball no device
+        holds is searched for. The machine does it as it starts (after an update, say), and as a
+        mode gives back the switches it took (``Mode.take_switches``)."""
         configs = [device.config for device in self.ball_devices.values()]
         slowest = max(
             (max(c.entrance_count_delay, c.exit_count_delay) for c in configs),
@@ -113,6 +114,9 @@ class _Collecting(_Searching):
         )
 
         self.clock.call_later(slowest + BALLS_SETTLE_SECONDS, self._clear_the_field)
+
+    def _collect_balls_at_start(self, **_: Any) -> None:
+        self.collect_balls()
 
     def _clear_the_field(self) -> None:
         self._search_for_missing_balls()
@@ -240,7 +244,7 @@ class Balls(_Collecting):
         after a game."""
         self._set_up_ball_search()
         self.events.add_handler("request_to_start_game", self._balls_home_check, priority=100)
-        self.events.add_handler("reset_complete", self._collect_balls_soon)
+        self.events.add_handler("reset_complete", self._collect_balls_at_start)
         self.events.add_handler("mode_attract_started", self._search_for_missing_balls)
         self.events.add_handler("game_ended", self._balls_home_after_game)
 

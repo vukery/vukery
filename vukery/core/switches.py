@@ -97,7 +97,65 @@ class _TimedHandler:
     timer: Timer | None = field(default=None)
 
 
-class SwitchController:
+@dataclass(frozen=True)
+class Taken:
+    """The switches, handed to something else: each change goes to ``handler(name, is_active)``,
+    and only those it's ``sharing`` are seen by the machine's devices and modes too. ``by``: the
+    mode that took them."""
+
+    by: str
+    handler: Callable[[str, bool], Any]
+    sharing: frozenset[str] = frozenset()
+
+
+class _Timing:
+    """The switches, by name, and the handlers waiting for one to stay in a state a while."""
+
+    clock: Clock
+    switches: dict[str, Switch]
+    _timed: list[_TimedHandler]
+
+    def __getitem__(self, name: str) -> Switch:
+        try:
+            return self.switches[name]
+        except KeyError:
+            raise ConfigError(f"There's no switch named {name!r}") from None
+
+    def _time(self, name: str, state: int) -> None:
+        """Each timed handler on the switch starts over, if it's waiting for this state."""
+        for timed in self._timed:
+            if timed.switch != name:
+                continue
+            if timed.timer:
+                timed.timer.cancel()
+                timed.timer = None
+            if timed.state == state:
+                timed.timer = self.clock.call_later(timed.seconds, timed.callback)
+
+    def add_timed_handler(
+        self,
+        name: str,
+        callback: Callable[[], Any],
+        seconds: float,
+        state: int = 1,
+    ) -> _TimedHandler:
+        """Call ``callback`` once the switch has been in ``state`` for ``seconds``."""
+        self[name]
+        timed = _TimedHandler(name, state, seconds, callback)
+        if self.switches[name].state == state:
+            remaining = max(seconds - (self.clock.now() - self.switches[name].last_change), 0.0)
+            timed.timer = self.clock.call_later(remaining, callback)
+        self._timed.append(timed)
+        return timed
+
+    def remove_timed_handler(self, timed: _TimedHandler) -> None:
+        if timed.timer:
+            timed.timer.cancel()
+        if timed in self._timed:
+            self._timed.remove(timed)
+
+
+class SwitchController(_Timing):
     """Tracks switch states and posts switch events."""
 
     def __init__(self, events: EventManager, clock: Clock):
@@ -107,6 +165,7 @@ class SwitchController:
         self._by_hw: dict[tuple[int, int], Switch] = {}
         self._timed: list[_TimedHandler] = []
         self.monitors: list[Callable[[str, int], Any]] = []   # told of every change (the auditor)
+        self.taken: Taken | None = None       # by a mode handing the machine to something else
 
     def add(self, config: SwitchConfig, platform: Any) -> Switch:
         if config.name in self.switches:
@@ -124,12 +183,6 @@ class SwitchController:
         self.switches[config.name] = switch
         self._by_hw[(id(platform), hw.number)] = switch
         return switch
-
-    def __getitem__(self, name: str) -> Switch:
-        try:
-            return self.switches[name]
-        except KeyError:
-            raise ConfigError(f"There's no switch named {name!r}") from None
 
     def is_active(self, name: str, seconds: float | None = None) -> bool:
         switch = self[name]
@@ -164,21 +217,21 @@ class SwitchController:
             return
         switch.state, switch.last_change = state, self.clock.now()
         log.info("<<<<<<< %s %s >>>>>>>", name, "active" if state else "inactive")
-        self._time(name, state)
+        self._tell(switch, state)
+
+    def _tell(self, switch: Switch, state: int) -> None:
+        """A change, to whatever's told of it: the monitors, and the machine's devices and modes
+        (its events), or a mode that's taken the switches."""
+        name, taken = switch.config.name, self.taken
+        is_seen = taken is None or name in taken.sharing   # by the machine's devices and modes
+        if is_seen:
+            self._time(name, state)
         for monitor in list(self.monitors):
             monitor(name, state)
-        self._post(switch, state)
-
-    def _time(self, name: str, state: int) -> None:
-        """Each timed handler on the switch starts over, if it's waiting for this state."""
-        for timed in self._timed:
-            if timed.switch != name:
-                continue
-            if timed.timer:
-                timed.timer.cancel()
-                timed.timer = None
-            if timed.state == state:
-                timed.timer = self.clock.call_later(timed.seconds, timed.callback)
+        if taken is not None:
+            taken.handler(name, bool(state))
+        if is_seen:
+            self._post(switch, state)
 
     def _post(self, switch: Switch, state: int) -> None:
         """The switch's events, its tags' (``sw_start``), and those its config lists."""
@@ -192,27 +245,6 @@ class SwitchController:
         for event in config.events_when_activated if state else config.events_when_deactivated:
             self.events.post(event)
 
-    def add_timed_handler(
-        self,
-        name: str,
-        callback: Callable[[], Any],
-        seconds: float,
-        state: int = 1,
-    ) -> _TimedHandler:
-        """Call ``callback`` once the switch has been in ``state`` for ``seconds``."""
-        self[name]
-        timed = _TimedHandler(name, state, seconds, callback)
-        if self.switches[name].state == state:
-            remaining = max(seconds - (self.clock.now() - self.switches[name].last_change), 0.0)
-            timed.timer = self.clock.call_later(remaining, callback)
-        self._timed.append(timed)
-        return timed
-
-    def remove_timed_handler(self, timed: _TimedHandler) -> None:
-        if timed.timer:
-            timed.timer.cancel()
-        if timed in self._timed:
-            self._timed.remove(timed)
 
 
 def _switch_type(name: str, value: Any) -> str:

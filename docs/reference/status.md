@@ -46,6 +46,9 @@ sidebar: each part links to its page, and says what comes later.
 - **[Carousels](../modes/carousels.md):** scenes in turn, each for a while, turned by hand
   either way, sliding in from that side, a show as it turns; several items sharing a scene with
   their own values.
+- **[Handing the machine over](../modes/handing-over.md):** a mode takes the switches (sharing
+  some), ball search stopping, and gives them back as at power-on, balls collected; running
+  another program from a mode is a recipe. It has run only in `vuk me` so far.
 - **[Skill shots](../modes/skill-shots.md):** lit by the ball's launch, or a window before
   it, hit or missed, blocking, a show while lit.
 - **[Mystery awards](../modes/mystery.md):** prizes by chance, with weights, events, shows

@@ -53,6 +53,9 @@ vuk over --logs         # the machine's last game, played again here, with both 
 - **Build from vukery's parts** (`Shot`, `Bank`, `Counter`, `Ladder`, `Multiball`…), and
   MPF's logic blocks, timers and shot profiles from them (vukery.com's Rules from parts).
   Never a copy of MPF's engines in `modes/shared/`: `vuk what smells` names those too.
+- **Use vukery's public names only.** Never call what starts with `_` (`machine._…`) or put a
+  function of the game's in place of one of vukery's: when a game can't do without that,
+  vukery is missing something. Say so, and write it down.
 - **Every switch and light has a place in `config/dashboard.yaml`,** so `vuk me`
   shows the whole machine: `[x, y]` from 0 to 1, from the bottom-left of
   `assets/images/playfield.jpg`. Write them from the picture, or drag them in
