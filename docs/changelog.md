@@ -6,7 +6,14 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.6<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.7<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.7 (2026-12-31)
+
+- **vukery-pg is [on GitHub](https://github.com/vukery/vukery-pg):** the docs and
+  `vuk playground`, when the editor is missing, give its install line
+  (`uv add --dev "vukery-pg @ git+https://github.com/vukery/vukery-pg@main"`) in place of a
+  folder beside the game.
 
 ## 0.4.6 (2026-12-31)
 
