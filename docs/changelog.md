@@ -6,7 +6,14 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.1<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.2<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.2 (2026-12-30)
+
+- **A text's shadow:** `Text(shadow_offset=2)` draws a copy of it under it, so many of the
+  display's pixels down and to the right, in `shadow_color` (black unless you say), so it stands
+  out over a picture of many colors. It goes under an outline too. Grand Prix's apron puts one
+  under its pixel font.
 
 ## 0.4.1 (2026-12-30)
 
