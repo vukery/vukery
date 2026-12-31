@@ -40,6 +40,7 @@ def describe_vuk_it():
             "assets/sounds/.gitkeep",
             "assets/images/.gitkeep",
             "assets/videos/.gitkeep",
+            "assets/shaders/.gitkeep",
             "assets/fonts/.gitkeep",
             "config/switches.yaml",
             "config/coils.yaml",
@@ -48,7 +49,7 @@ def describe_vuk_it():
             "config/keyboard.yaml",
         ):
             expect((folder / path).is_file()).to_be_true()
-        expect(len(created)).to_equal(22)
+        expect(len(created)).to_equal(23)
 
     def it_links_claude_md_to_agents_md(made):
         folder, _ = made
@@ -109,11 +110,44 @@ def describe_vuk_it():
         expect(result.returncode).to_equal(0)  # result.stdout + result.stderr
         expect(result.stdout).to_contain("passed")
 
-    def it_wont_write_into_a_folder_with_files(tmp_path):
-        (tmp_path / "combat").mkdir()
-        (tmp_path / "combat" / "notes.txt").write_text("mine")
-        with pytest.raises(ConfigError, match="isn't empty"):
+    def describe_in_a_folder_with_files():                  # a game moving from MPF
+        def it_adds_what_isnt_there_and_keeps_what_is(tmp_path):
+            folder = tmp_path / "combat"
+            folder.mkdir()
+            (folder / "README.md").write_text("mine")
+
+            created = create_machine(folder)
+
+            expect((folder / "README.md").read_text()).to_equal("mine")
+            expect(Path("README.md") in created).to_be_false()
+            expect((folder / "config" / "machine.yaml").is_file()).to_be_true()
+
+        def it_keeps_its_own_config_and_leaves_out_the_example(tmp_path):
+            folder = tmp_path / "combat"
+            (folder / "config").mkdir(parents=True)
+            (folder / "config" / "config.yaml").write_text("switches: {}\n")
+
+            created = create_machine(folder)
+
+            config = sorted(path.name for path in (folder / "config").iterdir())
+            expect(config).to_equal(["config.yaml"])
+            expect((folder / "modes" / "base").exists()).to_be_false()
+            expect((folder / "tests").exists()).to_be_false()
+            expect(Path("pyproject.toml") in created).to_be_true()
+            expect((folder / "CLAUDE.md").is_symlink()).to_be_true()
+
+        def it_wont_make_a_machine_of_a_machine(tmp_path):
             create_machine(tmp_path / "combat")
+            with pytest.raises(ConfigError, match="a vukery machine already"):
+                create_machine(tmp_path / "combat")
+
+        def it_is_vuk_it_dot_in_the_folder(tmp_path, capsys):
+            folder = tmp_path / "combat"
+            folder.mkdir()
+            (folder / "README.md").write_text("mine")
+            expect(main(["-C", str(folder), "it", "."])).to_equal(0)
+            expect(capsys.readouterr().out).to_contain("keep    what was there: README.md")
+            expect((folder / "pyproject.toml").is_file()).to_be_true()
 
     def it_rejects_names_that_dont_make_good_folders(tmp_path):
         with pytest.raises(ConfigError, match="isn't a good machine name"):

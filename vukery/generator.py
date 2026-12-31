@@ -11,6 +11,11 @@ The files come from ``vukery/templates/machine/``. Each template ends in
 ``gitignore`` and ``python-version`` become dotfiles. The asset folders are
 created empty, with a ``.gitkeep`` so git keeps them. ``CLAUDE.md`` is a link to
 ``AGENTS.md``, for agents that read only their own file.
+
+**A folder with files already** (a game moving from MPF) gets what it hasn't got: a file that's
+there is never written over. If its ``config/`` has YAML, that's its config: it gets no example
+config, and none of the base mode and spec that play it. A folder that's a vukery machine
+already (its ``pyproject.toml`` names vukery) is refused.
 """
 
 import re
@@ -23,17 +28,26 @@ from vukery.core.errors import ConfigError
 
 TEMPLATE = Path(__file__).parent / "templates" / "machine"
 DOTFILES = {"gitignore", "python-version"}
-ASSET_FOLDERS = ("sounds", "images", "videos", "fonts")
+ASSET_FOLDERS = ("sounds", "images", "videos", "shaders", "fonts")
 LINKS = {"CLAUDE.md": "AGENTS.md"}      # a file, and the one it links to
 NAME = re.compile(r"[a-z][a-z0-9_-]*")
 
 
+# what goes with the example config: left out where a folder has a config of its own
+WITH_THE_EXAMPLE = ("config", "modes/base", "tests")
+
+
 def create_machine(folder: Path) -> list[Path]:
-    """Create a machine in ``folder`` (new or empty). Returns the files created, relative to it."""
+    """Create a machine in ``folder``: new, empty, or with files of its own, which it keeps.
+    Returns the files created, relative to it."""
     from vukery.organize import organize
 
     _check_new(folder)
-    created = [*_from_templates(folder), *_asset_folders(folder), *_links(folder)]
+    has_config = any((folder / "config").glob("*.yaml"))
+    created = [*_from_templates(folder, has_config), *_asset_folders(folder), *_links(folder)]
+    if has_config:
+        return sorted(set(created))
+
     # the template is one file: each section goes to its own, by convention
     organized = organize(folder)
     created += [Path("config") / file for file in organized.created]
@@ -46,29 +60,50 @@ def _check_new(folder: Path) -> None:
             f"{folder.name!r} isn't a good machine name: use lowercase letters, digits, - and _, "
             "starting with a letter (e.g. combat, grand-prix)"
         )
-    if folder.exists() and any(folder.iterdir()):
-        raise ConfigError(f"{folder} already exists and isn't empty")
+    project = folder / "pyproject.toml"
+    if project.is_file() and "vukery" in project.read_text():
+        raise ConfigError(f"{folder} is a vukery machine already")
 
 
-def _from_templates(folder: Path) -> list[Path]:
-    """Each template, filled in, in its place."""
+def _from_templates(folder: Path, has_config: bool) -> list[Path]:
+    """Each template, filled in, in its place: but where a file is there already, and the
+    example config's files in a folder with a config of its own."""
     name = folder.name
     values = {"{{name}}": name, "{{module}}": name.replace("-", "_"), "{{version}}": __version__}
     created: list[Path] = []
     for template in sorted(TEMPLATE.rglob("*.tmpl")):
         relative = _made_from(template, values)
-        target = folder / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(_filled(template.read_text(), values))
-        created.append(relative)
+        if _is_wanted(folder / relative, relative, has_config):
+            _write(folder / relative, _filled(template.read_text(), values))
+            created.append(relative)
     return created
 
 
+def _write(target: Path, text: str) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text)
+
+
+def _is_wanted(target: Path, relative: Path, has_config: bool) -> bool:
+    """Whether a template's file goes in: not over a file, nor the example's beside a config."""
+    return not _is_there(target) and not (has_config and _goes_with_the_example(relative))
+
+
+def _is_there(path: Path) -> bool:
+    """A file, a folder or a link (even one to nothing)."""
+    return path.is_symlink() or path.exists()
+
+
+def _goes_with_the_example(relative: Path) -> bool:
+    return any(relative.is_relative_to(part) for part in WITH_THE_EXAMPLE)
+
+
 def _links(folder: Path) -> list[Path]:
-    """Each of ``LINKS``, a link to its file."""
-    for link, target in LINKS.items():
-        (folder / link).symlink_to(target)
-    return [Path(link) for link in LINKS]
+    """Each of ``LINKS``, a link to its file, unless there's one by its name."""
+    made = [link for link in LINKS if not _is_there(folder / link)]
+    for link in made:
+        (folder / link).symlink_to(LINKS[link])
+    return [Path(link) for link in made]
 
 
 def _made_from(template: Path, values: dict[str, str]) -> Path:
@@ -88,6 +123,8 @@ def _asset_folders(folder: Path) -> list[Path]:
     created: list[Path] = []
     for asset in ASSET_FOLDERS:
         keep = Path("assets") / asset / ".gitkeep"
+        if (folder / keep).parent.is_dir():
+            continue
         (folder / keep).parent.mkdir(parents=True, exist_ok=True)
         (folder / keep).touch()
         created.append(keep)

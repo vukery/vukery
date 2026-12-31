@@ -66,7 +66,7 @@ class Base(Mode):
 
 - **Each display shows its highest-priority scene.** A scene's priority is
   the mode's priority plus the `priority=` you pass, as in MPF's
-  `slide_player`.
+  `slide_player`. At the same priority, the one shown last wins.
 - **A mode's scenes go away when the mode stops.**
 - **Scene names are the functions' names, shared by the whole game.** Two
   modes can't define the same name.
@@ -102,7 +102,8 @@ def tip_hint():
   under it shows everywhere else.
 - **It stays put** while the scenes under it push one another out.
 - **Overlays go over one another by priority,** and the display's scene doesn't
-  change for them (`game.scene()` is the same).
+  change for them (`game.scene()` is the same). They're all over the display's scene, whatever
+  its priority: one screen at a time (a store over the HUD) is a scene, not an overlay.
 - **Its actors can enter, move and blink,** but it can't push the display's scene
   out: no `enters=`.
 

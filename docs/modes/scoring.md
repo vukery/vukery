@@ -124,6 +124,9 @@ class RedLine(Mode):         # at the red line, only the target still scores
 - `source` is the switch or event that scored (from a scoring table), or
   whatever was passed to `self.score(points, source)`.
 - `Award` variables don't go through adjusters; only the score does.
+- **Each adjuster gets the one before's result,** so two modes that double the score make it
+  four times. Multipliers meant to add up (2x and 3x making 5x) are one adjuster that adds the
+  players' multipliers and multiplies once.
 
 **Block or adjust?** Use `will_block` when one switch is worth something different
 while a mode runs. Use `adjust_score` when a rule changes all scoring

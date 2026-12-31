@@ -73,6 +73,10 @@ How many balls and players are the `game:` section's `balls_per_game` and
 `is_slam_tilted` (set by [tilt](tilt.md)) and `id` (when it started, as the log
 names it).
 
+**`mode_game_started` comes before there's a player:** the game mode has started, but the
+first player joins at `game_starting`. Code that needs `self.player` (a game's own setup) runs
+on `game_started`, or on `ball_started`.
+
 Two questions say where the ball is, so a mode doesn't keep flags of its own:
 
 - `is_ball_ending`: from `ball_will_end` until the next ball starts (its

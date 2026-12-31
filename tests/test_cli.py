@@ -682,11 +682,11 @@ def describe_vuk_it_refusing():
         expect(main(["-C", str(tmp_path), "it"])).to_equal(1)
         expect(capsys.readouterr().err).to_contain("no name given")
 
-    def it_wont_write_over_a_folder(capsys, tmp_path):
-        (tmp_path / "combat" / "notes").mkdir(parents=True)
+    def it_wont_make_a_machine_of_a_machine(capsys, tmp_path):
+        expect(main(["-C", str(tmp_path), "it", "combat"])).to_equal(0)
 
         expect(main(["-C", str(tmp_path), "it", "combat"])).to_equal(1)
-        expect(capsys.readouterr().err).to_contain("already exists")
+        expect(capsys.readouterr().err).to_contain("a vukery machine already")
 
     def it_makes_a_machine_and_says_its_font_isnt_there(capsys, tmp_path):
         expect(main(["-C", str(tmp_path), "it", "combat", "--font", "No Such Font"])).to_equal(1)

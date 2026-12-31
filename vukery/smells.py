@@ -981,7 +981,23 @@ def _is_fine(game: Game, smell: Smell) -> bool:
     if not line.isdigit() or int(line) == 0:
         return False
     lines = (game.folder / file).read_text().splitlines()
-    return bool(FINE.search(lines[int(line) - 1]))
+    return any(FINE.search(said) for said in _header(lines, int(line) - 1))
+
+
+HEADER = re.compile(r"\s*(async\s+def|def|class)\b")
+
+
+def _header(lines: list[str], index: int) -> list[str]:
+    """The smell's line; for a ``def`` or ``class``, every line of its header, to the ``:`` that
+    ends it, where ``ruff format`` may have moved the comment (``):  # smells fine``)."""
+    if not HEADER.match(lines[index]):
+        return [lines[index]]
+    header: list[str] = []
+    for said in lines[index:]:
+        header.append(said)
+        if said.split("#", 1)[0].rstrip().endswith(":"):
+            break
+    return header
 
 
 def report(found: list[Smell]) -> str:

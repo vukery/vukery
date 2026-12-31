@@ -324,7 +324,7 @@ class Grooveline(Mode):
 | Step | |
 |---|---|
 | `cue.start_game(players=1)` | a game, its first ball started, unless one's on |
-| `cue.plunge()` | shoot the ball from the plunger lane, once it's there |
+| `cue.plunge()` | shoot the ball from the plunger lane, once it's there. It doesn't start a game: `cue.start_game()` does |
 | `cue.switch("s_target", state=None, times=1)` | tap a switch, or set it `"active"` or `"inactive"` and leave it |
 | `cue.player(ramps=3)` | set the current player's variables |
 | `cue.post("event_name", **args)` | post an event |

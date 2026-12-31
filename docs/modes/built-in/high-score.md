@@ -105,6 +105,7 @@ Scenes read what it publishes (see [publishing values](../../media/scenes.md#val
 | `{high_score.player}` | the player entering initials |
 | `{high_score.award}` | the award's label |
 | `{high_score.initials}`, `{high_score.letter}` | the letters taken, and the choice: a letter, `BACK` or `END` |
+| `{high_score.seconds_left}` | the time left to enter them, counting down each second |
 | `{high_score.name}`, `{high_score.value}` | the award being shown |
 | `{high_score.formatted}` | its value as its category's `formats` reads it (`7.9 s`), or with thousands commas |
 | `{high_score.score1_name}`, `…_value`, `…_label`, `…_formatted` | the tables, as MPF's machine variables (`score1` to `score5`, `multiball_score1`…) |

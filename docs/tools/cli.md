@@ -31,6 +31,10 @@ installed. See
   commented machine config, a base mode, specs, asset folders, and a
   `pyproject.toml` that pins vukery. Leave out the name and it asks. See
   [Getting started](../getting-started/index.md#make-a-machine-vuk-it).
+  **`vuk it .`** makes the folder you're in a machine: a game moving from MPF keeps its files.
+  `vuk it` adds what isn't there and writes over nothing (it lists what it kept), and a folder
+  whose `config/` has YAML keeps that as its config, with no example config, base mode or spec.
+  A folder that's a vukery machine already is refused.
 - **`vuk it --organize`**, in a machine folder, puts each config section in
   [its file](../getting-started/writing-a-game.md#which-file-each-section-goes-in)
   (`switches.yaml`, `lights.yaml`, `coils.yaml`…), saying what it moved. A
@@ -161,7 +165,7 @@ print(machine.game.player.score)
   development and production, never in specs. A socket's path can't be much over 100 characters,
   so a game in a very deep folder says `vuk with` can't connect, and plays on without it.
 - `await machine.media.screenshots()` saves every window as a PNG, as it's next drawn, in the
-  game's `data/screenshots/` (or a folder it's given), and gives their paths: `vuk me`'s as
+  game's `data/screenshots/` (or a folder it's given), and gives their paths (`Path`s): `vuk me`'s as
   `dashboard.png`, with the displays in it, and each display's own window as `<display>.png`. It
   waits up to 3 seconds for them. It's how a coding agent sees the game it's playing:
 

@@ -8,6 +8,25 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.12<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`play_sound([...])` picks with the media's chance,** as a sound pool does: a spec's
+  `game.random(...)` stays for the rules.
+- **A lock every player shares:** `MultiballLock(..., locked_ball_counting_strategy=
+  "physical_only")` (MPF's) counts what it holds and keeps it until the game ends.
+- **The high score publishes `{high_score.seconds_left}`,** the time left to enter initials.
+- **`Music(..., volume=0.3)`**: a share of the sound's own volume, as `play_sound`'s `volume` is.
+- **`vuk it .` makes the folder you're in a machine,** keeping its files: a game moving from MPF.
+  Nothing is written over, and a folder with a `config/` of its own gets no example config.
+- **`machine.random.sample` and `.shuffle`** pick one `choice` an item, so a spec fixes them
+  with `game.random(...)` and `vuk over` replays them.
+- **`vuk what smells` reads `# smells fine` anywhere in a `def` or `class` header,** down to the
+  `):` line, where `ruff format` moves it.
+- **Docs:** which scene wins at the same priority, overlays over every scene, adjusters that
+  multiply each other, `mode_game_started` before there's a player, `cue.plunge()` not starting a
+  game, when a player variable's event runs in a spec, and what the rig leaves to a spec (drop
+  targets, slingshots' pulses, ball search).
+
 ## 0.4.12 (2026-12-31)
 
 - **`mode_will_start()`** (MPF's): a mode sets itself up there, before its handlers are added

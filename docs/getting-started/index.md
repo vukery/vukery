@@ -75,7 +75,9 @@ modes: each folder in `modes/` with a `mode.py` is one, with no config entry.
 The folder name is the machine's name: lowercase letters, digits, `-` and
 `_`.
 Run `vuk it` on its own and it asks for one.
-`vuk it` won't write into a folder that already has files in it.
+In a folder that already has files (a game moving from MPF: `vuk it .` in it), `vuk it` adds
+what isn't there and writes over nothing. A `config/` with YAML in it stays the machine's
+config, with no example config, base mode or spec beside it.
 
 ## Each machine runs its own vukery
 

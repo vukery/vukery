@@ -403,6 +403,22 @@ def describe_vuk_what_smells():
         ))
         expect(main(["-C", str(folder), "what", "smells", "--strict"])).to_equal(0)
 
+    def it_reads_it_where_ruff_format_moves_it(tmp_path):          # to the header's last line
+        steps = "\n".join(f"    self.player.hunted = {i}" for i in range(FUNCTION_STEPS + 1))
+        folder = basic_machine(tmp_path, files=_hunt(
+            'player_vars = {"hunted": 0}\n\n@on.switch("s_left")\n'
+            'def hunt(\n    self,\n):  # smells fine: a test\n' + steps
+        ))
+        expect(main(["-C", str(folder), "what", "smells", "--strict"])).to_equal(0)
+
+    def it_still_counts_what_is_after_the_header(tmp_path):
+        steps = "\n".join(f"    self.player.hunted = {i}" for i in range(FUNCTION_STEPS + 1))
+        folder = basic_machine(tmp_path, files=_hunt(
+            'player_vars = {"hunted": 0}\n\n@on.switch("s_left")\n'
+            'def hunt(self):\n    self.player.hunted = 0  # smells fine: not the header\n' + steps
+        ))
+        expect(main(["-C", str(folder), "what", "smells", "--strict"])).not_to_equal(0)
+
 
 def describe_mpfs_yaml_for_what_is_python():
     def it_names_a_yaml_show_in_a_mode(sniff):

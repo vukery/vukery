@@ -252,13 +252,20 @@ def describe_sounds():
 
     def describe_a_list_of_sounds():                  # MPF's pools with conditions
         def it_plays_one_of_them(game):
-            game.random("boom")
+            played = set()
+            for _ in range(20):
+                _base(game).play_sound(["ping_1", "boom"])
+                played.add(game.sounds()[-1])
+            expect(sorted(played)).to_equal(["boom", "ping_1"])
+
+        def it_leaves_the_rules_picks_alone(game):       # game.random(...) is for the game's rules
+            game.random("extra_ball")
             _base(game).play_sound(["ping_1", "boom"])
-            expect(game.sounds()[-1]).to_equal("boom")
+            expect(game.machine.random.choice(["points", "extra_ball"])).to_equal("extra_ball")
 
         def it_weighs_them_as_a_pool_does(game):
             choices = []
-            game.machine.random.choice = lambda seq: choices.append(list(seq)) or seq[0]
+            game.machine.media.random.choice = lambda seq: choices.append(list(seq)) or seq[0]
             _base(game).play_sound(["ping_1|3", "boom"])
             expect(choices).to_equal([["ping_1", "ping_1", "ping_1", "boom"]])
 
