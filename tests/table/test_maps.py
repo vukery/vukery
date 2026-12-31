@@ -63,6 +63,11 @@ def describe_the_playfields_map():
         expect(_at(playfield, (0.185, 0.25))).to_equal((0, 0, 0))   # round the posts' side
         expect(_at(playfield, (0.265, 0.235))).to_equal((0, 0, 255))  # its face, out a post
 
+    def it_draws_a_rail_black_along_its_points():
+        playfield = _drawn(walls={"rail": {"points": [[0.2, 0.3], [0.6, 0.3]], "width": 0.02}})
+        expect(_at(playfield["playfield"], (0.4, 0.3))).to_equal((0, 0, 0))
+        expect(_at(playfield["playfield"], (0.4, 0.33))).to_equal((255, 255, 255))
+
     def it_turns_a_box_with_its_angle():
         image = _drawn(targets={"s_t": {"at": [0.5, 0.5], "width": 0.2, "angle": 45}})["playfield"]
         expect(paint(*_at(image, (0.45, 0.525)))).to_equal("yellow")

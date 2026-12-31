@@ -136,6 +136,7 @@ design: 1                         # the format it's written in
 outline: {edge: 0.02, arch: 0.45} # the outer wall, its top corners rounded
 walls:                            # black: a polygon, 3 points or more
   left_inlane_guide: {points: [[0.08, 0.36], [0.095, 0.37], [0.095, 0.185], [0.255, 0.11]]}
+  left_lane_rail: {points: [[0.05, 0.3], [0.05, 0.5], [0.1, 0.55]], width: 0.012}  # a rail
 slingshots:                       # black, its kicking face blue, from its first point to its last
   s_left_sling: {points: [[0.17, 0.32], [0.17, 0.215], [0.25, 0.175]]}
   s_right_sling: {points: [[0.73, 0.32], [0.73, 0.215], [0.65, 0.175]], posts: 0.0185}
@@ -166,6 +167,7 @@ playfield, sizes are in playfield widths and angles are in degrees.
 - **The playfield** is floor inside its `outline`, with the walls on it. **A level up** is
   wall, with its ramps' floor on it, `width` wide along their `points`. A ramp is on the level
   named for it, unless it says `level:`. Any other part goes on a level up with `level:`.
+- **A wall with `width`** is a rail: black, that wide, along its points (two or more).
 - **A slingshot with `posts`** has its points at its posts' middles, `posts` their radius
   (0.0185 is a ¾" post on a 20¼" playfield): its rubber wraps round each post and runs
   straight between them, and its kicking face is the rubber's outside, from its first post to

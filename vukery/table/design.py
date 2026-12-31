@@ -31,7 +31,7 @@ RAMP = 0.11                   # a ramp's width
 FACING = 270.0                # a box's front looks down the table, at the flippers
 # each kind of part, and the settings it takes
 SETTINGS = {
-    "walls": {"points", "level"},
+    "walls": {"points", "width", "level"},
     "slingshots": {"points", "posts", "level"},
     "pops": {"at", "radius", "level"},
     **{kind: {"at", "width", "depth", "angle", "level"} for kind in BOXES},
@@ -111,7 +111,8 @@ class Line:
 
 @dataclass(frozen=True)
 class Strip:
-    """A ramp: floor ``width`` wide along ``points``, on its own level."""
+    """A ramp: floor ``width`` wide along ``points``, on its own level. Or a rail: a wall that
+    gives ``width``, that wide along its points."""
 
     points: tuple[Point, ...]
     width: float
@@ -237,6 +238,14 @@ def _polygon(kind: str, settings: dict[str, Any], where: str) -> Polygon:
     return Polygon(_points(settings.get("points"), where, least=3), radius)
 
 
+def _wall(kind: str, settings: dict[str, Any], where: str) -> Polygon | Strip:
+    """A wall: the outline its points make; or, giving ``width``, a rail that wide along them."""
+    if "width" not in settings:
+        return _polygon(kind, settings, where)
+    width = _size(settings["width"], f"{where}: width")
+    return Strip(_points(settings.get("points"), where, least=2), width)
+
+
 def _disc(kind: str, settings: dict[str, Any], where: str) -> Disc:
     """A pop bumper."""
     return Disc(_at(settings, where), _size(settings.get("radius", POP), where))
@@ -307,7 +316,7 @@ def _angle(value: Any, where: str) -> float:
 
 
 SHAPES: dict[str, Callable[[str, dict[str, Any], str], Shape]] = {
-    "walls": _polygon, "slingshots": _polygon, "pops": _disc, "gates": _gate, "ramps": _strip,
+    "walls": _wall, "slingshots": _polygon, "pops": _disc, "gates": _gate, "ramps": _strip,
 }
 
 

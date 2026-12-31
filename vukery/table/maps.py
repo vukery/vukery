@@ -58,8 +58,8 @@ def _under(pen: _Pen, part: Part) -> None:
     match part.shape:
         case Polygon() as wall:
             pen.polygon(outline(wall), BLACK)              # a slingshot's, round its posts
-        case Strip(points, width):
-            pen.strip(points, width, WHITE)
+        case Strip(points, width):                         # a ramp's floor, or a rail
+            pen.strip(points, width, WHITE if part.kind == "ramps" else BLACK)
         case _:
             pass
 
