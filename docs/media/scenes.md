@@ -157,9 +157,10 @@ return Scene(Image("explosion"), dimmed.placed())
 
 | Setting | Default | |
 |---|---|---|
-| `text` | (required) | May include live values, see below |
-| `x`, `y` | `0.5`, `0.5` | Where its anchor point goes, as a fraction of its scene (0,0 is bottom-left) |
-| `size` | `0.1` | Height as a fraction of its scene's height |
+| `text` | (required) | May include live values, see below. A `\n` starts a new line |
+| `x`, `y` | `0.5`, `0.5` | Where its anchor point goes, as a fraction of its scene (0,0 is bottom-left); with several lines, `y` is the middle of them all |
+| `size` | `0.1` | Height as a fraction of its scene's height: the font's em, from the top of the tallest letter to the bottom of the lowest. In a scene 468 pixels high, `0.1` is 46.8 pixels (35 points) |
+| `line_height` | `1.2` | How far apart its lines are, in its sizes |
 | `color` | `"ffffff"` | Six hex digits, eight to [see through it](#see-through-colors), or a color name as lights take them (`white`, `orange`) |
 | `anchor` | `"center"` | `left`, `center` or `right` |
 | `font` | its scene's | A font's name: see [Fonts](#fonts) |
@@ -172,12 +173,15 @@ return Scene(Image("explosion"), dimmed.placed())
 ```python
 Text("{green_flag.countdown}", size=0.6, color="ff003b", outline_width=5)   # black around it
 Text("Laps: {player.lap_count}", size=0.08, shadow_offset=2)                # black under it
+Text("SHOOT THE\nLEFT RAMP", size=0.06, line_height=1.0)                    # two lines
 ```
 
 ### `Image`
 
 `Image("attract")` shows `assets/images/attract.png` (or `.jpg`), named by
-file name without the extension:
+file name without the extension. Folders inside `assets/images/` are read too
+(`assets/images/drivers/ace.png` is `Image("ace")`), and two files of
+one name are refused:
 
 ```python
 @scene
@@ -211,7 +215,9 @@ Image("arm", x="{knight.x}", y=0.4, rotation="{knight.swing}", pivot=(0.5, 0.0))
 ```
 
 A meter keeps its picture where it is and shows less of it: its `shown_from` end stays put, and
-the picture isn't squashed.
+the picture isn't squashed. A bar of one color is a meter too: a one-color picture, or a
+placed scene with a `background` whose `width` is a value. One drawn in steps (21 pictures of a
+gauge) is a [sprite sheet](#sprite-sheets) holding the `frame` a value names.
 
 #### Sprite sheets
 
@@ -231,6 +237,16 @@ Image("bird", x=0.3, y=0.7, width=0.1).plays(columns=4, rows=2, will_repeat=True
 | `rate` | `24` | Pictures a second |
 | `will_repeat` | `False` | Play again and again (without it, it plays once and stays on its last picture) |
 | `will_return` | `False` | Play there and back again |
+| `frame` | none | Hold this picture instead of playing them, counted from 0: usually a [value](#numbers-from-values) |
+
+```python
+Image("fuel_meter", x=0.2, y=0.1, width=0.3).plays(columns=21, frame="{pit.fuel}")
+```
+
+**An animated GIF** becomes a sprite sheet: ImageMagick's `magick meter.gif -coalesce +append
+meter.png` puts its frames side by side, one column each (`plays(columns=21)`). A sheet plays at
+one `rate`, so a frame a GIF held longer (its last, say) is a `.plays(frame=...)` held by a
+value, or a scene shown after it.
 
 It starts once its actor has appeared and entered, as a move does, and its `width` and
 `height` are one picture's. To take it away once it's played, give it
@@ -245,14 +261,16 @@ then, with no fade.
 - Actors are drawn in order, so an image listed first is a backdrop.
 - An image enters, exits, moves and blinks like any actor.
 - vukery reads each image's size when the machine starts. A scene that
-  shows an image that isn't in `assets/images/`, or one that isn't a PNG or
-  JPEG it can read, stops the machine with a message saying which.
+  shows an image that isn't a PNG or JPEG it can read stops the machine with a
+  message saying which. One that isn't in `assets/images/` does too in
+  production; in development and test it's a warning, and nothing is drawn
+  in its place (see [Environments](../running/index.md#environments)).
 - The display decodes pictures with Pillow, which comes with vukery, so PNG
   and JPEG work the same on Linux and macOS.
 
 ### `Video`
 
-`Video("intro")` plays `assets/videos/intro.mp4` (or `.mov`), named by file
+`Video("intro")` plays `assets/videos/intro.mp4` (or `.mov`, and in a folder inside it too), named by file
 name without the extension:
 
 ```python
@@ -381,6 +399,8 @@ Arc(0.5, 0.5, radius=0.3, start=0, end=360, width=0.01)               # draw_arc
   right (Godot's are radians, clockwise: its `y` points down).
 - **A glow** is the same line drawn wide and faint, then thinner, then a thin
   bright core.
+- **Sizes and angles can be [values](#numbers-from-values):** `Arc(radius=0.3,
+  start=90, end="{mission.left}")` runs down as a mode publishes what's left, in degrees.
 - They enter, exit, move, blink and appear like any actor. A shape moves by as
   much as `.moves()` takes it from where it's placed (`x`, `y`: the middle for
   a line or a polygon). Put shapes that go together in a scene, so they
@@ -609,7 +629,9 @@ self.publish(knight_x=0.25, knight_fade=1.0)        # in the battle mode, as oft
 | any actor | `x`, `y`, `opacity` |
 | `Text` | `size` |
 | `Image`, `Video`, `Shader`, a placed `Scene` | `width`, `height` |
-| `Image` | `rotation`, `shown` |
+| `Image` | `rotation`, `shown`, a sprite sheet's `frame` |
+| `Line`, `Arc` | `width` |
+| `Circle`, `Arc` | `radius`; an `Arc`'s `start` and `end` |
 
 Until each holds a number, the actor isn't drawn. A value is a whole number, as
 `{battle.knight_x}`: no formatting. An actor placed by a value still `.moves()`, from wherever
@@ -679,7 +701,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 |---|---|
 | `slides:` | a `@scene` function returning a `Scene` |
 | `widgets:` | actors: `Text(...)`, `Image(...)`, or a scene placed in another with `.placed(...)` |
-| `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` (MPF: `images/`) |
+| `type: image` widget, `image:` | `Image("name")`; the file in `assets/images/` or a folder in it (MPF: `images/`), by file name |
 | `type: video` widget, `video:` | `Video("name")`; the file in `assets/videos/` (MPF: `videos/`) |
 | `line`, `triangle`, `quad` and (round) `ellipse` widgets | `Line(...)`, `Polygon(...)`, `Circle(...)`, `Arc(...)`: [shapes](#shapes-line-polygon-circle-arc) |
 | a widget's `expire:` | `.appears(seconds=...)` |
@@ -692,6 +714,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `widget_player` | a scene placed inside the scene that's showing |
 | a widget that stays over every slide | `show_scene(..., is_overlay=True)`: an [overlay](#overlays) |
 | a `text` widget's `outline_width`, `outline_color` | the same on `Text(...)` |
+| a `text` widget's `\n` and `line_height` | the same on `Text(...)`: `line_height` is in the text's sizes, where Kivy's is in its font's line, so it reads about 1.2 times as far apart |
 | a `rectangle` widget's `corner_radius` | a scene's `background=` with `corner_radius=` (and `corners=`) |
 | widget `animations:` (`move_in`, `move_out`) | `.enters(side)`, `.exits(side)` |
 | `animations:` on `x` or `y` (scrolls), with `repeat: true` | `.moves(x=..., seconds=..., will_repeat=True)` |
@@ -700,6 +723,9 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | a widget's `opacity`, `rotation`, `scale` | `opacity=`, `rotation=` (with `pivot=`), `width=`; each can follow a [value](#numbers-from-values) |
 | widget `animations:` a mode drives (a widget moved by events) | [numbers from values](#numbers-from-values), published as it goes |
 | an `image` widget of an animated picture (`fps`, `loops`) | an image `.plays(columns=..., rate=..., will_repeat=...)` from a [sprite sheet](#sprite-sheets) |
+| an animated GIF | a [sprite sheet](#sprite-sheets) made from it (`magick x.gif -coalesce +append x.png`) |
+| an animated picture held at a frame (`start_frame`, `end_frame`, a frame from a value) | `.plays(columns=..., frame="{mode.key}")` |
+| a `rectangle` or bar whose `width` or `height` follows a value | a meter: an `Image(..., shown=)` of one color, or a placed scene with a `background`, its `width=` a value |
 | a `video` widget's `loops`, `end_behavior: loop` | `Video(..., will_repeat=True)` |
 | a meter: a picture shown up to a value (a `rectangle` grown by `animations:` on `width`) | `Image(..., shown="{mode.fill}")` |
 | `(player\|score)` placeholders | `{player.score}` |

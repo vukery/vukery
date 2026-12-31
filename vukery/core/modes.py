@@ -13,8 +13,8 @@ A mode declares when it runs and what it reacts to::
 
 The lifecycle and its events match MPF's:
 
-- start: ``mode_<name>_will_start`` → ``mode_<name>_starting`` (a queue event)
-  → active → ``mode_<name>_started`` → ``mode_start()``
+- start: ``mode_<name>_will_start`` → ``mode_will_start()`` → ``mode_<name>_starting``
+  (a queue event) → active → ``mode_<name>_started`` → ``mode_start()``
 - stop: ``mode_<name>_will_stop`` (switch handlers and delays end here) →
   ``mode_<name>_stopping`` (queue) → ``mode_<name>_stopped`` → ``mode_stop()``
   → event handlers removed
@@ -26,7 +26,7 @@ import functools
 import inspect
 import random
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
@@ -150,8 +150,72 @@ RENAMED = {
     "adjust_replay": "readjust",
 }
 
+# Mode's names a game's mode may define: the hooks it's meant to; any other of Mode's is refused
+HOOKS = frozenset(
+    {"mode_will_start", "mode_start", "mode_stop", "cue", "adjust_score", "scene_functions"},
+)
+
 STOP_AFTER = "stop after"   # the delay a stop(after=...) waits on: no name of a game's
 
+
+
+def _one_of(sound: str | Sequence[str], rng: Any) -> str:
+    """The sound to play: the one named, or one of a list, ``"name|3"`` three times as likely."""
+    if isinstance(sound, str):
+        return sound
+
+    weighted = [name for entry in sound for name in _weighed(entry)]
+    if not weighted:
+        raise ConfigError("play_sound: an empty list of sounds")
+    return rng.choice(weighted)
+
+
+def _weighed(entry: str) -> list[str]:
+    """``"name|3"``: the name three times."""
+    name, _, weight = entry.partition("|")
+    if weight and not weight.isdigit():
+        raise ConfigError(f"play_sound: {entry!r}: a weight is a whole number (\"name|3\")")
+    return [name.strip()] * int(weight or 1)
+
+
+def _check_own_names(cls: type) -> None:
+    """A game's mode that defines one of Mode's own methods (``start``, ``light``…) breaks the
+    mode: refused, by name. vukery's own modes are left to their specs."""
+    if cls.__module__.startswith("vukery."):
+        return
+
+    clashes = sorted((set(cls.__dict__) & _mode_names()) - HOOKS - _steps(cls))
+    if clashes:
+        hooks = ", ".join(sorted(HOOKS - {"scene_functions"}))
+        raise ConfigError(
+            f"{cls.__name__}: {', '.join(clashes)}: Mode's own, which vukery calls; name yours "
+            f"something else. A mode can define {hooks}"
+        )
+
+
+def _steps(cls: type) -> set[str]:
+    """The public steps of the built-in mode it changes, which it may override."""
+    return {
+        name
+        for base in cls.__mro__[1:]
+        if base.__module__.startswith("vukery.") and base.__module__ != __name__
+        for name in vars(base)
+        if not name.startswith("_")
+    }
+
+
+@functools.cache
+def _mode_names() -> frozenset[str]:
+    """What Mode does: its methods and properties, its private ones too."""
+    return frozenset(
+        name
+        for name in dir(Mode)
+        if not name.startswith("__") and _is_doing(inspect.getattr_static(Mode, name))
+    )
+
+
+def _is_doing(value: Any) -> bool:
+    return callable(value) or isinstance(value, property | staticmethod | classmethod)
 
 
 @dataclass(frozen=True)
@@ -221,6 +285,7 @@ class _State(RenamedState, Logs):
         if old := sorted(set(cls.__dict__) & set(RENAMED)):
             renames = ", ".join(f"{name} is {RENAMED[name]}" for name in old)
             raise ConfigError(f"{cls.__name__}: renamed in vukery 0.1: {renames}")
+        _check_own_names(cls)
 
     def __init__(self, machine: Machine):
         self.machine = machine
@@ -469,7 +534,7 @@ class _Playing(_Showing):
 
     def play_sound(  # smells fine: a game's words for playing a sound, each by name
         self,
-        sound: str,
+        sound: str | Sequence[str],
         *,
         volume: float | None = None,
         loops: int | None = None,
@@ -482,7 +547,9 @@ class _Playing(_Showing):
         events_when_played: tuple[str, ...] | None = None,
         events_when_stopped: tuple[str, ...] | None = None,
     ) -> None:
-        """Play a sound, or one of a sound pool's (MPF: ``sound_player``).
+        """Play a sound, or one of a sound pool's (MPF: ``sound_player``). A list of them plays
+        one at random, ``"name|3"`` three times as likely (a pool's way): the game builds the list
+        with ``if``s where MPF's pool had conditions (``sound{current_player.x==4}``).
 
         ``volume`` multiplies the sound's own (``sounds:``), up to full; ``priority`` is added to
         its own; the others replace its own.
@@ -492,6 +559,7 @@ class _Playing(_Showing):
         it's over. When the mode stops, its sounds stop or finish their loop
         (the sound's ``mode_end_action``).
         """
+        sound = _one_of(sound, self.machine.random)
         if self.machine.media is not None:
             self.machine.media.play_sound(
                 self._mode,
@@ -511,11 +579,26 @@ class _Playing(_Showing):
             # still explain a name that doesn't exist
             self.machine.sounds.resolve(sound, random.Random(), {})
 
-    def stop_sound(self, sound: str, *, fade_out: float | None = None) -> None:
+    def stop_sound(
+        self,
+        sound: str | None = None,
+        *,
+        track: str | None = None,
+        fade_out: float | None = None,
+    ) -> None:
         """Stop a sound (or a pool's) this mode played, over ``fade_out`` seconds (its own, by
-        default)."""
-        if self.machine.media is not None:
-            self.machine.media.stop_sound(self._mode, sound, fade_out)
+        default). ``track=``, instead: every sound on that track, whichever mode played it (MPF's
+        ``track_player`` ``stop_all_sounds``)."""
+        media = self.machine.media
+        match media, sound, track:
+            case None, _, _:
+                return
+            case _, str(), None:
+                media.stop_sound(self._mode, sound, fade_out)
+            case _, None, str():
+                media.stop_track(track, fade_out)
+            case _:
+                raise ConfigError("stop_sound takes a sound, or track=, one of them")
 
     def set_sound_volume(self, sound: str, volume: float) -> None:
         """Change how loud a sound (or a pool's) this mode played is, as it plays: ``volume`` times
@@ -895,6 +978,12 @@ class _Handing(_Hooking):
 class Mode(_Handing):
     """Base class for modes. Subclass it and set the class attributes."""
 
+    def mode_will_start(self) -> None:
+        """Called as the mode starts, before its handlers are added or anything is sent to it: set
+        up here what its handlers need, since other modes' handlers of ``mode_<name>_started`` run
+        before ``mode_start()``, and can post events it hears. Like any handler, it can name the
+        arguments it wants of the event that started the mode."""
+
     def mode_start(self) -> None:
         """Called once the mode has started. Like any handler, it can name the arguments it wants
         of the event that started the mode."""
@@ -927,6 +1016,7 @@ class Mode(_Handing):
         self.is_starting = True
         self._hold(kwargs.get("queue"))
         self.events.post(f"mode_{self.name}_will_start")
+        self._call(self.mode_will_start, kwargs)
         self.events.post_queue(f"mode_{self.name}_starting", callback=lambda: self._started(kwargs))
 
     def _hold(self, queue: Any) -> None:

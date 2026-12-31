@@ -43,7 +43,6 @@ class BuiltIn(Mode):
             return
         base = cls.built_in_class
         cls.name = base.name   # a game's subclass is still the built-in mode, by its name
-        super().__init_subclass__(**kwargs)
         if refused := sorted(name for name in vars(cls) if _is_vukerys_private(base, name)):
             raise ConfigError(
                 f"{cls.__name__} changes vukery's {base.name} mode, but "
@@ -51,6 +50,7 @@ class BuiltIn(Mode):
                 "may change in any version: override its public steps instead (its docs list "
                 "them), or give a helper of your own another name."
             )
+        super().__init_subclass__(**kwargs)
 
 
 def _is_vukerys_private(base: type, name: str) -> bool:

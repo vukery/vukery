@@ -74,7 +74,7 @@ class Base(Mode):
 | Option | Default | |
 |---|---|---|
 | `switches`, `lights` | required | a group's name, or a list of names |
-| `color` | `white` | the lit color |
+| `color` | `white` | the lit color, or a list of them, one for each light in order (`["purple", "blue", "red", "orange"]`) |
 | `is_in_order` | `False` | only the next unlit one, from the left, lights (MPF's sequences) |
 | `rotate_left_on`, `rotate_right_on` | none | switches or events that shift what's lit, wrapping around (lane change) |
 | `will_reset_on_complete` | `True` | start over unlit once complete |

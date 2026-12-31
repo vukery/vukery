@@ -118,9 +118,10 @@ def describe_a_machines_shaders():
         with pytest.raises(ConfigError, match="has no mainImage"):
             _game(tmp_path, source=source)
 
-    def it_refuses_a_picture_that_isnt_there(tmp_path):
-        with pytest.raises(ConfigError, match="shows image 'nuke'"):
-            _game(tmp_path, picture="nuke")
+    def it_stands_in_for_a_picture_that_isnt_there(tmp_path, caplog):
+        with caplog.at_level(logging.WARNING):
+            _game(tmp_path, picture="nuke").stop()
+        expect(caplog.text).to_contain("shows image 'nuke'")
 
     def it_shows_on_the_display_with_its_uniforms_filled_in(tmp_path):
         game = _game(tmp_path)

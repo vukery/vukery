@@ -41,6 +41,10 @@ class Tips(Mode):
 - **Items:** a scene, or `Carousel.Item(scene, seconds=..., value=...)`. Several can share a
   scene, each with its own `value`, which the mode publishes as it shows: the tips above are
   one scene with their own words.
+- **A menu:** `seconds=None` keeps each item up until it's turned, and `select_on` (switches
+  or events: `flipper_cancel`, the start button) chooses the one showing, posting
+  `carousel_<name>_selected` with its `index` and `value`; `self.carousel.select()` from code.
+  What happens next is the mode's: start the mission the `value` names, then stop.
 - **Later:** `will_start_with_mode=False` waits for `self.carousel.show()` (an animation first,
   then the carousel). Its scenes and delays end with its mode; its scenes needn't be listed in
   the mode's `scenes`.
@@ -48,13 +52,15 @@ class Tips(Mode):
 | Setting | Default | |
 |---|---|---|
 | items | (required) | scenes, or `Carousel.Item`s, in order |
-| `seconds` | `10` | how long each is up, unless its item says |
+| `seconds` | `10` | how long each is up, unless its item says; `None`: until it's turned (a menu) |
 | `next_on`, `back_on` | | switches or events that turn it |
+| `select_on` | | switches or events that choose the one showing |
 | `show` | | played as it turns, in place of the one before |
 | `will_start_with_mode` | `true` | `false`: it waits for `show()` |
 | `name` | the mode's | its events |
 
-Events (vukery's): `carousel_<name>_showing` (`index`, `value`), as each one shows.
+Events (vukery's): `carousel_<name>_showing` (`index`, `value`), as each one shows, and
+`carousel_<name>_selected` (`index`, `value`), as one is chosen.
 `self.carousel.showing` is the item that's up.
 
 ## Coming from MPF
@@ -64,5 +70,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | MPF | vukery | Why |
 |---|---|---|
 | attract's slides in a show, or a slide_player per event | `Carousel(...)` | a show steps on its own; a carousel can be turned by hand too, and slides each way |
-| the `carousel` mode, `carousel_next_item` / `_previous_item` / `_select` | `next_on`, `back_on`; nothing to select | MPF's is a menu, waiting for a choice; this one turns on its own, for looking at. A menu with a choice is a mode's own |
+| the `carousel` mode, `carousel_next_item` / `_previous_item` / `_select` | `next_on`, `back_on`, `select_on`, with `seconds=None` | one part, turning on its own or waiting for a choice |
+| `carousel_item_selected`, `<mode>_<item>_selected` | `carousel_<name>_selected` (`index`, `value`) | the item's `value` says which |
 | `carousel_item_highlighted` (`item`) | `carousel_<name>_showing` (`index`, `value`) | the mode publishes what its scene says |

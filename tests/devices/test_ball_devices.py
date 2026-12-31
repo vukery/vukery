@@ -355,6 +355,25 @@ def describe_a_lock():
             rig.stop()
 
 
+def describe_eject_events():
+    def it_ejects_one_ball_each_time(tmp_path):                 # from a trough, say: it keeps them
+        def eject_one(config):
+            config["ball_devices"]["bd_trough"]["eject_events"] = "let_one_go"
+
+        rig = _rig(tmp_path, eject_one)
+        try:
+            rig.advance(5)
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(0)
+            rig.post("let_one_go")
+            rig.advance(15)                                     # confirmed by its eject timeout
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(1)
+            rig.post("let_one_go")
+            rig.advance(15)
+            expect(rig.machine.coils["c_trough_eject"].pulses).to_equal(2)
+        finally:
+            rig.stop()
+
+
 def describe_eject_all_events():
     def it_ejects_every_ball(tmp_path):
         def eject_all(config):

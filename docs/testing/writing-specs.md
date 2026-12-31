@@ -28,7 +28,8 @@ and [Grand Prix](https://github.com/deathsave/grand-prix)'s follow.
   spec that plays many picks.
 - **Where a spec starts is a step of its own**, shared in `tests/playing.py`
   (`plunged(game)`, `in_multiball(game)`), with a docstring that says where the game
-  is once it's done. Fixtures in `conftest.py` are for what every spec in a folder
+  is once it's done. Specs import it as `from playing import plunged`: `tests/` isn't a
+  package, so `from .playing` fails. Fixtures in `conftest.py` are for what every spec in a folder
   needs.
 - **Timing is checked on both sides of its edge**: not yet at 0.9 seconds, done at
   1.1, so a spec fails if the time changes either way.

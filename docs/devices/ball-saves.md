@@ -2,9 +2,9 @@
 
 !!! note "What works"
     MPF's `ball_saves:` device: timer, hurry-up, grace period, how many
-    balls, only the last ball, eject delay. Specced with MPF's ball save
-    scenarios. Early saves, delayed ejects and saving into ball locks come
-    later.
+    balls, only the last ball, eject delay, early saves, and a time worked out
+    from the player. Specced with MPF's ball save scenarios. Delayed ejects and
+    saving into ball locks come later.
 
 A ball save gives a drained ball back for a while. As in MPF, it's a device:
 a game can have several, each switched on by its own events.
@@ -35,6 +35,18 @@ that to the mode. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.ball_save.enable()`, and `disable()` to end it
 early. `is_unlimited` reads whether it saves any number of balls (`balls=-1`).
 Times are in seconds.
+
+**A time from the player.** `active_time` can be a function of the mode, worked out each time
+the clock starts, as a [music](../media/sound.md)'s `start_at` can:
+
+```python
+    ball_save = BallSave(active_time=lambda mode: 20 * mode.player.damage_protection)
+```
+
+**Early saves.** `early_save_events="s_left_outlane_active"` (MPF's `early_ball_save_events`)
+serves the new ball as soon as the ball goes down an outlane, instead of once it drains; the
+next ball to drain is the one it saved. It saves early once until that ball drains, and it
+counts against `balls`.
 
 **Its show.** `show` plays while the save's clock runs: `flash("l_shoot_again")`, or any
 [show](../media/shows.md). It plays twice as fast for the hurry-up, and stops for the grace
@@ -85,6 +97,7 @@ self.machine.ball_saves["pazuzu"].enable()
 | `eject_delay` | `0` | wait before serving the new ball |
 | `enable_events` | none | |
 | `timer_start_events` | none | start the clock on these instead of when enabled (can't also be in `enable_events`) |
+| `early_save_events` | none | serve the new ball on these, before the ball drains (an outlane) |
 | `disable_events` | `ball_will_end, service_mode_entered` | |
 | `is_auto_launch` | `true` | `false`: the new ball waits in the plunger lane for the player |
 

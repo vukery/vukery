@@ -59,6 +59,21 @@ version says how it should behave, never how the code is laid out.
 - **MPF's logic blocks, timers, shot profiles and sequence shots** are a few
   lines of a mode, from vukery's parts: see [Rules from parts](../modes/rules.md).
   A copy of MPF's engine for one of them is a smell.
+- **Light shows by the hundred** still load as MPF's YAML. Convert each as its mode is
+  rewritten, to a `@show` or a [frames grid](../media/shows.md#frames-a-grid-over-lights), rather than generating one
+  file of them all: a generated file is long lines nobody reads, and nothing in it is named.
+
+### Order of work
+
+1. **The config:** hardware, switches, lights and coils, then `vuk me` with every switch and
+   light placed in `config/dashboard.yaml`, so the machine can be played from the start.
+2. **The built-in modes and attract early:** the subclasses of attract, the game, bonus, tilt
+   and high scores, with attract's scenes and shows. A game you can start and finish, with
+   its attract screen up, comes before any rule.
+3. **One mode at a time,** with its scenes, sounds and shows and its specs, the way it plays
+   on the machine: base first, then what base starts.
+4. **Account for every screen** (above), and [`vuk what smells`](../tools/smells.md) for the
+   MPF YAML that's left.
 
 ## In game code
 
@@ -73,6 +88,8 @@ version says how it should behave, never how the code is laid out.
 | `BallSave(…)` | `balls_to_save` | `balls` |
 | `BallSave(…)` | `only_last_ball` | `is_last_ball_only` |
 | `BallSave(…)` | `auto_launch` | `is_auto_launch` |
+| `BallSave(…)` | `early_ball_save_events` | `early_save_events` |
+| a mode | `self.machine.modes.<name>.active` on a mode the game lacks: `False` | `self.is_running(name)`: an error, naming it |
 | `BallHold(…)` | `balls_to_hold` | `balls` |
 | `Multiball(…)`, `BallSave(…)`, `BallHold(…)`, `MultiballLock(…)` | (none) | `will_start_with_mode` |
 | `Multiball(…)` | the mode's `stop_events: multiball_<name>_ended` | (none: it stops its mode), `will_stop_mode=False` |
@@ -86,7 +103,7 @@ version says how it should behave, never how the code is laid out.
 | `MultiballLock(…)` | `reset_count_for_current_player_events` | `reset_on` |
 | `multiball_lock_<name>_locked_ball` | `total_balls_locked` | `balls_locked` |
 | `ExtraBall(…)` | `award_events`, `extra_ball_<name>_num_awarded` | `hit_by` (lit first), `award()`; `<name>_awarded` |
-| `Carousel(…)` | the `carousel` mode's `_next_item`, `_previous_item`, `_select` | `next_on`, `back_on`; it turns on its own, with nothing to select |
+| `Carousel(…)` | the `carousel` mode's `_next_item`, `_previous_item`, `_select` | `next_on`, `back_on`, `select_on`; `seconds=None` waits for a choice |
 | `Shot(…)` | a shot with a lit and an unlit state | `lit_on`, `hit_by`, `unlit_on`, `lasts`, `show` |
 | `Shot(…)` | `persist_enable` | `is_persistent` |
 | `SkillShot(…)` | (none: a timer and a state machine) | `lasts`, `hit_by`, `lit_on`, `hits_before` |
@@ -133,6 +150,7 @@ MPF's logic blocks (`state_machines:`, `timers:`, `sequence_shots:`, `combo_swit
 | `ball_saves:` | `balls_to_save` | `balls` |
 | `ball_saves:` | `auto_launch` | `is_auto_launch` |
 | `ball_saves:` | `only_last_ball` | `is_last_ball_only` |
+| `ball_saves:` | `early_ball_save_events` | `early_save_events` |
 | `ball_holds:` | `balls_to_hold` | `balls` |
 | `multiballs:` | `ball_count` | `balls` |
 | `multiballs:` | `ball_count_type: add` | `will_add: true` |
@@ -174,7 +192,7 @@ What a mode, the game or a device is doing right now (vukery 0.2):
 Though they repeat a word or aren't questions, these keep MPF's names: events
 (`ball_hold_<name>_held_ball`, `max_credits_reached`), saved machine variables
 (`replay_score`, `free_play`), the tilt's `warnings_to_tilt` (the operator
-setting's name too), and `mode_start` and `mode_stop`.
+setting's name too), and `mode_will_start`, `mode_start` and `mode_stop`.
 
 ## From vukery 0.0.x
 

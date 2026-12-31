@@ -125,6 +125,15 @@ def describe_a_ball_save():
         expect(game.lights("l_frenzy")).to_have_color("red")
         game.stop()
 
+    def it_takes_its_time_from_the_player(tmp_path):
+        game = _rig(tmp_path, "save = BallSave(active_time=lambda mode: 4 * mode.player.frenzies)")
+        _start(game)
+        game.advance(11)
+        expect(game.mode("frenzy").save.is_enabled).to_be_true()        # 12 seconds: 4 × 3
+        game.advance(2)
+        expect(game.mode("frenzy").save.is_enabled).to_be_false()
+        game.stop()
+
     def it_can_wait_for_the_mode(tmp_path):
         game = _rig(tmp_path, "save = BallSave(active_time=5, will_start_with_mode=False)")
         _start(game)

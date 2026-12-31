@@ -79,6 +79,36 @@ def describe_a_ball_save():
         game.drain()
         expect(game.player.ball).to_equal(2)
 
+    def describe_an_early_save():                  # MPF: test_early_ball_save
+        def _early(tmp_path):
+            saves = {"default": SAVES["default"] | {"early_save_events": "s_target_active"}}
+            rig = GameRig(basic_machine(tmp_path, edit=_edit(saves)))
+            rig.start_game()
+            return rig
+
+        def it_serves_the_new_ball_before_the_old_one_drains(tmp_path):
+            rig = _early(tmp_path)
+            try:
+                rig.switch("s_target")                       # the outlane
+                expect(rig).to_have_posted("ball_save_default_saving_ball", times=1)
+                rig.advance(1)
+                expect(rig.machine.trough().balls).to_equal(1)
+                rig.drain()                                  # the ball it saved
+                expect(rig.player.ball).to_equal(1)
+                expect(rig.game.balls_in_play).to_equal(1)
+                expect(_save(rig).is_enabled).to_be_false()  # its one save, used
+            finally:
+                rig.stop()
+
+        def it_saves_early_once_until_that_ball_drains(tmp_path):
+            rig = _early(tmp_path)
+            try:
+                _save(rig).saves_remaining = 3
+                rig.switch("s_target", times=2)
+                expect(rig).to_have_posted("ball_save_default_saving_ball", times=1)
+            finally:
+                rig.stop()
+
     def it_waits_for_the_ball_to_be_in_play_before_the_clock_starts(game):
         game.advance(30)
         expect(_save(game).is_enabled).to_be_true()            # no playfield switch yet: no clock
@@ -204,6 +234,7 @@ def describe_ball_save_config():
                 "both enable_events and timer_start_events",
             ),
             ({"ball_locks": "bd_lock"}, "not supported yet: ball_locks"),
+            ({"early_ball_save_events": "x"}, "early_ball_save_events is early_save_events"),
             ({"active_tim": "10s"}, "unknown setting"),
             ({"active_time": "soon"}, "isn't a time"),
         ],

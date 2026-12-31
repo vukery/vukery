@@ -342,12 +342,7 @@ def _media(machine: Machine, dashboard: bool) -> tuple[Sounds, MediaServer | Non
         for name, entry in config.section("displays").items()
     }
     port = int(config.section("media").get("port", protocol.DEFAULT_PORT))
-    sounds = Sounds.load(
-        config.game_dir,
-        config.section("sound_system"),
-        config.section("sounds"),
-        config.section("sound_pools"),
-    )
+    sounds = Sounds.load(config)
     font = config.section("media").get("font")
     if not (displays or dashboard or sounds.sounds):
         return sounds, None

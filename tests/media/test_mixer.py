@@ -118,6 +118,14 @@ def describe_reporting_back():
         _now(mixer, clock, 1.0)
         expect(told).to_equal([("played", sound), ("stopped", sound)])
 
+    def it_says_how_long_until_it_ends_by_itself():          # for its about_to_finish
+        mixer, _ = _mixer()
+        told = []
+        mixer.tell = told.append
+        _play(mixer, "ping", report=True, loops=1)
+        _play(mixer, "song", "music", report=True, loops=-1)
+        expect([message.get("ends_in") for message in told]).to_equal([2.0, None])
+
     def it_says_so_once_its_faded_out():
         mixer, clock, told = _told()
         sound = _play(mixer, "song", report=True)
@@ -320,6 +328,14 @@ def describe_mixer():
             expect(mixer.volume(song)).to_be_close_to(0.375)        # halfway back up
             _now(mixer, clock, 4.0)
             expect(mixer.volume(song)).to_be_close_to(0.5)
+
+        def it_ducks_several_tracks():
+            mixer, clock = _mixer()
+            _play(mixer, "song", "music", loops=-1)
+            _play(mixer, "boom", "sfx", loops=-1)
+            ducking = {"target": ["music", "sfx"], "attenuation": 0.5, "attack": 0}
+            _play(mixer, "callout", "voice", ducking=ducking)
+            expect(_loud(mixer, clock, 0.5)).to_equal({"song": 0.25, "boom": 0.5, "callout": 1.0})
 
         def it_turns_the_target_back_up_when_the_ducking_sound_is_stopped():
             mixer, clock = _mixer()

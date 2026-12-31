@@ -31,7 +31,8 @@ sound's length, then plays what it says. It follows MPF's sound system:
 - **Volume:** the sound's, times its track's, times any ducking on that track,
   times the machine's (the ``volume`` setting, MPF's ``master_volume``).
 - **Reporting back:** a sound played with ``report`` is told to the engine as it starts
-  (``played``), and once it's over or won't play (``stopped``).
+  (``played``, with ``ends_in``: how long until it ends by itself, if that's known), and once
+  it's over or won't play (``stopped``).
 - **Joining late:** a play message with ``elapsed`` (from the welcome of a
   media controller that connected after the sound started) starts it that
   far in; one that's already over doesn't play.
@@ -40,7 +41,7 @@ sound's length, then plays what it says. It follows MPF's sound system:
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 
 @dataclass
@@ -97,13 +98,22 @@ def _eased(elapsed: float, length: float) -> float:
     return 2 * part * part if part < 0.5 else 1 - 2 * (1 - part) ** 2
 
 
+def _tracks(target: Any) -> tuple[str, ...]:
+    """A ducking's tracks: a list of them, or one."""
+    match target:
+        case list() | tuple():
+            return tuple(str(name) for name in cast(list[Any], target))
+        case _:
+            return (str(target),)
+
+
 def _ignore(_message: dict[str, Any]) -> None:
     pass
 
 
 @dataclass
 class _Duck:
-    target: str
+    target: tuple[str, ...]
     attenuation: float
     attack: float
     started_at: float
@@ -187,7 +197,7 @@ class _Tracks:
             sound.ends_at = started + sound.first_pass + sound.loops * sound.loop
         self.playing.append(sound)
         if sound.report:
-            self.tell({"type": "sound", "action": "played", "id": sound.id})
+            self.tell(_played(sound, now))
         if sound.ducking:
             self._duck(sound, sound.ducking, started)
 
@@ -195,7 +205,7 @@ class _Tracks:
         """Turn its ducking's target track down, while it plays."""
         release_at = sound.ends_at - float(duck.get("release_point", 0))
         self._ducks[sound.id] = _Duck(
-            str(duck["target"]),
+            _tracks(duck["target"]),
             float(duck.get("attenuation", 1.0)),
             float(duck.get("attack", 0.01)),
             started,
@@ -280,7 +290,7 @@ class _Stopping(_Tracks):
         track = float(self.tracks.get(sound.track, {}).get("volume", 0.5))
         ducked = 1.0
         for duck in self._ducks.values():
-            if duck.target == sound.track:
+            if sound.track in duck.target:
                 ducked *= duck.factor(now)
         return sound.volume * track * sound.fade(now) * ducked * self.master()
 
@@ -400,3 +410,11 @@ class Mixer(_Stopping):
             self._end(min(itself, key=lambda p: p.order), now)
             return True
         return False
+
+
+def _played(sound: Playing, now: float) -> dict[str, Any]:
+    """A sound heard starting, and how long until it ends by itself, if it's known."""
+    message: dict[str, Any] = {"type": "sound", "action": "played", "id": sound.id}
+    if math.isfinite(sound.ends_at):
+        message["ends_in"] = sound.ends_at - now
+    return message

@@ -29,6 +29,12 @@ working on it from its own buttons is the
 - **production** runs the real machine. It needs a `hardware: platform:`
   (`fast` or `cobrapin`), and won't start without one.
 
+**A media file the config or a scene names that isn't there** (a sound's
+file, an image, a video) stops a machine in production. In development and
+test it's a warning, and the display draws nothing in its place or the sound
+plays as a moment's silence, so a game whose media aren't in its repo (MPF games
+often leave them out) still starts, plays and passes its specs.
+
 **Each environment has its own config on top of the shared one:** every
 `config/*.yaml` is merged, then `config/environments/<env>.yaml` (or every
 file in a `config/environments/<env>/` folder) over it. A new machine's

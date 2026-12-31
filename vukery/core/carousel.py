@@ -31,8 +31,13 @@ shows and delays end with its mode.
 **An item** is a scene, or ``Carousel.Item(scene, seconds=..., value=...)``: several can share a
 scene, each with a ``value`` the mode publishes as it shows (a tip's words).
 
-Events (vukery's): ``carousel_<name>_showing`` (``index``, ``value``), as each one shows. Its
-name is the mode's, unless it's given one.
+**A menu** (MPF's carousel mode): ``seconds=None`` keeps each item up until it's turned, and
+``select_on`` (switches or events: both flippers' ``flipper_cancel``, a start button) chooses the
+one showing, posting ``carousel_<name>_selected``; ``select()`` from code.
+
+Events (vukery's): ``carousel_<name>_showing`` (``index``, ``value``), as each one shows, and
+``carousel_<name>_selected`` (``index``, ``value``). Its name is the mode's, unless it's given
+one.
 """
 
 from dataclasses import dataclass
@@ -59,18 +64,20 @@ class Item:
 
 
 class Carousel(Part["RunningCarousel"]):
-    """``items``: scenes, or ``Carousel.Item``s. ``seconds``: how long each is up.
-    ``next_on``, ``back_on``: switches or events that turn it. ``show``: plays as it turns.
-    ``name``: its events (default: its mode's)."""
+    """``items``: scenes, or ``Carousel.Item``s. ``seconds``: how long each is up (``None``:
+    until it's turned, a menu). ``next_on``, ``back_on``: switches or events that turn it;
+    ``select_on``: that choose the one showing. ``show``: plays as it turns. ``name``: its events
+    (default: its mode's)."""
 
     Item = Item
 
     def __init__(  # smells fine: a game's words for a carousel, each by name
         self,
         *items: Any,
-        seconds: float = 10,
+        seconds: float | None = 10,
         next_on: Names = (),
         back_on: Names = (),
+        select_on: Names = (),
         show: Any = None,
         will_start_with_mode: bool = True,
         name: str = "",
@@ -78,11 +85,12 @@ class Carousel(Part["RunningCarousel"]):
     ) -> None:
         if not items:
             raise ValueError("Carousel: give it a scene or more to turn through")
-        if seconds <= 0:
-            raise ValueError(f"Carousel: seconds is above 0, not {seconds}")
+        if seconds is not None and seconds <= 0:
+            raise ValueError(f"Carousel: seconds is above 0 (or None, a menu), not {seconds}")
         self.items = tuple(item if isinstance(item, Item) else Item(item) for item in items)
         show = shows.sound(sound) if sound else show
-        self.settings = _Settings(seconds, next_on, back_on, show, will_start_with_mode)
+        turns = _Turns(next_on, back_on, select_on)
+        self.settings = _Settings(seconds, turns, show, will_start_with_mode)
         self.given_name = name
 
     def scenes(self) -> tuple[Any, ...]:
@@ -97,10 +105,18 @@ class Carousel(Part["RunningCarousel"]):
 
 
 @dataclass(frozen=True)
-class _Settings:
-    seconds: float
+class _Turns:
+    """What turns it on and back, and chooses the one showing."""
+
     next_on: Names
     back_on: Names
+    select_on: Names
+
+
+@dataclass(frozen=True)
+class _Settings:
+    seconds: float | None
+    turns: _Turns
     show: Any
     will_start_with_mode: bool
 
@@ -117,10 +133,14 @@ class RunningCarousel(Running):
 
     def start(self) -> None:
         self.index = None
-        for event in events_named(self.mode, self.settings.next_on):
-            self._on(event, self._turned_on)
-        for event in events_named(self.mode, self.settings.back_on):
-            self._on(event, self._turned_back)
+        turns = self.settings.turns
+        for names, handler in (
+            (turns.next_on, self._turned_on),
+            (turns.back_on, self._turned_back),
+            (turns.select_on, self._selected),
+        ):
+            for event in events_named(self.mode, names):
+                self._on(event, handler)
         if self.settings.will_start_with_mode:
             self.show()
 
@@ -129,6 +149,16 @@ class RunningCarousel(Running):
 
     def _turned_back(self, **_: Any) -> None:
         self.back()
+
+    def _selected(self, **_: Any) -> None:
+        self.select()
+
+    def select(self) -> None:
+        """Choose the item showing (a menu's): posts ``carousel_<name>_selected``."""
+        if self.index is None:
+            return
+        item = self.items[self.index]
+        self.mode.post(f"carousel_{self.name}_selected", index=self.index, value=item.value)
 
     def _load(self) -> None:
         return None
@@ -168,7 +198,10 @@ class RunningCarousel(Running):
         if leaving is not None and leaving.scene is not item.scene:
             self.mode.remove_scene(leaving.scene)
         self.mode.post(f"carousel_{self.name}_showing", index=index, value=item.value)
-        self.mode.delay(self._delay, item.seconds or self.settings.seconds, self._next)
+        if seconds := item.seconds or self.settings.seconds:
+            self.mode.delay(self._delay, seconds, self._next)
+        else:
+            self.mode.cancel_delay(self._delay)
 
     def _next(self) -> None:
         self.next()

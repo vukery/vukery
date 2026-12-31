@@ -47,9 +47,15 @@ def tip():
 """
 
 
-def _rig(tmp_path, options=""):
+MENU = (
+    MODE.replace("Carousel.Item(splash, seconds=15)", "splash")
+    .replace("seconds=10", "seconds=None")                  # up until it's turned
+)
+
+
+def _rig(tmp_path, options="", mode=MODE):
     files = {
-        "modes/tips/mode.py": MODE.format(options=options),
+        "modes/tips/mode.py": mode.format(options=options),
         "modes/tips/scenes.py": SCENES,
     }
     return GameRig(basic_machine(tmp_path, files=files, example="display"))
@@ -143,6 +149,44 @@ def describe_a_carousel():
             expect(_showing(rig)["index"]).to_equal(1)
         finally:
             rig.stop()
+
+    def describe_a_menu():                                   # MPF's carousel mode
+        def _menu(tmp_path):
+            rig = _rig(tmp_path, ",\n        select_on=\"s_start\"", mode=MENU)
+            rig.post("show_tips")
+            rig.advance(0.1)
+            return rig
+
+        def it_stays_until_its_turned(tmp_path):
+            rig = _menu(tmp_path)
+            try:
+                rig.advance(60)
+                expect(_showing(rig)["index"]).to_equal(0)
+                rig.switch("s_right_flipper")
+                rig.advance(60)
+                expect(_showing(rig)["index"]).to_equal(1)
+            finally:
+                rig.stop()
+
+        def it_chooses_the_one_showing(tmp_path):
+            rig = _menu(tmp_path)
+            try:
+                rig.switch("s_left_flipper")
+                rig.switch("s_start")
+                chosen = rig.last_posted("carousel_tips_selected")
+                expect(chosen).to_equal({"index": 2, "value": "Hit the target"})
+            finally:
+                rig.stop()
+
+        def it_chooses_nothing_before_one_shows(tmp_path):
+            rig = _rig(tmp_path, ",\n        will_start_with_mode=False", mode=MENU)
+            try:
+                rig.post("show_tips")
+                rig.advance(0.1)
+                rig.mode("tips").carousel.select()
+                expect(rig).not_to_have_posted("carousel_tips_selected")
+            finally:
+                rig.stop()
 
     def it_needs_a_scene():
         from vukery import Carousel

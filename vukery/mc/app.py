@@ -652,14 +652,47 @@ def _window(
     if is_windowed:
         width, height = int(size.get("width", 800)), int(size.get("height", 480))
         return pyglet.window.Window(width, height, caption=f"vukery: {name}")
-    index = int(size.get("screen", list(display_configs).index(name)))
-    window = pyglet.window.Window(
-        fullscreen=True,
-        screen=screens[min(index, len(screens) - 1)],
-        caption=f"vukery: {name}",
-    )
+
+    window = _on_screen(name, size, _screen(name, display_configs, screens))
     window.set_mouse_visible(False)     # a machine's displays have no mouse cursor
     return window
+
+
+def _on_screen(name: str, size: dict[str, Any], screen: Any) -> Any:
+    """The display's window on its monitor: full screen, or where its ``at`` says."""
+    import pyglet
+
+    placed = placing(size, screen)
+    window = pyglet.window.Window(screen=screen, caption=f"vukery: {name}", **placed.window)
+    if placed.location is not None:
+        window.set_location(*placed.location)
+    return window
+
+
+def _screen(name: str, display_configs: dict[str, dict[str, Any]], screens: list[Any]) -> Any:
+    """The display's monitor: its ``screen``, or the next one, in config order."""
+    index = int(display_configs[name].get("screen", list(display_configs).index(name)))
+    return screens[min(index, len(screens) - 1)]
+
+
+@dataclass(frozen=True)
+class Placed:
+    """How a display's window opens: pyglet's settings, and where it goes, if not full screen."""
+
+    window: dict[str, Any]
+    location: tuple[int, int] | None = None
+
+
+def placing(size: dict[str, Any], screen: Any) -> Placed:
+    """Full screen; or, with ``at``, a borderless window of the display's size at that place on
+    its screen (two displays on one monitor)."""
+    at = size.get("at")
+    if at is None:
+        return Placed({"fullscreen": True})
+
+    width, height = int(size.get("width", 800)), int(size.get("height", 480))
+    window = {"width": width, "height": height, "style": "borderless"}
+    return Placed(window, (int(screen.x) + int(at[0]), int(screen.y) + int(at[1])))
 
 
 def _biggest(windows: dict[str, Any]) -> tuple[int, int] | None:

@@ -28,6 +28,7 @@ log = get_logger("mc.audio")
 # files bigger than this (music) stream from disk; smaller ones are decoded once
 STREAM_BYTES = 1_000_000
 DECODERS = 4
+STANDING_IN = 0.01      # seconds of silence for a sound whose file isn't there (0 is "unknown")
 
 
 class _Loading:
@@ -55,7 +56,9 @@ class _Loading:
         track = self.state.tracks.get(str(entry.get("track")), {})
         known = sound in self._static or sound in self._lengths or sound in self._loading
         file = self._file(sound)
-        return not known and track.get("is_preloaded", True) and decode.will_use_ffmpeg(file)
+        is_there = Path(file).is_file()           # one standing in for a missing file is silence
+        is_ffmpegs = is_there and decode.will_use_ffmpeg(file)
+        return not known and track.get("is_preloaded", True) and is_ffmpegs
 
     def _submit(
         self,
@@ -135,6 +138,8 @@ class _Loading:
 
     def _measured(self, sound: str) -> float | None:
         file = self._file(sound)
+        if not Path(file).is_file():
+            return STANDING_IN        # standing in for a missing file: over at once, as silence
         if sound in self._static:
             return self._static[sound].duration
         if decode.will_use_ffmpeg(file):

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-from vukery.core.errors import ConfigError, RenamedState
+from vukery.core.errors import ConfigError, RenamedState, left_out
 from vukery.core.log import Logs
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import names
@@ -138,6 +138,7 @@ class AutofireCoil(_Rule):
         if unsupported:
             raise ConfigError(
                 f"autofire_coils: {name}: not supported yet: {', '.join(unsupported)}"
+                f"{left_out(unsupported)}"
             )
         autofire = cls(
             RuleConfig(
