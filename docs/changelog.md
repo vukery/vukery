@@ -8,6 +8,15 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.12<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`play_sound([...])` picks with the media's chance,** as a sound pool does: a spec's
+  `game.random(...)` stays for the rules.
+- **Docs:** which scene wins at the same priority, overlays over every scene, adjusters that
+  multiply each other, `mode_game_started` before there's a player, `cue.plunge()` not starting a
+  game, when a player variable's event runs in a spec, and what the rig leaves to a spec (drop
+  targets, slingshots' pulses, ball search).
+
 ## 0.4.12 (2026-12-31)
 
 - **`mode_will_start()`** (MPF's): a mode sets itself up there, before its handlers are added

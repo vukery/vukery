@@ -161,7 +161,7 @@ print(machine.game.player.score)
   development and production, never in specs. A socket's path can't be much over 100 characters,
   so a game in a very deep folder says `vuk with` can't connect, and plays on without it.
 - `await machine.media.screenshots()` saves every window as a PNG, as it's next drawn, in the
-  game's `data/screenshots/` (or a folder it's given), and gives their paths: `vuk me`'s as
+  game's `data/screenshots/` (or a folder it's given), and gives their paths (`Path`s): `vuk me`'s as
   `dashboard.png`, with the displays in it, and each display's own window as `<display>.png`. It
   waits up to 3 seconds for them. It's how a coding agent sees the game it's playing:
 

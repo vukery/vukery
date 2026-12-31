@@ -88,6 +88,20 @@ way makes its own, with `GameRig(game_folder, ...)`, and stops it
 | `game.finish_sound("jackpot")` | A sound with [events](../media/sound.md#when-a-sound-starts-and-ends) gets to its end |
 | `game.random(True, "l_lane_b")` | Fix what chance picks next ([below](#fixing-what-chance-picks)) |
 
+**Setting a player variable posts its event for later:** `game.player.ramps = 3` posts
+`player_ramps`, and its handlers run at the next `game.advance()`, as on the machine, where they
+run once the handler that set it is done. `game.post(...)` runs its handlers before it returns.
+
+**What the rig leaves to the spec:**
+
+- a drop target whose switch is set active stays down: its reset coil's pulse doesn't raise it,
+  so the spec sets it `"inactive"` again;
+- slingshots and pop bumpers fire on the board, as hardware rules: `coil.pulses` counts only
+  what the engine pulsed, so check what the hit scored;
+- [ball search](../devices/ball-search.md) runs once the playfield is quiet for its timeout
+  (15 seconds): a long `game.advance` with a ball out pulses coils, and a spec that waits that
+  long hits a switch first, or expects it.
+
 There's one method per action. "Hold a switch, then wait" is two calls:
 
 ```python
@@ -107,7 +121,9 @@ if self.machine.random.chance(25):      # a 25% chance
     ...
 ```
 
-`game.random(...)` fixes the next picks, in order. Each value goes to one
+`game.random(...)` fixes the next picks, in order, whichever code makes them: a mode's, a
+mystery's, a built-in's. (A sound pool's picks and `play_sound([...])`'s aren't the rules':
+they're the media's, and leave these alone.) Each value goes to one
 `chance` (`True` or `False`), `choice` (one of what it's offered), `randint`
 (an int in its range) or `random` (a float) call. Once they're used, picks are
 by chance again. A value the call can't return fails the spec at that call,
