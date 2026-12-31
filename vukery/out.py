@@ -46,8 +46,8 @@ def playground(game_dir: Path) -> int:
     editor = _editor()
     if editor is None:
         print(
-            "vuk playground: the editor is vukery-pg, a package of its own: "
-            "install it into the game, from its folder (uv add --dev --editable ../vukery-pg)",
+            "vuk playground: the editor is vukery-pg, a package of its own: install it into the "
+            'game (uv add --dev "vukery-pg @ git+https://github.com/vukery/vukery-pg@main")',
             file=sys.stderr,
         )
         return 1

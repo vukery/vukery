@@ -177,9 +177,14 @@ playfield, sizes are in playfield widths and angles are in degrees.
 ### Editing the design in 3D: `vuk playground`
 
 `vuk playground` opens the design in vukery-pg, an editor that draws the table in 3D over your
-playfield picture. It's a package of its own, not published yet: with its folder beside your
-game's, install it into the game (`uv add --dev --editable ../vukery-pg`), and `vuk playground`
-finds it. Without it, `vuk playground` says how to get it.
+playfield picture. It's a package of its own, [on GitHub](https://github.com/vukery/vukery-pg):
+install it into the game, and `vuk playground` finds it. Without it, `vuk playground` says how
+to get it.
+
+```console
+uv add --dev "vukery-pg @ git+https://github.com/vukery/vukery-pg@main"
+uv run vuk playground
+```
 
 | | |
 |---|---|
