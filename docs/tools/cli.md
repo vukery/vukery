@@ -31,6 +31,10 @@ installed. See
   commented machine config, a base mode, specs, asset folders, and a
   `pyproject.toml` that pins vukery. Leave out the name and it asks. See
   [Getting started](../getting-started/index.md#make-a-machine-vuk-it).
+  **`vuk it .`** makes the folder you're in a machine: a game moving from MPF keeps its files.
+  `vuk it` adds what isn't there and writes over nothing (it lists what it kept), and a folder
+  whose `config/` has YAML keeps that as its config, with no example config, base mode or spec.
+  A folder that's a vukery machine already is refused.
 - **`vuk it --organize`**, in a machine folder, puts each config section in
   [its file](../getting-started/writing-a-game.md#which-file-each-section-goes-in)
   (`switches.yaml`, `lights.yaml`, `coils.yaml`…), saying what it moved. A

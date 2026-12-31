@@ -65,8 +65,9 @@ version says how it should behave, never how the code is laid out.
 
 ### Order of work
 
-1. **The config:** hardware, switches, lights and coils, then `vuk me` with every switch and
-   light placed in `config/dashboard.yaml`, so the machine can be played from the start.
+1. **The config:** `vuk it .` in the game's folder (it keeps the game's files and its
+   `config/`), then the hardware, switches, lights and coils, and `vuk me` with every switch
+   and light placed in `config/dashboard.yaml`, so the machine can be played from the start.
 2. **The built-in modes and attract early:** the subclasses of attract, the game, bonus, tilt
    and high scores, with attract's scenes and shows. A game you can start and finish, with
    its attract screen up, comes before any rule.

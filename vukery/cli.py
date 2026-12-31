@@ -619,8 +619,7 @@ def _new_machine(args: argparse.Namespace) -> int:
     folder = _new_folder(args)
     if folder is None:
         return 1
-    for path in create_machine(folder):
-        print(f"      create  {path}")
+    _made(create_machine, folder)
     if _its_font(args, folder):
         return 1
     print(
@@ -630,6 +629,15 @@ def _new_machine(args: argparse.Namespace) -> int:
         f"  vuk you   # run its specs"
     )
     return 0
+
+
+def _made(create: Callable[[Path], list[Path]], folder: Path) -> None:
+    """Make the machine, saying what it created, and what was there already that it kept."""
+    had = sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
+    for path in create(folder):
+        print(f"      create  {path}")
+    if had:
+        print(f"      keep    what was there: {', '.join(had)}")
 
 
 def _its_font(args: argparse.Namespace, folder: Path) -> int:
@@ -648,7 +656,8 @@ def _new_folder(args: argparse.Namespace) -> Path | None:
             name = input("Name your machine (e.g. combat): ").strip()
         except EOFError:
             return _complained("\nvuk it: no name given")
-    return Path(args.game_dir) / name
+    folder = Path(args.game_dir) / name
+    return folder if folder.name else folder.resolve()       # vuk it .: this folder
 
 
 def _specs(args: argparse.Namespace) -> int:
