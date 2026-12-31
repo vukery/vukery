@@ -18,6 +18,8 @@ Grooveline's music replaces Green Flag's, and Green Flag's is back once Grooveli
 - ``start_at``: seconds into the file. A function of the mode works too (``lambda mode: ...``).
 - ``resume_at``: seconds into the file when it comes back, if not ``start_at``.
 - ``priority``: added to the sound's own, as ``play_sound``'s.
+- ``volume``: 0.0 to 1.0, multiplying the sound's own, as ``play_sound``'s (one song quieter
+  under one mode).
 
 ``Music()``, with no sound, is quiet: no music below it is heard while its mode runs.
 
@@ -46,6 +48,11 @@ class Music(Part["Playing"]):
     start_at: At = 0.0
     resume_at: At | None = None
     priority: int = 0
+    volume: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.volume is not None and not 0 <= self.volume <= 1:
+            raise ValueError(f"Music: volume is from 0.0 to 1.0, not {self.volume}")
 
     def bind(self, mode: Mode) -> Playing:
         return Playing(self, mode)
@@ -90,6 +97,7 @@ class Playing:
             music.sound,
             loops=-1,
             priority=music.priority,
+            volume=music.volume,
             start_at=at(self.mode) if callable(at) else float(at or 0.0),
         )
 

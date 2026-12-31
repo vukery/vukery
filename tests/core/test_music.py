@@ -48,7 +48,7 @@ class Party(Mode):
     start_on = "party_on"
     stop_on = "party_over"
 
-    music = Music("party")
+    music = Music("party", volume=0.3)       # times the sound's own
 """
 
 HUSH = """
@@ -114,6 +114,17 @@ def describe_music():
         game.post("party_on")
         game.advance(0.1)
         expect(game).to_be_playing("party")
+
+    def it_plays_at_its_own_volume(game):
+        game.post("party_on")
+        game.advance(0.1)
+        expect(_playing(game, "party")["volume"]).to_equal(0.15)    # 0.3 of its own 0.5
+
+    def it_explains_a_volume_too_loud():
+        from vukery import Music
+
+        with pytest.raises(ValueError, match="0.0 to 1.0"):
+            Music("party", volume=2)
 
     def it_starts_where_the_mode_says(game):
         game.advance(2.1)

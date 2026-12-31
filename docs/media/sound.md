@@ -161,6 +161,7 @@ class RedLine(Mode):
 | `start_at` | seconds into the file, or a function of the mode (`lambda mode: ...`) | `0` |
 | `resume_at` | seconds into the file when it comes back, if not `start_at` | `start_at` |
 | `priority` | added to the sound's own, as `play_sound`'s | `0` |
+| `volume` | 0.0 to 1.0, times the sound's own, as `play_sound`'s | the sound's own |
 
 It loops until its mode stops, or a mode above it has music (or `Music()`, for
 quiet). Of two modes at the same priority, the one that started last is heard.
