@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.11<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.12<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.12 (2026-12-31)
 
 - **`mode_will_start()`** (MPF's): a mode sets itself up there, before its handlers are added
   or anything is sent to it. Other modes' handlers of `mode_<name>_started` run before
