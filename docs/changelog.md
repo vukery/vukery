@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.3<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.4<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.4 (2026-12-30)
 
 - **A shader's own defaults, every time:** a value an actor's `values=` leaves out is the
   shader's own default (`uniform float brightness = 1.0;`). Before, it was whatever the last
