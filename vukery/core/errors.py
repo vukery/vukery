@@ -51,7 +51,26 @@ RENAMED_SETTINGS = {
     "ball_count": "balls",
     "ball_count_type": "will_add",
     "queue_c_side_while_preferred": "will_queue_c_side_while_preferred",
+    "early_ball_save_events": "early_save_events",
 }
+
+
+# MPF settings vukery leaves out, and what a game does instead: said with the error that refuses
+# one, so a migration knows it can let it go
+STUCK = "vukery doesn't switch off a bumper whose switch is stuck: leave it out"
+LEFT_OUT = {
+    "eject_coil_enable_time": "a longer default_pulse_ms on the eject coil ejects as hard",
+    "timeout_watch_time": STUCK,
+    "timeout_max_switch_hits": STUCK,
+    "timeout_disable_time": STUCK,
+}
+
+
+def left_out(unknown: list[str]) -> str:
+    """What to do instead of the settings vukery leaves out, if any of ``unknown`` are: to add to
+    the error that refuses them."""
+    said = dict.fromkeys(LEFT_OUT[name] for name in unknown if name in LEFT_OUT)
+    return "".join(f" ({instead})" for instead in said)
 
 
 def unknown_settings(where: str, unknown: list[str]) -> ConfigError:
@@ -63,8 +82,8 @@ def unknown_settings(where: str, unknown: list[str]) -> ConfigError:
     if others:
         parts.append(f"unknown setting(s): {', '.join(others)}")
     if renamed:
-        parts.append(f"renamed in vukery 0.1: {', '.join(renamed)}")
-    return ConfigError(f"{where}: {'; '.join(parts)}")
+        parts.append(f"renamed in vukery: {', '.join(renamed)}")
+    return ConfigError(f"{where}: {'; '.join(parts)}{left_out(unknown)}")
 
 
 class RenamedState:

@@ -52,6 +52,9 @@ def describe_shapes_as_data():
 
         expect(data["appear"]).to_equal({"after": 0.2, "seconds": None, "fade": 0.0})
 
+    def it_takes_a_live_value_for_a_size():
+        expect(Circle(radius="{timer.size}").to_data()["radius"]).to_equal("{timer.size}")
+
     def it_refuses_shapes_it_cant_draw():
         with pytest.raises(ConfigError, match="2 points or more, not 1"):
             Line((0, 0))
@@ -118,6 +121,17 @@ def describe_shapes_in_the_media_controller():
         drawn = state.shapes_on("main")[0]
 
         expect((drawn.radius, drawn.width, drawn.start, drawn.end)).to_equal((0.1, 0.05, 0.0, 90.0))
+
+    def it_reads_live_values_as_its_drawn():           # a ring that runs down with a timer
+        ring = Arc(radius="{timer.size}", start=90, end="{timer.left}", width=0.1)
+        state, _ = _state(ring, Circle(x="{timer.x}", radius=0.1))
+        values = {"left": 180, "size": 0.4, "x": 0.25}
+        state.apply({"type": "values", "mode": "timer", "values": values})
+
+        arc, circle = state.shapes_on("main")
+
+        expect((arc.radius, arc.start, arc.end)).to_equal((0.4, 90.0, 180.0))
+        expect(circle.points).to_equal(((0.25, 0.5),))
 
     def it_moves_a_shape_with_its_moves():
         state, clock = _state(Circle(0.2, 0.5).moves(x=0.4, seconds=1.0))

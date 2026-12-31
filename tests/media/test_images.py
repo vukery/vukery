@@ -1,5 +1,6 @@
 """Images: Image actors from assets/images/, their sizes, placement, and how they're drawn."""
 
+import logging
 import struct
 import sys
 import zlib
@@ -84,6 +85,20 @@ def describe_a_machines_images():
         folder.mkdir(parents=True)
         (folder / "playfield.png").write_bytes(png(10, 20))
         expect(images.to_data(tmp_path)["playfield"]["is_artwork"]).to_be_true()
+
+    def it_finds_them_in_folders_too_by_file_name(tmp_path):
+        folder = tmp_path / "assets" / "images" / "portraits"
+        folder.mkdir(parents=True)
+        (folder / "ace.png").write_bytes(png(4, 4))
+        expect(images.to_data(tmp_path)["ace"]["file"]).to_equal(str(folder / "ace.png"))
+
+    def it_refuses_two_of_one_name(tmp_path):
+        for inside in ("codex", "backgrounds"):
+            folder = tmp_path / "assets" / "images" / inside
+            folder.mkdir(parents=True)
+            (folder / "popup.png").write_bytes(png(4, 4))
+        with pytest.raises(ConfigError, match="two files named 'popup'"):
+            images.to_data(tmp_path)
 
     def it_leaves_out_one_it_cant_read(tmp_path):   # unless a scene shows it (below)
         folder = tmp_path / "assets" / "images"
@@ -217,9 +232,15 @@ def describe_images_in_a_game():
         finally:
             rig.stop()
 
-    def it_refuses_a_scene_with_an_image_it_doesnt_have(tmp_path):
+    def it_stands_in_for_an_image_it_doesnt_have_outside_production(tmp_path, caplog):
+        with caplog.at_level(logging.WARNING):
+            rig = GameRig(_machine(tmp_path, shows="logos"))
+        rig.stop()
+        expect(caplog.text).to_contain("shows image 'logos', which isn't in assets/images/")
+
+    def it_refuses_an_image_it_doesnt_have_in_production(tmp_path):
         with pytest.raises(ConfigError, match="shows image 'logos', which isn't in assets/images/"):
-            GameRig(_machine(tmp_path, shows="logos"))
+            images.check(tmp_path, {"logos"}, "Scene attract", will_stand_in=False)
 
     def it_takes_a_name_with_live_values_that_some_image_fits(tmp_path):
         rig = GameRig(_machine(tmp_path, shows="lo{player.ball}"))

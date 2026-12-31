@@ -99,7 +99,8 @@ already listening for them works. A timer that only ends something is `stop_afte
 
 ## Both flippers held
 
-Both flipper buttons down post `flipper_cancel`; held is a delay that letting either go
+Both flipper buttons down post `flipper_cancel`, with `side`: the flipper pressed second,
+`"left"` or `"right"` (MPF's `triggering_switch`). Held is a delay that letting either go
 cancels. Grand Prix's tire change:
 
 ```python

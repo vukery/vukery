@@ -24,7 +24,7 @@ Times are in seconds. The devices themselves are MPF's: see ``multiball``, ``bal
 """
 
 import functools
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -152,7 +152,12 @@ class Multiball(Part[MultiballDevice]):
 
 class BallSave(Part[BallSaveDevice]):
     """A drained ball comes back for ``active_time`` seconds, counted from when the save comes on,
-    or from a ``timer_start_events`` event. ``balls=-1`` is any number of balls.
+    or from a ``timer_start_events`` event. ``balls=-1`` is any number of balls. ``active_time``
+    can be a function of the mode, worked out as the clock starts: ``lambda mode: 20 *
+    mode.player.protection``.
+
+    ``early_save_events``: an event (an outlane) that serves the new ball at once, while the
+    ball's still on its way down (MPF's ``early_ball_save_events``).
 
     ``show`` plays while its clock runs (``flash("l_shoot_again")``, say), twice as fast for the
     hurry-up, and stops for the grace period. It plays a step over the mode's own lights: a shoot
@@ -160,7 +165,7 @@ class BallSave(Part[BallSaveDevice]):
 
     def __init__(  # smells fine: a game's words for a ball save, each by name
         self,
-        active_time: float = 0.0,
+        active_time: float | Callable[[Mode], float] = 0.0,
         hurry_up_time: float = 0.0,
         grace_period: float = 0.0,
         balls: int = 1,
@@ -168,6 +173,7 @@ class BallSave(Part[BallSaveDevice]):
         is_auto_launch: bool = True,
         eject_delay: float = 0.0,
         timer_start_events: str | tuple[str, ...] = (),
+        early_save_events: str | tuple[str, ...] = (),
         show: Any = None,
         will_start_with_mode: bool = True,
         name: str = "",
@@ -177,8 +183,9 @@ class BallSave(Part[BallSaveDevice]):
         light_flash: float = 0.25,
     ) -> None:
         self.show = _flashing(_names(light), light_color, light_flash) if light else show
+        self.active_time = active_time
         self.settings = {
-            "active_time": active_time,
+            "active_time": 0.0 if callable(active_time) else active_time,
             "hurry_up_time": f"{hurry_up_time}s",
             "grace_period": f"{grace_period}s",
             "balls": balls,
@@ -186,6 +193,7 @@ class BallSave(Part[BallSaveDevice]):
             "is_auto_launch": is_auto_launch,
             "eject_delay": f"{eject_delay}s",
             "timer_start_events": list(_names(timer_start_events)),
+            "early_save_events": list(_names(early_save_events)),
         }
         self.will_start_with_mode = will_start_with_mode
         self.device_name = name
@@ -194,6 +202,8 @@ class BallSave(Part[BallSaveDevice]):
         machine = mode.machine
         name = self.device_name or mode.name
         device = BallSaveDevice(BallSaveConfig.from_yaml(name, self.settings), machine)
+        if callable(timing := self.active_time):
+            device.timing = functools.partial(timing, mode)
         if self.show is not None:
             self._show_while_saving(mode, name)
         return _add(machine.ball_saves, name, device, "ball save")

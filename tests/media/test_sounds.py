@@ -2,11 +2,13 @@
 
 from dataclasses import replace
 from itertools import pairwise
+from types import SimpleNamespace
 
 import pytest
 
 from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
+from vukery.media.sounds import Sounds
 from vukery.testing import GameRig, expect
 
 FILES = {f"assets/sounds/{name}": "not really audio: the engine only needs the file"
@@ -50,6 +52,15 @@ def _sound_config(config):
             "events_when_played": "jackpot_heard",
             "events_when_stopped": "jackpot_over",
         },
+        "theme": {
+            "file": "boom.ogg",
+            "markers": [                                    # MPF's markers
+                {"time": 2, "events": "theme_drop"},
+                {"time": "4.5s", "events": "theme_bridge, theme_lights"},
+            ],
+            "events_when_about_to_finish": "theme_ending",        # MPF's names
+            "about_to_finish_time": 3,
+        },
     }
     config["sound_pools"] = {
         "pings": {"type": "random", "sounds": ["ping_1|3", "ping_2"]},
@@ -70,6 +81,19 @@ def game(tmp_path):
     rig.stop()
 
 
+def _config(tmp_path, sounds, environment):
+    sections = {
+        "sound_system": {"tracks": {"music": {}, "sfx": {}}},
+        "sounds": sounds,
+        "sound_pools": {},
+    }
+    return SimpleNamespace(
+        game_dir=tmp_path,
+        environment=environment,
+        section=lambda name: sections.get(name, {}),
+    )
+
+
 def _base(game):
     return game.mode("base")
 
@@ -81,7 +105,17 @@ def _sent(game, action):
 def describe_sounds():
     def it_makes_every_file_in_assets_sounds_a_sound(game):
         expect(sorted(game.machine.sounds.sounds)).to_equal(
-            ["base_bgm", "boom", "callout", "engine", "jackpot", "music", "ping_1", "ping_2"]
+            [
+                "base_bgm",
+                "boom",
+                "callout",
+                "engine",
+                "jackpot",
+                "music",
+                "ping_1",
+                "ping_2",
+                "theme",
+            ]
         )
 
     def it_tells_media_controllers_the_tracks_and_files(game):
@@ -129,6 +163,25 @@ def describe_sounds():
         expect(
             (played["volume"], played["loops"], played["priority"], played["max_queue_time"])
         ).to_equal((0.1, 2, 5, 0))     # its own 0.5, times 0.2
+
+    def it_ducks_several_tracks_as_mpf_lists_them(tmp_path):
+        def two(config):
+            _sound_config(config)
+            config["sounds"]["callout"]["ducking"]["target"] = "music, sfx"
+
+        rig = GameRig(basic_machine(tmp_path, edit=two, files=FILES))
+        try:
+            expect(rig.machine.sounds.sounds["callout"].ducking.target).to_equal(("music", "sfx"))
+        finally:
+            rig.stop()
+
+    def it_refuses_ducking_a_track_it_doesnt_have(tmp_path):
+        def wrong(config):
+            _sound_config(config)
+            config["sounds"]["callout"]["ducking"]["target"] = "music, levelup"
+
+        with pytest.raises(ConfigError, match="target must be tracks"):
+            GameRig(basic_machine(tmp_path, edit=wrong, files=FILES))
 
     def it_reads_decibels_and_ducking(game):
         played = game.machine.sounds.sounds["callout"]
@@ -197,6 +250,45 @@ def describe_sounds():
             expect(sorted(picks[:2])).to_equal(["ping_1", "ping_2"])
             expect(sorted(picks[2:])).to_equal(["ping_1", "ping_2"])
 
+    def describe_a_list_of_sounds():                  # MPF's pools with conditions
+        def it_plays_one_of_them(game):
+            game.random("boom")
+            _base(game).play_sound(["ping_1", "boom"])
+            expect(game.sounds()[-1]).to_equal("boom")
+
+        def it_weighs_them_as_a_pool_does(game):
+            choices = []
+            game.machine.random.choice = lambda seq: choices.append(list(seq)) or seq[0]
+            _base(game).play_sound(["ping_1|3", "boom"])
+            expect(choices).to_equal([["ping_1", "ping_1", "ping_1", "boom"]])
+
+        def it_explains_a_mistake(game):
+            with pytest.raises(ConfigError, match="a weight is a whole number"):
+                _base(game).play_sound(["ping_1|lots"])
+            with pytest.raises(ConfigError, match="an empty list"):
+                _base(game).play_sound([])
+
+    def describe_stopping_a_track():
+        def it_stops_every_sound_on_it_whichever_mode_played_it(game):
+            game.mode("attract")
+            _base(game).play_sound("callout")
+            _base(game).play_sound("boom")
+            _base(game).play_sound("callout", delay=1)
+            _base(game).stop_sound(track="voice", fade_out=0.5)
+            game.advance(1.5)
+            stopped = [m["id"] for m in _sent(game, "stop")]
+            played = {m["id"]: m["sound"] for m in _sent(game, "play")}
+            expect([played[each] for each in stopped]).to_equal(["callout"])
+            expect(list(played.values())).to_equal(["callout", "boom"])  # the delayed one never
+
+        def it_refuses_a_track_it_doesnt_have(game):
+            with pytest.raises(ConfigError, match="no sound track named 'levelup'"):
+                _base(game).stop_sound(track="levelup")
+
+        def it_takes_a_sound_or_a_track(game):
+            with pytest.raises(ConfigError, match="a sound, or track="):
+                _base(game).stop_sound("boom", track="sfx")
+
     def describe_fades():
         def it_sends_a_sounds_own(game):
             _base(game).play_sound("engine")
@@ -226,6 +318,50 @@ def describe_sounds():
             expect(game).not_to_have_posted("jackpot_over")
             game.finish_sound("jackpot")
             expect(game).to_have_posted("jackpot_over", times=1)
+
+        def describe_markers():
+            def it_posts_each_markers_events_as_the_sound_gets_there(game):
+                _base(game).play_sound("theme")
+                game.advance(2.1)
+                expect(game).to_have_posted("theme_drop", times=1)
+                expect(game).not_to_have_posted("theme_bridge")
+                game.advance(2.5)
+                expect(game).to_have_posted("theme_bridge", times=1)
+                expect(game).to_have_posted("theme_lights", times=1)
+
+            def it_posts_its_about_to_finish_events_before_it_ends(game):
+                media = game.machine.media
+                media._clients.remove(game._receive)              # a real mixer's report
+                _base(game).play_sound("theme")
+                sound = _sent(game, "play")[-1]["id"]
+                played = {"type": "sound", "action": "played", "id": sound, "ends_in": 10}
+                media.handle(played, False)
+                game.advance(6.9)
+                expect(game).not_to_have_posted("theme_ending")
+                game.advance(0.2)
+                expect(game).to_have_posted("theme_ending", times=1)
+
+            def it_posts_none_once_its_over(game):
+                _base(game).play_sound("theme")
+                game.advance(1)
+                _base(game).stop_sound("theme")
+                game.advance(5)
+                expect(game).not_to_have_posted("theme_drop")
+
+            @pytest.mark.parametrize(
+                ("markers", "problem"),
+                [
+                    ("drop", "markers is a list"),
+                    ([{"time": 2}], "a time and its events"),
+                    ([{"events": "drop"}], "a time and its events"),
+                    ([{"time": 2, "events": "drop", "at": 1}], "at"),
+                ],
+            )
+            def it_explains_a_mistake(tmp_path, markers, problem):
+                from vukery.media.sounds import _markers
+
+                with pytest.raises(ConfigError, match=problem):
+                    _markers(markers, "sounds: theme")
 
         def it_takes_them_as_its_played(game):
             _base(game).play_sound("ping_1", events_when_stopped=("ping_over",))
@@ -388,9 +524,7 @@ def describe_sound_config():
     @pytest.mark.parametrize(
         ("edit", "message"),
         [
-            (lambda c: c["sounds"].update(boom={"markers": []}), "not supported yet: markers"),
-            (lambda c: c["sounds"].update(nope={"track": "sfx"}), "no file named nope"),
-            (lambda c: c["sounds"].update(boom={"file": "missing.ogg"}), "no file 'missing.ogg'"),
+            (lambda c: c["sounds"].update(boom={"key": "x"}), "not supported yet: key"),
             (lambda c: c["sounds"].update(boom={"track": "drums"}), "no track named 'drums'"),
             (lambda c: c["sounds"].update(boom={"volume": 2}), "from 0.0 to 1.0"),
             (lambda c: c["sounds"].update(boom={"volume": "loud"}), "isn't a volume"),
@@ -408,7 +542,7 @@ def describe_sound_config():
             ),
             (
                 lambda c: c["sounds"].update(boom={"ducking": {"target": "drums"}}),
-                "target must be a track",
+                "target must be tracks",
             ),
             (lambda c: c["sound_pools"].update(bad={"sounds": ["nope"]}), "no sound named 'nope'"),
             (
@@ -435,6 +569,20 @@ def describe_sound_config():
 
         with pytest.raises(ConfigError, match=message):
             GameRig(basic_machine(tmp_path, edit=change, files=FILES))
+
+    @pytest.mark.parametrize(
+        ("entry", "message"),
+        [
+            ({"nope": {"track": "sfx"}}, "no file named nope"),
+            ({"boom": {"file": "missing.ogg"}}, "no file 'missing.ogg'"),
+        ],
+    )
+    def it_stands_in_for_a_file_that_isnt_there_outside_production(tmp_path, entry, message):
+        loaded = Sounds.load(_config(tmp_path, entry, "development"))
+        name = next(iter(entry))
+        expect(loaded.sounds[name].track).to_equal("sfx")
+        with pytest.raises(ConfigError, match=message):
+            Sounds.load(_config(tmp_path, entry, "production"))
 
     def it_explains_a_sound_that_doesnt_exist(tmp_path):
         rig = GameRig(basic_machine(tmp_path, edit=_sound_config, files=FILES))

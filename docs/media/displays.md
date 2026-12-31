@@ -1,8 +1,9 @@
 # Displays
 
 !!! note "What works"
-    Any number of displays, each full screen on its own monitor, drawn by the
-    pyglet media controller over vukery's own protocol.
+    Any number of displays, each full screen on its own monitor or placed on
+    a shared one, drawn by the pyglet media controller over vukery's own
+    protocol.
 
 vukery's game engine decides what each display shows. A **media
 controller**, a separate process, only draws it. The default media
@@ -34,6 +35,25 @@ displays:
     width: 800
     height: 480
     screen: 1    # the second monitor
+```
+
+**Two displays on one monitor** (a 1280x480 screen showing a score and a
+map side by side) each get `at`: a borderless window of the display's own
+size at that place on its monitor, in pixels from the monitor's top left, instead
+of full screen. MPF drew both into one window; here they're two, side by side:
+
+```yaml
+displays:
+  main:
+    width: 800
+    height: 480
+    screen: 0
+    at: [0, 0]
+  side:
+    width: 480
+    height: 480
+    screen: 0
+    at: [800, 0]
 ```
 
 `width` and `height` give the display's shape; full screen, the scene fills
@@ -87,6 +107,7 @@ yes-or-no fields `repeat`, `back`, `turns` and `fade`; version 1 had slides).
 | `player`, `turn` | the engine | a player's variables changed; whose turn it is (`null`: no game) |
 | `values` | the engine | a mode published values for scenes (`{<mode>.<key>}`) |
 | `sound` | the engine | `play` a sound (its file's name, track, volume, loops, priority, ducking, `simultaneous_limit`…, and an `id`), or `stop` / `stop_looping` one by `id` |
+| `sound` | the media controller | a sound played with `report` was heard starting (`played`, with `ends_in`: the seconds until it ends by itself, if it knows), or is over or won't play (`stopped`), by `id` |
 | `screenshot` | the engine | save each window as a PNG in `folder`, as it's next drawn (`<display>.png`, the dashboard's `dashboard.png`) |
 | `screenshots` | the media controller | the `paths` it saved, in answer to a `screenshot` (an empty list, for one without windows) |
 | `bye` | the engine | it's stopping |
@@ -105,5 +126,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 
 | MPF | vukery |
 |---|---|
-| `displays:` | `displays:` (`width`, `height`, `screen`, `is_hidpi`) |
+| `displays:` | `displays:` (`width`, `height`, `screen`, `is_hidpi`, `at`) |
+| `window:` holding several displays, each placed by its slides' frames | each display `at` its place on the monitor, in a window of its own |
 | MPF-MC (Kivy) or GMC (Godot) | the pyglet media controller, over vukery's own protocol (no BCP) |

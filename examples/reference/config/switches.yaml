@@ -12,6 +12,9 @@ switches:
     number: 1
     type: NO                      # NO (normally open, the default) or NC (normally closed: an opto)
     debounce: auto                # auto (the default), quick or normal: FAST's debounce times
+  s_left_ramp:
+    number: 34
+    ignore_window_ms: 1000        # a change posts its events, then nothing more for 1 s (default: 0)
   s_trough2:
     number: 2
   s_trough3:

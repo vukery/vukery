@@ -168,6 +168,18 @@ def describe_a_sprite_sheet():
         sheet = _state(bird, clock=clock)
         expect([_part(clock, t, sheet)[0] for t in (0.35, 0.45, 0.65)]).to_equal([0.75, 0.5, 0.0])
 
+    def it_holds_the_frame_a_value_names():
+        clock = Clock()
+        meter = Image("puff").plays(columns=4, frame="{battle.count}")
+        sheet = _state(meter, values={"battle": {"count": 2}}, clock=clock)
+        expect(_part(clock, 9.0, sheet)[0]).to_equal(0.5)          # the third, however long
+        _publish(sheet, count=7)
+        expect(_part(clock, 9.0, sheet)[0]).to_equal(0.75)         # past the last: the last
+
+    def it_takes_a_frame_as_a_number_or_a_value():
+        with pytest.raises(ConfigError, match="frame is a number"):
+            Image("puff").plays(columns=4, frame="third")
+
     def it_is_sized_as_one_frame():   # 200 by 100 pixels each: the shape of the display
         sheet = _state(Image("puff").plays(columns=2, rows=2))
         expect(_rounded(sheet.pictures("main")[0])[2:4]).to_equal((1.0, 1.0))

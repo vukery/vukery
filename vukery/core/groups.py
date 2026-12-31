@@ -191,7 +191,7 @@ class Bank(Part["RunningBank"]):
     """``switches``: a switch group or names; ``lights``: a light group or names, as many, in the
     same order. ``rotate_left_on`` / ``rotate_right_on``: switches or events that shift what's
     lit (lane change). ``name``: its events and player variable (default: the attribute's
-    name)."""
+    name). ``color``: one for them all, or a list, one for each light (in the same order)."""
 
     switches: Names
     lights: Names
@@ -221,6 +221,7 @@ class RunningBank(Running):
                 f"{where}: {len(self.switches)} switches and {len(self.lights)} lights: "
                 "a bank needs one light for each switch"
             )
+        self.colors = _colors(bank.color, len(self.lights), where)
         self.lit = [False] * len(self.lights)
 
     def __repr__(self) -> str:
@@ -300,14 +301,26 @@ class RunningBank(Running):
         self._show()
 
     def _show(self) -> None:
-        for light, lit in zip(self.lights, self.lit, strict=True):
+        for light, lit, color in zip(self.lights, self.lit, self.colors, strict=True):
             if lit:
-                light.color(self.bank.color, priority=self.mode.priority, key=self.key)
+                light.color(color, priority=self.mode.priority, key=self.key)
             else:
                 light.remove(self.key)
 
     def _lights(self) -> list[Light]:
         return self.lights
+
+
+def _colors(color: Any, count: int, where: str) -> list[Any]:
+    """A bank's color for each light: its one color, or its list of them."""
+    match color:
+        case list() | tuple() if all(isinstance(each, str) for each in cast(list[Any], color)):
+            colors = list(cast(list[Any], color))
+        case _:
+            return [color] * count
+    if len(colors) != count:
+        raise ConfigError(f"{where}: {len(colors)} colors for {count} lights: one for each light")
+    return colors
 
 
 # --- counters and ladders

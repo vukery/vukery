@@ -256,7 +256,7 @@ see [A mode's music](../media/sound.md#a-modes-music).
 | `self.player` | the current player: `score`, `ball`, `number`, and the modes' [player variables](#player-variables) |
 | `self.score(points, source=None)` | add points, through the adjusters |
 | `self.post("event_name", **args)` | post an event |
-| `self.is_running("multiball")` | whether another mode is running; with several names, whether any is; with none, this one. It takes [tags](#tags) too. A mode that's stopping already isn't |
+| `self.is_running("multiball")` | whether another mode is running; with several names, whether any is; with none, this one. It takes [tags](#tags) too. A mode that's stopping already isn't. A name that's neither a mode nor a tag is an error (MPF says `False`), so a misspelled one can't read as "not running" |
 | `self.delay("name", seconds, callback)` | call later; cancelled if the mode stops first |
 | `self.every("name", seconds, callback)` | call again and again, the first time after `seconds`, until the mode stops |
 | `self.cancel_delay("name")` | cancel either |
@@ -365,10 +365,25 @@ see [Built-in modes](built-in/index.md#changing-one).
 Starting and stopping post MPF's events, in this order:
 
 ```text
-start:  mode_<name>_will_start → mode_<name>_starting (queue) → (active) → mode_<name>_started → mode_start()
+start:  mode_<name>_will_start → mode_will_start() → mode_<name>_starting (queue) → (active) → mode_<name>_started → mode_start()
 stop:   mode_<name>_will_stop  (switch handlers and scoring end, delays cancelled, lights and segment display texts given back, shows stopped)
         → mode_<name>_stopping (queue) → mode_<name>_stopped → mode_stop() → (handlers and scenes removed)
 ```
+
+Other modes' handlers of `mode_<name>_started` run before `mode_start()`, as in MPF, and can
+post events the new mode hears. Set up what its handlers need in `mode_will_start()`, which runs
+before anything is sent to it:
+
+```python
+class Lanes(Mode):
+    def mode_will_start(self):
+        self.lit = ["left_ramp"]          # ready for a mission's first event
+```
+
+A mode's own methods (`start`, `stop`, `light`, `is_running`, `events`…) are vukery's, so a
+mode of the game's that defines one of them is refused as it loads, by name. It may define
+`mode_will_start`, `mode_start`, `mode_stop`, `cue` and `adjust_score`, and a built-in mode's
+subclass its public steps.
 
 A mode stops on its `stop_on` events, at the end of each ball
 (`will_stop_on_ball_end`), when the game ends (`is_game`), or when it calls

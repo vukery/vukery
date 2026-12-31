@@ -8,6 +8,60 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.11<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`mode_will_start()`** (MPF's): a mode sets itself up there, before its handlers are added
+  or anything is sent to it. Other modes' handlers of `mode_<name>_started` run before
+  `mode_start()`, as in MPF, and can post events the new mode hears.
+- **`flipper_cancel` says which flipper made it both:** `side`, `"left"` or `"right"`, the one
+  pressed second (MPF's `triggering_switch`). The game mode's `flipper_pressed(side)` takes it.
+- **Switches take `ignore_window_ms`** (MPF's): once a change posts its events, the switch's
+  next changes post nothing for that long; then, if it's in the other state, that state's
+  events. A ramp or orbit no longer needs a mode to keep it from counting twice.
+- **A `Text` takes several lines:** a `\n` starts the next, `line_height` sizes below (MPF's
+  name, 1.2 by default), and `y` is the middle of them all. The scenes page says how a text's
+  `size` becomes pixels.
+- **Images and videos in folders:** `assets/images/drivers/ace.png` is `Image("ace")`,
+  as MPF found it. Two files of one name are refused, naming both.
+- **`self.stop_sound(track="voice")`** stops every sound on a track, whichever mode played it
+  (MPF's `track_player` `stop_all_sounds`).
+- **A ducking turns down several tracks:** `target: music, levelup`, as MPF lists them.
+- **A mode that defines one of Mode's own methods is refused, by name** (`start`, `stop`,
+  `light`, `is_running`…): it broke the mode, quietly. The hooks (`mode_will_start`,
+  `mode_start`, `mode_stop`, `cue`, `adjust_score`) and a built-in mode's steps are a game's.
+- **A missing media file is a warning in development and test:** a sound's file, an image or
+  a video that isn't there plays as a moment's silence or draws nothing, so a game whose
+  media aren't in its repo (MPF games often leave them out) starts and passes its specs.
+  Production still refuses it. `Sounds.load` takes the machine's config.
+- **A `BallSave`'s `active_time` can be a function of the mode** (`lambda mode: 20 *
+  mode.player.protection`), worked out as its clock starts.
+- **Early ball saves:** `early_save_events` (MPF's `early_ball_save_events`) serves the new ball
+  on an outlane, before the old one drains. A config still naming MPF's setting is told the new
+  name.
+- **A sprite sheet holds the frame a value names:** `.plays(columns=21,
+  frame="{pit.fuel}")`, a gauge drawn in steps.
+- **Shapes take values:** a line's or arc's `width`, a circle's or arc's `radius`, `x` and `y`,
+  and an arc's `start` and `end`, so a ring runs down with a timer. The scenes page says how to
+  make a meter of one color.
+- **`self.play_sound([...])` plays one of a list** at random, `"name|3"` three times as likely:
+  MPF's pools with conditions on their sounds, the list built with `if`s.
+- **Docs:** an order of work for a migration (the built-in modes and attract early), light shows
+  converted as their modes are, `is_running` on a name that's neither a mode nor a tag, and spec
+  helpers imported as `from playing import`.
+- **A ball device's `eject_events`** eject one ball on each event (MPF's name).
+- **Settings vukery leaves out say what to do instead:** `eject_coil_enable_time` (a longer
+  pulse) and an autofire coil's `timeout_*` settings (left out), and a volume over 1.0 (make the
+  file louder).
+- **Sound markers:** a sound's `markers` post events as it gets to a time in it, and
+  `events_when_about_to_finish` posts `about_to_finish_time` before it ends (MPF's names). The
+  media controller's `played` report says how long a sound has left (`ends_in`).
+- **Two displays on one monitor:** a display's `at: [x, y]` opens a borderless window of its
+  own size at that place on its monitor, instead of full screen (MPF drew both into one window).
+- **A carousel is a menu too:** `seconds=None` keeps each item up until it's turned, and
+  `select_on` chooses the one showing, posting `carousel_<name>_selected` (MPF's carousel mode).
+- **A `Bank` lights each light its own color:** `color=["purple", "blue", "red", "orange"]`, one
+  for each light.
+
 ## 0.4.11 (2026-12-31)
 
 - **A wall can be a rail.** A wall in a

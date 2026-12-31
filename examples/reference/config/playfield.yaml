@@ -36,6 +36,7 @@ ball_devices:
   bd_lock:
     ball_switches: s_lock1, s_lock2
     eject_coil: c_lock
+    eject_events: release_one               # eject one ball on these events (default: none)
     eject_all_events: ball_will_end         # eject every ball on these events (default: none)
 
 # --- drop targets -----------------------------------------------------------

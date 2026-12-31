@@ -334,10 +334,19 @@ class Game(_Turns, built_in=True):
     # --- both flippers
 
     @on.event("sw_left_flipper")
+    def left_flipper_pressed(self) -> None:
+        """Step: the left flipper button, for ``flipper_pressed``."""
+        self.flipper_pressed("left")
+
     @on.event("sw_right_flipper")
-    def flipper_pressed(self, **_: Any) -> None:
+    def right_flipper_pressed(self) -> None:
+        """Step: the right flipper button, for ``flipper_pressed``."""
+        self.flipper_pressed("right")
+
+    def flipper_pressed(self, side: str) -> None:
         """Step: both flipper buttons down post ``flipper_cancel``, as MPF's ``both_flippers``
-        combo: what hurries up the bonus."""
-        sides = [self.machine.switches.tagged(f"{side}_flipper") for side in ("left", "right")]
+        combo: what hurries up the bonus. ``side`` is the flipper pressed second, the one that
+        made it both (``"left"`` or ``"right"``)."""
+        sides = [self.machine.switches.tagged(f"{each}_flipper") for each in ("left", "right")]
         if all(any(switch.state for switch in switches) for switches in sides):
-            self.post("flipper_cancel")
+            self.post("flipper_cancel", side=side)

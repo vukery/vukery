@@ -12,7 +12,7 @@ import errno
 import json
 import random
 from collections.abc import Callable, Collection
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -42,8 +42,13 @@ class DisplayConfig:
     # twice as many pixels along each side as its size says (Apple's Retina): its pictures want
     # to be that big too (vuk what weighs)
     is_hidpi: bool = False
+    # a window of its own size at this place on its screen, in pixels from the screen's top left,
+    # instead of full screen: two displays on one monitor (MPF's one window of both)
+    at: tuple[int, int] | None = None
 
-    SETTINGS: ClassVar[frozenset[str]] = frozenset({"width", "height", "screen", "is_hidpi"})
+    SETTINGS: ClassVar[frozenset[str]] = frozenset(
+        {"width", "height", "screen", "is_hidpi", "at"},
+    )
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> DisplayConfig:
@@ -57,7 +62,21 @@ class DisplayConfig:
             height=int(data.get("height", 480)),
             screen=None if screen is None else int(screen),
             is_hidpi=bool(data.get("is_hidpi", False)),
+            at=_at(name, data.get("at")),
         )
+
+
+def _at(name: str, value: Any) -> tuple[int, int] | None:
+    match value:
+        case None:
+            return None
+        case [int() as x, int() as y] if x >= 0 and y >= 0:
+            return x, y
+        case other:
+            raise ConfigError(
+                f"displays: {name}: at is where its window goes on its screen, [x, y] in "
+                f"pixels from the top left, not {other!r}"
+            )
 
 
 @dataclass
@@ -96,6 +115,7 @@ class _Played:
     message: dict[str, Any]
     at: float        # when, on the machine's clock
     heard: bool = False        # it has started (only for a sound that reports back)
+    markers: list[Any] = field(default_factory=list[Any])     # their timers, once it's heard
 
     def __post_init__(self) -> None:
         self.message = {**self.message, "id": self.id}
@@ -107,6 +127,7 @@ class _Waiting:
 
     name: str        # what the mode asked for: a sound or a pool
     sound: str       # what will play
+    track: str = ""  # where
     timer: Any = None
 
 
@@ -288,11 +309,11 @@ class _Publishing(_Showing):
 
     def _check_assets(self, data: dict[str, Any], where: str) -> None:
         """Refuse a scene's images, videos and shaders that aren't there, or can't be used."""
-        game_dir = self.machine.config.game_dir
+        game_dir, will_stand_in = self.machine.config.game_dir, not self.machine.production
         if (wanted := images_in(data)) - set(self.images):
-            images.check(game_dir, wanted, where)
+            images.check(game_dir, wanted, where, will_stand_in)
         if (wanted := videos_in(data)) - set(self.videos):
-            videos.check(game_dir, wanted, where)
+            videos.check(game_dir, wanted, where, will_stand_in)
         if wanted := shaders_in(data):
             shaders.check(game_dir, wanted, where)
 
@@ -306,9 +327,66 @@ class _Publishing(_Showing):
             self._send({"type": "values", "mode": mode.name, "values": changed})
 
 
-class _Playing(_Publishing):
-    """The sounds modes play: now or after a delay, remembered while they may still be going, and
-    what they post as they're heard."""
+class _Reporting(_Publishing):
+    """What the sounds post as they're heard: starting, at their markers, about to finish and
+    over, as a media controller reports them."""
+
+    _reporting: dict[int, _Played]
+
+    def _report(self, played: _Played) -> None:
+        self._reporting[played.id] = played
+        while len(self._reporting) > MAX_REMEMBERED:     # nobody's reporting: no sound
+            self._reporting.pop(next(iter(self._reporting)))
+
+    def _heard(self, sound_id: int, action: str, ends_in: float | None = None) -> None:
+        """A media controller says a sound started (``ends_in``: how long until it ends by
+        itself, if it knows), or that it's over (or won't play at all)."""
+        played = self._reporting.get(sound_id)
+        match action, played:
+            case "played", _Played(heard=False):
+                events = self._started(played, ends_in)
+            case "stopped", _Played(heard=heard):
+                events = self._over(played, heard)
+            case _:
+                return
+        for event in events:
+            self.machine.events.post(event)
+
+    def _started(self, played: _Played, ends_in: float | None) -> tuple[str, ...]:
+        played.heard = True
+        self._finishing(played, ends_in)
+        start_at = float(played.message.get("start_at") or 0.0)
+        for marker in played.sound.markers:
+            if marker.time >= start_at:
+                self._mark(played, marker.time - start_at, marker)
+        return played.sound.events_when_played
+
+    def _mark(self, played: _Played, later: float, marker: Any) -> None:
+        """Post a marker's events so many seconds from now, unless the sound's over first."""
+        post = self.machine.events.post
+        played.markers.append(self.machine.clock.call_later(later, _post_all, post, marker))
+
+    def _finishing(self, played: _Played, ends_in: float | None) -> None:
+        """Its ``events_when_about_to_finish``, timed from how long it has left."""
+        marker = played.sound.about_to_finish
+        if marker is None or ends_in is None:
+            return
+        self._mark(played, max(ends_in - marker.time, 0.0), marker)
+
+    def _over(self, played: _Played, heard: bool) -> tuple[str, ...]:
+        """A sound's over: what it posts, if it was heard at all."""
+        del self._reporting[played.id]
+        for timer in played.markers:
+            timer.cancel()
+        events = played.sound.events_when_stopped if heard else ()
+        recorder = self.machine.recorder
+        if recorder is not None and events:
+            recorder.sound_finished(played.name)
+        return events
+
+
+class _Playing(_Reporting):
+    """The sounds modes play: now or after a delay, remembered while they may still be going."""
 
     def _new_sounds(self) -> None:
         self.random = random.Random()   # picks from sound pools
@@ -362,7 +440,7 @@ class _Playing(_Publishing):
             self._play(mode, name, sound, message)
 
     def _play_later(self, mode: Mode, delay: float, sound: Sound, message: dict[str, Any]) -> None:
-        waiting = _Waiting(message["name"], sound.name)
+        waiting = _Waiting(message["name"], sound.name, sound.track)
         waiting.timer = self.machine.clock.call_later(
             delay,
             self._play_delayed,
@@ -395,38 +473,6 @@ class _Playing(_Publishing):
             self._report(played)
         self._send(played.message)
 
-    def _report(self, played: _Played) -> None:
-        self._reporting[played.id] = played
-        while len(self._reporting) > MAX_REMEMBERED:     # nobody's reporting: no sound
-            self._reporting.pop(next(iter(self._reporting)))
-
-    def _heard(self, sound_id: int, action: str) -> None:
-        """A media controller says a sound started, or that it's over (or won't play at all)."""
-        played = self._reporting.get(sound_id)
-        match action, played:
-            case "played", _Played(heard=False):
-                events = self._started(played)
-            case "stopped", _Played(heard=heard):
-                events = self._over(played, heard)
-            case _:
-                return
-        for event in events:
-            self.machine.events.post(event)
-
-    def _started(self, played: _Played) -> tuple[str, ...]:
-        played.heard = True
-        return played.sound.events_when_played
-
-    def _over(self, played: _Played, heard: bool) -> tuple[str, ...]:
-        """A sound's over: what it posts, if it was heard at all."""
-        del self._reporting[played.id]
-        events = played.sound.events_when_stopped if heard else ()
-        recorder = self.machine.recorder
-        if recorder is not None and events:
-            recorder.sound_finished(played.name)
-        return events
-
-
 class _Sounding(_Playing):
     """Sounds stopped and turned up or down, and how loud everything plays."""
 
@@ -446,6 +492,27 @@ class _Sounding(_Playing):
         for played in [p for p in mine if name in (p.name, p.sound.name)]:
             mine.remove(played)
             self._stop(played, fade_out)
+
+    def stop_track(self, track: str, fade_out: float | None = None) -> None:
+        """Stop every sound on a track, whichever mode played it, over ``fade_out`` seconds (each
+        sound's own, by default); and those waiting on their ``delay`` won't play."""
+        if track not in self.machine.sounds.tracks:
+            tracks = ", ".join(self.machine.sounds.tracks)
+            raise ConfigError(f"There's no sound track named {track!r} ({tracks})")
+
+        for delayed in self._delayed.values():
+            self._unwait([w for w in delayed if w.track == track], delayed)
+        for mine in self._sounds.values():
+            for played in [p for p in mine if p.sound.track == track]:
+                mine.remove(played)
+                self._stop(played, fade_out)
+
+    @staticmethod
+    def _unwait(waiting: list[_Waiting], delayed: list[_Waiting]) -> None:
+        """Sounds waiting on their delay that won't play."""
+        for each in waiting:
+            delayed.remove(each)
+            each.timer.cancel()
 
     def _stop(self, played: _Played, fade_out: float | None = None) -> None:
         fade = played.sound.fade_out if fade_out is None else fade_out
@@ -642,7 +709,7 @@ class _Hearing(_Telling):
                 everything = set(self._loading)
                 self._loaded(everything if from_dashboard else set(displays or [SOUND_ONLY]))
             case {"type": "sound", "action": str() as action, "id": int() as sound_id}:
-                self._heard(sound_id, action)
+                self._heard(sound_id, action, _seconds(message.get("ends_in")))
             case _ if from_dashboard:
                 self._dashboard_says(message)
             case _:
@@ -877,6 +944,23 @@ def _sound_message(sound: Sound, name: str) -> dict[str, Any]:
             "simultaneous_limit": sound.simultaneous_limit,
             "stealing_method": sound.stealing_method,
         }
-    if sound.events_when_played or sound.events_when_stopped:
+    if sound.events_when_played or sound.events_when_stopped or sound.markers or (
+        sound.about_to_finish
+    ):
         message["report"] = True
     return message
+
+
+def _post_all(post: Callable[..., Any], marker: Any) -> None:
+    """A marker's events, as the sound gets to it."""
+    for event in marker.events:
+        post(event)
+
+
+def _seconds(value: Any) -> float | None:
+    """A number of seconds from a media controller, if it sent one."""
+    match value:
+        case int() | float() if not isinstance(value, bool):
+            return float(value)
+        case _:
+            return None

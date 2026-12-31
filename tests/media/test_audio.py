@@ -326,6 +326,17 @@ def describe_audio():
         expect(sorted(audio.players)).to_equal([2])   # the .wav still plays
         expect(audio.broken).to_be_false()
 
+    def it_ends_one_whose_file_isnt_there_at_once_as_silence(pyglet, tmp_path):
+        state, clock = _connected(tmp_path)
+        state.sound_files["walk_in"] = {"file": str(tmp_path / "walk_in.ogg"), "track": "sfx"}
+        audio = Audio(state)
+        _play(state, 1, sound="walk_in", report=True)
+        audio.frame()
+        clock.time = 0.02
+        audio.frame()
+        expect(audio.players).to_equal({})
+        expect(audio.mixer.playing).to_equal([])      # over, so its events_when_stopped post
+
     def it_streams_a_long_sound_that_loops_as_one_endless_stream(pyglet, tmp_path, monkeypatch):
         from vukery.mc import audio as audio_module
         from vukery.mc import decode

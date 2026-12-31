@@ -25,6 +25,7 @@ switches:
 | `tags` | none | what the switch is for (below) |
 | `label` | the name | what [`vuk me`](../tools/dashboard.md) shows |
 | `events_when_activated`, `events_when_deactivated` | none | more events to post when it goes active or inactive |
+| `ignore_window_ms` | `0` | once a change posts its events, the switch's next changes post nothing for this many ms; then, if it's in the other state, that state's events. A ramp or orbit that mustn't count twice |
 | `is_wired` | `true` | `false`: it's [not in the machine yet](#not-wired-yet) |
 | `platform_settings` | none | FAST only: `debounce_open` and `debounce_close`, in ms, for this switch |
 
@@ -96,7 +97,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 
 | MPF | vukery |
 |---|---|
-| `switches:` with `number`, `type`, `debounce`, `tags`, `label`, `events_when_activated`, `events_when_deactivated`, `platform_settings` | the same |
+| `switches:` with `number`, `type`, `debounce`, `tags`, `label`, `events_when_activated`, `events_when_deactivated`, `platform_settings`, `ignore_window_ms` | the same |
 | `<switch>_active`, `sw_<tag>` events | the same |
 | `self.machine.switch_controller.is_active(switch, ms=)` | `self.machine.switches.is_active(name, seconds=)` |
 | switch handlers (`add_switch_handler`) | `@on.switch(...)` on a mode |

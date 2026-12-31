@@ -12,7 +12,7 @@ import struct
 from collections.abc import Iterable
 from pathlib import Path
 
-from vukery.core.assets import ARTWORK, IMAGE_FILES
+from vukery.core.assets import ARTWORK, IMAGE_FILES, missing, named_files
 from vukery.core.errors import ConfigError
 
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -72,15 +72,9 @@ def _segment_length(data: bytes, at: int, marker: int) -> int:
 
 
 def machine_images(game_dir: Path) -> dict[str, Path]:
-    """A machine's images, ``assets/images/``: name (the file name, no extension) → file."""
-    folder = game_dir / "assets" / "images"
-    if not folder.is_dir():
-        return {}
-    return {
-        path.stem: path
-        for path in sorted(folder.iterdir())
-        if path.is_file() and path.suffix.lower() in IMAGE_FILES
-    }
+    """A machine's images, ``assets/images/`` and folders in it: name (the file name, no
+    extension) → file."""
+    return named_files(game_dir, "images", IMAGE_FILES)
 
 
 def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
@@ -113,8 +107,9 @@ def _check_name_from_values(name: str, readable: Iterable[str], where: str) -> N
         raise ConfigError(f"{where} shows image {name!r}, but nothing in assets/images/ fits that")
 
 
-def check(game_dir: Path, wanted: set[str], where: str) -> None:
-    """Refuse images a scene shows that aren't in ``assets/images/``, or that vukery can't read."""
+def check(game_dir: Path, wanted: set[str], where: str, will_stand_in: bool = False) -> None:
+    """Refuse images a scene shows that aren't in ``assets/images/``, or that vukery can't read.
+    ``will_stand_in``: one that isn't there is only a warning (development and test)."""
     readable = to_data(game_dir)
     files = machine_images(game_dir)
     for name in sorted(wanted - set(readable)):
@@ -127,7 +122,8 @@ def check(game_dir: Path, wanted: set[str], where: str) -> None:
                 f"{where} shows image {name!r}, but assets/images/{files[name].name} "
                 "isn't an image vukery can read (use a .png or .jpg file)"
             )
-        raise ConfigError(
+        missing(
             f"{where} shows image {name!r}, which isn't in assets/images/ (an image is a .png or "
-            ".jpg there, named without its extension)"
+            ".jpg there, named without its extension)",
+            will_stand_in,
         )

@@ -1,5 +1,6 @@
 """Videos: Video actors from assets/videos/, their sizes, and which picture is drawn when."""
 
+import logging
 import shutil
 import struct
 import subprocess
@@ -91,10 +92,15 @@ def describe_a_video_in_a_scene():
         finally:
             rig.stop()
 
-    def it_explains_a_video_that_isnt_there(tmp_path):
+    def it_stands_in_for_a_video_that_isnt_there_outside_production(tmp_path, caplog):
         folder = _machine(tmp_path, "Video('splash')", {})
+        with caplog.at_level(logging.WARNING):
+            GameRig(folder).stop()
+        expect(caplog.text).to_contain("shows video 'splash', which isn't in assets/video")
+
+    def it_refuses_a_video_that_isnt_there_in_production(tmp_path):
         with pytest.raises(ConfigError, match=r"shows video 'splash', which isn't in assets/video"):
-            GameRig(folder)
+            videos.check(tmp_path, {"splash"}, "Scene intro", will_stand_in=False)
 
     def it_explains_a_video_it_cant_read(tmp_path):
         folder = _machine(tmp_path, "Video('splash')", {"splash.mov": b"nope"})

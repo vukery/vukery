@@ -9,6 +9,9 @@ sounds:                           # every file in assets/sounds/ is already a so
     fade_in: 500ms                # how long it takes to come up to its volume (default: 0)
     fade_out: 1s                  # how long it takes to go quiet when it's stopped (default: 0)
     mode_end_action: stop         # when its mode stops: stop, or stop_looping (the default)
+    markers:                      # events posted as it gets to a time in its file (default: none)
+      - time: 12.5s
+        events: music_chorus
   jackpot_voice:
     file: jackpot_voice.wav       # a file in assets/sounds/ (default: the file named like the sound)
     track: voice
@@ -19,8 +22,10 @@ sounds:                           # every file in assets/sounds/ is already a so
     stealing_method: oldest       # one more stops the oldest (the default) or newest copy, or skip: it doesn't play
     events_when_played: jackpot_voice_started     # posted as it's heard (default: none)
     events_when_stopped: jackpot_voice_over       # and once it's over (default: none)
+    events_when_about_to_finish: jackpot_voice_ending   # this long before it ends (default: none)
+    about_to_finish_time: 500ms   # default: 0
     ducking:                      # turn another track down while it plays
-      target: music
+      target: music               # the track to turn down, or several: music, levelup
       attack: 100ms               # how fast it goes down (default: 0.01s)
       attenuation: 0.3            # to this share of its volume (default: 1.0: not at all)
       release_point: 200ms        # how long before this sound ends it comes back up (default: 0)

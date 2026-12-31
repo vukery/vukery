@@ -96,7 +96,8 @@ sidebar: each part links to its page, and says what comes later.
   track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks;
   `play_sound` with MPF's `sound_player` options; a mode's `sounds` table and its
   `Music`; priorities, queueing, stealing, loops, fades, crossfades and ducking;
-  events as a sound starts and ends; sounds in shows. **Not yet:** markers.
+  events as a sound starts and ends, at its markers, and as it's about to finish; sounds in
+  shows; `play_sound` with a list, played at random.
 
 ## Devices
 

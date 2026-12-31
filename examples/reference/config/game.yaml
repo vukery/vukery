@@ -46,6 +46,7 @@ ball_saves:                       # smells fine: MPF's YAML, shown here; a game 
     hurry_up_time: 2s             # ball_save_<name>_hurry_up this long before the end (default: 0)
     grace_period: 500ms           # still saving this long after the end (default: 0)
     timer_start_events: balldevice_bd_plunger_ball_eject_success   # start the timer then (default: on enable)
+    early_save_events: s_left_outlane_active   # serve the new ball now, before it drains (default: none)
     balls: 1                      # -1: any number (default: 1)
     is_last_ball_only: false      # only the last ball in play (multiball) (default: false)
     eject_delay: 0ms              # wait before serving the new ball (default: 0)

@@ -34,6 +34,10 @@ def game(tmp_path):
     rig.stop()
 
 
+def _window(config):
+    config["switches"]["s_target"]["ignore_window_ms"] = 1000
+
+
 def describe_switches():
     def describe_config():
         def it_rejects_settings_it_doesnt_know():
@@ -110,3 +114,29 @@ def describe_switches():
                 expect(rig).to_have_posted("target_up", times=1)
             finally:
                 rig.stop()
+
+    def describe_ignore_window_ms():
+        def it_posts_nothing_more_until_the_window_ends(tmp_path):
+            rig = GameRig(basic_machine(tmp_path, edit=_window))
+            try:
+                rig.switch("s_target", times=3)
+                expect(rig).to_have_posted("s_target_active", times=1)
+                rig.advance(1.1)
+                rig.switch("s_target")
+                expect(rig).to_have_posted("s_target_active", times=2)
+            finally:
+                rig.stop()
+
+        def it_posts_the_state_it_ends_in_when_the_window_ends(tmp_path):
+            rig = GameRig(basic_machine(tmp_path, edit=_window))
+            try:
+                rig.switch("s_target")                # active, then inactive inside the window
+                expect(rig).not_to_have_posted("s_target_inactive")
+                rig.advance(1.1)
+                expect(rig).to_have_posted("s_target_inactive", times=1)
+            finally:
+                rig.stop()
+
+        def it_takes_a_whole_number_of_ms():
+            with pytest.raises(ConfigError, match="whole number of ms"):
+                SwitchConfig.from_yaml("s_x", {"number": "1", "ignore_window_ms": "1s"})

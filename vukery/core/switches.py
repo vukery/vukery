@@ -36,6 +36,7 @@ SETTINGS = frozenset(
         "platform_settings",
         "label",
         "is_wired",
+        "ignore_window_ms",
     }
 )  # a switch's settings in switches:
 
@@ -53,6 +54,7 @@ class SwitchConfig:
     events_when_deactivated: tuple[str, ...] = ()
     platform_settings: dict[str, Any] | None = None
     is_wired: bool = True   # false: not yet, so the hardware never hears of it
+    ignore_window_ms: int = 0   # after a change posts its events, the next ones wait this long
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> SwitchConfig:
@@ -69,6 +71,7 @@ class SwitchConfig:
             events_when_deactivated=names(data.get("events_when_deactivated"), f"switches: {name}"),
             platform_settings=data.get("platform_settings"),
             is_wired=yes_or_no(data.get("is_wired", True), f"switches: {name}: is_wired"),
+            ignore_window_ms=_ms(name, data.get("ignore_window_ms", 0)),
         )
 
 
@@ -78,6 +81,7 @@ class Switch:
     hw: Any
     state: int = 0  # logical: 1 is active
     last_change: float = 0.0
+    window: Timer | None = None   # while its ignore_window_ms runs: its events wait
 
     @property
     def name(self) -> str:
@@ -155,7 +159,35 @@ class _Timing:
             self._timed.remove(timed)
 
 
-class SwitchController(_Timing):
+class _Windows:
+    """MPF's ``ignore_window_ms``: once a switch's change has posted its events, its next changes
+    post nothing until the window ends; then, if it's in the other state, that state's events."""
+
+    clock: Clock
+
+    def _post_seen(self, switch: Switch, state: int) -> None:
+        """A change's events, now, or once its window has passed."""
+        if switch.config.ignore_window_ms:
+            self._post_in_window(switch, state)
+        else:
+            self._post(switch, state)
+
+    def _post_in_window(self, switch: Switch, state: int) -> None:
+        if switch.window is not None:
+            return
+        seconds = switch.config.ignore_window_ms / 1000
+        switch.window = self.clock.call_later(seconds, self._window_passed, switch, state)
+        self._post(switch, state)
+
+    def _window_passed(self, switch: Switch, state: int) -> None:
+        switch.window = None
+        if switch.state != state:
+            self._post(switch, switch.state)
+
+    _post: Callable[[Switch, int], None]
+
+
+class SwitchController(_Timing, _Windows):
     """Tracks switch states and posts switch events."""
 
     def __init__(self, events: EventManager, clock: Clock):
@@ -231,7 +263,7 @@ class SwitchController(_Timing):
         if taken is not None:
             taken.handler(name, bool(state))
         if is_seen:
-            self._post(switch, state)
+            self._post_seen(switch, state)
 
     def _post(self, switch: Switch, state: int) -> None:
         """The switch's events, its tags' (``sw_start``), and those its config lists."""
@@ -245,6 +277,15 @@ class SwitchController(_Timing):
         for event in config.events_when_activated if state else config.events_when_deactivated:
             self.events.post(event)
 
+
+
+def _ms(name: str, value: Any) -> int:
+    match value:
+        case int() as ms if ms >= 0 and not isinstance(ms, bool):
+            return ms
+        case other:
+            raise ConfigError(f"switches: {name}: ignore_window_ms is a whole number of ms, "
+                              f"not {other!r}")
 
 
 def _switch_type(name: str, value: Any) -> str:

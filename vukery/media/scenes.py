@@ -74,6 +74,7 @@ __all__ = [
 ]
 
 SIDES = ("left", "right", "top", "bottom")
+LINE_HEIGHT = 1.2   # a text's lines apart, in its sizes
 
 
 # a color from a published value: "{maintenance.background}"
@@ -313,7 +314,12 @@ class Actor:
 
 @dataclass(frozen=True)
 class Text(Actor):
-    """A line of text. ``size`` is its height, as a fraction of its scene's.
+    """A text. ``size`` is its height, as a fraction of its scene's: a scene 468 pixels high
+    draws ``size=0.1`` letters 46.8 pixels from the top of the tallest to the bottom of the lowest
+    (the font's em), at 35 points.
+
+    A ``\n`` starts a new line, ``line_height`` sizes below the last (MPF's name); ``y`` is the
+    middle of them all.
 
     ``outline_width``: a border this many of the display's pixels wide around each letter, in
     ``outline_color`` (MPF's names), so it reads over a busy picture.
@@ -331,6 +337,7 @@ class Text(Actor):
     outline_color: str = "000000"
     shadow_offset: float = 0.0
     shadow_color: str = "000000"
+    line_height: float = LINE_HEIGHT
 
     def __init__(  # smells fine: a game's words for a text, each by name
         self,
@@ -346,12 +353,15 @@ class Text(Actor):
         outline_color: str = "000000",
         shadow_offset: float = 0.0,
         shadow_color: str = "000000",
+        line_height: float = LINE_HEIGHT,
         opacity: Number = 1.0,
         enter: Move | None = None,
         exit: Move | None = None,
         motion: Motion | None = None,
         blink: Blink | None = None,
     ):
+        if line_height <= 0:
+            raise ConfigError(f"A text's line_height is more than 0 sizes, not {line_height}")
         if anchor not in ("left", "center", "right"):
             raise ConfigError(f"Text anchor must be left, center or right, got {anchor!r}")
         for name, pixels in (("outline_width", outline_width), ("shadow_offset", shadow_offset)):
@@ -365,6 +375,7 @@ class Text(Actor):
             ("outline_color", _color(outline_color)),
             ("shadow_offset", shadow_offset),
             ("shadow_color", _color(shadow_color)),
+            ("line_height", line_height),
             ("text", text),
             ("x", x),
             ("y", y),
@@ -385,6 +396,8 @@ class Text(Actor):
             del data["outline_width"], data["outline_color"]
         if not self.shadow_offset:
             del data["shadow_offset"], data["shadow_color"]
+        if self.line_height == LINE_HEIGHT:
+            del data["line_height"]
         return _said(data)
 
 
@@ -446,6 +459,7 @@ class Image(Actor):
     shown: Number = 1.0
     shown_from: str = "left"
     sheet: Sheet | None = None
+    frame: Number | None = None   # the sheet's frame it holds, from 0, instead of playing them
 
     def __init__(  # smells fine: a game's words for an image, each by name
         self,
@@ -486,6 +500,7 @@ class Image(Actor):
             ("shown", shown),
             ("shown_from", shown_from),
             ("sheet", None),
+            ("frame", None),
             ("enter", enter),
             ("exit", exit),
             ("motion", motion),
@@ -501,12 +516,19 @@ class Image(Actor):
         rate: float = 24.0,
         will_repeat: bool = False,
         will_return: bool = False,
+        *,
+        frame: Number | None = None,
     ) -> Self:
         """Show the pictures side by side in its file one after another (a sprite sheet): see
         ``Sheet``. It starts once it has appeared and entered, as a move does, and its
-        ``width`` and ``height`` are one picture's."""
+        ``width`` and ``height`` are one picture's.
+
+        ``frame``: hold that picture instead, counted from 0, usually a live value: a meter of
+        21 pictures follows ``frame="{pit.fuel}"``."""
+        if frame is not None:
+            _check_numbers(f"Image {self.image!r}'s sheet", frame=frame)
         sheet = Sheet(columns, rows, frames, rate, will_repeat, will_return)
-        return _with(self, sheet=sheet)
+        return _with(self, sheet=sheet, frame=frame)
 
     def to_data(self) -> dict[str, Any]:
         data = {"type": "image", **asdict(self)}
@@ -599,7 +621,9 @@ class Shape(Actor):
     """A shape drawn in its scene, named after Godot's drawing calls. Its points are fractions of
     its scene, from the bottom left; sizes (a line's ``width``, a circle's ``radius``) are
     fractions of its height. Its color is 6 hex digits, or 8 to see through it (``96ff3c40``).
-    It moves by as much as ``moves()`` takes it from where it's placed, as any actor does."""
+    It moves by as much as ``moves()`` takes it from where it's placed, as any actor does. Its
+    sizes, an arc's ``start`` and ``end``, and a circle's or arc's ``x`` and ``y`` can be live
+    values (``"{mode.key}"``): a ring that runs down with a timer."""
 
     color: str = "ffffff"
 
@@ -617,16 +641,16 @@ class Line(Shape):
     bright, it glows."""
 
     points: tuple[Point, ...] = ()
-    width: float = 0.005
+    width: Number = 0.005
 
     def __init__(
         self,
         *points: Point,
         color: str = "ffffff",
-        width: float = 0.005,
+        width: Number = 0.005,
     ):
         _check_points("A line", points, 2)
-        _check_size("A line's width", width)
+        _check_sizes("A line", width=width)
         _shaped(self, points=_points(points), color=_color(color), width=width)
 
 
@@ -646,17 +670,18 @@ class Polygon(Shape):
 class Circle(Shape):
     """A filled circle, its center at ``x``, ``y``: Godot's ``draw_circle``."""
 
-    radius: float = 0.1
+    radius: Number = 0.1
 
     def __init__(
         self,
-        x: float = 0.5,
-        y: float = 0.5,
-        radius: float = 0.1,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        radius: Number = 0.1,
         *,
         color: str = "ffffff",
     ):
-        _check_size("A circle's radius", radius)
+        _check_numbers("A circle", x=x, y=y)
+        _check_sizes("A circle", radius=radius)
         _shaped(self, x=x, y=y, radius=radius, color=_color(color))
 
 
@@ -665,24 +690,24 @@ class Arc(Shape):
     """Part of a circle's edge, its center at ``x``, ``y``: Godot's ``draw_arc``. It runs from
     ``start`` to ``end``, in degrees counterclockwise from the right; 0 to 360 is a ring."""
 
-    radius: float = 0.1
-    start: float = 0.0
-    end: float = 360.0
-    width: float = 0.005
+    radius: Number = 0.1
+    start: Number = 0.0
+    end: Number = 360.0
+    width: Number = 0.005
 
     def __init__(  # smells fine: a game's words for an arc, each by name
         self,
-        x: float = 0.5,
-        y: float = 0.5,
-        radius: float = 0.1,
+        x: Number = 0.5,
+        y: Number = 0.5,
+        radius: Number = 0.1,
         *,
-        start: float = 0.0,
-        end: float = 360.0,
+        start: Number = 0.0,
+        end: Number = 360.0,
         color: str = "ffffff",
-        width: float = 0.005,
+        width: Number = 0.005,
     ):
-        _check_size("An arc's radius", radius)
-        _check_size("An arc's width", width)
+        _check_numbers("An arc", x=x, y=y, start=start, end=end)
+        _check_sizes("An arc", radius=radius, width=width)
         if end == start:
             raise ConfigError(f"An arc runs from start to a different end, not {start} to {end}")
         sized = {"radius": radius, "start": start, "end": end, "width": width}
@@ -710,11 +735,6 @@ def _check_points(what: str, points: tuple[Any, ...], least: int) -> None:
                 raise ConfigError(
                     f"{what}'s points are (x, y) fractions of its scene, not {point!r}",
                 )
-
-
-def _check_size(what: str, size: float) -> None:
-    if size <= 0:
-        raise ConfigError(f"{what} must be above 0, not {size}")
 
 
 UNIFORM = re.compile(r"[A-Za-z_]\w*")

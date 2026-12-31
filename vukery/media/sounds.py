@@ -30,11 +30,15 @@ import re
 from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
+from vukery.core.assets import missing
 from vukery.core.errors import ConfigError
 from vukery.core.shows import seconds
 from vukery.core.yaml_values import mapping, names
+
+if TYPE_CHECKING:
+    from vukery.core.config import GameConfig
 
 NUMBERED = re.compile(r"(.*[^-_\d])[-_]?\d+")      # rev1, rev-1 or rev_1: one of the pool rev
 # without sound_system: tracks:, these. A sound plays on effects unless it says otherwise
@@ -60,7 +64,11 @@ SOUND_SETTINGS = {
     "ducking",
     "events_when_played",
     "events_when_stopped",
+    "markers",
+    "events_when_about_to_finish",
+    "about_to_finish_time",
 }
+MARKER_SETTINGS = {"time", "events"}
 STEALING_METHODS = ("oldest", "newest", "skip")
 DUCKING_SETTINGS = {"target", "attack", "attenuation", "release_point", "release"}
 TRACK_SETTINGS = {"volume", "simultaneous_sounds", "is_preloaded", "ducking"}
@@ -93,7 +101,10 @@ def _decibels(text: str, where: str) -> float:
 
 def _audible(number: float, value: Any, where: str) -> float:
     if not 0 <= number <= 1:
-        raise ConfigError(f"{where}: a volume is from 0.0 to 1.0, not {value!r}")
+        raise ConfigError(
+            f"{where}: a volume is from 0.0 to 1.0, not {value!r} (1.0 is the file as it was "
+            "recorded: to play it louder, make the file louder)"
+        )
     return number
 
 
@@ -116,9 +127,9 @@ class Track:
 
 @dataclass(frozen=True)
 class Ducking:
-    """While a sound plays, turn another track down (MPF's ``ducking:``)."""
+    """While a sound plays, turn other tracks down (MPF's ``ducking:``)."""
 
-    target: str
+    target: tuple[str, ...]       # the tracks: one, or several (``music, levelup``)
     attack: float = 0.01          # seconds to turn it down
     attenuation: float = 1.0      # how far down: a volume (0.5) or decibels (-5db)
     release_point: float = 0.0    # seconds before the sound ends to start turning it back up
@@ -148,6 +159,20 @@ class Sound:
     # posted as it's heard starting, and once it's over
     events_when_played: tuple[str, ...] = ()
     events_when_stopped: tuple[str, ...] = ()
+    # events posted so many seconds in, as it's first heard (MPF's markers)
+    markers: tuple[Marker, ...] = ()
+    # posted this long before it ends by itself (MPF's about_to_finish): the next part cued
+    about_to_finish: Marker | None = None
+
+
+@dataclass(frozen=True)
+class Marker:
+    """A time in a sound, in seconds from the start of its file, and the events posted as it's
+    heard getting there (MPF's ``markers:``): music handing over to its next part. For its
+    ``about_to_finish``, the time is before its end."""
+
+    time: float
+    events: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -174,24 +199,16 @@ class Sounds:
     own: dict[str, Sound] = field(default_factory=dict[str, Sound])   # vukery's, if it plays them
 
     @classmethod
-    def load(
-        cls,
-        game_dir: Path,
-        system: dict[str, Any],
-        sounds: dict[str, Any],
-        pools: dict[str, Any],
-    ) -> Sounds:
+    def load(cls, config: GameConfig) -> Sounds:
+        """The machine's sounds, from its ``assets/sounds/`` and its config. A file the config names
+        that isn't there stands in as silence, outside production."""
+        system = config.section("sound_system")
         _unsupported(system, SYSTEM_SETTINGS, "sound_system")
-        tracks = _tracks(mapping(system.get("tracks"), "sound_system: tracks"))
-        default_track = next(
-            (name for name in ("effects", "sfx") if name in tracks),     # sfx: an MPF game's
-            next(iter(tracks)),
-        )
-        folder = game_dir / "assets" / "sounds"
-        library = _Library(folder, _files(folder, tracks), tracks, default_track)
-        found = library.sounds(sounds)
-        loaded = cls(tracks, found, _numbered(found), _own(tracks[default_track]))
-        for name, entry in pools.items():
+        library = _library(config, _tracks(mapping(system.get("tracks"), "sound_system: tracks")))
+        found = library.sounds(config.section("sounds"))
+        own = _own(library.tracks[library.default_track])
+        loaded = cls(library.tracks, found, _numbered(found), own)
+        for name, entry in config.section("sound_pools").items():
             loaded.pools[str(name)] = _pool(
                 str(name),
                 mapping(entry, f"sound_pools: {name}"),
@@ -303,6 +320,7 @@ class _Library:
     files: dict[str, Path]
     tracks: dict[str, Track]
     default_track: str
+    will_stand_in: bool = False      # a file that isn't there: silence, and a warning
 
     def sounds(self, configured: dict[str, Any]) -> dict[str, Sound]:
         """Every file a sound, and the ``sounds:`` config's, each with its track's ducking unless
@@ -325,11 +343,15 @@ class _Library:
         if file is not None:
             path = self.folder / str(file)
             if not path.is_file():
-                raise ConfigError(f"{where}: no file {file!r} in assets/sounds/")
+                missing(f"{where}: no file {file!r} in assets/sounds/", self.will_stand_in)
             return path
         if name in self.files:
             return self.files[name]
-        raise ConfigError(f"{where}: no file named {name} in assets/sounds/ (or give it a file:)")
+        missing(
+            f"{where}: no file named {name} in assets/sounds/ (or give it a file:)",
+            self.will_stand_in,
+        )
+        return self.folder / name
 
     def track(self, data: dict[str, Any], path: Path, where: str) -> str:
         track = str(data.get("track", self.track_of(path)))
@@ -337,6 +359,18 @@ class _Library:
             known = ", ".join(self.tracks)
             raise ConfigError(f"{where}: no track named {track!r} (sound_system: tracks: {known})")
         return track
+
+
+def _library(config: GameConfig, tracks: dict[str, Track]) -> _Library:
+    """Where the machine's sounds are, and whether a missing file stands in (outside
+    production)."""
+    default_track = next(
+        (name for name in ("effects", "sfx") if name in tracks),     # sfx: an MPF game's
+        next(iter(tracks)),
+    )
+    folder = config.game_dir / "assets" / "sounds"
+    will_stand_in = config.environment != "production"
+    return _Library(folder, _files(folder, tracks), tracks, default_track, will_stand_in)
 
 
 def _tracks(entries: dict[str, Any]) -> dict[str, Track]:
@@ -377,7 +411,38 @@ def _sound(name: str, data: dict[str, Any], library: _Library) -> Sound:
         seconds(data.get("fade_out", 0), f"{where}: fade_out"),
         names(data.get("events_when_played"), f"{where}: events_when_played"),
         names(data.get("events_when_stopped"), f"{where}: events_when_stopped"),
+        _markers(data.get("markers"), where),
+        _about_to_finish(data, where),
     )
+
+
+def _about_to_finish(data: dict[str, Any], where: str) -> Marker | None:
+    """``events_when_about_to_finish``, ``about_to_finish_time`` seconds before it ends."""
+    events = names(data.get("events_when_about_to_finish"), f"{where}: events_when_about_to_finish")
+    if not events:
+        return None
+    before = seconds(data.get("about_to_finish_time", 0), f"{where}: about_to_finish_time")
+    return Marker(before, events)
+
+
+def _markers(entries: Any, where: str) -> tuple[Marker, ...]:
+    """MPF's ``markers:``, each a ``time`` and its ``events``."""
+    match entries:
+        case None:
+            return ()
+        case list():
+            each = cast(list[Any], entries)
+            return tuple(_marker(mapping(entry, f"{where}: markers"), where) for entry in each)
+        case _:
+            raise ConfigError(f"{where}: markers is a list, each with a time and its events")
+
+
+def _marker(data: dict[str, Any], where: str) -> Marker:
+    _unsupported(data, MARKER_SETTINGS, f"{where}: markers")
+    events = names(data.get("events"), f"{where}: markers: events")
+    if "time" not in data or not events:
+        raise ConfigError(f"{where}: a marker has a time and its events")
+    return Marker(seconds(data["time"], f"{where}: markers: time"), events)
 
 
 def _mode_end_action(data: dict[str, Any], where: str) -> str:
@@ -410,9 +475,11 @@ def _sound_ducking(ducking: Any, where: str, tracks: dict[str, Track]) -> Duckin
 
 def _ducking(data: dict[str, Any], where: str, tracks: dict[str, Track]) -> Ducking:
     _unsupported(data, DUCKING_SETTINGS, where)
-    target = str(data.get("target", ""))
-    if target not in tracks:
-        raise ConfigError(f"{where}: target must be a track ({', '.join(tracks)}), not {target!r}")
+    target = names(data.get("target"), f"{where}: target")
+    if not target or not set(target) <= set(tracks):
+        raise ConfigError(
+            f"{where}: target must be tracks ({', '.join(tracks)}), not {', '.join(target)!r}"
+        )
     return Ducking(
         target,
         seconds(data.get("attack", 0.01), f"{where}: attack"),

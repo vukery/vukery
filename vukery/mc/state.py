@@ -17,13 +17,28 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from vukery.core.yaml_values import mapping
+from vukery.media.scenes import LINE_HEIGHT
 
 # where an actor comes from or goes to, in display fractions: one display away
 OFFSTAGE = {"left": (-1.0, 0.0), "right": (1.0, 0.0), "top": (0.0, 1.0), "bottom": (0.0, -1.0)}
 # seconds: an image drawn longer ago than this is on a scene that has come up again: no crossfade
 FRESH = 0.25
 # an actor's numbers that can be live values, read as it's drawn
-LIVE = ("x", "y", "width", "height", "size", "opacity", "rotation", "shown")
+# an actor's numbers that can be live values, read as it's drawn
+LIVE = (
+    "x",
+    "y",
+    "width",
+    "height",
+    "size",
+    "opacity",
+    "rotation",
+    "shown",
+    "frame",
+    "radius",
+    "start",
+    "end",
+)
 KEPT_AS = "kept_as"     # an actor with its live numbers read: the one it was read from
 
 
@@ -286,13 +301,17 @@ def _opacity(actor: dict[str, Any], t: float) -> float:
 Part = tuple[float, float, float, float]   # left, bottom, width, height, as fractions of a picture
 
 
-def _cell(sheet: Any, t: float) -> Part:
-    """The frame of a sheet shown ``t`` seconds into it: all of the picture, for an image with
-    none."""
+def _cell(sheet: Any, t: float, held: Any = None) -> Part:
+    """The frame of a sheet shown ``t`` seconds into it, or the one it ``held``: all of the
+    picture, for an image with none."""
     if not sheet:
         return WHOLE
     columns, rows = int(sheet["columns"]), int(sheet.get("rows") or 1)
-    number = _frame_number(sheet, int(sheet.get("frames") or columns * rows), t)
+    frames = int(sheet.get("frames") or columns * rows)
+    if held is None:
+        number = _frame_number(sheet, frames, t)
+    else:
+        number = min(max(int(float(held)), 0), frames - 1)
     column, row = number % columns, number // columns      # rows are counted from the top
     return column / columns, 1 - (row + 1) / rows, 1 / columns, 1 / rows
 
@@ -679,7 +698,7 @@ class _Picturing(_Filling):
         """An image's picture placed: one frame of its sheet, as much of it as it shows, turned
         about its pivot and tinted."""
         _, _, width, height = frame.region
-        cell, crop = _cell(actor.get("sheet"), spot.t), _shown(actor)
+        cell, crop = _cell(actor.get("sheet"), spot.t, actor.get("frame")), _shown(actor)
         box = self._image_box(actor, name, (width, height), cell)
         heading = _heading(actor, spot.t, width * self._aspect / height)
         angle = heading + float(actor.get("rotation") or 0.0)
@@ -904,12 +923,17 @@ class _Flattening(_Shaping):
         color, solid = self._color(actor.get("color"), "ffffff")
         outline_color, _ = self._color(actor.get("outline_color"), "000000")
         shadow_color, _ = self._color(actor.get("shadow_color"), "000000")
+        lines = self._fill(str(actor["text"])).split("\n")
+        size = float(actor.get("size", 0.1)) * frame.region[3]
+        gap = size * float(actor.get("line_height", LINE_HEIGHT))
+        top = spot.y + gap * (len(lines) - 1) / 2     # y is the middle of them all
+
         return [
             DrawText(
-                self._fill(str(actor["text"])),
+                line,
                 spot.x,
-                spot.y,
-                float(actor.get("size", 0.1)) * frame.region[3],
+                top - gap * number,
+                size,
                 color,
                 str(actor.get("anchor", "center")),
                 spot.seen * solid,
@@ -919,6 +943,7 @@ class _Flattening(_Shaping):
                 float(actor.get("shadow_offset") or 0) / self._pixels_high,
                 shadow_color,
             )
+            for number, line in enumerate(lines)
         ]
 
     def _scene(self, actor: dict[str, Any], spot: _Spot, frame: _Frame) -> list[Draw]:

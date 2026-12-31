@@ -139,7 +139,8 @@ self.machine.ball_devices["bd_lock"].eject_all()
 self.machine.playfield.add_ball()                     # from the plunger lane, through the trough
 ```
 
-`eject_all_events` does `eject_all()` on events.
+`eject_events` does `eject()` on events (one ball, to the playfield), and `eject_all_events`
+`eject_all()`.
 
 ## The playfield
 
@@ -218,9 +219,10 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
   (`target: bd_shooter_lane`) rather than passing objects.
 - A ball that comes back during an eject to the playfield is retried at
   once, rather than when `eject_timeouts` runs out.
-- Not yet: `hold_coil` ejectors, `eject_coil_enable_time`,
-  `confirm_eject_type`, `player_controlled_eject_event`, `captures_from`,
-  `target_on_unexpected_ball`, `request_ball_events`, `eject_events`,
+- `eject_coil_enable_time` is left out: a longer `default_pulse_ms` on the eject coil ejects
+  as hard, and the error that refuses it says so.
+- Not yet: `hold_coil` ejectors, `confirm_eject_type`, `player_controlled_eject_event`, `captures_from`,
+  `target_on_unexpected_ball`, `request_ball_events`,
   `entrance_events`, `entrance_switch_full_timeout`, `ball_capacity` with
   `ball_switches`.
 - `machine: balls_installed` is the number of balls, not a count of the

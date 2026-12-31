@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import BinaryIO
 
+from vukery.core.assets import missing, named_files
 from vukery.core.errors import ConfigError
 
 VIDEO_FILES = (".mp4", ".m4v", ".mov")
@@ -83,15 +84,9 @@ def _size(movie: bytes) -> tuple[int, int] | None:
 
 
 def machine_videos(game_dir: Path) -> dict[str, Path]:
-    """A machine's videos, ``assets/videos/``: name (the file name, no extension) → file."""
-    folder = game_dir / "assets" / "videos"
-    if not folder.is_dir():
-        return {}
-    return {
-        path.stem: path
-        for path in sorted(folder.iterdir())
-        if path.is_file() and path.suffix.lower() in VIDEO_FILES
-    }
+    """A machine's videos, ``assets/videos/`` and folders in it: name (the file name, no
+    extension) → file."""
+    return named_files(game_dir, "videos", VIDEO_FILES)
 
 
 def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
@@ -103,8 +98,9 @@ def to_data(game_dir: Path) -> dict[str, dict[str, object]]:
     return found
 
 
-def check(game_dir: Path, wanted: set[str], where: str) -> None:
-    """Refuse videos a scene shows that aren't in ``assets/videos/``, or that vukery can't read."""
+def check(game_dir: Path, wanted: set[str], where: str, will_stand_in: bool = False) -> None:
+    """Refuse videos a scene shows that aren't in ``assets/videos/``, or that vukery can't read.
+    ``will_stand_in``: one that isn't there is only a warning (development and test)."""
     files = machine_videos(game_dir)
     for name in sorted(wanted - set(to_data(game_dir))):
         if name in files:
@@ -112,7 +108,8 @@ def check(game_dir: Path, wanted: set[str], where: str) -> None:
                 f"{where} shows video {name!r}, but assets/videos/{files[name].name} "
                 "isn't a video vukery can read (use an .mp4 or .mov file)"
             )
-        raise ConfigError(
+        missing(
             f"{where} shows video {name!r}, which isn't in assets/videos/ (a video is an .mp4 or "
-            ".mov there, named without its extension)"
+            ".mov there, named without its extension)",
+            will_stand_in,
         )

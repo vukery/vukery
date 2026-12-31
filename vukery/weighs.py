@@ -174,13 +174,12 @@ def _pixels(size: Size) -> int:
 
 def _sounds(game_dir: Path, config: GameConfig) -> tuple[Part, list[tuple[int, str]]]:
     """The sounds held decoded, and the biggest of them."""
-    loaded = Sounds.load(
-        game_dir,
-        config.section("sound_system"),
-        config.section("sounds"),
-        config.section("sound_pools"),
-    )
-    files = {sound.file: loaded.tracks.get(sound.track) for sound in loaded.sounds.values()}
+    loaded = Sounds.load(config)
+    files = {
+        sound.file: loaded.tracks.get(sound.track)
+        for sound in loaded.sounds.values()
+        if Path(sound.file).is_file()          # one standing in has nothing to weigh
+    }
     held = sorted(
         ((_decoded(file), file) for file, track in files.items() if _is_held(file, track)),
         reverse=True,

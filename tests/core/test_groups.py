@@ -178,6 +178,32 @@ def describe_banks():
         finally:
             game.stop()
 
+    def it_lights_each_light_its_own_color(tmp_path):
+        game = _game(tmp_path, """
+            from vukery import Bank, Mode
+
+            class Base(Mode):
+                start_on = "ball_started"
+                lanes = Bank("lanes", "l_lanes", color=["red", "blue", "green"])
+        """)
+        try:
+            game.switch("s_lane_a")
+            game.switch("s_lane_c")
+            game.advance()
+            expect(game.lights("l_lane_a")).to_have_color("red")
+            expect(game.lights("l_lane_c")).to_have_color("green")
+        finally:
+            game.stop()
+
+    def it_refuses_colors_that_dont_pair_up(tmp_path):
+        with pytest.raises(ConfigError, match="2 colors for 3 lights"):
+            _rig(tmp_path, """
+                from vukery import Bank, Mode
+
+                class Base(Mode):
+                    lanes = Bank("lanes", "l_lanes", color=["red", "blue"])
+            """)
+
     def it_refuses_switches_and_lights_that_dont_pair_up(tmp_path):
         with pytest.raises(ConfigError, match="one light for each switch"):
             _rig(tmp_path, """

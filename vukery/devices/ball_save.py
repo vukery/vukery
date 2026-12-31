@@ -9,10 +9,14 @@ served, up to ``balls`` (``-1``: any number), or only the last ball
 in play (``is_last_ball_only``). It's disabled by its ``disable_events``
 (``ball_will_end`` and ``service_mode_entered`` by default).
 
+An ``early_save_events`` event (MPF's ``early_ball_save_events``: an outlane) serves the new ball
+at once, while the ball is still on its way down; the next ball to drain is the one it saved.
+
 Events, MPF's: ``ball_save_<name>_enabled``, ``_timer_start``, ``_hurry_up``,
 ``_grace_period``, ``_saving_ball`` (``balls``, ``early_save``), ``_disabled``.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -35,9 +39,10 @@ SETTINGS = {
     "enable_events",
     "disable_events",
     "timer_start_events",
+    "early_save_events",
     "is_debugging",
 }
-LATER = {"source_playfield", "ball_locks", "early_ball_save_events", "delayed_eject_events"}
+LATER = {"source_playfield", "ball_locks", "delayed_eject_events"}
 
 
 def _ms_or_seconds(value: Any, where: str) -> float:
@@ -60,6 +65,7 @@ class BallSaveConfig:
     enable_events: tuple[str, ...] = ()
     disable_events: tuple[str, ...] = ("ball_will_end", "service_mode_entered")
     timer_start_events: tuple[str, ...] = ()
+    early_save_events: tuple[str, ...] = ()
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> BallSaveConfig:
@@ -87,6 +93,10 @@ class BallSaveConfig:
             timer_start_events=names(
                 data.get("timer_start_events"),
                 f"{where}: timer_start_events",
+            ),
+            early_save_events=names(
+                data.get("early_save_events"),
+                f"{where}: early_save_events",
             ),
         )
         if both := sorted(set(config.timer_start_events) & set(config.enable_events)):
@@ -142,12 +152,15 @@ class _Saving(RenamedState, Logs):
             balls=saving,
             early_save=False,
         )
-        if self.config.eject_delay > 0:
-            self.machine.clock.call_later(self.config.eject_delay, self._serve, saving)
-        else:
-            self._serve(saving)
+        self._serve_after_delay(saving)
         if not self.is_unlimited:
             self._used(saving)
+
+    def _serve_after_delay(self, balls: int) -> None:
+        if self.config.eject_delay > 0:
+            self.machine.clock.call_later(self.config.eject_delay, self._serve, balls)
+        else:
+            self._serve(balls)
 
     def _used(self, saves: int) -> None:
         self.saves_remaining -= saves
@@ -160,11 +173,46 @@ class _Saving(RenamedState, Logs):
         self.machine.playfield.add_ball(balls, player_controlled=not self.config.is_auto_launch)
 
 
-class BallSave(_Saving):
+class _SavingEarly(_Saving):
+    """MPF's early ball save: the new ball now, and the next to drain is the one it saved."""
+
+    is_enabled: bool
+    early_saved: int = 0
+    _early_handler: Any = None
+
+    def early_save(self) -> None:
+        """Serve the saved ball now (an outlane), if it would save one."""
+        if not self.is_enabled or self.early_saved or not self._to_save(1):
+            return
+
+        self.info_log("Saving a ball early")
+        self.machine.events.post(f"ball_save_{self.name}_saving_ball", balls=1, early_save=True)
+        self.early_saved += 1
+        self._serve_after_delay(1)
+        self._early_handler = self.machine.events.add_handler(
+            "ball_drain",
+            self._early_drained,
+            priority=1001,
+        )
+        if not self.is_unlimited:
+            self._used(1)
+
+    def _early_drained(self, balls: int = 0, **_: Any) -> dict[str, Any]:
+        """The ball it saved early drains: it's not lost."""
+        if not self.early_saved or balls <= 0:
+            return {}
+        self.early_saved -= 1
+        self.machine.events.remove_handler(self._early_handler)
+        return {"balls": balls - 1}
+
+
+class BallSave(_SavingEarly):
     """MPF's ball save: a ball that drains while it's on comes back. On a mode, ``BallSave(...)`` is
     one of these as the mode runs."""
 
     _drain_handler: Any = None
+    # seconds it saves for, worked out as its clock starts (a part's active_time of the mode)
+    timing: Callable[[], float] | None = None
 
     def __init__(self, config: BallSaveConfig, machine: Machine):
         self.config, self.name, self.machine = config, config.name, machine
@@ -183,6 +231,8 @@ class BallSave(_Saving):
             events.add_handler(event, self._on_disable_event, priority=1)
         for event in config.timer_start_events:
             events.add_handler(event, self._on_timer_start_event, priority=9)
+        for event in config.early_save_events:
+            events.add_handler(event, self._on_early_save_event)
 
     def _on_enable_event(self, **_: Any) -> None:
         self.enable()
@@ -193,6 +243,15 @@ class BallSave(_Saving):
     def _on_timer_start_event(self, **_: Any) -> None:
         self.timer_start()
 
+    def _on_early_save_event(self, **_: Any) -> None:
+        self.early_save()
+
+    @property
+    def active_time(self) -> float:
+        """Seconds it saves for: its ``active_time``, or, for a part's function of the mode, what
+        that gives now."""
+        return self.config.active_time if self.timing is None else float(self.timing())
+
     def enable(self) -> None:
         """Turn it on, with its saves (``balls``), and its clock unless ``timer_start_events``
         start it."""
@@ -201,17 +260,13 @@ class BallSave(_Saving):
         self.is_enabled = True
         self.state = "enabled"
         self.saves_remaining = self.config.balls
-        self.debug_log(
-            "Enabling: %s s, %s ball(s)",
-            self.config.active_time,
-            self.config.balls,
-        )
+        self.debug_log("Enabling: %s ball(s)", self.config.balls)
         self._drain_handler = self.machine.events.add_handler(
             "ball_drain",
             self._ball_drained,
             priority=1000,
         )
-        if self.config.active_time > 0 and not self.config.timer_start_events:
+        if self.active_time > 0 and not self.config.timer_start_events:
             self.timer_start()
         self.machine.events.post(f"ball_save_{self.name}_enabled")
 
@@ -233,7 +288,7 @@ class BallSave(_Saving):
             return
         self.has_timer_started = True
         self.machine.events.post(f"ball_save_{self.name}_timer_start")
-        active = self.config.active_time
+        active = self.active_time
         if active > 0:
             later = self.machine.clock.call_later
             self._timers = [

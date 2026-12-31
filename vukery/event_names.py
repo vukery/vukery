@@ -62,7 +62,7 @@ POSTS = {
         "extra_ball_{}_award_disabled",
         "{}_missed",
     ),
-    "Carousel": ("carousel_{}_showing",),
+    "Carousel": ("carousel_{}_showing", "carousel_{}_selected"),
     "Multiball": (
         "multiball_{}_started",
         "multiball_{}_ball_added",

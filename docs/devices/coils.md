@@ -69,7 +69,9 @@ counted once, and "most machines" is the middle half of them.
   Single-wound flippers hold at about an eighth of full power.
 - **Pop bumpers and slingshots** fire as hardware rules (`autofire_coils`),
   so the board fires them instantly; their pulse is the coil's
-  `default_pulse_ms`.
+  `default_pulse_ms`. MPF's `timeout_watch_time`, `timeout_max_switch_hits` and
+  `timeout_disable_time` (switching a bumper off while its switch is stuck) are left out: the
+  error that refuses them says so, and a migration drops them.
 
 ## Softer or stronger, on the machine
 

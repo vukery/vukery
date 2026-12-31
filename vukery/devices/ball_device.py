@@ -55,7 +55,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
-from vukery.core.errors import ConfigError
+from vukery.core.errors import ConfigError, left_out
 from vukery.core.log import Logs
 from vukery.core.yaml_values import ms_time, ms_times, names
 from vukery.devices.playfield import NAME as PLAYFIELD
@@ -92,6 +92,7 @@ SETTINGS = frozenset(
         "tags",
         "is_mechanical_eject",
         "will_auto_fire_on_unexpected_ball",
+        "eject_events",
         "eject_all_events",
         "ball_search_order",
         "is_debugging",
@@ -139,6 +140,7 @@ class BallDeviceConfig:
     # a plunger the player pulls: the ball leaves when they shoot it
     is_mechanical_eject: bool = False
     will_auto_fire_on_unexpected_ball: bool = True
+    eject_events: tuple[str, ...] = ()           # eject one ball on these
     eject_all_events: tuple[str, ...] = ()
     ball_search_order: int = 200     # 0 leaves it out of ball search
     is_debugging: bool = False
@@ -198,7 +200,7 @@ def _config(name: str, data: dict[str, Any]) -> BallDeviceConfig:
     """A ``ball_devices:`` entry, checked."""
     where = f"ball_devices: {name}"
     if unknown := sorted(set(data) - SETTINGS):
-        raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
+        raise ConfigError(f"{where}: not supported: {', '.join(unknown)}{left_out(unknown)}")
     targets = names(data.get("eject_targets"), f"{where}: eject_targets") or (PLAYFIELD,)
     capacity = data.get("ball_capacity")
     jam = None if data.get("jam_switch") is None else str(data["jam_switch"])
@@ -247,6 +249,7 @@ def _config(name: str, data: dict[str, Any]) -> BallDeviceConfig:
         will_auto_fire_on_unexpected_ball=bool(
             data.get("will_auto_fire_on_unexpected_ball", True),
         ),
+        eject_events=names(data.get("eject_events"), f"{where}: eject_events"),
         eject_all_events=names(data.get("eject_all_events"), f"{where}: eject_all_events"),
         ball_search_order=int(data.get("ball_search_order", 200)),
         is_debugging=bool(data.get("is_debugging", False)),
@@ -535,6 +538,9 @@ class _Routing(_Holding):
             return False
         self.eject(self.available, target)
         return True
+
+    def _eject_event(self, **_: Any) -> None:
+        self.eject()
 
     def _eject_all_event(self, **_: Any) -> None:
         self.eject_all()
@@ -1090,6 +1096,8 @@ class BallDevice(_Ejecting):
 
     def _listen(self) -> None:
         machine = self.machine
+        for event in self.config.eject_events:
+            machine.events.add_handler(event, self._eject_event)
         for event in self.config.eject_all_events:
             machine.events.add_handler(event, self._eject_all_event)
         machine.events.add_handler("balldevice_balls_available", self._serve_requests)

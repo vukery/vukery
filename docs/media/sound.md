@@ -36,6 +36,11 @@ name plays in its place.
 
 So most sounds need no configuration at all.
 
+**A file that isn't there** (a `sounds:` entry's `file:`, or the file named for it) stops a
+machine in production. In development and test it's a warning, and the sound plays as a
+moment's silence, so it ends at once and its `events_when_stopped` post: a game whose media
+aren't in its repo still runs (see [Environments](../running/index.md#environments)).
+
 ## Playing a sound
 
 A mode plays a sound, or one of a pool's (MPF: `sound_player`):
@@ -65,9 +70,23 @@ class Base(Mode):
 | `fade_out` | replaces its `fade_out`: seconds to go quiet when it's stopped | `fade_out` |
 | `events_when_played`, `events_when_stopped` | replace its [events](#when-a-sound-starts-and-ends), as tuples | the same |
 
+**A list plays one of them at random,** `"name|3"` three times as likely, as a pool's members
+are weighed. Where an MPF pool had a condition on a sound (`sound{current_player.x==4}`), the
+game builds the list with `if`s:
+
+```python
+lines = ["pit_crew_1", "pit_crew_2|2"]
+if self.player.laps_led == 4:
+    lines.append("pit_crew_leader")
+self.play_sound(lines)
+```
+
 `self.stop_sound("base_bgm")` stops it (or whatever a pool played under its
 name), over its `fade_out`; `self.stop_sound("base_bgm", fade_out=0.75)` takes
-another. One still waiting on its `delay` doesn't play. **When a mode stops, its sounds stop** or finish the loop they're on,
+another. One still waiting on its `delay` doesn't play.
+`self.stop_sound(track="voice")` stops every sound on a track, whichever mode
+played it (MPF's `track_player` `stop_all_sounds`), when a mission's time runs
+out. **When a mode stops, its sounds stop** or finish the loop they're on,
 as each sound's `mode_end_action` says, and its delayed sounds don't play.
 
 `self.set_sound_volume("base_bgm", 1.2)` changes how loud it is while it
@@ -186,6 +205,24 @@ depend on them**: scores and modes shouldn't wait for a sound.
 
 A sound's settings can name them too, with MPF's names.
 
+**Markers** post events as a sound gets to a time in it, in seconds from the start of its file,
+and `events_when_about_to_finish` posts `about_to_finish_time` seconds before it ends by itself:
+music handing over to its next part, or a light show on the beat. Both are timed from when the
+media controller says it's heard starting (the end from how long it has left, which the media
+controller knows), and none are posted once it's over. They're settings of the sound:
+
+```yaml
+sounds:
+  mission_theme:
+    markers:
+      - time: 12.5
+        events: theme_chorus
+      - time: 40
+        events: theme_bridge, theme_lights
+    events_when_about_to_finish: theme_ending
+    about_to_finish_time: 2s
+```
+
 ## Settings (YAML)
 
 Only a sound that needs a setting (its volume, ducking, a priority…) is listed, in MPF's sections
@@ -250,7 +287,7 @@ on `sfx` (an MPF game's name for it), or else the first track. `buffer`,
 |---|---|---|
 | `file` | the sound's name | the file in `assets/sounds/` |
 | `track` | `effects` | (or `sfx`, or the first track) |
-| `volume` | `0.5` | 0.0 to 1.0, or decibels: `-6db` |
+| `volume` | `0.5` | 0.0 to 1.0, or decibels: `-6db`. 1.0 is the file as recorded: to play one louder, make the file louder (MPF amplifies past 1.0) |
 | `priority` | `0` | decides who plays when a track is full |
 | `loops` | `0` | `0` once, `-1` forever, `2` three times |
 | `loop_start_at` | `0` | where each loop goes back to (`10.52s`): what's before it, an introduction say, is only heard the first time |
@@ -263,12 +300,14 @@ on `sfx` (an MPF game's name for it), or else the first track. `buffer`,
 | `ducking` | | turns another track down while it plays, below |
 | `events_when_played` | none | posted as it's heard starting |
 | `events_when_stopped` | none | posted once it's over |
+| `markers` | none | a list, each a `time` in the file and the `events` posted as it gets there |
+| `events_when_about_to_finish` | none | posted `about_to_finish_time` (default `0`) before it ends by itself |
 
 ### Ducking
 
 | Setting | Default | |
 |---|---|---|
-| `target` | (required) | the track to turn down |
+| `target` | (required) | the track to turn down, or several (`music, levelup`) |
 | `attack` | `10ms` | how long turning it down takes |
 | `attenuation` | `1.0` | how far down: a volume or decibels (`-5db`) |
 | `release_point` | `0` | how long before the sound ends to start turning it back up |
@@ -361,7 +400,9 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `sounds:`, `sound_pools:`, `sound_system: tracks:` | the same sections and settings (the ones above) |
 | `sound_player: event: sound_name` | the mode's [`sounds`](#what-things-sound-like) table, `{"event": "sound_name"}`, or `self.play_sound("sound_name")` in a handler |
 | `sound_player` `action: stop` | `self.stop_sound("sound_name")` |
+| `track_player` `action: stop_all_sounds` | `self.stop_sound(track="voice")` |
 | `sound_player` `{condition}` | an `if` in the handler |
+| a pool's sound with a condition (`sounds: a{current_player.x==4}, b`) | `self.play_sound([...])`, the list built with `if`s |
 | `assets: sounds:` and `sounds/` folders | `assets/sounds/`, every file a sound |
 | track `events_when_played` and other track events | not yet |
 | `simultaneous_limit`, `stealing_method` | the same |
@@ -370,5 +411,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `fade_in`, `fade_out` | the same, on the sound, or as it's played or stopped |
 | a sound fading out keeps its place on its track | it gives it up: the next one starts right away |
 | `events_when_played`, `events_when_stopped` | the same |
-| `events_when_looping`, `events_when_about_to_finish`, `markers`, `key` | not yet |
+| `markers`, `events_when_about_to_finish`, `about_to_finish_time` | the same; a looping sound's end is after its last loop, and one looping forever never posts it |
+| `events_when_looping`, `key` | not yet |
 | pool types | the same; `random` unless you say, where MPF's is `sequence` |
