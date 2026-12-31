@@ -188,17 +188,21 @@ uv run vuk playground
 
 | | |
 |---|---|
-| Drag | a part, to move it; a point of the picked wall, slingshot, ramp or gate, to move just that point |
-| Right-drag | orbits the table; with shift (or the middle button), pans |
-| Scroll | zooms |
+| Drag | a part, to move it; a point of the picked wall, slingshot, ramp or gate, to move just that point. It snaps to a grid, 0.025 widths apart, shown while it moves |
 | The palette, or 1 to 9 | chooses a part to add: a wall, a slingshot, a pop bumper, a target, a drop target, a rollover, a spinner, a gate or a ramp. It follows the mouse over the playfield |
 | Click | places the chosen part there |
-| Esc | stops adding; lets go of the picked part |
+| R, ⇧R | turns the picked part anticlockwise, clockwise: 15° at a time, or 1° not snapping |
+| =, - | makes the picked part bigger, smaller |
 | Delete | removes the picked part |
+| G | snaps to the grid, or stops |
+| Drag where there's no part, or right-drag | orbits the table; with shift (or the middle button), pans. A trackpad needs no second button |
+| Scroll, arrows | zooms; orbits |
+| F, T | looks from the front; from straight above |
+| Esc | stops adding; lets go of the picked part |
 | ⌘Z, ⇧⌘Z | undoes and redoes (Ctrl on Linux) |
 | ⌘S | saves the design and draws its maps, as `vuk out` does |
 | P | saves, and plays the game in `vuk me` |
-| T, H | looks from straight above; hides the help |
+| H | hides the help |
 
 It writes the design over, one line a part, so comments you add to it by hand are lost. New
 parts are named for their kind (`pops_1`): rename them in the file for now. Not yet: heights,
