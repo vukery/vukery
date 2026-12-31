@@ -191,7 +191,9 @@ uv run vuk playground
 | Drag | a part, to move it; a point of the picked wall, slingshot, ramp or gate, to move just that point |
 | Right-drag | orbits the table; with shift (or the middle button), pans |
 | Scroll | zooms |
-| 1 to 9 | adds a wall, a slingshot, a pop bumper, a target, a drop target, a rollover, a spinner, a gate or a ramp at the mouse |
+| The palette, or 1 to 9 | chooses a part to add: a wall, a slingshot, a pop bumper, a target, a drop target, a rollover, a spinner, a gate or a ramp. It follows the mouse over the playfield |
+| Click | places the chosen part there |
+| Esc | stops adding; lets go of the picked part |
 | Delete | removes the picked part |
 | ⌘Z, ⇧⌘Z | undoes and redoes (Ctrl on Linux) |
 | ⌘S | saves the design and draws its maps, as `vuk out` does |
