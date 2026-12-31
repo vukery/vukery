@@ -119,6 +119,88 @@ ramp a level up.
 A section that places no flippers gets vukery's two, near the bottom: drag them onto your
 picture's flippers with F3, and the section's saved with them.
 
+## Drawing the maps from a design: `vuk out`
+
+Instead of painting each map, you can list the table's parts in `assets/table/design.yaml`,
+and `vuk out` paints every level's map from them, in the colours above. It draws each map
+again, over the one there, so once a game has a design, change the design, not the maps.
+
+```console
+$ vuk out
+drew assets/table/playfield.png
+drew assets/table/observatory.png
+```
+
+```yaml
+design: 1                         # the format it's written in
+outline: {edge: 0.02, arch: 0.45} # the outer wall, its top corners rounded
+walls:                            # black: a polygon, 3 points or more
+  left_inlane_guide: {points: [[0.08, 0.36], [0.095, 0.37], [0.095, 0.185], [0.255, 0.11]]}
+slingshots:                       # black, its kicking face blue, from its first point to its last
+  s_left_sling: {points: [[0.17, 0.32], [0.17, 0.215], [0.25, 0.175]]}
+pops:                             # blue
+  s_pop_left: {at: [0.33, 0.69], radius: 0.04}
+targets:                          # yellow
+  s_star: {at: [0.246, 0.51], width: 0.16, depth: 0.012, angle: 0}
+drop_targets:                     # magenta
+  s_meteor_1: {at: [0.58, 0.47], width: 0.055, depth: 0.028}
+rollovers:                        # cyan
+  s_lane_1: {at: [0.33, 0.79]}
+spinners:                         # green alone
+  s_spinner: {at: [0.45, 0.54], width: 0.08}
+gates:
+  shooter_lane: {ends: [[0.87, 0.787], [0.99, 0.84]], way: 135}   # one way: green, then red
+  c_shutter: {ends: [[0.405, 0.49], [0.495, 0.49]]}               # red alone: shut both ways
+ramps:                            # floor on a level up, named for the ramp
+  observatory: {points: [[0.16, 0.46], [0.16, 0.83], [0.7, 0.9], [0.76, 0.4]], width: 0.11}
+```
+
+Places, sizes and angles are as in the `table:` section below: places are fractions of the
+playfield, sizes are in playfield widths and angles are in degrees.
+
+- **Each part is named.** Name a switch's part for its switch (`s_pop_left`) and a gate a coil
+  opens for its coil (`c_shutter`), so you can tell which is which. The table still gives each
+  patch of paint to the switch placed nearest it, so place the switches on the dashboard as
+  before.
+- **The playfield** is floor inside its `outline`, with the walls on it. **A level up** is
+  wall, with its ramps' floor on it, `width` wide along their `points`. A ramp is on the level
+  named for it, unless it says `level:`. Any other part goes on a level up with `level:`.
+- **Targets, drop targets, rollovers and spinners** are boxes: `width` across their front,
+  `depth` front to back, their front looking `angle` (default 270: down the table). Left out,
+  a drop target or target is 0.05 by 0.012, a rollover 0.024 by 0.048, and a spinner 0.08 by
+  0.012.
+- **A one-way gate** gives the `way` a ball goes through it: green is painted on the side it
+  comes from, red on the side it goes to. A gate with no `way` is red alone, shut both ways
+  until its coil (in the section's `gates:`) opens it. `thickness` defaults to 0.01.
+- Walls go down first, then what's painted on them, so paint is never covered.
+
+### Editing the design in 3D: `vuk playground`
+
+`vuk playground` opens the design in vukery-pg, an editor that draws the table in 3D over your
+playfield picture. It's a package of its own: install it beside vukery
+(`uv add --dev vukery-pg`), and `vuk playground` finds it. Without it, `vuk playground` says how
+to get it.
+
+| | |
+|---|---|
+| Drag | a part, to move it; a point of the picked wall, slingshot, ramp or gate, to move just that point |
+| Right-drag | orbits the table; with shift (or the middle button), pans |
+| Scroll | zooms |
+| 1 to 9 | adds a wall, a slingshot, a pop bumper, a target, a drop target, a rollover, a spinner, a gate or a ramp at the mouse |
+| Delete | removes the picked part |
+| ⌘Z, ⇧⌘Z | undoes and redoes (Ctrl on Linux) |
+| ⌘S | saves the design and draws its maps, as `vuk out` does |
+| P | saves, and plays the game in `vuk me` |
+| T, H | looks from straight above; hides the help |
+
+It writes the design over, one line a part, so comments you add to it by hand are lost. New
+parts are named for their kind (`pops_1`): rename them in the file for now. Not yet: heights,
+flippers and devices, and the switch and coil names from your config.
+
+A setting `vuk out` doesn't know is an error, and it says which. The design draws only the
+maps, for now: plastics (`<level>_over.png`), the playfield's picture and the `table:` section
+are still yours to make.
+
 ## `table:` in `config/environments/development.yaml`
 
 Only a simulated machine has balls on its playfield, so the section lives in the development

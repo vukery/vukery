@@ -195,7 +195,9 @@ sidebar: each part links to its page, and says what comes later.
   **[Balls on the playfield](../tools/table.md):** levels, plastics and portals; flippers,
   devices, and rollovers, targets, drop targets, slingshots, pop bumpers and gates painted in
   its map, gates opening with their coils; spinners; the plunger, nudging, dragging balls, and
-  editing the table in vuk me. **Not yet:** magnets, rising posts, VUKs and kickbacks.
+  editing the table in vuk me; [drawing its maps from a design](../tools/table.md#drawing-the-maps-from-a-design-vuk-out)
+  (`vuk out`), and editing it in 3D with vukery-pg (`vuk playground`). **Not yet:** magnets, rising posts, VUKs and kickbacks; the design's plastics,
+  art and `table:` section.
 - **[Replaying a game](../tools/over.md) (`vuk over`)**,
   **[what smells](../tools/smells.md)**, **[what survives](../tools/survives.md)** and
   **[what it weighs](../tools/weighs.md).**

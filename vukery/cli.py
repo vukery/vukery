@@ -51,6 +51,7 @@ def _parser() -> argparse.ArgumentParser:
         _add_service,
         _add_into,
         _add_over,
+        _add_out,
         _add_tools,
         _add_what,
         _add_you,
@@ -173,6 +174,19 @@ def _add_over(commands: Any) -> None:
         "--logs",
         action="store_true",
         help="also pull the machine's log for the game's time span",
+    )
+
+
+def _add_out(commands: Any) -> None:
+    """vuk out and vuk playground: a table's maps, from its design, and the design edited."""
+    commands.add_parser(
+        "out",
+        help="draw the table's maps, for balls in vuk me, from its design "
+        "(assets/table/design.yaml)",
+    )
+    commands.add_parser(
+        "playground",
+        help="design the table in 3D, in vukery-pg's editor (installed beside vukery)",
     )
 
 
@@ -1226,6 +1240,18 @@ def _over(args: argparse.Namespace) -> int:
     return over.main(Path(args.game_dir), asked)
 
 
+def _out(args: argparse.Namespace) -> int:
+    from vukery import out
+
+    return out.main(Path(args.game_dir))
+
+
+def _playground(args: argparse.Namespace) -> int:
+    from vukery import out
+
+    return out.playground(Path(args.game_dir))
+
+
 def _in(args: argparse.Namespace) -> int:
     from vukery import pairing
 
@@ -1245,6 +1271,8 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "update": lambda args: _update(Path(args.game_dir)),
     "with": _with,
     "over": _over,
+    "out": _out,
+    "playground": _playground,
     "in": _in,
 }
 

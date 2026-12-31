@@ -8,6 +8,20 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.5<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`vuk out` draws a table's maps from its design.** `assets/table/design.yaml` lists the
+  table's parts by name: walls, slingshots, pop bumpers, targets, drop targets, rollovers,
+  spinners, gates and ramps, with the outline. `vuk out` paints each level's map in the colours
+  [balls on the playfield](tools/table.md#drawing-the-maps-from-a-design-vuk-out) read, so a
+  map no longer has to be painted by hand. Comet Chasers' table, written as a design, draws
+  the same maps as its script, pixel for pixel.
+- **`vuk playground` edits the design in 3D,** in
+  [vukery-pg](tools/table.md#editing-the-design-in-3d-vuk-playground), installed beside
+  vukery: parts dragged, added and removed over the playfield's picture, undone, and saved with
+  their maps. vukery finds the editor by its entry point, `vukery.playground`.
+- **vukery is typed** for the tools that use it (`py.typed`).
+
 ## 0.4.5 (2026-12-30)
 
 - **The docs caught up:** a page's "What works" box (it said "0.2.x") no longer calls built
