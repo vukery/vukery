@@ -6,7 +6,13 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.8<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.9<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.9 (2026-12-31)
+
+- **[`vuk playground`](tools/table.md#editing-the-design-in-3d-vuk-playground) snaps, turns
+  and resizes:** parts snap to a grid as they move, turn with R and resize with = and -, and
+  the camera orbits and pans with one button, for a trackpad. The docs say so.
 
 ## 0.4.8 (2026-12-31)
 
