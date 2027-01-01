@@ -29,7 +29,9 @@ going back, pushing out the one before, with ``show`` (``sound("whoosh")``, say)
 shows and delays end with its mode.
 
 **An item** is a scene, or ``Carousel.Item(scene, seconds=..., value=...)``: several can share a
-scene, each with a ``value`` the mode publishes as it shows (a tip's words).
+scene, each with a ``value`` the mode publishes as it shows (a tip's words). ``will_show``, a
+function of the mode, leaves it out while it says no (MPF's conditional items): the last game's
+scores, once there's been a game. If none will, it stays as it is.
 
 **A menu** (MPF's carousel mode): ``seconds=None`` keeps each item up until it's turned, and
 ``select_on`` (switches or events: both flippers' ``flipper_cancel``, a start button) chooses the
@@ -40,6 +42,7 @@ Events (vukery's): ``carousel_<name>_showing`` (``index``, ``value``), as each o
 one.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -61,6 +64,7 @@ class Item:
     scene: Any
     seconds: float | None = None
     value: Any = None
+    will_show: Callable[[Any], bool] | None = None    # a function of the mode; None: always
 
 
 class Carousel(Part["RunningCarousel"]):
@@ -172,8 +176,11 @@ class RunningCarousel(Running):
         return self.items[self.index] if self.index is not None else None
 
     def show(self, index: int = 0) -> None:
-        """Show this one (the first, by default), as it's shown: it doesn't slide in."""
-        self._show(index % len(self.items), enters=None)
+        """Show this one (the first, by default), as it's shown: it doesn't slide in. One that won't
+        show now gives way to the next that will."""
+        shown = _next_shown(self.items, self.mode, index, 1)
+        if shown is not None:
+            self._show(shown, enters=None)
 
     def next(self) -> None:
         """Turn on to the next item, round again after the last: it slides in from the right."""
@@ -187,9 +194,12 @@ class RunningCarousel(Running):
     def _go(self, by: int, enters: str) -> None:
         """By one, on or back: from before the first, if none is showing yet."""
         start = self.index if self.index is not None else (-1 if by > 0 else 0)
+        shown = _next_shown(self.items, self.mode, start + by, by)
+        if shown is None:
+            return
         if self.settings.show is not None:
             self.mode.play_show(self.settings.show, key=self._delay)
-        self._show((start + by) % len(self.items), enters)
+        self._show(shown, enters)
 
     def _show(self, index: int, enters: str | None) -> None:
         leaving, self.index = self.showing, index
@@ -209,3 +219,13 @@ class RunningCarousel(Running):
     @property
     def _delay(self) -> str:
         return f"carousel {self.name}"
+
+
+def _next_shown(items: tuple[Item, ...], mode: Mode, index: int, by: int) -> int | None:
+    """The first item from ``index`` on (or back, ``by=-1``) that will show now: None if none."""
+    for step in range(len(items)):
+        each = (index + step * by) % len(items)
+        will_show = items[each].will_show
+        if will_show is None or will_show(mode):
+            return each
+    return None

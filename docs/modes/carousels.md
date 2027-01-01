@@ -41,6 +41,11 @@ class Tips(Mode):
 - **Items:** a scene, or `Carousel.Item(scene, seconds=..., value=...)`. Several can share a
   scene, each with its own `value`, which the mode publishes as it shows: the tips above are
   one scene with their own words.
+- **Sometimes:** `Carousel.Item(last_scores, will_show=lambda mode: "player1_score" in
+  mode.machine.variables)` is left out, turning either way, while its function of the mode says
+  no: the last game's scores, once there's been a game. If none will, it stays as it is.
+- **Jumping:** `self.carousel.show(index)` puts up that item at once: the credits, as a coin
+  goes in (`@on.event("credits_added")`, say).
 - **A menu:** `seconds=None` keeps each item up until it's turned, and `select_on` (switches
   or events: `flipper_cancel`, the start button) chooses the one showing, posting
   `carousel_<name>_selected` with its `index` and `value`; `self.carousel.select()` from code.
@@ -73,3 +78,4 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | the `carousel` mode, `carousel_next_item` / `_previous_item` / `_select` | `next_on`, `back_on`, `select_on`, with `seconds=None` | one part, turning on its own or waiting for a choice |
 | `carousel_item_selected`, `<mode>_<item>_selected` | `carousel_<name>_selected` (`index`, `value`) | the item's `value` says which |
 | `carousel_item_highlighted` (`item`) | `carousel_<name>_showing` (`index`, `value`) | the mode publishes what its scene says |
+| a conditional item, `item{condition}` | `Carousel.Item(..., will_show=lambda mode: ...)` | a function of the mode, asked as it turns |

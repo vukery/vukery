@@ -418,6 +418,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `track_player` `action: stop_all_sounds` | `self.stop_sound(track="voice")` |
 | `track_player` `__all__:` `action: stop_all_sounds` | `self.stop_sound(track="__all__")` |
 | `sound_player` `{condition}` | an `if` in the handler |
+| a sound's or a `sound_player`'s `ducking:` (the music turned down under a voice line) | the sound's [`ducking`](#ducking) in `config/sounds.yaml`, or the whole track's |
 | a pool's sound with a condition (`sounds: a{current_player.x==4}, b`) | `self.play_sound([...])`, the list built with `if`s |
 | `assets: sounds:` and `sounds/` folders | `assets/sounds/`, every file a sound |
 | track `events_when_played` and other track events | not yet |

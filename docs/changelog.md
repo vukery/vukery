@@ -8,6 +8,16 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.16<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **The last game's scores stay as machine variables,** MPF's `player1_score`, `player2_score`…,
+  set as a game ends and kept across restarts, for attract to read; a number with no player in
+  that game has none. `machine.variables.remove(name)` takes one away.
+- **A carousel item can show only sometimes:** `Carousel.Item(..., will_show=lambda mode: ...)`
+  is left out while it says no (MPF's conditional items).
+- **Docs:** `carousel.show(index)` to jump to an item (the credits, as a coin goes in); a
+  sound's `ducking` in the MPF table; `auditor.audit("events", name)` for MPF's `audit_event`.
+
 ## 0.4.16 (2026-12-31)
 
 - **A ball save can hold the saved ball until an event,** MPF's `delayed_eject_events`

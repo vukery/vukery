@@ -150,6 +150,36 @@ def describe_a_carousel():
         finally:
             rig.stop()
 
+    def describe_an_item_that_shows_only_sometimes():        # MPF: a conditional item
+        def _sometimes(tmp_path):
+            sometimes = MODE.replace(
+                'Carousel.Item(tip, value="Hit the target")',
+                'Carousel.Item(tip, value="Hit the target", '
+                "will_show=lambda mode: not mode.player)",
+            )
+            return _rig(tmp_path, mode=sometimes)
+
+        def it_shows_while_it_says_yes(tmp_path):
+            rig = _sometimes(tmp_path)
+            try:
+                rig.post("show_tips")
+                rig.advance(15 + 10)
+                expect(_showing(rig)["value"]).to_equal("Hit the target")
+            finally:
+                rig.stop()
+
+        def it_is_left_out_while_it_says_no(tmp_path):
+            rig = _sometimes(tmp_path)
+            try:
+                rig.start_game()
+                rig.post("show_tips")
+                rig.advance(15 + 10)
+                expect(_showing(rig)["index"]).to_equal(0)        # round to the splash again
+                rig.switch("s_left_flipper")
+                expect(_showing(rig)["index"]).to_equal(1)        # back past it, too
+            finally:
+                rig.stop()
+
     def describe_a_menu():                                   # MPF's carousel mode
         def _menu(tmp_path):
             rig = _rig(tmp_path, ",\n        select_on=\"s_start\"", mode=MENU)

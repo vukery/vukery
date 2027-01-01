@@ -229,6 +229,12 @@ class MachineVariables:
         log.debug("machine_var %s = %r (was %r)", name, value, prev)
         self._events.post(f"machine_var_{name}", value=value, prev_value=prev, change=change)
 
+    def remove(self, name: str) -> None:
+        """Take a variable away, if there is one (and off the disk, if it was kept there)."""
+        var = self._vars.pop(name, None)
+        if var is not None and var.is_persistent:
+            self._saver.soon()
+
     def _var(self, name: str, is_persistent: bool | None) -> _Var:
         """The variable, new if it isn't yet, kept across restarts if ``is_persistent`` says."""
         var = self._vars.get(name)
