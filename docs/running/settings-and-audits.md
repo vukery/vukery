@@ -188,6 +188,8 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `add_setting(SettingEntry(...))` | `settings.add(Setting(...))` |
 | `machine_var_<name>` | the same event |
 | `self.machine.auditor.audit(...)`, `report_missing_switches()` | `audit(...)`, `missing_switches()` |
+| `self.machine.auditor.audit_event(name)` (from a mode) | `self.machine.auditor.audit("events", name)` |
+| `remove_machine_var(name)` | `self.machine.variables.remove(name)` |
 | `data/machine_vars.yaml`, `data/audits.yaml` | the same files (machine variables are saved as `name: value`) |
 | machine variable `expire_secs` | not yet |
 | `audit: shots`, `audit_shots` | not yet ([shots](../modes/shots.md) aren't audited) |

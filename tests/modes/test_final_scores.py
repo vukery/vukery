@@ -80,3 +80,24 @@ def describe_final_scores():
 
     def it_is_vukerys_own(game):
         expect(type(game.machine.modes["final_scores"]).built_in_class).to_be(FinalScores)
+
+
+def describe_the_last_games_scores():  # MPF: the player<n>_score machine variables
+    def it_keeps_each_players_score_in_a_machine_variable(game):
+        game.start_game(players=2)
+        game.game.players[0].score = 1200
+        game.game.players[1].score = 3400
+        game.play_out()
+        variables = game.machine.variables
+        expect(variables.get("player1_score")).to_equal(1200)
+        expect(variables.get("player2_score")).to_equal(3400)
+        expect(variables.get("player3_score")).to_be_none()
+
+    def it_takes_away_those_of_players_past_the_last_game(game):
+        game.start_game(players=2)
+        game.play_out()
+        game.advance(10)
+        game.start_game()
+        game.play_out()
+        expect("player2_score" in game.machine.variables).to_be_false()
+        expect("player1_score" in game.machine.variables).to_be_true()

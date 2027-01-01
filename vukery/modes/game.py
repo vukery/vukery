@@ -20,6 +20,10 @@ Adding a player: ``player_add_request`` (boolean, can be refused) →
 
 Both flippers at once: ``flipper_cancel``.
 
+As a game ends (after ``game_ending``), each player's score is kept in a machine variable, MPF's
+``player1_score``, ``player2_score``…, across restarts, for attract to show; a number with no
+player in that game has none.
+
 The log says when a game starts and ends, with the game's id (when it started:
 ``2026-12-18-213004``), and whose ball each one is (``Player 2, ball 2``), so a game is easy to
 find in it.
@@ -112,6 +116,14 @@ class _Players(BuiltIn, built_in=True):
         await events.post_queue_async("player_adding", player=player, number=number)
         await events.post_async("player_added", player=player, num=number, number=number)
 
+    def _keep_scores(self) -> None:
+        """MPF's ``player<n>_score`` machine variables: the game's scores, and none past them."""
+        variables = self.machine.variables
+        for player in self.players:
+            variables.set(f"player{player.number}_score", player.score, is_persistent=True)
+        for number in range(len(self.players) + 1, self.max_players + 1):
+            variables.remove(f"player{number}_score")
+
 
 class _Turns(_Players, built_in=True):
     """The game's loop: each player's turn, a ball at a time, until the last player's last ball."""
@@ -173,6 +185,7 @@ class _Turns(_Players, built_in=True):
         self._log_scores()
         await events.post_async("game_will_end")
         await events.post_queue_async("game_ending")
+        self._keep_scores()
         stopped = asyncio.get_running_loop().create_future()
         self.machine.modes.stop_game_modes(then=lambda: stopped.set_result(None))
         await stopped

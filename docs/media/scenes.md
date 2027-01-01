@@ -742,5 +742,5 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | a meter: a picture shown up to a value (a `rectangle` grown by `animations:` on `width`) | `Image(..., shown="{mode.fill}")` |
 | `(player\|score)` placeholders | `{player.score}` |
 | `(player2\|score)` | `{players[2].score}` |
-| the machine variables `player1_score`… (the last game's scores, in attract) | `{players[1].score}`…: the last game's until the next starts |
+| the machine variables `player1_score`… (the last game's scores, in attract) | `{players[1].score}`…: the last game's until the next starts; code reads the machine variables, which are kept across restarts |
 | widget `font_name:`, `widget_styles:` | `font=` on a text or scene, a mode's `font`, `media: font:` |

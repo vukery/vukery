@@ -51,6 +51,18 @@ backbox) can start on `mode_final_scores_started` as well as `mode_attract_start
 |---|---|
 | `shown()` | the scores have been up for `scores_for` seconds: it stops, and posts `final_scores_ended` |
 
+**The last game's scores stay for attract** as machine variables, MPF's `player1_score`,
+`player2_score`…, set as the game ends (after `game_ending`) and kept across restarts. A number
+with no player in that game has none, so attract can ask how many played:
+
+```python
+variables = self.machine.variables
+played = sum(f"player{number}_score" in variables for number in range(1, 5))
+```
+
+A scene shows them with `{players[1].score}`… until the next game starts (or a mode publishes
+them, after a restart).
+
 ```python
 # modes/final_scores/mode.py
 from vukery.modes import FinalScores
