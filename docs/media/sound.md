@@ -69,6 +69,7 @@ class Base(Mode):
 | `fade_in` | replaces its `fade_in`: seconds to come up to its volume | `fade_in` |
 | `fade_out` | replaces its `fade_out`: seconds to go quiet when it's stopped | `fade_out` |
 | `events_when_played`, `events_when_stopped` | replace its [events](#when-a-sound-starts-and-ends), as tuples | the same |
+| `mode_end_action` | `"stop"` or `"stop_looping"`: what this play does as the mode stops, instead of the sound's own | the same |
 
 **A list plays one of them at random,** `"name|3"` three times as likely, as a pool's members
 are weighed. Where an MPF pool had a condition on a sound (`sound{current_player.x==4}`), the

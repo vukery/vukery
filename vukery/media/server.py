@@ -23,7 +23,7 @@ from vukery.core.log import Logs
 from vukery.core.yaml_values import mapping
 from vukery.media import dashboard, fonts, images, ports, protocol, shaders, videos
 from vukery.media.scenes import Move, Scene, images_in, shaders_in, videos_in
-from vukery.media.sounds import Sound
+from vukery.media.sounds import MODE_END_ACTIONS, Sound
 
 if TYPE_CHECKING:
     from vukery.core.machine import Machine
@@ -414,11 +414,16 @@ class _Playing(_Reporting):
         fade_out: float | None = None,
         events_when_played: tuple[str, ...] | None = None,
         events_when_stopped: tuple[str, ...] | None = None,
+        mode_end_action: str | None = None,
     ) -> None:
+        if mode_end_action not in (None, *MODE_END_ACTIONS):
+            actions = " or ".join(MODE_END_ACTIONS)
+            raise ConfigError(f"play_sound: mode_end_action is {actions}, not {mode_end_action!r}")
         own = {
             "fade_out": fade_out,
             "events_when_played": events_when_played,
             "events_when_stopped": events_when_stopped,
+            "mode_end_action": mode_end_action,
         }
         # explains a missing name now
         sound = self.machine.sounds.resolve(name, self.random, self._picked)

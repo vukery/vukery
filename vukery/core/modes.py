@@ -551,6 +551,7 @@ class _Playing(_Showing):
         fade_out: float | None = None,
         events_when_played: tuple[str, ...] | None = None,
         events_when_stopped: tuple[str, ...] | None = None,
+        mode_end_action: str | None = None,
     ) -> None:
         """Play a sound, or one of a sound pool's (MPF: ``sound_player``). A list of them plays
         one at random, ``"name|3"`` three times as likely (a pool's way): the game builds the list
@@ -562,7 +563,7 @@ class _Playing(_Showing):
         to come up to its volume; ``fade_out``: seconds to go quiet when it's stopped.
         ``events_when_played`` are posted as it's heard starting, and ``events_when_stopped`` once
         it's over. When the mode stops, its sounds stop or finish their loop
-        (the sound's ``mode_end_action``).
+        (the sound's ``mode_end_action``, or this play's: ``"stop"`` or ``"stop_looping"``).
         """
         media = self.machine.media
         # sound picks are the media's, as a pool's are: a spec's game.random(...) is for the rules
@@ -581,6 +582,7 @@ class _Playing(_Showing):
                 fade_out=fade_out,
                 events_when_played=events_when_played,
                 events_when_stopped=events_when_stopped,
+                mode_end_action=mode_end_action,
             )
         else:
             # still explain a name that doesn't exist

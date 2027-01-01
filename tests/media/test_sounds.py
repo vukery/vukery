@@ -454,6 +454,16 @@ def describe_sounds():
             expect(len(_sent(game, "stop"))).to_equal(1)
             expect(len(_sent(game, "stop_looping"))).to_equal(1)
 
+        def it_takes_one_plays_own_mode_end_action(game):  # MPF: sound_player's
+            _base(game).play_sound("boom", mode_end_action="stop")
+            game.drain()
+            expect(len(_sent(game, "stop"))).to_equal(1)
+            expect(len(_sent(game, "stop_looping"))).to_equal(0)
+
+        def it_explains_a_mode_end_action_it_doesnt_know(game):
+            with pytest.raises(ConfigError, match="mode_end_action is stop or stop_looping"):
+                _base(game).play_sound("boom", mode_end_action="fade")
+
         def it_stops_a_sound_still_waiting_on_its_delay(game):
             _base(game).play_sound("callout", delay=2)
             _base(game).play_sound("boom", delay=2)
