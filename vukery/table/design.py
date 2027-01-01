@@ -17,7 +17,7 @@ from typing import Any, cast
 import yaml
 
 from vukery.core.errors import ConfigError
-from vukery.core.yaml_values import mapping, parse_yaml
+from vukery.core.yaml_values import mapping, parse_yaml, yes_or_no
 from vukery.table.config import PLAYFIELD
 
 FORMAT = 1                    # the design's format: design: 1
@@ -26,12 +26,14 @@ BOXES = {                     # the parts drawn as a box: their width and depth 
     "spinners": (0.08, 0.012),
 }
 POP = 0.04                    # a pop bumper's radius
+POST = 0.0185                 # a post's radius: ¾" across, on a 20¼" playfield
 GATE = 0.01                   # a gate's thickness (one-way: of each colour)
 RAMP = 0.11                   # a ramp's width
 FACING = 270.0                # a box's front looks down the table, at the flippers
 # each kind of part, and the settings it takes
 SETTINGS = {
-    "walls": {"points", "width", "level"},
+    "walls": {"points", "width", "rubber", "level"},
+    "posts": {"at", "radius", "rubber", "level"},
     "slingshots": {"points", "posts", "level"},
     "pops": {"at", "radius", "level"},
     **{kind: {"at", "width", "depth", "angle", "level"} for kind in BOXES},
@@ -93,7 +95,7 @@ class Box:
 
 @dataclass(frozen=True)
 class Disc:
-    """A pop bumper."""
+    """A pop bumper, or a post."""
 
     at: Point
     radius: float
@@ -123,12 +125,14 @@ Shape = Polygon | Box | Disc | Line | Strip
 
 @dataclass(frozen=True)
 class Part:
-    """One part of the table: its name, its kind (its section's name), its level and shape."""
+    """One part of the table: its name, its kind (its section's name), its level and shape; and
+    whether it's rubber (a wall or a post that says ``rubber: yes``), bouncier than bare."""
 
     name: str
     kind: str
     level: str
     shape: Shape
+    is_rubber: bool = False
 
 
 @dataclass(frozen=True)
@@ -173,7 +177,9 @@ def _settings(part: Part) -> dict[str, Any]:
     on = part.name if part.kind == "ramps" else PLAYFIELD
     shaped = {field.name: getattr(part.shape, field.name) for field in fields(part.shape)}
     level = {} if part.level == on else {"level": part.level}
-    return {name: value for name, value in {**shaped, **level}.items() if value is not None}
+    rubber = {"rubber": True} if part.is_rubber else {}
+    settings = {**shaped, **rubber, **level}
+    return {name: value for name, value in settings.items() if value is not None}
 
 
 def _flow(settings: dict[str, Any]) -> str:
@@ -224,7 +230,8 @@ def _part(kind: str, name: str, settings: dict[str, Any], where: str) -> Part:
     if unknown := sorted(set(settings) - SETTINGS[kind]):
         raise ConfigError(f"{where}: not supported: {', '.join(unknown)}")
     on = name if kind == "ramps" else PLAYFIELD
-    return Part(name, kind, str(settings.get("level", on)), _shape(kind, settings, where))
+    level, shape = str(settings.get("level", on)), _shape(kind, settings, where)
+    return Part(name, kind, level, shape, yes_or_no(settings.get("rubber", False), where))
 
 
 def _shape(kind: str, settings: dict[str, Any], where: str) -> Shape:
@@ -247,8 +254,9 @@ def _wall(kind: str, settings: dict[str, Any], where: str) -> Polygon | Strip:
 
 
 def _disc(kind: str, settings: dict[str, Any], where: str) -> Disc:
-    """A pop bumper."""
-    return Disc(_at(settings, where), _size(settings.get("radius", POP), where))
+    """A pop bumper, or a post."""
+    radius = settings.get("radius", POST if kind == "posts" else POP)
+    return Disc(_at(settings, where), _size(radius, f"{where}: radius"))
 
 
 def _strip(kind: str, settings: dict[str, Any], where: str) -> Strip:
@@ -316,7 +324,8 @@ def _angle(value: Any, where: str) -> float:
 
 
 SHAPES: dict[str, Callable[[str, dict[str, Any], str], Shape]] = {
-    "walls": _wall, "slingshots": _polygon, "pops": _disc, "gates": _gate, "ramps": _strip,
+    "walls": _wall, "slingshots": _polygon, "pops": _disc, "posts": _disc, "gates": _gate,
+    "ramps": _strip,
 }
 
 

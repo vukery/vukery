@@ -18,7 +18,7 @@ from vukery.table.config import PLAYFIELD
 from vukery.table.field import Field
 from vukery.table.flipper import Flipper
 from vukery.table.gate import Gate, Pixel
-from vukery.table.painted import Painted, over, touched
+from vukery.table.painted import Painted, behind, over, touched
 from vukery.table.portal import Portal
 from vukery.table.target import DropTarget
 
@@ -28,6 +28,7 @@ G = 9.81 / 0.514              # gravity, in widths a second per second
 ROLLING = 5 / 7               # a rolling ball takes this share of the slope's pull
 DRAG = 0.05                   # of its speed lost each second, rolling
 WALLS = 0.45                  # how bouncy the walls are
+RUBBERS = 0.8                 # and the rubbers (navy or blue in the map)
 BALLS = 0.9                   # and the balls, off each other
 REACH = 2 * RADIUS            # how near the mouse needs to be to grab a ball
 TOUCH = 0.002                 # widths: this near a wall, a ball's touching it
@@ -41,6 +42,7 @@ class Level:
     painted: Painted = dataclasses.field(default_factory=dict[Pixel, str])   # and its switches
     opened: set[str] = dataclasses.field(default_factory=set[str])   # coils on: their gates open
     rolled: Painted = dataclasses.field(default_factory=dict[Pixel, str])   # its rollovers
+    rubber: frozenset[Pixel] = frozenset()   # its rubbers' pixels: navy or blue
 
     @property
     def size(self) -> tuple[int, int]:
@@ -56,6 +58,11 @@ class Level:
         for gate in self.gates:
             if gate.coil not in self.opened:
                 gate.stop(ball)
+
+    def bounciness(self, ball: Ball, against: tuple[float, float], distance: float) -> float:
+        """How bouncy the wall ``ball`` is against is: a rubber, or bare."""
+        near = behind(ball, against, distance, self.size)
+        return RUBBERS if any(pixel in self.rubber for pixel in near) else WALLS
 
     def pull(self) -> float:
         """How hard a ball's pulled down the table, in widths a second per second."""
@@ -185,7 +192,7 @@ class Table:
             ball.vx, ball.vy = ball.vx * (1 - DRAG * STEP), ball.vy * (1 - DRAG * STEP)
         ball.move(STEP)
         level = self.levels[ball.level]
-        _off_walls(ball, level.field)
+        _off_walls(ball, level)
         level.touch(ball)
 
     def _taken(self) -> list[Change]:
@@ -217,12 +224,13 @@ class _Switches:
         return changes
 
 
-def _off_walls(ball: Ball, field: Field) -> None:
-    distance = field.distance(ball.x, ball.y)
-    ball.against = field.normal(ball.x, ball.y) if distance < RADIUS + TOUCH else None
+def _off_walls(ball: Ball, level: Level) -> None:
+    distance = level.field.distance(ball.x, ball.y)
+    ball.against = level.field.normal(ball.x, ball.y) if distance < RADIUS + TOUCH else None
     if ball.against and distance < RADIUS:
+        bounciness = level.bounciness(ball, ball.against, distance)
         ball.push(ball.against, RADIUS - distance)
-        bounce(ball, ball.against, WALLS)
+        bounce(ball, ball.against, bounciness)
 
 
 def _kicked(ball: Ball, normal: tuple[float, float], speed: float) -> None:

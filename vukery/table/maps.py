@@ -1,5 +1,6 @@
 """Each level's map, drawn from a table's design (:mod:`vukery.table.design`), in the paints
-the table reads (:mod:`vukery.table.painted`): white rolls and black is a wall; blue kicks,
+the table reads (:mod:`vukery.table.painted`): white rolls, black is a wall and navy a rubber
+one (a wall or a post that's rubber); blue kicks,
 yellow is a target, magenta a drop target, cyan a rollover, green alone a spinner, green beside
 red a one-way gate and red alone a gate shut both ways.
 
@@ -17,7 +18,7 @@ from vukery.table.design import Box, Design, Disc, Line, Outline, Part, Point, P
 from vukery.table.field import ACROSS
 from vukery.table.rubber import face, outline
 
-BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+BLACK, WHITE, NAVY = (0, 0, 0), (255, 255, 255), (0, 0, 128)
 PAINTS = {
     "slingshots": (0, 0, 255), "pops": (0, 0, 255), "targets": (255, 255, 0),
     "drop_targets": (255, 0, 255), "rollovers": (0, 255, 255), "spinners": (0, 255, 0),
@@ -54,12 +55,15 @@ def _ground(design: Design, level: str, across: int) -> tuple[Image.Image, _Pen]
 
 
 def _under(pen: _Pen, part: Part) -> None:
-    """A wall's or a slingshot's black, or a ramp's floor."""
+    """A wall, a slingshot or a post: black, or navy if it's rubber; or a ramp's floor."""
+    wall = NAVY if part.is_rubber else BLACK
     match part.shape:
-        case Polygon() as wall:
-            pen.polygon(outline(wall), BLACK)              # a slingshot's, round its posts
+        case Polygon() as shape:
+            pen.polygon(outline(shape), wall)              # a slingshot's, round its posts
         case Strip(points, width):                         # a ramp's floor, or a rail
-            pen.strip(points, width, WHITE if part.kind == "ramps" else BLACK)
+            pen.strip(points, width, WHITE if part.kind == "ramps" else wall)
+        case Disc(at, radius) if part.kind == "posts":
+            pen.disc(at, radius, wall)
         case _:
             pass
 
@@ -70,7 +74,7 @@ def _painted(pen: _Pen, part: Part) -> None:
     match part.shape:
         case Polygon() as sling if part.kind == "slingshots":   # its face: first post to last
             pen.line(face(sling), FACE, paint)
-        case Disc() | Box() as patch:
+        case Disc() | Box() as patch if part.kind in PAINTS:
             pen.patch(patch, paint)
         case Line() as gate:
             _gate(pen, gate)

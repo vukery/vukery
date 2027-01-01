@@ -7,7 +7,7 @@ from PIL import Image, ImageChops
 from vukery.table.design import checked, read
 from vukery.table.gate import gates
 from vukery.table.maps import maps
-from vukery.table.painted import found, paint
+from vukery.table.painted import found, is_rubber, paint
 from vukery.testing import expect
 
 COMETS = Path(__file__).parents[2] / "examples" / "comets" / "assets" / "table"
@@ -67,6 +67,17 @@ def describe_the_playfields_map():
         playfield = _drawn(walls={"rail": {"points": [[0.2, 0.3], [0.6, 0.3]], "width": 0.02}})
         expect(_at(playfield["playfield"], (0.4, 0.3))).to_equal((0, 0, 0))
         expect(_at(playfield["playfield"], (0.4, 0.33))).to_equal((255, 255, 255))
+
+    def it_draws_a_rubber_wall_navy_and_a_post_black_or_navy():
+        playfield = _drawn(
+            walls={"rubber": {"points": [[0.2, 0.3], [0.6, 0.3]], "width": 0.02, "rubber": True}},
+            posts={"bare": {"at": [0.3, 0.6]}, "rubbered": {"at": [0.7, 0.6], "rubber": True}},
+        )["playfield"]
+        expect(_at(playfield, (0.4, 0.3))).to_equal((0, 0, 128))
+        expect(_at(playfield, (0.3, 0.6))).to_equal((0, 0, 0))
+        expect(_at(playfield, (0.7, 0.6))).to_equal((0, 0, 128))
+        expect(is_rubber(*_at(playfield, (0.7, 0.6)))).to_be(True)
+        expect(paint(*_at(playfield, (0.7, 0.6)))).to_equal("")     # no switch's
 
     def it_turns_a_box_with_its_angle():
         image = _drawn(targets={"s_t": {"at": [0.5, 0.5], "width": 0.2, "angle": 45}})["playfield"]

@@ -98,8 +98,10 @@ assets/table/ramp_over.png
     again. Green beside red is still a one-way gate.
 
   Those are every colour with each channel all on or all off: black, white, red, green, blue,
-  yellow, magenta and cyan. Anything in between is a soft edge: a wall if it's dark, floor
-  if it's light.
+  yellow, magenta and cyan. One more is a wall: **navy** (0, 0, 128) is a rubber that doesn't
+  kick, a post or a wall with a rubber on it. A ball comes off navy, and off blue, livelier than
+  off black: at 0.8 of its speed into it, to black's 0.45. Anything else in between is a soft
+  edge: a wall if it's dark, floor if it's light.
 
   Paint at full opacity, a few pixels thick. F2 shows them in their colours.
 - **Levels** are the heights a ball rolls on: the playfield, then a ramp, a habitrail or an
@@ -137,6 +139,10 @@ outline: {edge: 0.02, arch: 0.45} # the outer wall, its top corners rounded
 walls:                            # black: a polygon, 3 points or more
   left_inlane_guide: {points: [[0.08, 0.36], [0.095, 0.37], [0.095, 0.185], [0.255, 0.11]]}
   left_lane_rail: {points: [[0.05, 0.3], [0.05, 0.5], [0.1, 0.55]], width: 0.012}  # a rail
+  left_rubber: {points: [[0.1, 0.6], [0.2, 0.65]], width: 0.015, rubber: true}   # navy
+posts:                            # black, or navy with a rubber
+  top_post: {at: [0.5, 0.75]}
+  lane_post: {at: [0.4, 0.8], radius: 0.025, rubber: true}
 slingshots:                       # black, its kicking face blue, from its first point to its last
   s_left_sling: {points: [[0.17, 0.32], [0.17, 0.215], [0.25, 0.175]]}
   s_right_sling: {points: [[0.73, 0.32], [0.73, 0.215], [0.65, 0.175]], posts: 0.0185}
@@ -168,6 +174,8 @@ playfield, sizes are in playfield widths and angles are in degrees.
   wall, with its ramps' floor on it, `width` wide along their `points`. A ramp is on the level
   named for it, unless it says `level:`. Any other part goes on a level up with `level:`.
 - **A wall with `width`** is a rail: black, that wide, along its points (two or more).
+- **A post** is a disc, `radius` 0.0185 (a ¾" post) unless it says.
+- **A wall or a post with `rubber: true`** is painted navy: a rubber, livelier than bare.
 - **A slingshot with `posts`** has its points at its posts' middles, `posts` their radius
   (0.0185 is a ¾" post on a 20¼" playfield): its rubber wraps round each post and runs
   straight between them, and its kicking face is the rubber's outside, from its first post to

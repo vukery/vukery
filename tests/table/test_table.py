@@ -1,10 +1,10 @@
 """The table: the switches a ball hits, and the devices that take one."""
 
-from vukery.table.table import Spot
+from vukery.table.table import Level, Spot, Table
 from vukery.table.target import DropTarget
 from vukery.testing import expect
 
-from .drawn import table
+from .drawn import field, table
 
 POP = (0.45, 1.0, 0.55, 1.1)  # a bumper's cap, square: only its wall counts
 
@@ -62,6 +62,22 @@ def describe_rubbers():
             pass
         played.kick("s_pop", 3.0)
         expect(ball.vy).to_be_greater_than(2.9)
+
+
+def describe_a_rubbers_bounce():
+    SHELF = (0.2, 0.4, 0.8, 0.5)             # a wall across the table: pixels 600 to 640 down
+    RUBBER = frozenset((column, row) for column in range(60, 340) for row in range(590, 650))
+
+    def _off_the_shelf(rubber):
+        played = Table({"playfield": Level(field(SHELF), rubber=rubber)})
+        ball = played.add(0.5, 0.7)
+        ball.vy = -2.0
+        while ball.vy < 0:
+            played.step(0.001)
+        return ball.vy
+
+    def it_sends_a_ball_back_off_a_rubber_livelier_than_off_a_bare_wall():
+        expect(_off_the_shelf(RUBBER)).to_be_greater_than(_off_the_shelf(frozenset()) * 1.5)
 
 
 def describe_drop_targets():

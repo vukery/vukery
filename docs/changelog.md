@@ -6,7 +6,14 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.13<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.14<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.14 (2026-12-31)
+
+- **Rubbers bounce livelier than bare walls.** A table's design takes `posts:` (`at`, and
+  `radius`, 0.0185 left out: a ¾" post), and a post or a wall that says `rubber: true` is
+  painted navy (0, 0, 128) in its map. A ball comes off navy, and off a kicking rubber's blue,
+  at 0.8 of its speed into it, and off black at 0.45, as before.
 
 ## 0.4.13 (2026-12-31)
 

@@ -5,7 +5,7 @@ against black, nothing."""
 from PIL import Image, ImageDraw
 
 from vukery.table.field import Field
-from vukery.table.painted import found, owners, shape
+from vukery.table.painted import found, owners, rubbers, shape
 from vukery.table.play import shaped, spinning
 from vukery.table.setup import Setup
 from vukery.table.table import Level, Spot, Table
@@ -85,6 +85,14 @@ def describe_a_painted_rubber():
 def _target(draw):
     """A wide stand-up target across the middle, painted yellow."""
     draw.rectangle((120, 396, 280, 404), fill=YELLOW)
+
+
+def describe_a_rubber_that_doesnt_kick():
+    def it_is_navy_and_counts_blue_as_rubber_too_but_not_black_or_a_soft_edge():
+        image = Image.new("RGB", (4, 1), "white")
+        for column, colour in enumerate(((0, 0, 128), BLUE, (0, 0, 0), (128, 128, 128))):
+            image.putpixel((column, 0), colour)
+        expect(sorted(rubbers(image))).to_equal([(0, 0), (1, 0)])
 
 
 def describe_a_painted_target():

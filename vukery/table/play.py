@@ -20,7 +20,7 @@ from vukery.table.bank import Bank, cut
 from vukery.table.config import PLAYFIELD, SLOPE, gate_place
 from vukery.table.field import Field, sized
 from vukery.table.gate import Gate, Pixel, gates, wired
-from vukery.table.painted import SPINNER, Patches, found, front, owners, shape
+from vukery.table.painted import SPINNER, Patches, found, front, owners, rubbers, shape
 from vukery.table.parts import Message, Moving, switch
 from vukery.table.setup import Device, Setup, setup, vukerys_own
 from vukery.table.table import Level, Spot, Table
@@ -175,17 +175,17 @@ def _levels(described: dict[str, Any]) -> tuple[dict[str, Level], dict[str, Patc
     for name, settings in mapping(described.get("levels")).items():
         settings = mapping(settings)
         path = Path(str(settings["map"]))
-        gated, paint[str(name)] = _painted_in(path)
+        gated, paint[str(name)], rubber = _painted_in(path)
         slope = float(settings.get("slope", SLOPE))
-        levels[str(name)] = Level(Field.from_map(path, cache), slope, gated)
+        levels[str(name)] = Level(Field.from_map(path, cache), slope, gated, rubber=rubber)
     return levels, paint
 
 
-def _painted_in(path: Path) -> tuple[tuple[Gate, ...], Patches]:
-    """A map's gates, and its painted switches."""
+def _painted_in(path: Path) -> tuple[tuple[Gate, ...], Patches, frozenset[Pixel]]:
+    """A map's gates, its painted switches and its rubbers."""
     with Image.open(path) as image:
         small = sized(image, Image.Resampling.NEAREST)
-        return tuple(gates(small)), found(small)
+        return tuple(gates(small)), found(small), rubbers(small)
 
 
 class Play:

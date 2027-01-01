@@ -73,6 +73,23 @@ def describe_reading_a_design():
         expect(_refused({"walls": {"w": {"points": SLING, "posts": 0.02}}})).to_contain("posts")
         expect(_refused({"slingshots": {"s": {"points": SLING, "posts": 0}}})).to_contain("posts")
 
+    def it_reads_a_post_bare_or_rubber_and_writes_it_back():
+        design = checked({"design": 1, "posts": {
+            "bare": {"at": [0.5, 0.5]}, "rubbered": {"at": [0.6, 0.5], "rubber": True},
+        }})
+        bare, rubbered = design.parts
+        expect(bare.shape).to_equal(Disc((0.5, 0.5), 0.0185))
+        expect((bare.is_rubber, rubbered.is_rubber)).to_equal((False, True))
+        expect(written(design)).to_contain("rubber: true")
+        expect(checked(parse_yaml(written(design)))).to_equal(design)
+
+    def it_reads_a_rubber_wall_and_refuses_rubber_thats_not_yes_or_no():
+        design = checked({"design": 1, "walls": {"w": {"points": SLING, "rubber": True}}})
+        expect(design.parts[0].is_rubber).to_be(True)
+        expect(_refused({"walls": {"w": {"points": SLING, "rubber": "lots"}}})).to_contain("true")
+        expect(_refused({"pops": {"p": {"at": [0.5, 0.5], "rubber": True}}})).to_contain("rubber")
+
+
 def describe_a_design_refused():
     def it_needs_its_format():
         with pytest.raises(ConfigError) as error:

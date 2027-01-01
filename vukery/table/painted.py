@@ -16,6 +16,8 @@ switch placed nearest that patch of paint.
   other switch's, as fast as it crosses the blade, its switch going active once a spin as it
   slows to a stop.
 
+**Navy** (0, 0, 128) is a rubber that doesn't kick: a wall or a post with a rubber on it. It's a wall, but a ball comes off it, and off blue, livelier than off black.
+
 A rubber switch with no blue painted for it is hit, as before, by a ball against any wall
 within its ``radius``.
 """
@@ -46,6 +48,21 @@ def paint(red: int, green: int, blue: int) -> str:
     if any(DIM <= channel < BRIGHT for channel in channels):
         return ""                     # in between: a soft edge, or another colour
     return PAINTS.get((red >= BRIGHT, green >= BRIGHT, blue >= BRIGHT), "")
+
+
+def is_rubber(red: int, green: int, blue: int) -> bool:
+    """Is it a rubber's pixel: navy, or blue (one that kicks)?"""
+    return red < DIM and green < DIM and blue >= DIM
+
+
+def rubbers(image: Image.Image) -> frozenset[Pixel]:
+    """Each rubber pixel in a map, navy or blue."""
+    rgb = as_rgb(image)
+    width = rgb.width
+    return frozenset(
+        (index % width, index // width)
+        for index, pixel in enumerate(rgb_pixels(rgb)) if is_rubber(*pixel)
+    )
 
 
 def found(image: Image.Image) -> Patches:
@@ -95,12 +112,19 @@ def touched(owned: Painted, ball: Ball, distance: float, size: tuple[int, int]) 
     """The switch of the painted wall ``ball`` is against, if it is: ``distance`` from it."""
     if not owned or ball.against is None:
         return None
+    near = behind(ball, ball.against, distance, size)
+    return next((owned[pixel] for pixel in near if pixel in owned), None)
+
+
+def behind(ball: Ball, against: tuple[float, float], distance: float,
+           size: tuple[int, int]) -> list[Pixel]:
+    """The pixels just inside the wall ``ball`` is against, ``distance`` from it, facing
+    ``against``."""
     width, height = size
     into = distance + FEEL / width
-    x, y = ball.x - ball.against[0] * into, ball.y - ball.against[1] * into
+    x, y = ball.x - against[0] * into, ball.y - against[1] * into
     column, row = math.floor(x * width), math.floor(height - y * width)
-    near = ((column + dc, row + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1))
-    return next((owned[pixel] for pixel in near if pixel in owned), None)
+    return [(column + dc, row + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1)]
 
 
 def over(owned: Painted, ball: Ball, size: tuple[int, int]) -> str | None:
