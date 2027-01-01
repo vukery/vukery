@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.20<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.21<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.21 (2027-01-01)
 
 - **`vuk me` plunges with space,** as vukery-pg does: hold it to pull the plunger back, and let
   go. It was enter. A machine's `table: keys: plunger:` still picks its own.
