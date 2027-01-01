@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from tests.helpers import basic_machine
+from tests.helpers import NOT_COPIED, basic_machine
 from vukery.core.errors import ConfigError
 from vukery.dashboard import layout as lay
 from vukery.dashboard.state import DashboardState
@@ -268,7 +268,7 @@ def describe_the_dashboard_config():
         import shutil
 
         game = tmp_path / "game"
-        shutil.copytree(EXAMPLES / "basic", game, ignore=shutil.ignore_patterns("data"))
+        shutil.copytree(EXAMPLES / "basic", game, ignore=NOT_COPIED)
         config = game / "config" / "dashboard.yaml"
         config.write_text(
             config.read_text().replace("s_target: [0.5, 0.62]", "s_targte: [0.5, 0.62]")

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers import NOT_COPIED
 from vukery.testing import GameRig, expect
 
 BASIC = Path(__file__).parents[2] / "examples" / "basic"
@@ -14,7 +15,7 @@ BASIC = Path(__file__).parents[2] / "examples" / "basic"
 @pytest.fixture
 def machine(tmp_path):
     folder = tmp_path / "machine"
-    shutil.copytree(BASIC, folder, ignore=shutil.ignore_patterns("data"))
+    shutil.copytree(BASIC, folder, ignore=NOT_COPIED)
     return folder
 
 

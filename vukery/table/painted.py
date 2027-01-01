@@ -16,7 +16,8 @@ switch placed nearest that patch of paint.
   other switch's, as fast as it crosses the blade, its switch going active once a spin as it
   slows to a stop.
 
-**Navy** (0, 0, 128) is a rubber that doesn't kick: a wall or a post with a rubber on it. It's a wall, but a ball comes off it, and off blue, livelier than off black.
+**Navy** (0, 0, 128) is a rubber that doesn't kick: a wall or a post with a rubber on it. It's
+a wall, but a ball comes off it, and off blue, livelier than off black.
 
 A rubber switch with no blue painted for it is hit, as before, by a ball against any wall
 within its ``radius``.

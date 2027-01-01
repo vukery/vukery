@@ -9,6 +9,9 @@ from typing import Any
 import yaml
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
+# never what a game running in an example keeps (data/, log/), nor Python's caches: another worker
+# importing the example writes them as it's copied, and a .pyc half written can't be
+NOT_COPIED = shutil.ignore_patterns("data", "log", "__pycache__")
 
 
 def has_a_screen() -> bool:
@@ -35,8 +38,7 @@ def basic_machine(tmp_path: Path, edit: Callable[[dict[str, Any]], None] | None 
     """A copy of an example (basic by default): ``edit`` changes its machine.yaml; ``files`` adds or
     replaces files."""
     folder = tmp_path / "machine"
-    # never what a game running in the example keeps (data/)
-    shutil.copytree(EXAMPLES / example, folder, ignore=shutil.ignore_patterns("data"))
+    shutil.copytree(EXAMPLES / example, folder, ignore=NOT_COPIED)
     if edit:
         path = folder / "config" / "machine.yaml"
         config = yaml.safe_load(path.read_text())

@@ -8,6 +8,12 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.17<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Specs: a flaky failure fixed.** The specs that copy an example machine leave out Python's
+  caches, which a parallel worker could be writing as it was copied. A line in the table's docs
+  is wrapped, so lint passes again.
+
 ## 0.4.17 (2026-12-31)
 
 - **The last game's scores stay as machine variables,** MPF's `player1_score`, `player2_score`…,

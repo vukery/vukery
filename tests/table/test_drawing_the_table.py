@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.helpers import needs_a_screen
+from tests.helpers import NOT_COPIED, needs_a_screen
 from vukery.testing import GameRig, expect
 
 COMETS = Path(__file__).parents[2] / "examples" / "comets"
@@ -51,7 +51,7 @@ def drawn(tmp_path):
     import pyglet
 
     needs_a_screen()
-    shutil.copytree(COMETS, tmp_path / "comets", ignore=shutil.ignore_patterns("data", "log"))
+    shutil.copytree(COMETS, tmp_path / "comets", ignore=NOT_COPIED)
     window = pyglet.window.Window(1200, 800, visible=False)
     drawn = Drawn(window, tmp_path / "comets")
     drawn.rig.start_game()

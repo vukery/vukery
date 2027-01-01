@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers import NOT_COPIED
 from vukery.testing import expect
 
 pytest_plugins = ["pytester"]
@@ -33,7 +34,7 @@ def describe_the_machine():
 @pytest.fixture
 def machine(pytester):
     shutil.copytree(BASIC / "config", pytester.path / "config")
-    shutil.copytree(BASIC / "modes", pytester.path / "modes")
+    shutil.copytree(BASIC / "modes", pytester.path / "modes", ignore=NOT_COPIED)
     pytester.makepyfile(**{"tests/test_machine": SPECS})
     pytester.makeini("[pytest]\ndescribe_prefixes = describe_\n")
     return pytester
