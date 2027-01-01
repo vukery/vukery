@@ -134,6 +134,17 @@ def describe_a_ball_save():
         expect(game.mode("frenzy").save.is_enabled).to_be_false()
         game.stop()
 
+    def it_serves_a_ball_it_kept_back_when_its_mode_stops(tmp_path):
+        game = _rig(tmp_path, 'save = BallSave(balls=-1, delayed_eject_events="callout_done")')
+        _start(game)
+        game.drain()
+        game.advance(2)
+        expect(game.machine.trough().balls).to_equal(3)      # kept back for the callout
+        game.post("frenzy_over")
+        game.advance(1)
+        expect(game.machine.trough().balls).to_equal(2)      # the mode's over: it's served
+        game.stop()
+
     def it_can_wait_for_the_mode(tmp_path):
         game = _rig(tmp_path, "save = BallSave(active_time=5, will_start_with_mode=False)")
         _start(game)

@@ -160,6 +160,9 @@ class BallSave(Part[BallSaveDevice]):
     ``early_save_events``: an event (an outlane) that serves the new ball at once, while the
     ball's still on its way down (MPF's ``early_ball_save_events``).
 
+    ``delayed_eject_events``: a saved ball waits in the trough for one of these (the callout that
+    goes with it ending), or for the mode to stop.
+
     ``show`` plays while its clock runs (``flash("l_shoot_again")``, say), twice as fast for the
     hurry-up, and stops for the grace period. It plays a step over the mode's own lights: a shoot
     again light the mode keeps on for an extra ball comes back once the save is over."""
@@ -175,6 +178,7 @@ class BallSave(Part[BallSaveDevice]):
         eject_delay: float = 0.0,
         timer_start_events: str | tuple[str, ...] = (),
         early_save_events: str | tuple[str, ...] = (),
+        delayed_eject_events: str | tuple[str, ...] = (),
         show: Any = None,
         will_start_with_mode: bool = True,
         name: str = "",
@@ -195,6 +199,7 @@ class BallSave(Part[BallSaveDevice]):
             "eject_delay": f"{eject_delay}s",
             "timer_start_events": list(_names(timer_start_events)),
             "early_save_events": list(_names(early_save_events)),
+            "delayed_eject_events": list(_names(delayed_eject_events)),
         }
         self.will_start_with_mode = will_start_with_mode
         self.device_name = name
@@ -232,7 +237,9 @@ class BallSave(Part[BallSaveDevice]):
             self.__get__(mode, type(mode)).enable()
 
     def mode_stopped(self, mode: Mode) -> None:
-        self.__get__(mode, type(mode)).disable()
+        device = self.__get__(mode, type(mode))
+        device.disable()
+        device.delayed_eject()      # a ball it saved isn't kept from the game (MPF's)
 
 
 class BallHold(Part[BallHoldDevice]):

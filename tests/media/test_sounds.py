@@ -288,6 +288,14 @@ def describe_sounds():
             expect([played[each] for each in stopped]).to_equal(["callout"])
             expect(list(played.values())).to_equal(["callout", "boom"])  # the delayed one never
 
+        def it_stops_every_sound_on_every_track(game):  # MPF: __all__, stop_all_sounds
+            _base(game).play_sound("callout")
+            _base(game).play_sound("boom")
+            _base(game).stop_sound(track="__all__")
+            stopped = [m["id"] for m in _sent(game, "stop")]
+            played = {m["id"]: m["sound"] for m in _sent(game, "play")}
+            expect(sorted(played[each] for each in stopped)).to_equal(["boom", "callout"])
+
         def it_refuses_a_track_it_doesnt_have(game):
             with pytest.raises(ConfigError, match="no sound track named 'levelup'"):
                 _base(game).stop_sound(track="levelup")

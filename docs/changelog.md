@@ -8,6 +8,18 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.15<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A ball save can hold the saved ball until an event,** MPF's `delayed_eject_events`
+  (`BallSave(delayed_eject_events="callout_done")`): the callout finishes before the ball comes
+  back. If its mode stops first, the ball is served then.
+- **Actors fade in and out:** `.enters("fade", seconds=2)` and `.exits("fade")` (MPF: a `fade`
+  transition). A scene of actors fades as one; `show_scene(enters=)` still only slides.
+- **`self.stop_sound(track="__all__")` stops every sound on every track,** music too (MPF's
+  `track_player` `__all__`).
+- **Docs:** music that starts on an event is a small mode of its own (the recipe is on the
+  sound page), and a film's soundtrack is a sound of its own, played at the volume it needs.
+
 ## 0.4.15 (2026-12-31)
 
 - **Docs: [Designing the table (vuk playground)](tools/playground.md),** a page of its own for

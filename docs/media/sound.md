@@ -86,7 +86,8 @@ name), over its `fade_out`; `self.stop_sound("base_bgm", fade_out=0.75)` takes
 another. One still waiting on its `delay` doesn't play.
 `self.stop_sound(track="voice")` stops every sound on a track, whichever mode
 played it (MPF's `track_player` `stop_all_sounds`), when a mission's time runs
-out. **When a mode stops, its sounds stop** or finish the loop they're on,
+out; `self.stop_sound(track="__all__")` stops every sound on every track, music
+too (MPF's `__all__`), as the lights go out. **When a mode stops, its sounds stop** or finish the loop they're on,
 as each sound's `mode_end_action` says, and its delayed sounds don't play.
 
 `self.set_sound_volume("base_bgm", 1.2)` changes how loud it is while it
@@ -167,6 +168,19 @@ It loops until its mode stops, or a mode above it has music (or `Music()`, for
 quiet). Of two modes at the same priority, the one that started last is heard.
 On the mode, `self.music.is_heard` says whether it is. Anything else that loops
 through a mode (a crowd, the sea) is a `play_sound` with `loops=-1`.
+
+**Music that starts on an event** (a step of an intro's show, in MPF) is a small
+mode of its own, holding only the `Music`, started by that event (`start_on`)
+at a priority above the mode it plays for, and stopped with it (`stop_on`).
+
+```python
+class HeistMusic(Mode):
+    priority = 310                    # above the heist's own, 300
+    start_on = "heist_intro_done"
+    stop_on = "mode_heist_stopped"
+
+    music = Music("heist_theme")
+```
 
 ### Crossfades
 
@@ -402,6 +416,7 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `sound_player: event: sound_name` | the mode's [`sounds`](#what-things-sound-like) table, `{"event": "sound_name"}`, or `self.play_sound("sound_name")` in a handler |
 | `sound_player` `action: stop` | `self.stop_sound("sound_name")` |
 | `track_player` `action: stop_all_sounds` | `self.stop_sound(track="voice")` |
+| `track_player` `__all__:` `action: stop_all_sounds` | `self.stop_sound(track="__all__")` |
 | `sound_player` `{condition}` | an `if` in the handler |
 | a pool's sound with a condition (`sounds: a{current_player.x==4}, b`) | `self.play_sound([...])`, the list built with `if`s |
 | `assets: sounds:` and `sounds/` folders | `assets/sounds/`, every file a sound |

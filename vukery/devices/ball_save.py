@@ -12,6 +12,9 @@ in play (``is_last_ball_only``). It's disabled by its ``disable_events``
 An ``early_save_events`` event (MPF's ``early_ball_save_events``: an outlane) serves the new ball
 at once, while the ball is still on its way down; the next ball to drain is the one it saved.
 
+With ``delayed_eject_events``, a saved ball waits in the trough until one of them (a callout that
+ends), or until its mode stops, instead of ``eject_delay``'s fixed wait.
+
 Events, MPF's: ``ball_save_<name>_enabled``, ``_timer_start``, ``_hurry_up``,
 ``_grace_period``, ``_saving_ball`` (``balls``, ``early_save``), ``_disabled``.
 """
@@ -40,9 +43,10 @@ SETTINGS = {
     "disable_events",
     "timer_start_events",
     "early_save_events",
+    "delayed_eject_events",
     "is_debugging",
 }
-LATER = {"source_playfield", "ball_locks", "delayed_eject_events"}
+LATER = {"source_playfield", "ball_locks"}
 
 
 def _ms_or_seconds(value: Any, where: str) -> float:
@@ -66,6 +70,7 @@ class BallSaveConfig:
     disable_events: tuple[str, ...] = ("ball_will_end", "service_mode_entered")
     timer_start_events: tuple[str, ...] = ()
     early_save_events: tuple[str, ...] = ()
+    delayed_eject_events: tuple[str, ...] = ()   # saved balls wait for one of these
 
     @classmethod
     def from_yaml(cls, name: str, data: dict[str, Any]) -> BallSaveConfig:
@@ -98,14 +103,25 @@ class BallSaveConfig:
                 data.get("early_save_events"),
                 f"{where}: early_save_events",
             ),
+            delayed_eject_events=names(
+                data.get("delayed_eject_events"),
+                f"{where}: delayed_eject_events",
+            ),
         )
-        if both := sorted(set(config.timer_start_events) & set(config.enable_events)):
-            raise ConfigError(
-                f"{where}: {', '.join(both)} is in both enable_events and timer_start_events; "
-                "the timer can't start on the event that enables it: "
-                "leave it out of timer_start_events"
-            )
-        return config
+        return _checked(config, where)
+
+
+def _checked(config: BallSaveConfig, where: str) -> BallSaveConfig:
+    """A ball save's settings that can't go together."""
+    if config.delayed_eject_events and config.eject_delay:
+        raise ConfigError(f"{where}: eject_delay or delayed_eject_events, not both")
+    if both := sorted(set(config.timer_start_events) & set(config.enable_events)):
+        raise ConfigError(
+            f"{where}: {', '.join(both)} is in both enable_events and timer_start_events; "
+            "the timer can't start on the event that enables it: "
+            "leave it out of timer_start_events"
+        )
+    return config
 
 
 class _Saving(RenamedState, Logs):
@@ -119,6 +135,7 @@ class _Saving(RenamedState, Logs):
     name: str
     machine: Machine
     saves_remaining: int
+    held: int = 0       # saved balls waiting for one of its delayed_eject_events
 
     def disable(self) -> None:
         raise NotImplementedError     # the ball save's
@@ -157,7 +174,9 @@ class _Saving(RenamedState, Logs):
             self._used(saving)
 
     def _serve_after_delay(self, balls: int) -> None:
-        if self.config.eject_delay > 0:
+        if self.config.delayed_eject_events:
+            self.held += balls
+        elif self.config.eject_delay > 0:
             self.machine.clock.call_later(self.config.eject_delay, self._serve, balls)
         else:
             self._serve(balls)
@@ -166,6 +185,15 @@ class _Saving(RenamedState, Logs):
         self.saves_remaining -= saves
         if self.saves_remaining <= 0:
             self.disable()
+
+    def delayed_eject(self) -> None:
+        """Serve the saved balls waiting for one of its ``delayed_eject_events`` (MPF's)."""
+        balls, self.held = self.held, 0
+        if balls:
+            self._serve(balls)
+
+    def _on_delayed_eject_event(self, **_: Any) -> None:
+        self.delayed_eject()
 
     def _serve(self, balls: int) -> None:
         """MPF: a new ball to the playfield, waiting in the plunger lane unless
@@ -224,15 +252,17 @@ class BallSave(_SavingEarly):
         self._listen()
 
     def _listen(self) -> None:
-        events, config = self.machine.events, self.config
-        for event in config.enable_events:
-            events.add_handler(event, self._on_enable_event)
-        for event in config.disable_events:
-            events.add_handler(event, self._on_disable_event, priority=1)
-        for event in config.timer_start_events:
-            events.add_handler(event, self._on_timer_start_event, priority=9)
-        for event in config.early_save_events:
-            events.add_handler(event, self._on_early_save_event)
+        config = self.config
+        listening = (
+            (config.enable_events, self._on_enable_event, 1),
+            (config.disable_events, self._on_disable_event, 1),
+            (config.timer_start_events, self._on_timer_start_event, 9),
+            (config.early_save_events, self._on_early_save_event, 1),
+            (config.delayed_eject_events, self._on_delayed_eject_event, 1),
+        )
+        for events, handler, priority in listening:
+            for event in events:
+                self.machine.events.add_handler(event, handler, priority=priority)
 
     def _on_enable_event(self, **_: Any) -> None:
         self.enable()

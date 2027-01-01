@@ -50,6 +50,7 @@ ball_saves:                       # smells fine: MPF's YAML, shown here; a game 
     balls: 1                      # -1: any number (default: 1)
     is_last_ball_only: false      # only the last ball in play (multiball) (default: false)
     eject_delay: 0ms              # wait before serving the new ball (default: 0)
+    delayed_eject_events: []      # or wait for one of these, not both (default: none)
     is_auto_launch: true          # the new ball goes to the trough's eject target (default: true)
     enable_events: ball_started   # default: none
     disable_events: ball_will_end, service_mode_entered   # default: these two

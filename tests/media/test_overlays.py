@@ -183,3 +183,7 @@ def describe_showing_an_overlay():
     def it_cant_push_the_scene_out(rig):
         with pytest.raises(ValueError, match="is an overlay"):
             rig.mode("start_screen").show_scene("score", is_overlay=True, enters="right")
+
+    def it_leaves_fading_in_to_the_actors(rig):
+        with pytest.raises(ValueError, match="its actors fade in"):
+            rig.mode("start_screen").show_scene("score", enters="fade")

@@ -444,6 +444,11 @@ class _Showing(_State):
         on the display); overlays go over one another by priority. Its background, if it has one,
         is drawn in its place, and only there.
         """
+        if enters == "fade":
+            raise ValueError(
+                f"Scene {scene_name(scene)!r}: a scene slides in; its actors fade in "
+                "(.enters(\"fade\"), or a Scene of them that does)"
+            )
         if is_overlay and enters:
             raise ValueError(
                 f"Scene {scene_name(scene)!r} is an overlay: it can't push the display's scene out "
@@ -590,7 +595,7 @@ class _Playing(_Showing):
     ) -> None:
         """Stop a sound (or a pool's) this mode played, over ``fade_out`` seconds (its own, by
         default). ``track=``, instead: every sound on that track, whichever mode played it (MPF's
-        ``track_player`` ``stop_all_sounds``)."""
+        ``track_player`` ``stop_all_sounds``); ``track="__all__"``, every sound on every track."""
         media = self.machine.media
         match media, sound, track:
             case None, _, _:
