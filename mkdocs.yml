@@ -104,6 +104,7 @@ nav:
       - The vuk command: tools/cli.md
       - The dashboard (vuk me): tools/dashboard.md
       - Balls on the playfield: tools/table.md
+      - Designing the table (vuk playground): tools/playground.md
       - Replaying a game (vuk over): tools/over.md
       - What smells: tools/smells.md
       - What survives: tools/survives.md

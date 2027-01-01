@@ -192,40 +192,12 @@ playfield, sizes are in playfield widths and angles are in degrees.
 ### Editing the design in 3D: `vuk playground`
 
 `vuk playground` opens the design in vukery-pg, an editor that draws the table in 3D over your
-playfield picture. It's a package of its own, [on GitHub](https://github.com/vukery/vukery-pg):
-install it into the game, and `vuk playground` finds it. Without it, `vuk playground` says how
-to get it.
-
-```console
-uv add --dev "vukery-pg @ git+https://github.com/vukery/vukery-pg@main"
-uv run vuk playground
-```
-
-| | |
-|---|---|
-| Drag | a part, to move it; a point of the picked wall, slingshot, ramp or gate, to move just that point. It snaps to a grid, 0.025 widths apart, shown while it moves |
-| The palette, or 1 to 9 | chooses a part to add: a wall, a slingshot, a pop bumper, a target, a drop target, a rollover, a spinner, a gate or a ramp. It follows the mouse over the playfield |
-| Click | places the chosen part there |
-| R, ⇧R | turns the picked part anticlockwise, clockwise: 15° at a time, or 1° not snapping |
-| =, - | makes the picked part bigger, smaller |
-| Delete | removes the picked part |
-| G | snaps to the grid, or stops |
-| Drag where there's no part, or right-drag | orbits the table; with shift (or the middle button), pans. A trackpad needs no second button |
-| Scroll, arrows | zooms; orbits |
-| F, T | looks from the front; from straight above |
-| Esc | stops adding; lets go of the picked part |
-| ⌘Z, ⇧⌘Z | undoes and redoes (Ctrl on Linux) |
-| ⌘S | saves the design and draws its maps, as `vuk out` does |
-| P | saves, and plays the game in `vuk me` |
-| H | hides the help |
-
-It writes the design over, one line a part, so comments you add to it by hand are lost. New
-parts are named for their kind (`pops_1`): rename them in the file for now. Not yet: heights,
-flippers and devices, and the switch and coil names from your config.
+playfield picture, places the game's flippers, ball start and drain, and plays a ball on it:
+see [Designing the table](playground.md).
 
 A setting `vuk out` doesn't know is an error, and it says which. The design draws only the
-maps, for now: plastics (`<level>_over.png`), the playfield's picture and the `table:` section
-are still yours to make.
+maps, for now: plastics (`<level>_over.png`) and the playfield's picture are still yours to
+make.
 
 ## `table:` in `config/environments/development.yaml`
 

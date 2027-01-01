@@ -103,7 +103,7 @@ VUK_LOG=debug vuk us
 | `vuk update` | **works** | Brings a game from git up to its newest release (or `main`'s tip, with no releases yet), as the maintenance menu's [UPDATE](../modes/built-in/maintenance.md#update) does, then vukery-os on a machine that runs it (for the next power-on). Restart the game to run it. | |
 | `vuk in CODE` | **works** | Sends the game (and your SSH keys) to a machine that [vukery-os](../running/vukery-os.md) is installing: type the code its screen shows. It checks the machine's key against the code, then copies over SSH and brings back the machine's deploy key. `vuk in CODE ADDRESS` if `vukery-installer.local` isn't found. | |
 | `vuk over` | **works** | Pulls a game the machine recorded and plays it again here, on virtual time, with its log: see [Replaying a game](over.md). `--list` lists them; `--logs` also pulls the machine's log for the game. | |
-| `vuk playground` | **works**, with vukery-pg installed | Opens the table's design in [vukery-pg](table.md#editing-the-design-in-3d-vuk-playground), an editor in 3D, a package of its own: moving, adding and removing parts, and saving them with their maps. Without it, says how to get it. | |
+| `vuk playground` | **works**, with vukery-pg installed | Opens the table's design in [vukery-pg](playground.md), an editor in 3D, a package of its own: drawing and shaping the parts, placing the flippers, ball start and drain, playing a ball, and saving the design with its maps. Without it, says how to get it. | |
 | `vuk out` | **works** | Draws each level's map in `assets/table/`, for [balls on the playfield](table.md), from the table's design, `assets/table/design.yaml`: see [Drawing the maps from a design](table.md#drawing-the-maps-from-a-design-vuk-out). | |
 | `vuk with` | **works** | A Python prompt in the running game, or `vuk with FILE` to run a script in it: see [below](#vuk-with) | `mpf service` |
 | `vuk around scan` | planned | Lists boards and firmware | `mpf hardware scan` |
@@ -187,7 +187,7 @@ print(machine.game.player.score)
 | Option | What it does |
 |---|---|
 | `-C DIR` | The game folder (default: the current folder) |
-| `--version` | Print vukery's version (`vukery <!--version-->0.4.14<!--/version-->`) |
+| `--version` | Print vukery's version (`vukery <!--version-->0.4.15<!--/version-->`) |
 
 ## Coming from MPF
 

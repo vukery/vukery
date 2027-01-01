@@ -6,7 +6,14 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.14<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.15<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.15 (2026-12-31)
+
+- **Docs: [Designing the table (vuk playground)](tools/playground.md),** a page of its own for
+  vukery-pg's editor: its tools (move, rotate, scale, smooth corners, erase, rubber), the parts,
+  the game's flippers, ball start and drain it places, playing a ball with the plunger and the
+  flipper keys, and saving.
 
 ## 0.4.14 (2026-12-31)
 
