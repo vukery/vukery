@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.17<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.18<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.18 (2026-12-31)
 
 - **Specs: a flaky failure fixed.** The specs that copy an example machine leave out Python's
   caches, which a parallel worker could be writing as it was copied. A line in the table's docs
