@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.18<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.19<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.19 (2026-12-31)
 
 - **A multiball's `shoot_again=-1` gives every ball back until it's stopped** (MPF's `-1`): the
   mode ending, say. The docs say a mode's multiball is enabled before `mode_start`, so `start()`
