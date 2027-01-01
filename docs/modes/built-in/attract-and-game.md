@@ -81,7 +81,8 @@ How many balls and players are the `game:` section's `balls_per_game` and
 `max_players`, and the operator's `balls_per_game` setting.
 
 `self.machine.game` is the game while one is on. It tells `players` (each a
-`Player`), `player` (whose turn it is), `balls_in_play`, `is_tilted` and
+`Player`), `player` (whose turn it is), `balls_in_play` (the ball being served
+counts from `ball_starting` on), `is_tilted` and
 `is_slam_tilted` (set by [tilt](tilt.md)) and `id` (when it started, as the log
 names it).
 

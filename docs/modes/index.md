@@ -193,6 +193,37 @@ def low(self, event):
     self.play_sound(event)
 ```
 
+### Holding a queue event
+
+Some events wait for their handlers before going on: they're *queue events*, marked
+"(queue)" where they're listed, such as `ball_ending`, `mode_<name>_starting` and
+`balldevice_<name>_ball_eject_attempt`. A handler that takes `queue` can hold one with
+`queue.wait()`, and lets it go on with `queue.clear()`, then or later. This is MPF's
+`queue_relay_player`: a store open while a ball is waiting to be served keeps it in the
+trough until the store closes:
+
+```python
+class Store(Mode):
+    start_on = "store_open"
+    stop_on = "store_closed"
+    held = None
+
+    @on.event("balldevice_bd_trough_ball_eject_attempt")
+    def hold_the_ball(self, queue):
+        queue.wait()                      # the trough waits, ball and all...
+        self.held = queue
+
+    def mode_stop(self):
+        if self.held:
+            self.held.clear()             # ...until the store closes
+```
+
+A held event stays held after the mode's handlers are gone, so the mode that holds it
+lets it go as it stops. `queue.is_waiting` says whether it's still held. To post a
+queue event of your own (MPF's `queue_event_player`), use
+`self.machine.events.post_queue(name, callback=...)`: the callback runs once every
+handler has let it go.
+
 A method that runs on both events and switches takes a decorator of each. A switch can have a handler and a
 scoring entry in the same mode. [Banks and ladders](groups.md),
 declared on a mode like its `scoring`, light inserts for each player, and its
@@ -410,4 +441,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 | `mode: priority: 200` | `priority = 200` |
 | `start_events` / `stop_events` | `start_on` / `stop_on` |
 | `event_player` | `self.post(...)` |
+| `queue_relay_player` | a handler that takes `queue` and holds it ([Holding a queue event](#holding-a-queue-event)) |
+| `queue_event_player` | `self.machine.events.post_queue(name, callback=...)` |
 | `CustomCode` | a `Mode`, often with `is_game = False` |

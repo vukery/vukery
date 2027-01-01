@@ -125,25 +125,79 @@ class _Players(BuiltIn, built_in=True):
             variables.remove(f"player{number}_score")
 
 
-class _Turns(_Players, built_in=True):
-    """The game's loop: each player's turn, a ball at a time, until the last player's last ball."""
+class _Balls(_Players, built_in=True):
+    """A ball: it starts, it's served, and it ends."""
 
-    id: str | None = None   # when it started, for the log: 2026-12-18-213004
     _ball_over: asyncio.Event | None = None
     balls_in_play: int
-    is_ending: bool
-    is_slam_tilted: bool
     is_ball_ending: bool
-
-    @property
-    def balls_per_game(self) -> int:
-        """The operator's ``balls_per_game`` setting (the game's ``balls_per_game`` by default)."""
-        return int(self.machine.settings.get("balls_per_game"))
 
     def _ball_over_event(self) -> asyncio.Event:
         if self._ball_over is None:
             self._ball_over = asyncio.Event()
         return self._ball_over
+
+    async def _run_ball(self, extra_ball: bool = False) -> None:
+        events = self.machine.events
+        info = await self._start_ball(extra_ball)
+        ball_over = self._ball_over_event()
+        ball_over.clear()
+        await self._serve(info)
+        await events.post_async("ball_started", **info)
+        players = "single_player" if len(self.players) == 1 else "multi_player"
+        await events.post_async(f"{players}_ball_started")
+
+        await ball_over.wait()
+
+        await self._end_ball()
+
+    async def _end_ball(self) -> None:
+        events = self.machine.events
+        self.is_ball_ending = True
+        await events.post_async("ball_will_end")
+        # the ball's modes stop in here (ModeController)
+        await events.post_queue_async("ball_ending")
+        await events.post_async("ball_ended")
+
+    async def _serve(self, info: dict[str, Any]) -> None:
+        """The ball counts as in play from ``ball_starting`` on, so a multiball started there
+        counts its balls on top of it; then it waits in the plunger lane for the player (MPF)."""
+        has_trough = self.machine.trough() is not None
+        if has_trough:
+            self.machine.playfield.forget_requests()     # the last ball's
+            self.balls_in_play = 1
+        await self.machine.events.post_queue_async("ball_starting", **info)
+        if has_trough:
+            self.machine.playfield.add_ball(player_controlled=True)
+
+    async def _start_ball(self, extra_ball: bool) -> dict[str, Any]:
+        """The ball's number (an extra ball keeps it), the log, and ``ball_will_start``."""
+        events, player = self.machine.events, self._current()
+        self.is_ball_ending = False
+        if not extra_ball:
+            player.ball += 1
+        info: dict[str, Any] = {
+            "ball": player.ball,
+            "player": player.number,
+            "is_extra_ball": extra_ball,
+        }
+        extra = " (extra ball)" if extra_ball else ""
+        self.info_log("Player %d, ball %d%s", player.number, player.ball, extra)
+        await events.post_async("ball_will_start", **info)
+        return info
+
+
+class _Turns(_Balls, built_in=True):
+    """The game's loop: each player's turn, a ball at a time, until the last player's last ball."""
+
+    id: str | None = None   # when it started, for the log: 2026-12-18-213004
+    is_ending: bool
+    is_slam_tilted: bool
+
+    @property
+    def balls_per_game(self) -> int:
+        """The operator's ``balls_per_game`` setting (the game's ``balls_per_game`` by default)."""
+        return int(self.machine.settings.get("balls_per_game"))
 
     async def _run(self) -> None:
         events = self.machine.events
@@ -207,53 +261,6 @@ class _Turns(_Players, built_in=True):
         await events.post_async("player_turn_will_end", player=player, number=player.number)
         await events.post_queue_async("player_turn_ending", player=player, number=player.number)
         await events.post_async("player_turn_ended", player=player, number=player.number)
-
-    async def _run_ball(self, extra_ball: bool = False) -> None:
-        events = self.machine.events
-        info = await self._start_ball(extra_ball)
-        ball_over = self._ball_over_event()
-        ball_over.clear()
-        self._serve()
-        await events.post_async("ball_started", **info)
-        players = "single_player" if len(self.players) == 1 else "multi_player"
-        await events.post_async(f"{players}_ball_started")
-
-        await ball_over.wait()
-
-        await self._end_ball()
-
-    async def _end_ball(self) -> None:
-        events = self.machine.events
-        self.is_ball_ending = True
-        await events.post_async("ball_will_end")
-        # the ball's modes stop in here (ModeController)
-        await events.post_queue_async("ball_ending")
-        await events.post_async("ball_ended")
-
-    def _serve(self) -> None:
-        """MPF: the ball waits in the plunger lane for the player."""
-        if self.machine.trough() is not None:
-            self.machine.playfield.forget_requests()     # the last ball's
-            self.machine.playfield.add_ball(player_controlled=True)
-            self.balls_in_play = 1
-
-    async def _start_ball(self, extra_ball: bool) -> dict[str, Any]:
-        """The ball's number (an extra ball keeps it), the log, and the events before it's out."""
-        events, player = self.machine.events, self._current()
-        self.is_ball_ending = False
-        if not extra_ball:
-            player.ball += 1
-        info: dict[str, Any] = {
-            "ball": player.ball,
-            "player": player.number,
-            "is_extra_ball": extra_ball,
-        }
-        extra = " (extra ball)" if extra_ball else ""
-        self.info_log("Player %d, ball %d%s", player.number, player.ball, extra)
-        await events.post_async("ball_will_start", **info)
-        await events.post_queue_async("ball_starting", **info)
-        return info
-
 
 class Game(_Turns, built_in=True):
     """Core: a game can't replace it, only change it with a subclass (balls and players are in the

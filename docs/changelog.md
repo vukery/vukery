@@ -8,6 +8,15 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.19<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **The ball being served counts from `ball_starting` on.** A multiball a mode starts on
+  `ball_starting` counts its balls on top of it, instead of the game setting the count back
+  to 1 as it served: `balls=2, will_add=True` puts 3 balls in play, and `balls=2` 2.
+- **Docs: holding a queue event** (Modes): a handler that takes `queue` holds an event such as a
+  ball device's `balldevice_<name>_ball_eject_attempt` until it lets go, as MPF's
+  `queue_relay_player` did; `queue_event_player` is `events.post_queue`.
+
 ## 0.4.19 (2026-12-31)
 
 - **A multiball's `shoot_again=-1` gives every ball back until it's stopped** (MPF's `-1`): the
