@@ -90,7 +90,7 @@ gate, and a ball drained from anywhere.
 
 ```console
 cd examples/comets
-uv run vuk me          # enter plunges; F2 shows the maps, F3 edits the table, F4 hides the plastics
+uv run vuk me          # space plunges; F2 shows the maps, F3 edits the table, F4 hides the plastics
 uv run vuk you
 uv run python scripts/draw_table.py   # draw its pictures and maps again
 ```

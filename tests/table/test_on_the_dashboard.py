@@ -163,15 +163,15 @@ def describe_balls_on_the_dashboard():
         _, balls, _, _ = on_it
         expect(TableKeys(balls).press("shift+lshift")).to_be_false()
 
-    def it_plunges_harder_the_longer_enter_is_held(on_it):
+    def it_plunges_harder_the_longer_space_is_held(on_it):
         _, balls, _, clock = on_it
         keys = TableKeys(balls)
         lane = Spot("s_lane", 0.9, 0.3)      # lanes has no shooter lane: one, with a ball in it
         balls.play.setup.devices["bd_lane"] = Device("bd_lane", ("s_lane",), rests=lane)
         ball = balls.play.table.add(0.9, 0.3)
-        keys.press("enter")
+        keys.press("space")
         clock.now += 0.4
-        keys.release("enter")
+        keys.release("space")
         expect(ball.vy).to_equal(balls.play.setup.plunges / 2)
 
     def it_sends_the_switches_a_ball_rolls_over(on_it):

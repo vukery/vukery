@@ -1,6 +1,6 @@
 """The table's keys in vuk me (the ``table:`` section's ``keys``):
 
-- **The plunger** (enter), held: the longer, the harder the shot.
+- **The plunger** (space), held: the longer, the harder the shot.
 - **The nudges** (the arrow keys): every ball shoved; two within a second swing the tilt bob.
 - **The flippers** (left and right shift), for the flipper buttons the game's ``keyboard:``
   gives no key.

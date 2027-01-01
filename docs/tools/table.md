@@ -238,7 +238,7 @@ dashboard:
       c_diverter: {at: [0.4, 0.8], level: ramp}
     plunger: {speed: 4.5}
     pace: 0.8                     # of real time vuk me plays the table at (default: 0.8)
-    keys: {plunger: enter, nudge_left: left, nudge_right: right, nudge_up: up,
+    keys: {plunger: space, nudge_left: left, nudge_right: right, nudge_up: up,
            flip_left: lshift, flip_right: rshift}
 ```
 

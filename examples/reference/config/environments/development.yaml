@@ -48,7 +48,7 @@ dashboard:
       speed: 4.5                  # widths a second, pulled all the way back (default: 4.5)
     pace: 0.8                     # of real time vuk me plays the table at (default: 0.8)
     keys:                         # the table's keys in vuk me, and F2 shows the map
-      plunger: enter              # held to pull it back further (default: enter)
+      plunger: space              # held to pull it back further (default: space)
       nudge_left: left            # (default: left); twice in a second swings the tilt bob
       nudge_right: right          # (default: right)
       nudge_up: up                # (default: up)
