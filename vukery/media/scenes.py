@@ -74,6 +74,7 @@ __all__ = [
 ]
 
 SIDES = ("left", "right", "top", "bottom")
+MOVES = (*SIDES, "fade")    # an actor enters from a side, or fades in (and exits the same ways)
 LINE_HEIGHT = 1.2   # a text's lines apart, in its sizes
 
 
@@ -171,8 +172,8 @@ class Move:
     seconds: float = 0.3
 
     def __post_init__(self) -> None:
-        if self.side not in SIDES:
-            raise ConfigError(f"An actor enters and exits {', '.join(SIDES)}, not {self.side!r}")
+        if self.side not in MOVES:
+            raise ConfigError(f"An actor enters and exits {', '.join(MOVES)}, not {self.side!r}")
         if self.seconds <= 0:
             raise ConfigError(f"An entrance or exit takes some time, not {self.seconds}")
 
@@ -253,11 +254,11 @@ class Actor:
     appear: Appear | None = field(default=None, kw_only=True)
 
     def enters(self, side: str, seconds: float = 0.3) -> Self:
-        """Slide in from ``side`` when the scene appears."""
+        """Slide in from ``side`` when the scene appears, or fade in (``"fade"``)."""
         return _with(self, enter=Move(side, seconds))
 
     def exits(self, side: str, seconds: float = 0.3) -> Self:
-        """Slide out to ``side`` when the scene goes away."""
+        """Slide out to ``side`` when the scene goes away, or fade out (``"fade"``)."""
         return _with(self, exit=Move(side, seconds))
 
     def moves(  # smells fine: a game's words for a move, each by name

@@ -288,7 +288,9 @@ def intro():
   can be a moment late.
 - It takes `x`, `y`, `width`, `height` and `opacity` as an image does, and is sized the
   same way. It enters, exits, moves and blinks like any actor.
-- **Its own sound isn't played.** Play a sound as you show the scene.
+- **Its own sound isn't played.** Play a sound as you show the scene: the film's
+  soundtrack, saved as a sound of its own, at the volume it needs
+  (`self.play_sound("intro_film", volume=0.4)`, or `volume:` in `sounds.yaml`).
 - The media controller decodes it with the `ffmpeg` command, as it does
   sounds. H.264 is a good choice.
 - Its first pictures are ready before the machine starts, and again after each
@@ -467,6 +469,15 @@ Every actor (a text, or a placed scene with everything in it) can move:
 Sides are `left`, `right`, `top` and `bottom`. Entrances ease out, and exits
 ease in. While actors exit, they're drawn over the scene that replaced them;
 actors without an exit just disappear.
+
+`"fade"`, instead of a side, fades it in where it stands, or out (MPF: a `fade`
+transition). To fade a whole scene in, fade a scene of its actors, as the card
+below does. `show_scene(enters=)` only slides: it refuses `"fade"`.
+
+```python
+card = Scene(Image("card"), Text("{player.name}", y=0.2))
+Scene(card.enters("fade", seconds=2).exits("fade", seconds=0.5))
+```
 
 ### Sliding from one scene to the next
 

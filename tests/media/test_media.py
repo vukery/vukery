@@ -155,6 +155,31 @@ def describe_scenes():
         expect(_texts(state)).to_equal([("NEXT", 0.5, 0.5)])
         expect(state.leaving).to_equal({})
 
+    def it_fades_an_actor_in_where_it_stands():  # MPF: a fade transition
+        clock = Clock()
+        state = MediaState(now=clock)
+        state.apply(welcome(Scene(Text("A"))))
+        state.scenes["card"] = Scene(Text("CARD").enters("fade", seconds=2)).to_data()
+        state.apply({"type": "show", "display": "main", "scene": "card"})
+        expect(state.draws("main")).to_equal([])                     # not seen at all yet
+        clock.time = 1.0
+        text = state.draws("main")[0]
+        expect((text.x, text.y)).to_equal((0.5, 0.5))
+        expect(text.opacity).to_be_close_to(0.5)
+        clock.time = 2.0
+        expect(state.draws("main")[0].opacity).to_equal(1.0)
+
+    def it_fades_an_actor_out_over_the_next_scene():
+        clock = Clock()
+        state = MediaState(now=clock)
+        state.apply(welcome(Scene(Text("BYE").exits("fade", seconds=1))))
+        state.scenes["next"] = Scene().to_data()
+        state.apply({"type": "show", "display": "main", "scene": "next"})
+        clock.time = 0.25
+        expect(state.draws("main")[0].opacity).to_be_close_to(0.75)
+        clock.time = 1.0
+        expect(state.draws("main")).to_equal([])
+
     def it_moves_a_whole_nested_scene_with_its_exit():
         clock = Clock()
         state = MediaState(now=clock)

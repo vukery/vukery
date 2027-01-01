@@ -20,7 +20,13 @@ from vukery.core.yaml_values import mapping
 from vukery.media.scenes import LINE_HEIGHT
 
 # where an actor comes from or goes to, in display fractions: one display away
-OFFSTAGE = {"left": (-1.0, 0.0), "right": (1.0, 0.0), "top": (0.0, 1.0), "bottom": (0.0, -1.0)}
+OFFSTAGE = {
+    "left": (-1.0, 0.0),
+    "right": (1.0, 0.0),
+    "top": (0.0, 1.0),
+    "bottom": (0.0, -1.0),
+    "fade": (0.0, 0.0),     # it stays put, and fades in or out instead
+}
 # seconds: an image drawn longer ago than this is on a scene that has come up again: no crossfade
 FRESH = 0.25
 # an actor's numbers that can be live values, read as it's drawn
@@ -378,10 +384,18 @@ def _turned(
     return pivot[0] + turned_x / aspect, pivot[1] + turned_y
 
 
-def _later(placed: tuple[float, float, _Clock], after: float) -> tuple[float, float, _Clock]:
+Placed = tuple[float, float, "_Clock", float]   # how far from its place, its clock, how visible
+
+
+def _later(placed: Placed, after: float) -> Placed:
     """A placement whose clock, for what's inside it, starts ``after`` seconds later."""
-    dx, dy, clock = placed
-    return dx, dy, replace(clock, since_shown=clock.since_shown - after)
+    dx, dy, clock, seen = placed
+    return dx, dy, replace(clock, since_shown=clock.since_shown - after), seen
+
+
+def _seen(move: dict[str, Any], p: float) -> float:
+    """How visible an actor is ``p`` of the way through fading in (or anything else: all)."""
+    return p if move["side"] == "fade" else 1.0
 
 
 def _shifted(item: Draw, dx: float, dy: float) -> Draw:
@@ -1062,49 +1076,51 @@ def _placement(
     actor: dict[str, Any],
     clock: _Clock,
     entrance: float,
-) -> tuple[float, float, _Clock] | None:
-    """How far an actor is from its place, entering or exiting, and the clock for what's inside it.
-    None: it's not drawn (it has exited, or it has no exit in a scene going away)."""
+) -> Placed | None:
+    """How far an actor is from its place, entering or exiting, the clock for what's inside it, and
+    how visible it is (fading). None: it's not drawn (it has exited, or it has no exit in a scene
+    going away)."""
     if clock.since_left is not None:
         return _exiting(actor, clock, clock.since_left)
     if entrance:
-        p = _ease_out(_progress(clock.since_shown, actor["enter"]))
+        p = _progress(clock.since_shown, actor["enter"])
         far = OFFSTAGE[actor["enter"]["side"]]
-        return far[0] * (1 - p), far[1] * (1 - p), clock
-    return 0.0, 0.0, clock
+        left = 1 - _ease_out(p)
+        return far[0] * left, far[1] * left, clock, _seen(actor["enter"], p)
+    return 0.0, 0.0, clock, 1.0
 
 
 def _exiting(
     actor: dict[str, Any],
     clock: _Clock,
     since_left: float,
-) -> tuple[float, float, _Clock] | None:
+) -> Placed | None:
     if "exit" not in actor:
         # a scene without an exit of its own: what's inside it with exits still goes
-        return (0.0, 0.0, clock) if actor.get("type") == "scene" else None
+        return (0.0, 0.0, clock, 1.0) if actor.get("type") == "scene" else None
     p = _progress(since_left, actor["exit"])
     if p >= 1:
         return None
     far = OFFSTAGE[actor["exit"]["side"]]
     inside = _Clock(clock.since_shown, None, clock.entering)   # everything inside moves with it
-    return far[0] * _ease_in(p), far[1] * _ease_in(p), inside
+    return far[0] * _ease_in(p), far[1] * _ease_in(p), inside, _seen(actor["exit"], 1 - p)
 
 
 def _spot(
     actor: dict[str, Any],
     t: float,
     frame: _Frame,
-    placed: tuple[float, float, _Clock],
+    placed: Placed,
 ) -> _Spot | None:
     """Where an actor is ``t`` seconds after it entered, and how visible. None: blinked off
     (nothing inside it shows either)."""
+    dx, dy, clock, faded = placed
     own = min(max(float(actor.get("opacity", 1.0)), 0.0), 1.0)
-    seen = frame.opacity * own * _opacity(actor, t) * _appearing(actor, t)
+    seen = frame.opacity * own * faded * _opacity(actor, t) * _appearing(actor, t)
     if seen <= 0:
         return None
     ax, ay = _moved(actor, t)
     cx, cy, width, height = frame.region
-    dx, dy, clock = placed
     return _Spot(cx + (ax - 0.5) * width + dx, cy + (ay - 0.5) * height + dy, t, seen, clock)
 
 
