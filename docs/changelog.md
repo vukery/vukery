@@ -8,6 +8,11 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.20<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`vuk me` plunges with space,** as vukery-pg does: hold it to pull the plunger back, and let
+  go. It was enter. A machine's `table: keys: plunger:` still picks its own.
+
 ## 0.4.20 (2027-01-01)
 
 - **The ball being served counts from `ball_starting` on.** A multiball a mode starts on

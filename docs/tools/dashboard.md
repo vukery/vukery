@@ -41,7 +41,7 @@ take whatever width is left.
 Point at a switch, light or segment display on them to see its name.
 
 **[Balls on the playfield](table.md)** roll on it, flipped by the flipper keys, when the game
-has a map of its playfield, or is on vukery's own picture: plunge with enter, nudge with the
+has a map of its playfield, or is on vukery's own picture: plunge with space, nudge with the
 arrow keys, and drag a ball anywhere. They hit the switches they roll over, so a whole game
 plays without a click.
 

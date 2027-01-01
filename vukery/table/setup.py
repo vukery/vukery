@@ -21,7 +21,7 @@ pointing right (90 is up the table).
         s_target: {radius: 0.03}
         s_coin: false                    # placed, but not on the table
       plunger: {speed: 4.5}
-      keys: {plunger: enter, nudge_left: left, nudge_right: right, nudge_up: up}
+      keys: {plunger: space, nudge_left: left, nudge_right: right, nudge_up: up}
 
 - **A flipper** follows the machine's flipper by its name, or ``follows``: up while its button's
   held and the game has it on. Several can follow one.
@@ -44,7 +44,7 @@ from vukery.table.flipper import Flipper, FlipperShape
 from vukery.table.parts import RUBBER, Parts, parts
 from vukery.table.table import Spot
 
-KEYS = {"plunger": "enter", "nudge_left": "left", "nudge_right": "right", "nudge_up": "up",
+KEYS = {"plunger": "space", "nudge_left": "left", "nudge_right": "right", "nudge_up": "up",
         "flip_left": "lshift", "flip_right": "rshift"}
 FLIPS = {"flip_left": "left_flipper", "flip_right": "right_flipper"}   # the switches' tags
 OFF_TABLE = frozenset({"start", "tilt", "slam_tilt", "tilt_warning", "coin", "service"})
