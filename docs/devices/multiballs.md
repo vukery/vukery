@@ -24,7 +24,9 @@ class Grooveline(Mode):
 ```
 
 It starts as the mode does, and stops giving balls back as it stops; `will_start_with_mode=False` leaves
-that to the mode. **When it ends, so does the mode,** unless `will_stop_mode=False`: a mode that
+that to the mode: it's enabled before `mode_start`, so `self.multiball.start()` works there, or
+any time after while the mode runs. `shoot_again=-1` gives every ball back until it's stopped
+(MPF's `-1`), the mode ending, say. **When it ends, so does the mode,** unless `will_stop_mode=False`: a mode that
 goes on with one ball (a wizard mode's last stage, say) says so. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
 Times are in seconds.
@@ -152,7 +154,7 @@ multiball.reset()         # off, and one still going is over for this ball
 | `balls` | (required) | at least 2, or 1 with `will_add` |
 | `will_add` | `false` | `true`: `balls` more than are in play, instead of that many in all |
 | `ball_locks` | | ball devices to take balls from first (through a lock that holds them) |
-| `shoot_again` | `10s` | |
+| `shoot_again` | `10s` | `0`: not at all; `-1`: until it's stopped |
 | `hurry_up_time` | `0` | before shoot again ends |
 | `grace_period` | `0` | after it ends |
 | `start_events` | | |

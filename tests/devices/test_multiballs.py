@@ -146,6 +146,18 @@ def describe_shoot_again():
         finally:
             rig.stop()
 
+    def it_gives_balls_back_until_its_stopped_with_shoot_again_below_0(tmp_path):  # MPF: -1
+        rig = _rig(tmp_path, _devices, _multiballs(shoot_again=-1, stop_events="stop_mb"))
+        try:
+            rig.start_game()
+            rig.post("start_mb")
+            rig.advance(600)
+            expect(rig.machine.multiballs["mb"].is_shooting_again).to_be_true()
+            rig.post("stop_mb")
+            expect(rig).to_have_posted("multiball_mb_shoot_again_ended")
+        finally:
+            rig.stop()
+
 
 def _adding(tmp_path, **settings):
     rig = _rig(tmp_path, _devices, _multiballs(add_a_ball_events="add_mb", **settings))
