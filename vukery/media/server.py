@@ -495,17 +495,25 @@ class _Sounding(_Playing):
 
     def stop_track(self, track: str, fade_out: float | None = None) -> None:
         """Stop every sound on a track, whichever mode played it, over ``fade_out`` seconds (each
-        sound's own, by default); and those waiting on their ``delay`` won't play."""
-        if track not in self.machine.sounds.tracks:
-            tracks = ", ".join(self.machine.sounds.tracks)
-            raise ConfigError(f"There's no sound track named {track!r} ({tracks})")
-
+        sound's own, by default); and those waiting on their ``delay`` won't play. ``"__all__"``:
+        every track (MPF's)."""
+        tracks = self._tracks(track)
         for delayed in self._delayed.values():
-            self._unwait([w for w in delayed if w.track == track], delayed)
+            self._unwait([w for w in delayed if w.track in tracks], delayed)
         for mine in self._sounds.values():
-            for played in [p for p in mine if p.sound.track == track]:
+            for played in [p for p in mine if p.sound.track in tracks]:
                 mine.remove(played)
                 self._stop(played, fade_out)
+
+    def _tracks(self, track: str) -> set[str]:
+        """The track named, or every one for ``"__all__"``."""
+        tracks = set(self.machine.sounds.tracks)
+        if track == "__all__":
+            return tracks
+        if track not in tracks:
+            names = ", ".join(self.machine.sounds.tracks)
+            raise ConfigError(f"There's no sound track named {track!r} ({names})")
+        return {track}
 
     @staticmethod
     def _unwait(waiting: list[_Waiting], delayed: list[_Waiting]) -> None:
