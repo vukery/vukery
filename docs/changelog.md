@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.16<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.17<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.17 (2026-12-31)
 
 - **The last game's scores stay as machine variables,** MPF's `player1_score`, `player2_score`…,
   set as a game ends and kept across restarts, for attract to read; a number with no player in
