@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.15<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.16<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.16 (2026-12-31)
 
 - **A ball save can hold the saved ball until an event,** MPF's `delayed_eject_events`
   (`BallSave(delayed_eject_events="callout_done")`): the callout finishes before the ball comes
