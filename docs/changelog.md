@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.19<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.20<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.20 (2027-01-01)
 
 - **The ball being served counts from `ball_starting` on.** A multiball a mode starts on
   `ball_starting` counts its balls on top of it, instead of the game setting the count back
