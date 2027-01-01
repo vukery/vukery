@@ -7,12 +7,12 @@ from vukery.core.errors import ConfigError
 from vukery.testing import GameRig, expect
 
 MODE = """
-    from vukery import AddABall, BallHold, BallSave, Mode, Multiball, MultiballLock
+    from vukery import AddABall, BallHold, BallSave, Mode, Multiball, MultiballLock, on
     from vukery.shows import flash
 
 
     class Frenzy(Mode):
-        start_on = "frenzy"
+        start_on = "{start_on}"
         stop_on = "frenzy_over"
         player_vars = {{"frenzies": 3}}
 
@@ -20,7 +20,7 @@ MODE = """
 """
 
 
-def _rig(tmp_path, parts):
+def _rig(tmp_path, parts, start_on="frenzy"):
     def devices(config):
         config["switches"]["s_lock"] = {"number": 60}
         config["coils"]["c_lock"] = {"number": 20}
@@ -30,7 +30,7 @@ def _rig(tmp_path, parts):
             "eject_timeouts": "1s",
         }
 
-    files = {"modes/frenzy/mode.py": MODE.format(parts=parts)}
+    files = {"modes/frenzy/mode.py": MODE.format(parts=parts, start_on=start_on)}
     return GameRig(basic_machine(tmp_path, edit=devices, files=files))
 
 
@@ -58,6 +58,16 @@ def describe_a_multiball():
         _start(game)
         expect(game).to_have_posted("multiball_frenzy_started")
         game.stop()
+
+    def context_started_as_the_ball_starts():
+        @pytest.mark.parametrize(("will_add", "balls"), [(True, 3), (False, 2)])
+        def it_counts_the_ball_served_in(tmp_path, will_add, balls):
+            parts = f"multiball = Multiball(balls=2, will_add={will_add}, shoot_again=10)"
+            game = _rig(tmp_path, parts, start_on="ball_starting")
+            game.start_game()
+            game.settle()
+            expect(game.game.balls_in_play).to_equal(balls)
+            game.stop()
 
     def it_stops_giving_balls_back_with_its_mode(tmp_path):
         game = _rig(tmp_path, "multiball = Multiball(balls=2, shoot_again=10)")
@@ -100,6 +110,28 @@ def describe_a_multiball():
         expect(game.game.balls_in_play).to_equal(1)
         game.mode("frenzy").multiball.start()
         expect(game.game.balls_in_play).to_equal(2)
+        game.stop()
+
+
+def describe_a_mode_holding_an_eject():
+    def it_keeps_the_ball_in_the_trough_until_it_lets_go(tmp_path):
+        parts = """held = None
+
+        @on.event("balldevice_bd_trough_ball_eject_attempt")
+        def hold_the_ball(self, queue):
+            queue.wait()
+            self.held = queue
+
+        def mode_stop(self):
+            if self.held:
+                self.held.clear()"""
+        game = _rig(tmp_path, parts, start_on="ball_starting")
+        game.start_game()
+        game.advance(2)
+        expect(game.machine.trough().balls).to_equal(3)      # held
+        game.post("frenzy_over")
+        game.advance(1)
+        expect(game.machine.trough().balls).to_equal(2)      # let go: it's served
         game.stop()
 
 
@@ -239,7 +271,7 @@ def _every_ball_locks(tmp_path, parts):
             "eject_timeouts": "1s",
         }
 
-    files = {"modes/frenzy/mode.py": MODE.format(parts=parts)}
+    files = {"modes/frenzy/mode.py": MODE.format(parts=parts, start_on="frenzy")}
     return GameRig(basic_machine(tmp_path, edit=devices, files=files))
 
 

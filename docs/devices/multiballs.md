@@ -29,6 +29,8 @@ any time after while the mode runs. `shoot_again=-1` gives every ball back until
 (MPF's `-1`), the mode ending, say. **When it ends, so does the mode,** unless `will_stop_mode=False`: a mode that
 goes on with one ball (a wizard mode's last stage, say) says so. It's named after the mode (give a second one a `name=`),
 and it's the device itself: `self.multiball.stop()`.
+A mode started on `ball_starting` can start one there: the ball being served counts already,
+so `balls=2` with `will_add=True` puts 3 in play, and `balls=2` alone 2.
 Times are in seconds.
 
 ## Add-a-ball
