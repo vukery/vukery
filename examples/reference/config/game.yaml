@@ -24,7 +24,7 @@ multiballs:                       # smells fine: MPF's YAML, shown here; a game 
     balls: 2                      # balls in play
     will_add: false               # false (the default): up to balls in all; true: balls more
     ball_locks: bd_lock           # take balls from these first, then the trough (default: none)
-    shoot_again: 10s              # drained balls come back this long (default: 10s; 0: not at all)
+    shoot_again: 10s              # drained balls come back this long (default: 10s; 0: not at all; -1: until stopped)
     hurry_up_time: 2s             # multiball_two_ball_hurry_up this long before the end (default: 0)
     grace_period: 1s              # still giving back this long after the end (default: 0)
     enable_events: ball_started   # default: ball_started

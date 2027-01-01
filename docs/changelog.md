@@ -8,6 +8,13 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.18<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A multiball's `shoot_again=-1` gives every ball back until it's stopped** (MPF's `-1`): the
+  mode ending, say. The docs say a mode's multiball is enabled before `mode_start`, so `start()`
+  works there.
+- **`play_sound(..., mode_end_action="stop")`**: one play's own, as MPF's `sound_player` takes.
+
 ## 0.4.18 (2026-12-31)
 
 - **Specs: a flaky failure fixed.** The specs that copy an example machine leave out Python's

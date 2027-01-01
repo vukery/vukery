@@ -49,6 +49,16 @@ def describe_a_multiball():
         expect(game.mode("frenzy").multiball.is_shooting_again).to_be_true()
         game.stop()
 
+    def it_can_be_started_from_mode_start(tmp_path):
+        parts = """multiball = Multiball(balls=2, shoot_again=0, will_start_with_mode=False)
+
+        def mode_start(self):
+            self.multiball.start()          # enabled already: a mode's parts come first"""
+        game = _rig(tmp_path, parts)
+        _start(game)
+        expect(game).to_have_posted("multiball_frenzy_started")
+        game.stop()
+
     def it_stops_giving_balls_back_with_its_mode(tmp_path):
         game = _rig(tmp_path, "multiball = Multiball(balls=2, shoot_again=10)")
         _start(game)

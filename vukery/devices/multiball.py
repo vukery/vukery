@@ -8,8 +8,8 @@ They come from its ``ball_locks`` devices first, then from the trough. If the
 trough doesn't have enough, ball holds let go of theirs: a multiball never
 asks for more balls than there are.
 
-For ``shoot_again`` (10s by default; 0: not at all), a ball that drains is
-given back, with ``hurry_up_time`` and ``grace_period`` as a ball save's.
+For ``shoot_again`` (10s by default; 0: not at all; below 0: until it's stopped), a ball that
+drains is given back, with ``hurry_up_time`` and ``grace_period`` as a ball save's.
 After that, each drain is a ball lost, and the multiball ends when one
 ball is left.
 
@@ -186,13 +186,14 @@ class _ShootingAgain(RenamedState, Logs):
     _timers: dict[str, Any]
 
     def _shoot_again(self) -> None:
-        if self.config.shoot_again <= 0:
+        config = self.config
+        if config.shoot_again == 0:
             self.stop()
             return
         self._give_balls_back()
         self.machine.events.post(f"ball_save_{self.name}_timer_start")
-        config = self.config
-        self._start_timers(config.shoot_again, config.grace_period, config.hurry_up_time)
+        if config.shoot_again > 0:                  # below 0: until it's stopped (MPF's -1)
+            self._start_timers(config.shoot_again, config.grace_period, config.hurry_up_time)
 
     def _give_balls_back(self) -> None:
         self.is_shooting_again = True
