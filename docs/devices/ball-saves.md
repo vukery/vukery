@@ -2,9 +2,9 @@
 
 !!! note "What works"
     MPF's `ball_saves:` device: timer, hurry-up, grace period, how many
-    balls, only the last ball, eject delay, early saves, and a time worked out
-    from the player. Specced with MPF's ball save scenarios. Delayed ejects and
-    saving into ball locks come later.
+    balls, only the last ball, eject delay, delayed ejects, early saves, and a
+    time worked out from the player. Specced with MPF's ball save scenarios.
+    Saving into ball locks comes later.
 
 A ball save gives a drained ball back for a while. As in MPF, it's a device:
 a game can have several, each switched on by its own events.
@@ -47,6 +47,11 @@ the clock starts, as a [music](../media/sound.md)'s `start_at` can:
 serves the new ball as soon as the ball goes down an outlane, instead of once it drains; the
 next ball to drain is the one it saved. It saves early once until that ball drains, and it
 counts against `balls`.
+
+**Waiting for a callout.** `delayed_eject_events="callout_ball_saved_done"` keeps the saved ball
+in the trough until that event (the callout played with its `events_when_stopped`, say), instead
+of serving it at once. If the mode stops first, the ball is served then, as MPF does;
+`self.ball_save.delayed_eject()` serves it from a mode.
 
 **Its show.** `show` plays while the save's clock runs: `flash("l_shoot_again")`, or any
 [show](../media/shows.md). It plays twice as fast for the hurry-up, and stops for the grace
@@ -95,6 +100,7 @@ self.machine.ball_saves["pazuzu"].enable()
 | `balls` | `1` | `-1`: any number |
 | `is_last_ball_only` | `false` | only save the last ball in play (not during a multiball) |
 | `eject_delay` | `0` | wait before serving the new ball |
+| `delayed_eject_events` | none | or keep the new ball in the trough until one of these, or until the mode stops (a callout ending): not with `eject_delay` |
 | `enable_events` | none | |
 | `timer_start_events` | none | start the clock on these instead of when enabled (can't also be in `enable_events`) |
 | `early_save_events` | none | serve the new ball on these, before the ball drains (an outlane) |

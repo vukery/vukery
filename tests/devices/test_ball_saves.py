@@ -226,9 +226,39 @@ def describe_ball_save_config():
         finally:
             rig.stop()
 
+    def it_keeps_a_saved_ball_until_a_delayed_eject_event(tmp_path):  # MPF: test_delayed_eject
+        rig = GameRig(
+            basic_machine(
+                tmp_path,
+                edit=_edit(
+                    {
+                        "callout": {
+                            "active_time": "10s",
+                            "delayed_eject_events": "callout_done",
+                            "enable_events": "mode_base_started",
+                        }
+                    }
+                ),
+            )
+        )
+        try:
+            rig.start_game()
+            rig.drain()
+            rig.advance(5)
+            expect(rig.machine.trough().balls).to_equal(3)
+            rig.post("callout_done")
+            rig.advance(1)
+            expect(rig.machine.trough().balls).to_equal(2)
+        finally:
+            rig.stop()
+
     @pytest.mark.parametrize(
         ("data", "message"),
         [
+            (
+                {"eject_delay": "1s", "delayed_eject_events": "x"},
+                "eject_delay or delayed_eject_events",
+            ),
             (
                 {"enable_events": "x", "timer_start_events": "x"},
                 "both enable_events and timer_start_events",

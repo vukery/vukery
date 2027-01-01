@@ -126,7 +126,7 @@ sidebar: each part links to its page, and says what comes later.
   hold-coil ejectors and `confirm_eject_type`.
 - **[Ball holds](../devices/ball-holds.md), [multiballs](../devices/multiballs.md) and
   [ball saves](../devices/ball-saves.md):** declared on their mode, or as MPF's
-  devices; multiball locks (`MultiballLock`, each player's count) and add-a-ball (`AddABall`).
+  devices, a ball save's delayed ejects among them; multiball locks (`MultiballLock`, each player's count) and add-a-ball (`AddABall`).
 - **[Ball search](../devices/ball-search.md):** MPF's three phases, with every kind
   of device that can free a ball, giving up, and lost balls found again.
 
