@@ -27,6 +27,13 @@ The latest is **<!--version-->0.4.25<!--/version-->**. Check yours with `vuk --v
   event loop got to it.
 - **Docs: Swords of Vengeance runs on vukery-os,** and is on the Machines page.
 
+## Unreleased
+
+- **A ball that leaves a plunger lane as it's counted is a shot,** and the launch it got is
+  done. A ball back up the lane that went out again just as the lane counted it (Grand Prix's
+  shooter lane, 200 ms later) left a launch waiting for the next ball: the player's was kicked
+  out for them, and a ball save's after it waited for a plunge.
+
 ## 0.4.24 (2027-01-02)
 
 - **Full screen, a display fills the monitor again,** as before 0.4.23: stretched, on a monitor

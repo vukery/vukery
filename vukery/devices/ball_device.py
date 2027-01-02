@@ -72,6 +72,7 @@ BALL_LEFT_SECONDS = 0.01
 DEFAULT_EJECT_TIMEOUT = 10.0
 DEFAULT_BALL_MISSING_TIMEOUT = 20.0
 STILL = 1e-6                      # float slack when checking how long a switch has been still
+FIRED = ("ejecting", "ball_left", "failed_confirm")   # an eject's states once it has fired
 
 SETTINGS = frozenset(
     {
@@ -778,17 +779,18 @@ class _Counting(_Claiming):
 
     def _next_eject_with_the_ejected(self) -> Eject | None:
         """While a ball's being ejected, the next eject waiting to the same place."""
-        if not self._queue or self.state not in ("ejecting", "ball_left", "failed_confirm"):
+        if not self._queue or self.state not in FIRED:
             return None
         going = self._queue[0].target
         waiting = [eject for eject in list(self._queue)[1:] if not eject.already_left]
         return next((e for e in waiting if not e.lost and e.target is going), None)
 
     def _player_shot(self, target: BallDevice | Playfield) -> None:
-        """The player shot a ball while this device was busy with another. A ball sent here to be
-        launched (an eject after the one in progress), once every ball sent here has arrived, is
-        the one that went: its eject is done. Otherwise it's a ball nobody asked for."""
-        waiting = [eject for eject in list(self._queue)[1:] if not eject.already_left]
+        """The player shot a ball while this device was busy with another, or before it fired for
+        it. A ball it was to launch (an eject it hasn't fired for yet), once every ball sent here
+        has arrived, is the one that went: its eject is done. Otherwise it's a ball nobody asked
+        for."""
+        waiting = self._not_fired_for()
         sent_here = next((eject for eject in waiting if eject.target is target), None)
 
         if sent_here is not None and not self._incoming:
@@ -799,6 +801,12 @@ class _Counting(_Claiming):
         self.available -= 1
         target.available += 1
         self._queue.append(Eject(target, player_controlled=True, already_left=True))
+
+    def _not_fired_for(self) -> list[Eject]:
+        """The ejects whose balls haven't been fired at yet: the one in progress too, until it
+        fires (a ball that left as it was counted, say, before its eject began)."""
+        first = 1 if self.state in FIRED else 0
+        return [eject for eject in list(self._queue)[first:] if not eject.already_left]
 
     def _ball_left(self) -> None:
         watch = self._watch
@@ -1000,7 +1008,8 @@ class _Ejecting(_Firing):
             return True
         for tries in itertools.count():
             if not await self._ready(eject, tries):
-                return True   # its ball never got here
+                # its ball never got here, or the player shot it first
+                return eject.lost or await self._eject(eject)
             if await self._attempt(eject, tries):
                 return True
             if await self._failed(eject, tries + 1):
@@ -1020,15 +1029,17 @@ class _Ejecting(_Firing):
 
     async def _ready(self, eject: Eject, tries: int) -> bool:
         """Wait for a ball to eject, and for its target to have room. False: the ball it was
-        waiting for was lost on its way."""
+        waiting for was lost on its way, or the player shot it."""
         await self._until(lambda: self.counter.count() is not None)
         if self.counted <= 0:
             self.state = "waiting_for_ball"
             await self._until(
-                lambda: eject.lost or (self.counted > 0 and self.counter.count() is not None),
+                lambda: eject.lost
+                or eject.already_left
+                or (self.counted > 0 and self.counter.count() is not None),
             )
-            if eject.lost:
-                return False
+        if eject.lost or eject.already_left:
+            return False
         self.state = "waiting_for_target_ready"
         await self.machine.events.post_queue_async(
             f"balldevice_{self.name}_ball_eject_attempt",
