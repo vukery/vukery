@@ -89,6 +89,36 @@ nothing else runs:
 The installer's text is big: Terminus Bold, doubled on screens 1400 pixels
 tall or more.
 
+## Playing from the stick
+
+The stick can run the game itself, with nothing installed on the PC's disk:
+to try vukery-os on a cabinet, or for a machine with no disk to spare.
+
+1. Flash the image to a stick of 8 GB or more, and put your game in its
+   `VUKERY` drive's `game` folder (steps 1 to 3 above).
+2. Boot from the stick. With a game on it, the first choice is **Play
+   (your game) from this stick** (it's further down with no game on it).
+3. It asks the same questions as Install, then restarts. Leave the stick in:
+   it sets itself up at its first boot, as an installed machine does, and from
+   then on starts the game at every boot.
+
+No disk in the PC is changed. The stick's boot menu shows for 3 seconds: the
+game starts by itself, and the installer is the other choice there, for
+Repair (which lists the stick too) or Install.
+
+What's different from a disk:
+
+- **it starts slower,** and loads the game's pictures and sounds slower, as a
+  USB stick is slower than a disk;
+- **the game's data** (audits, settings, high scores) is written to the stick,
+  which wears out sooner than a disk. The logs stay in memory, so they're gone
+  after a restart;
+- **updating** means flashing a newer release onto the stick and setting it up
+  again: copy the game's `data/` off it first. `vukery-os update` says so;
+- **one at a time:** a PC with vukery-os on its disk doesn't offer Play, and a
+  stick that plays has to be out when an installed machine starts. Otherwise
+  the machine could start with the stick's game and settings instead of its own.
+
 ## Changing it later: Repair
 
 Boot the stick again and choose **Repair**. It erases nothing. You can change
