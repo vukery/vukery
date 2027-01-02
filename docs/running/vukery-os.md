@@ -64,10 +64,18 @@ nothing else runs:
 
       ![The pairing screen, with its vuk in line](../images/vukery-os/pairing.png)
 
-      It checks it's talking to that stick (the code holds the start of its key),
-      sends the game and your SSH keys, and prints the machine's deploy key to add
-      on the git host. The game keeps the git address your computer cloned it
-      with; the machine [updates](../modes/built-in/maintenance.md#update) a public
+      The code has two parts. `4821-7730` is a one-time password, new each time
+      the screen opens. `a3f9` is the start of the stick's own SSH key, so
+      `vuk in` only sends to that stick, not to something else on the network
+      pretending to be it. The stick makes that key the first time it pairs and
+      keeps it, so the last four stay the same when you try again or restart.
+      Flashing it again makes a new one.
+
+      `vuk in` checks it's talking to that stick, sends the game and your SSH
+      keys, and prints the machine's deploy key to add on the git host. A big
+      game takes a while: both `vuk in` and the stick's screen show how much of
+      it has come (`412 MB of 1900 MB`; vukery 0.4.22 and vukery-os 0.0.12 on). The game keeps the git address your
+      computer cloned it with; the machine [updates](../modes/built-in/maintenance.md#update) a public
       one over https if it can't reach it over SSH. The installer moves on by itself. If
       `vukery-installer.local` isn't found, add the address the screen shows:
       `vuk in 4821-7730-a3f9 192.168.1.23`;

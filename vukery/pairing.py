@@ -7,7 +7,8 @@ given after the code) and checks its key against the code, so nothing else on th
 pretend to be it. Then, over SSH, it sends what the installer asked for (its ``wants`` file):
 
 - the game: the folder's files that git tracks or doesn't ignore, and ``.git``; with no git,
-  everything but ``.venv``, ``log/``, ``data/`` and caches;
+  everything but ``.venv``, ``log/``, ``data/`` and caches. Its size goes first (``game-size``),
+  so the installer can show how much has come; here, a line shows how much has gone;
 - your public SSH keys (``~/.ssh/*.pub``), to log in as vukery;
 - and it brings back the machine's deploy key, to add to the game's repository.
 
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -111,11 +113,83 @@ def _walk(folder: Path, top: Path) -> Iterator[Path]:
             yield path.relative_to(top)
 
 
-def write_game(folder: Path, files: list[Path], into: IO[bytes]) -> None:
-    """The game's files as a gzipped tar, as the stick unpacks it."""
+def game_size(folder: Path, files: list[Path]) -> int:
+    """The bytes of the game's files that are sent as they are (a link's are its target's)."""
+    sizes = [os.lstat(folder / name) for name in files]
+    return sum(size.st_size for size in sizes if stat.S_ISREG(size.st_mode))
+
+
+def size_text(count: int) -> str:
+    """Bytes as people read them: ``412 MB``, ``1.9 GB``."""
+    if count < 1_000_000_000:
+        return f"{count / 1_000_000:.0f} MB"
+    return f"{count / 1_000_000_000:.1f} GB"
+
+
+def progress_line(sent: int, total: int) -> str:
+    """``Sending the game: 412 MB of 1.9 GB (21%)``."""
+    percent = sent * 100 // total if total else 100
+    return f"Sending the game: {size_text(sent)} of {size_text(total)} ({percent}%)"
+
+
+class Progress:
+    """How much of the game has gone, as one line that updates itself, on a terminal only."""
+
+    def __init__(self, total: int, out: IO[str]) -> None:
+        self.total, self.sent, self.out = total, 0, out
+        self._is_live = out.isatty()
+        self._shown = 0.0                      # when it was last shown (time.monotonic)
+
+    def add(self, count: int) -> None:
+        self.sent += count
+        now = time.monotonic()
+        if self._is_live and now - self._shown >= 0.2:
+            self._shown = now
+            self.out.write(f"\r{progress_line(self.sent, self.total)}")
+            self.out.flush()
+
+    def finish(self) -> None:
+        if self._is_live:
+            self.out.write(f"\r{progress_line(self.total, self.total)}\n")
+            self.out.flush()
+
+
+class _Counted:
+    """A file that tells ``progress`` how much of it is read."""
+
+    def __init__(self, file: IO[bytes], progress: Progress) -> None:
+        self.file, self.progress = file, progress
+
+    def read(self, size: int = -1) -> bytes:
+        data = self.file.read(size)
+        self.progress.add(len(data))
+        return data
+
+
+def write_game(
+    folder: Path,
+    files: list[Path],
+    into: IO[bytes],
+    progress: Progress | None = None,
+) -> None:
+    """The game's files as a gzipped tar, as the stick unpacks it; ``progress`` counts what's
+    read of them."""
     with tarfile.open(fileobj=into, mode="w|gz") as tar:
         for name in files:
-            tar.add(folder / name, arcname=str(name), recursive=False)
+            _add(tar, folder / name, str(name), progress)
+
+    if progress is not None:
+        progress.finish()
+
+
+def _add(tar: tarfile.TarFile, path: Path, name: str, progress: Progress | None) -> None:
+    info = tar.gettarinfo(str(path), arcname=name)
+    if not info.isreg():
+        tar.addfile(info)
+        return
+
+    with path.open("rb") as file:
+        tar.addfile(info, file if progress is None else _Counted(file, progress))
 
 
 def public_keys(home: Path) -> str:
@@ -226,13 +300,24 @@ def pair(game_dir: Path, stick: Stick, home: Path) -> list[str]:
 
 def _send_game(game_dir: Path, stick: Stick) -> list[str]:
     files = game_files(game_dir)
+    progress = Progress(game_size(game_dir, files), sys.stderr)
+
+    # its size first, for the installer to show how much of it has come
+    stick.run(f"echo {progress.total} > game-size")
+    _unpack_on(stick, game_dir, files, progress)
+
+    name = game_dir.resolve().name
+    return [f"The game: {len(files)} files ({size_text(progress.total)}) from {name}"]
+
+
+def _unpack_on(stick: Stick, game_dir: Path, files: list[Path], progress: Progress) -> None:
+    """The game's files, into the installer's ``game`` folder as they're written."""
     process = stick.send("rm -rf game && mkdir game && tar -xz -C game")
     assert process.stdin is not None
-    write_game(game_dir, files, process.stdin)
+    write_game(game_dir, files, process.stdin, progress)
     process.stdin.close()
     if process.wait() != 0:
         raise PairingError("The installer couldn't unpack the game")
-    return [f"The game: {len(files)} files from {game_dir.resolve().name}"]
 
 
 def _send_keys(stick: Stick, home: Path) -> list[str]:
