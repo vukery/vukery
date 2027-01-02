@@ -801,6 +801,46 @@ def describe_a_plunger_lane_with_an_auto_kicker():
             expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
 
 
+    # Grand Prix: a ball rolled back up the lane and out again as it was counted, and the launch
+    # it got waited for the next ball, launching the player's and leaving a ball save's
+    def context_when_a_ball_back_in_the_lane_leaves_as_its_counted():
+        @pytest.fixture
+        def lane(kicker):
+            def gone():
+                kicker.machine.set_switch("s_shooter_lane", 0)
+
+            # between counting the ball and acting on it, as a busy machine can be
+            kicker.machine.events.add_handler("balldevice_captured_from_playfield", gone)
+            kicker.switch("s_shooter_lane", state="active")
+            kicker.advance(5)
+            kicker.switch("s_target")                            # it got to the playfield
+            return kicker
+
+        def it_takes_it_for_a_shot(lane):
+            expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=0)
+            expect(lane.machine.ball_devices["bd_shooter_lane"].state).to_equal("idle")
+
+        def it_waits_for_the_player_with_the_next_ball(lane):
+            lane.machine.playfield.add_ball(player_controlled=True)
+            lane.advance(5)
+
+            expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=0)
+            expect(lane.machine.switches["s_shooter_lane"]).to_be_active()
+
+        def it_launches_the_ball_a_save_sends_after_it(lane):
+            lane.machine.playfield.add_ball(player_controlled=True)
+            lane.advance(5)
+            lane.switch("s_shooter_lane", state="inactive")      # the player plunged
+            # two in play: no playfield switch says which, so its eject times out into a success
+            lane.advance(11)
+
+            lane.machine.playfield.add_ball()
+            lane.advance(3)
+
+            expect(lane.machine.coils["c_auto_kicker"]).to_have_pulsed(times=1)
+            expect(lane.machine.switches["s_shooter_lane"]).to_be_inactive()
+
+
     # Grand Prix: the flippers dead, a drained ball took the place of the one just ejected
     def context_when_a_drained_ball_takes_the_place_of_the_one_it_ejects():
         @pytest.fixture
