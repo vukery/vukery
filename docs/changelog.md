@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.24<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.25<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.25 (2027-01-02)
 
 - **Docs: every MPF section, and what it becomes** (Coming from MPF). All 140 of MPF's config
   sections, each with its vukery section, the parts that do its job, or "not in vukery"; a spec
