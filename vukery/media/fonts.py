@@ -16,7 +16,10 @@ back the same way, with a warning in the log.
 ``media: font:``: plain text, whatever the game's own font looks like. Maintenance does.
 
 Family names are read from the font files themselves (their ``name``
-table), so nothing here needs pyglet: the engine and ``vuk what`` use it too.
+table), so nothing here needs pyglet: the engine and ``vuk what`` use it too. So are a machine's
+own fonts' weight and slant (their ``OS/2`` table): the media controller draws each with exactly
+those, so a bold-only font is drawn bold everywhere (Linux's fontconfig, asked for a regular
+weight, would pick another family instead).
 """
 
 import os
@@ -30,6 +33,21 @@ from vukery.core.errors import ConfigError
 DEFAULT = "default"                  # the media controller's own font
 FONT_FILES = (".ttf", ".otf", ".ttc", ".otc")
 TYPOGRAPHIC_FAMILY, FAMILY = 16, 1   # name IDs: "Helvetica Neue" (16), "Helvetica Neue Light" (1)
+# pyglet's names for the OS/2 table's weights, 100 to 900
+WEIGHTS = (
+    "thin",
+    "extralight",
+    "light",
+    "normal",
+    "medium",
+    "semibold",
+    "bold",
+    "extrabold",
+    "ultrabold",
+)
+UPRIGHT = ("normal", False)          # a font with no OS/2 table: its weight, and not italic
+WEIGHT_AT, SELECTION_AT = 4, 62      # in the OS/2 table: usWeightClass, and fsSelection
+ITALIC = 0x0001                      # fsSelection's italic bit
 
 
 def system_font_folders() -> list[Path]:
@@ -84,13 +102,48 @@ def _offsets(data: bytes) -> tuple[int, ...]:
 
 def _family(data: bytes, offset: int) -> str | None:
     """One font's family name: its typographic family if it has one, else its family."""
+    table = _table(data, offset, b"name")
+    if table is None:
+        return None
+
+    names = _names(data, table)
+    return names.get(TYPOGRAPHIC_FAMILY) or names.get(FAMILY)
+
+
+def _table(data: bytes, offset: int, tag: bytes) -> int | None:
+    """Where one font's table ``tag`` starts in the file, or None if it hasn't one."""
     tables = struct.unpack_from(">H", data, offset + 4)[0]
     for i in range(tables):
-        tag, _, table, _ = struct.unpack_from(">4sIII", data, offset + 12 + 16 * i)
-        if tag == b"name":
-            names = _names(data, table)
-            return names.get(TYPOGRAPHIC_FAMILY) or names.get(FAMILY)
+        found, _, table, _ = struct.unpack_from(">4sIII", data, offset + 12 + 16 * i)
+        if found == tag:
+            return table
     return None
+
+
+def style(path: Path) -> tuple[str, bool]:
+    """A font file's weight, as pyglet names it (``"bold"``), and whether it's italic: its first
+    font's, from its ``OS/2`` table. Normal and upright if it has none, or can't be read."""
+    try:
+        found = _weight_and_selection(path.read_bytes())
+    except OSError, struct.error, IndexError:
+        return UPRIGHT
+    if found is None:
+        return UPRIGHT
+
+    weight, selection = found
+    hundreds = min(max(round(weight / 100), 1), len(WEIGHTS))
+    return WEIGHTS[hundreds - 1], bool(selection & ITALIC)
+
+
+def _weight_and_selection(data: bytes) -> tuple[int, int] | None:
+    """The first font's usWeightClass and fsSelection, or None if it has no OS/2 table."""
+    table = _table(data, _offsets(data)[0], b"OS/2")
+    if table is None:
+        return None
+
+    weight = struct.unpack_from(">H", data, table + WEIGHT_AT)[0]
+    selection = struct.unpack_from(">H", data, table + SELECTION_AT)[0]
+    return weight, selection
 
 
 def _names(data: bytes, table: int) -> dict[int, str]:
@@ -151,13 +204,20 @@ def machine_fonts(game_dir: Path) -> dict[str, Path]:
     return {path.stem: path for path in font_files(game_dir / "assets" / "fonts")}
 
 
-def to_data(game_dir: Path) -> dict[str, dict[str, str]]:
-    """What a media controller needs for a machine's own fonts: each one's file and family name."""
-    found: dict[str, dict[str, str]] = {}
+def to_data(game_dir: Path) -> dict[str, dict[str, str | bool]]:
+    """What a media controller needs for a machine's own fonts: each one's file, family name,
+    weight and whether it's italic."""
+    found: dict[str, dict[str, str | bool]] = {}
     for name, path in machine_fonts(game_dir).items():
         if not (names := families(path)):
             raise ConfigError(
                 f"assets/fonts/{path.name}: not a font vukery can read (use a .ttf or .otf file)"
             )
-        found[name] = {"file": str(path), "family": names[0]}
+        weight, is_italic = style(path)
+        found[name] = {
+            "file": str(path),
+            "family": names[0],
+            "weight": weight,
+            "is_italic": is_italic,
+        }
     return found

@@ -8,6 +8,17 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.22<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **A machine's own fonts are drawn with the weight and slant their files have,** on Linux as on
+  macOS. A bold-only font (`CaslonAntique-Bold.ttf`) or a medium one was drawn in Linux's
+  default font instead, since fontconfig, asked for a regular weight, picked another family. The
+  welcome's `fonts` say each one's `weight` and `is_italic`.
+- **A display keeps its shape full screen:** on a monitor of another shape, the scene is as big
+  as fits, centered, with black bars, as the `vuk me` dashboard draws it. It used to be stretched
+  to fill the monitor, and its texts and pictures came out too big for their places (a 1280x480
+  display on a 1920x1080 monitor, half as big again).
+
 ## 0.4.22 (2027-01-01)
 
 - **`vuk in` shows how much of the game has gone,** on one line that updates itself

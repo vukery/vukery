@@ -7,7 +7,7 @@ from typing import ClassVar
 
 import pytest
 
-from vukery.mc.paint import Box, Lettering, Look, Paint
+from vukery.mc.paint import Box, Face, Lettering, Look, Paint
 from vukery.testing import expect
 
 
@@ -86,10 +86,11 @@ def paint(monkeypatch):
 
 
 WHITE, CLEAR = (255, 255, 255, 255), (255, 255, 255, 0)
+PLAIN = Face()
 
 
-def _text(paint, text, x=0, color=WHITE, size=20):
-    paint.text(text, x, 10, Lettering(size, None, "left", color))
+def _text(paint, text, x=0, color=WHITE, size=20, face=PLAIN):
+    paint.text(text, x, 10, Lettering(size, face, "left", color))
 
 
 def describe_paint():
@@ -118,6 +119,22 @@ def describe_paint():
             _text(paint, "BIG", size=90)
         expect(len(Made.made)).to_equal(3)
         expect([text["text"] for text in Made.drawn]).to_equal(["ONE", "TWO", "BIG"] * 2)
+
+    def it_draws_a_text_in_its_fonts_weight_and_slant(paint):   # a bold-only font, on Linux too
+        paint.start("main")
+        _text(paint, "TILT", face=Face("Caslon Antique", "bold", is_italic=True))
+        label = Made.made[0]
+        expect((label.font_name, label.weight, label.italic)).to_equal(
+            ("Caslon Antique", "bold", True),
+        )
+
+    def it_keeps_one_for_each_face(paint):
+        for _ in range(2):
+            paint.start("main")
+            _text(paint, "ONE")
+            _text(paint, "ONE", face=Face("Caslon Antique", "bold"))
+        expect(len(Made.made)).to_equal(2)
+        expect(Made.made[0].weight).to_equal("normal")
 
     def it_keeps_each_displays_own(paint):   # a window can't draw another's
         for display in ("main", "apron", "main"):
@@ -199,3 +216,17 @@ def describe_paint():
         paint.start("main")
         paint.picture(picture, Box(0, 0, 100, 50))
         expect(len(Made.made)).to_equal(2)
+
+
+def describe_a_box():
+    def it_fits_a_shape_in_it_centered_with_bars_above_and_below():   # 8:3 on a 16:9 monitor
+        expect(Box(0, 0, 1920, 1080).fitted(1280, 480)).to_equal(Box(0, 180, 1920, 720))
+
+    def it_fits_one_with_bars_at_the_sides():
+        expect(Box(10, 0, 1000, 480).fitted(800, 480)).to_equal(Box(110, 0, 800, 480))
+
+    def it_fills_one_of_its_own_shape():
+        expect(Box(0, 0, 1280, 480).fitted(1280, 480)).to_equal(Box(0, 0, 1280, 480))
+
+    def it_has_nothing_to_fit_without_a_size():
+        expect(Box(0, 0, 1280, 480).fitted(0, 480)).to_equal(Box(640, 240, 0, 0))

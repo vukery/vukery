@@ -8,6 +8,7 @@ import pytest
 from tests.helpers import basic_machine
 from vukery.core.errors import ConfigError
 from vukery.mc.app import FontBook
+from vukery.mc.paint import Face
 from vukery.mc.state import MediaState
 from vukery.media import fonts
 from vukery.media.scenes import Scene, Text
@@ -32,6 +33,18 @@ def font_file(*names: tuple[int, int, int, int, str]) -> bytes:
 
 def family(name: str) -> bytes:
     return font_file((3, 1, 0x409, 1, name))
+
+
+def styled(weight: int, selection: int = 0) -> bytes:
+    """A font file holding only an OS/2 table: its weight (100 to 900) and fsSelection bits."""
+    table = bytearray(78)
+    struct.pack_into(">H", table, 4, weight)
+    struct.pack_into(">H", table, 62, selection)
+    return (
+        struct.pack(">IHHHH", 0x00010000, 1, 16, 0, 0)
+        + struct.pack(">4sIII", b"OS/2", 0, 28, len(table))
+        + bytes(table)
+    )
 
 
 def collection(*fonts_in_it: bytes) -> bytes:
@@ -91,6 +104,29 @@ def describe_reading_font_files():
         expect(fonts.families(tmp_path / "a.ttf")).to_equal([])
 
 
+def describe_reading_a_fonts_weight_and_slant():
+    @pytest.mark.parametrize(
+        ("weight", "name"),
+        [(700, "bold"), (400, "normal"), (500, "medium"), (100, "thin"), (950, "ultrabold")],
+    )
+    def it_reads_the_weight_as_pyglet_names_it(tmp_path, weight, name):
+        (tmp_path / "a.ttf").write_bytes(styled(weight))
+        expect(fonts.style(tmp_path / "a.ttf")).to_equal((name, False))
+
+    def it_reads_whether_its_italic(tmp_path):
+        (tmp_path / "a.ttf").write_bytes(styled(400, selection=0x0001))
+        expect(fonts.style(tmp_path / "a.ttf")).to_equal(("normal", True))
+
+    def it_takes_a_font_without_an_os2_table_as_normal_and_upright(tmp_path):
+        (tmp_path / "a.ttf").write_bytes(family("Stencil Std"))
+        expect(fonts.style(tmp_path / "a.ttf")).to_equal(("normal", False))
+
+    def it_takes_a_file_it_cant_read_as_normal_and_upright(tmp_path):
+        (tmp_path / "a.ttf").write_bytes(b"nope")
+        expect(fonts.style(tmp_path / "a.ttf")).to_equal(("normal", False))
+        expect(fonts.style(tmp_path / "gone.ttf")).to_equal(("normal", False))
+
+
 def describe_system_fonts():
     def it_lists_every_family_in_the_font_folders_sorted(tmp_path):
         (tmp_path / "deep" / "er").mkdir(parents=True)
@@ -118,6 +154,8 @@ def describe_a_machines_own_fonts():
                 "stencil": {
                     "file": str(tmp_path / "assets" / "fonts" / "stencil.ttf"),
                     "family": "Stencil Std",
+                    "weight": "normal",
+                    "is_italic": False,
                 }
             }
         )
@@ -233,39 +271,53 @@ def describe_the_media_controllers_fonts():
     def _state(font=None):
         state = MediaState()
         state.font = font
-        state.fonts = {"stencil": {"file": "/m/assets/fonts/stencil.ttf", "family": "Stencil Std"}}
+        state.fonts = {
+            "stencil": {"file": "/m/assets/fonts/stencil.ttf", "family": "Stencil Std"},
+            "caslon": {
+                "file": "/m/assets/fonts/caslon.ttf",
+                "family": "Caslon Antique",
+                "weight": "bold",
+                "is_italic": False,
+            },
+        }
         return state
 
     def it_loads_a_machines_own_font_once_by_its_family():
         book, added = _book()
         state = _state()
-        expect(book.family(state, "stencil")).to_equal("Stencil Std")
-        expect(book.family(state, "stencil")).to_equal("Stencil Std")
+        expect(book.face(state, "stencil")).to_equal(Face("Stencil Std"))
+        expect(book.face(state, "stencil")).to_equal(Face("Stencil Std"))
         expect(added).to_equal(["/m/assets/fonts/stencil.ttf"])
+
+    # fontconfig, asked for a bold-only font at a regular weight, picks another family
+    def it_draws_a_machines_own_font_with_its_files_weight():
+        book, _ = _book()
+        expect(book.face(_state(), "caslon")).to_equal(Face("Caslon Antique", "bold"))
+        expect(book.face(_state(font="caslon"), "Nope")).to_equal(Face("Caslon Antique", "bold"))
 
     def it_uses_a_system_font_by_name():
         book, _ = _book()
-        expect(book.family(_state(), "Menlo")).to_equal("Menlo")
-        expect(book.family(_state(), None)).to_be_none()
+        expect(book.face(_state(), "Menlo")).to_equal(Face("Menlo"))
+        expect(book.face(_state(), None)).to_equal(Face())
 
     def it_falls_back_to_media_font_then_the_default(caplog):
         book, _ = _book()
-        expect(book.family(_state(font="Times"), "Nope")).to_equal("Times")
+        expect(book.face(_state(font="Times"), "Nope")).to_equal(Face("Times"))
         expect(caplog.text).to_contain("Font 'Nope' isn't in assets/fonts/ or on this computer")
         expect(
-            FontBook(add_file=print, have_font=lambda _: False).family(_state(font="Gone"), "Gone")
-        ).to_be_none()
+            FontBook(add_file=print, have_font=lambda _: False).face(_state(font="Gone"), "Gone")
+        ).to_equal(Face())
 
     def it_skips_media_font_for_the_default():
         book, _ = _book()
-        expect(book.family(_state(font="stencil"), "default")).to_be_none()
+        expect(book.face(_state(font="stencil"), "default")).to_equal(Face())
 
     def it_falls_back_when_a_font_file_wont_load(caplog):
         def broken(path):
             raise OSError("bad file")
 
         book = FontBook(add_file=broken, have_font=lambda name: name == "Times")
-        expect(book.family(_state(font="Times"), "stencil")).to_equal("Times")
+        expect(book.face(_state(font="Times"), "stencil")).to_equal(Face("Times"))
         expect(caplog.text).to_contain("didn't load: bad file")
 
 

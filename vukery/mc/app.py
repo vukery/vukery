@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from vukery.core.log import get_logger
-from vukery.mc.paint import Box, Lettering, Look, Paint
+from vukery.mc.paint import Box, Face, Lettering, Look, Paint
 from vukery.mc.shading import ShaderBook
 from vukery.mc.shapes import ShapeBook
 from vukery.mc.state import (
@@ -63,13 +63,13 @@ def _alpha(opacity: float) -> int:
 
 
 class FontBook:
-    """What pyglet draws a text with: a font name turned into a family it has, or None (pyglet's
-    default).
+    """What pyglet draws a text with: a font name turned into a face it has (pyglet's default, with
+    no family, if none).
 
     A name is a machine's own font (``assets/fonts/``, added to pyglet the first time it's
-    used) or a system font. One that's neither falls back to ``media: font:``, then the
-    default, with one warning per name; ``"default"`` is pyglet's default. ``add_file`` and
-    ``have_font`` are pyglet's, unless given (in specs).
+    used, and drawn with the weight and slant its file has) or a system font. One that's neither
+    falls back to ``media: font:``, then the default, with one warning per name; ``"default"`` is
+    pyglet's default. ``add_file`` and ``have_font`` are pyglet's, unless given (in specs).
     """
 
     def __init__(self, add_file: Callable[[str], Any] | None = None,
@@ -79,27 +79,27 @@ class FontBook:
 
             add_file, have_font = _add_font_file, pyglet.font.have_font
         self._add_file, self._have_font = add_file, have_font
-        self._families: dict[str, str | None] = {}
+        self._faces: dict[str, Face] = {}
 
-    def family(self, state: MediaState, name: str | None) -> str | None:
+    def face(self, state: MediaState, name: str | None) -> Face:
         if name is None or (name == DEFAULT and name not in state.fonts):
-            return None
-        if name not in self._families:
-            self._families[name] = self._find(state, name)
-        return self._families[name]
+            return Face()
+        if name not in self._faces:
+            self._faces[name] = self._find(state, name)
+        return self._faces[name]
 
-    def _find(self, state: MediaState, name: str) -> str | None:
+    def _find(self, state: MediaState, name: str) -> Face:
         own = state.fonts.get(name)
         if own is not None and self._added(name, own):
-            return str(own["family"])
+            return _own_face(own)
         if own is None and self._have_font(name):
-            return name
+            return Face(name)
         if own is None:
             log.warning(
                 "Font %r isn't in assets/fonts/ or on this computer (vuk what fonts lists them)",
                 name,
             )
-        return self.family(state, state.font) if state.font and state.font != name else None
+        return self.face(state, state.font) if state.font and state.font != name else Face()
 
     def _added(self, name: str, own: dict[str, Any]) -> bool:
         """A machine's own font, added to pyglet: False if it didn't load."""
@@ -109,6 +109,15 @@ class FontBook:
             log.warning("Font %r (%s) didn't load: %s", name, own["file"], e)
             return False
         return True
+
+
+def _own_face(own: dict[str, Any]) -> Face:
+    """A machine's own font as its file has it (an engine from before 0.4.23 sent no weight)."""
+    return Face(
+        str(own["family"]),
+        str(own.get("weight", "normal")),
+        bool(own.get("is_italic", False)),
+    )
 
 
 def _add_font_file(file: str) -> None:
@@ -360,7 +369,7 @@ class _Painter:
         reach, drop = item.outline * box.height, item.shadow * box.height
         outline = Lettering(
             max(int(item.size * box.height * 0.75), 1),
-            self.brushes.fonts.family(self.state, item.font),
+            self.brushes.fonts.face(self.state, item.font),
             item.anchor,
             (*_rgb(item.outline_color), _alpha(item.opacity)),
         )
@@ -492,14 +501,19 @@ def _draw_waiting(box: Box) -> None:
 
 
 def draw(window: Any, state: MediaState, display: str, brushes: Brushes) -> None:
-    """Draw ``display``'s scene filling ``window``.
+    """Draw ``display``'s scene in ``window``, as big as it fits keeping its shape (its
+    ``width`` and ``height``), centered: a monitor of another shape shows black bars around it.
 
     pyglet's own resize handling sets the viewport and projection (including on
     HiDPI screens), as long as the window's events are dispatched before drawing.
     """
     window.switch_to()
     window.clear()
-    box = Box(0, 0, window.width, window.height)
+    size = state.displays.get(display, {})
+    box = Box(0, 0, window.width, window.height).fitted(
+        float(size.get("width", window.width)),
+        float(size.get("height", window.height)),
+    )
     draw_scene(state, display, box, replace(brushes, pixel_ratio=pixel_ratio(window)))
 
 
