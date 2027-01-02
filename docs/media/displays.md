@@ -56,11 +56,21 @@ displays:
     at: [800, 0]
 ```
 
-`width` and `height` give the display's shape. **Full screen, it keeps that shape:** the
-scene is as big as the monitor lets it be, centered, with black bars above and below (or at the
-sides) on a monitor of another shape. A 1280x480 display on a 1920x1080 monitor is drawn
-1920x720, as the `vuk me` dashboard draws it in its pane. Nothing is stretched, so texts and
-pictures look as they were laid out. A HiDPI monitor, with twice the pixels along each side (Apple's Retina), is
+`width` and `height` give the display's shape; full screen, the scene fills the monitor,
+stretched if the monitor's shape is another. **`is_letterboxed: true` keeps its shape
+instead:** the scene is as big as the monitor lets it be, centered, with black bars above and
+below (or at the sides). A 1280x480 display on a 1920x1080 monitor is drawn 1920x720, as the
+`vuk me` dashboard always draws it in its pane.
+
+```yaml
+displays:
+  main:
+    width: 1280
+    height: 480
+    is_letterboxed: true    # default: false, stretched to fill the monitor
+```
+
+A HiDPI monitor, with twice the pixels along each side (Apple's Retina), is
 `is_hidpi: true`: its pictures can be twice the display's size, and
 [`vuk what weighs`](../tools/weighs.md) won't ask for them smaller.
 
@@ -129,6 +139,6 @@ Names vukery changed from MPF's are all in [one table](../getting-started/coming
 
 | MPF | vukery |
 |---|---|
-| `displays:` | `displays:` (`width`, `height`, `screen`, `is_hidpi`, `at`) |
+| `displays:` | `displays:` (`width`, `height`, `screen`, `is_hidpi`, `at`, `is_letterboxed`) |
 | `window:` holding several displays, each placed by its slides' frames | each display `at` its place on the monitor, in a window of its own |
 | MPF-MC (Kivy) or GMC (Godot) | the pyglet media controller, over vukery's own protocol (no BCP) |

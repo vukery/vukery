@@ -54,11 +54,17 @@ def describe_drawing_in_a_window():
         app.draw(window, state, "main", Brushes(FontBook(print, bool), None))  # type: ignore[arg-type]
         return boxes[0]
 
-    def it_keeps_the_displays_shape_on_a_monitor_of_another(monkeypatch):   # black bars
+    def it_fills_the_monitor_stretched_by_default(monkeypatch):
         displays = {"main": {"width": 1280, "height": 480}}
+        box = _drawn_in(monkeypatch, Window(width=1920, height=1080), displays)
+        expect(box).to_equal(Box(0, 0, 1920, 1080))
+
+    def it_keeps_its_shape_letterboxed(monkeypatch):   # black bars above and below
+        displays = {"main": {"width": 1280, "height": 480, "is_letterboxed": True}}
         box = _drawn_in(monkeypatch, Window(width=1920, height=1080), displays)
         expect(box).to_equal(Box(0, 180, 1920, 720))
 
-    def it_fills_a_window_of_its_shape(monkeypatch):
-        box = _drawn_in(monkeypatch, Window(width=800, height=480), {})
-        expect(box).to_equal(Box(0, 0, 800, 480))
+    def it_reads_is_letterboxed_from_the_config():
+        letterboxed = DisplayConfig.from_yaml("main", {"is_letterboxed": True})
+        expect(letterboxed.is_letterboxed).to_be_true()
+        expect(DisplayConfig.from_yaml("main", {}).is_letterboxed).to_be_false()

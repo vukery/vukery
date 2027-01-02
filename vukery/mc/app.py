@@ -501,8 +501,9 @@ def _draw_waiting(box: Box) -> None:
 
 
 def draw(window: Any, state: MediaState, display: str, brushes: Brushes) -> None:
-    """Draw ``display``'s scene in ``window``, as big as it fits keeping its shape (its
-    ``width`` and ``height``), centered: a monitor of another shape shows black bars around it.
+    """Draw ``display``'s scene filling ``window``: stretched on a monitor of another shape, or,
+    ``is_letterboxed``, as big as it fits keeping its shape (its ``width`` and ``height``),
+    centered, with black bars.
 
     pyglet's own resize handling sets the viewport and projection (including on
     HiDPI screens), as long as the window's events are dispatched before drawing.
@@ -510,10 +511,12 @@ def draw(window: Any, state: MediaState, display: str, brushes: Brushes) -> None
     window.switch_to()
     window.clear()
     size = state.displays.get(display, {})
-    box = Box(0, 0, window.width, window.height).fitted(
-        float(size.get("width", window.width)),
-        float(size.get("height", window.height)),
-    )
+    box = Box(0, 0, window.width, window.height)
+    if size.get("is_letterboxed"):
+        box = box.fitted(
+            float(size.get("width", window.width)),
+            float(size.get("height", window.height)),
+        )
     draw_scene(state, display, box, replace(brushes, pixel_ratio=pixel_ratio(window)))
 
 

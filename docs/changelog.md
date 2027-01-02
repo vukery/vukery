@@ -8,6 +8,13 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.23<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Full screen, a display fills the monitor again,** as before 0.4.23: stretched, on a monitor
+  of another shape. **`displays:` `is_letterboxed: true`** keeps its shape instead, with black
+  bars, as 0.4.23 did for every display (the Swords of Vengeance machine looked better filled,
+  once its fonts were right).
+
 ## 0.4.23 (2027-01-01)
 
 - **A machine's own fonts are drawn with the weight and slant their files have,** on Linux as on

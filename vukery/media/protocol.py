@@ -9,12 +9,13 @@ The engine decides what's shown; media controllers only render.
 2. The engine answers with everything it needs::
 
        {"type": "welcome", "version": 2,
-        "displays": {"main": {"width": 800, "height": 480}}, "scenes": {"score": {"type": "scene",
-        "background": "000000", "actors": [...]}}, "showing": {"main": "attract"}, "player": null,
+        "displays": {"main": {"width": 800, "height": 480, "is_letterboxed": false}},
+        "scenes": {"score": {"type": "scene", "background": "000000", "actors": [...]}},
+        "showing": {"main": "attract"}, "player": null,
         "players": {}, "font": "DejaVu Sans",                     # media: font: (null: the media
         controller's own) "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family":
-        "Stencil Std", "weight": "bold", "is_italic": false}}, "images": {"attract": {"file": "/.../assets/images/attract.png", "width":
-        1920, "height": 1080}}}
+        "Stencil Std", "weight": "bold", "is_italic": false}}, "images": {"attract": {"file":
+        "/.../assets/images/attract.png", "width": 1920, "height": 1080}}}
 
    A scene's ``background`` may have a ``corner_radius`` (a fraction of its height) for the
    ``corners`` it lists (``bottom_left``, ``top_left``, ``top_right``, ``bottom_right``).
