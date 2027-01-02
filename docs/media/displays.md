@@ -56,8 +56,11 @@ displays:
     at: [800, 0]
 ```
 
-`width` and `height` give the display's shape; full screen, the scene fills
-the monitor. A HiDPI monitor, with twice the pixels along each side (Apple's Retina), is
+`width` and `height` give the display's shape. **Full screen, it keeps that shape:** the
+scene is as big as the monitor lets it be, centered, with black bars above and below (or at the
+sides) on a monitor of another shape. A 1280x480 display on a 1920x1080 monitor is drawn
+1920x720, as the `vuk me` dashboard draws it in its pane. Nothing is stretched, so texts and
+pictures look as they were laid out. A HiDPI monitor, with twice the pixels along each side (Apple's Retina), is
 `is_hidpi: true`: its pictures can be twice the display's size, and
 [`vuk what weighs`](../tools/weighs.md) won't ask for them smaller.
 

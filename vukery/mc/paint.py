@@ -30,14 +30,36 @@ class Box:
     width: float
     height: float
 
+    def fitted(self, width: float, height: float) -> Box:
+        """The biggest box of ``width`` by ``height``'s shape in this one, centered: a display
+        keeps its shape on a monitor of another (black bars, not stretched)."""
+        scale = min(self.width / width, self.height / height) if width and height else 0.0
+        fitted_width, fitted_height = width * scale, height * scale
+        return Box(
+            self.x + (self.width - fitted_width) / 2,
+            self.y + (self.height - fitted_height) / 2,
+            fitted_width,
+            fitted_height,
+        )
+
+
+@dataclass(frozen=True)
+class Face:
+    """A font as pyglet draws it: its family (None: pyglet's default), its weight (pyglet's name,
+    ``"bold"``) and whether it's italic."""
+
+    family: str | None = None
+    weight: str = "normal"
+    is_italic: bool = False
+
 
 @dataclass(frozen=True)
 class Lettering:
-    """How a text looks: its size in pixels, its font (None: pyglet's), what its position is
-    (``left``, ``center`` or ``right``) and its color."""
+    """How a text looks: its size in pixels, its font, what its position is (``left``,
+    ``center`` or ``right``) and its color."""
 
     size: int
-    font: str | None
+    face: Face
     anchor: str
     color: Color
 
@@ -138,7 +160,7 @@ class Paint:
             del self._parts[key]
 
     def text(self, text: str, x: int, y: int, lettering: Lettering) -> None:
-        kept, number = self._next("text", lettering.font, lettering.size, lettering.anchor)
+        kept, number = self._next("text", lettering.face, lettering.size, lettering.anchor)
         if number == len(kept):
             kept.append(_label(text, x, y, lettering))
         _relabeled(kept[number], text, (x, y), lettering.color)
@@ -213,8 +235,10 @@ def _label(text: str, x: int, y: int, lettering: Lettering) -> Any:
 
     return pyglet.text.Label(
         text,
-        font_name=lettering.font,
+        font_name=lettering.face.family,
         font_size=lettering.size,
+        weight=lettering.face.weight,
+        italic=lettering.face.is_italic,
         x=x,
         y=y,
         anchor_x=lettering.anchor,          # type: ignore[arg-type]  # left, center or right

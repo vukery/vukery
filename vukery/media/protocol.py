@@ -13,7 +13,7 @@ The engine decides what's shown; media controllers only render.
         "background": "000000", "actors": [...]}}, "showing": {"main": "attract"}, "player": null,
         "players": {}, "font": "DejaVu Sans",                     # media: font: (null: the media
         controller's own) "fonts": {"stencil": {"file": "/.../assets/fonts/stencil.ttf", "family":
-        "Stencil Std"}}, "images": {"attract": {"file": "/.../assets/images/attract.png", "width":
+        "Stencil Std", "weight": "bold", "is_italic": false}}, "images": {"attract": {"file": "/.../assets/images/attract.png", "width":
         1920, "height": 1080}}}
 
    A scene's ``background`` may have a ``corner_radius`` (a fraction of its height) for the

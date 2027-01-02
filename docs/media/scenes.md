@@ -429,6 +429,11 @@ A font is a **name**, either of these:
 `vuk what fonts` lists both, one name per line, ready to copy. The
 machine's own come first.
 
+**A machine's own font is drawn with its file's weight and slant,** read from the file (its
+`OS/2` table): `assets/fonts/CaslonAntique-Bold.ttf` is drawn bold, on macOS and Linux alike. A
+text can't ask for bold or italic itself: put each style you want in its own file, and name the
+file.
+
 **Where a text gets its font**, the first one given:
 
 1. the text's own: `Text("TILT", font="stencil")`;

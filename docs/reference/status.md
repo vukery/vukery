@@ -90,7 +90,8 @@ sidebar: each part links to its page, and says what comes later.
   picture), shapes (lines, polygons, circles, arcs) and nested scenes, on any number of
   displays; priorities, overlays, rounded corners, scenes that push each other out, entrances
   and exits, moves, blinks and appearing, opacity, live player values, actors' numbers from
-  values, numbers that count, fonts; attract waits until every display has loaded; the media
+  values, numbers that count, fonts (a machine's own drawn with its file's weight and slant);
+  displays keep their shape full screen, with black bars on a monitor of another; attract waits until every display has loaded; the media
   protocol (version 3). **Not yet:** sound in scenes, and shaders reading a display's picture.
 - **[Sound](../media/sound.md):** sounds from `assets/sounds/` (a folder for each
   track, numbered files as a pool), MPF's `sounds:`, `sound_pools:` and tracks;

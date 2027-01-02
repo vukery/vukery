@@ -5,7 +5,10 @@ from types import SimpleNamespace
 import pytest
 
 from vukery.core.errors import ConfigError
-from vukery.mc.app import Placed, placing
+from vukery.mc import app
+from vukery.mc.app import Brushes, FontBook, Placed, placing
+from vukery.mc.paint import Box
+from vukery.mc.state import MediaState
 from vukery.media.server import DisplayConfig
 from vukery.testing import expect
 
@@ -32,3 +35,30 @@ def describe_a_displays_window():
     def it_explains_a_mistake(at):
         with pytest.raises(ConfigError, match="at is where its window goes"):
             DisplayConfig.from_yaml("side", {"at": at})
+
+
+def describe_drawing_in_a_window():
+    class Window(SimpleNamespace):
+        def switch_to(self): ...
+
+        def clear(self): ...
+
+        def get_framebuffer_size(self):
+            return self.width, self.height
+
+    def _drawn_in(monkeypatch, window, displays):
+        boxes = []
+        monkeypatch.setattr(app, "draw_scene", lambda state, name, box, brushes: boxes.append(box))
+        state = MediaState()
+        state.displays = displays
+        app.draw(window, state, "main", Brushes(FontBook(print, bool), None))  # type: ignore[arg-type]
+        return boxes[0]
+
+    def it_keeps_the_displays_shape_on_a_monitor_of_another(monkeypatch):   # black bars
+        displays = {"main": {"width": 1280, "height": 480}}
+        box = _drawn_in(monkeypatch, Window(width=1920, height=1080), displays)
+        expect(box).to_equal(Box(0, 180, 1920, 720))
+
+    def it_fills_a_window_of_its_shape(monkeypatch):
+        box = _drawn_in(monkeypatch, Window(width=800, height=480), {})
+        expect(box).to_equal(Box(0, 0, 800, 480))
