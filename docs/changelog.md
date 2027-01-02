@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.23<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.24<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.24 (2027-01-02)
 
 - **Full screen, a display fills the monitor again,** as before 0.4.23: stretched, on a monitor
   of another shape. **`displays:` `is_letterboxed: true`** keeps its shape instead, with black
