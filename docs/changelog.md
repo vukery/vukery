@@ -6,7 +6,14 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.25<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.26<!--/version-->**. Check yours with `vuk --version`.
+
+## 0.4.26 (2027-01-02)
+
+- **A ball that leaves a plunger lane as it's counted is a shot,** and the launch it got is
+  done. A ball back up the lane that went out again just as the lane counted it (Grand Prix's
+  shooter lane, 200 ms later) left a launch waiting for the next ball: the player's was kicked
+  out for them, and a ball save's after it waited for a plunge.
 
 ## 0.4.25 (2027-01-02)
 
@@ -26,13 +33,6 @@ The latest is **<!--version-->0.4.25<!--/version-->**. Check yours with `vuk --v
 - **`vuk with` closes a connection it couldn't read** before going on, instead of whenever the
   event loop got to it.
 - **Docs: Swords of Vengeance runs on vukery-os,** and is on the Machines page.
-
-## Unreleased
-
-- **A ball that leaves a plunger lane as it's counted is a shot,** and the launch it got is
-  done. A ball back up the lane that went out again just as the lane counted it (Grand Prix's
-  shooter lane, 200 ms later) left a launch waiting for the next ball: the player's was kicked
-  out for them, and a ball save's after it waited for a plunge.
 
 ## 0.4.24 (2027-01-02)
 
