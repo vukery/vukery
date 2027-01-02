@@ -118,6 +118,12 @@ MEDIA_SETTINGS = frozenset({"port", "font"})
 # value_type: MPF's; the value keeps its own type
 PLAYER_VAR_SETTINGS = frozenset({"initial_value", "value_type"})
 
+# where an MPF section that isn't vukery's says what it becomes
+EVERY_MPF_SECTION = (
+    "What each MPF section becomes: Coming from MPF, Every MPF section "
+    "(https://vukery.com/getting-started/coming-from-mpf/#every-mpf-section)."
+)
+
 # MPF sections that hold game logic. In vukery that's Python, in a mode.
 GAME_LOGIC_SECTIONS = {
     "variable_player",
@@ -248,11 +254,14 @@ def _check_sections(data: dict[str, Any]) -> None:
     if logic:
         raise ConfigError(
             f"{', '.join(logic)}: that's game logic, which vukery writes in Python, in a mode. "
-            "See the Modes page of the docs."
+            f"{EVERY_MPF_SECTION}"
         )
     unknown = sorted(set(data) - SUPPORTED_SECTIONS)
     if unknown:
-        raise ConfigError(f"Config sections vukery doesn't support (yet): {', '.join(unknown)}")
+        raise ConfigError(
+            f"Config sections vukery doesn't support (yet): {', '.join(unknown)}. "
+            f"{EVERY_MPF_SECTION}"
+        )
 
 
 def _check_settings(data: dict[str, Any]) -> None:

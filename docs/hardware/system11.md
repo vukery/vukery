@@ -13,7 +13,7 @@ rebuilt on a FAST Retro controller, moved from MPF to vukery, and the game this
 support is built for and checked on, as
 [COMBAT](https://github.com/deathsave/combat) is for the Nano and
 [Grand Prix](https://github.com/deathsave/grand-prix) for OPP boards. Its own
-game has run on the machine on vukery. It can also play the original Swords of
+game runs on the machine, on [vukery-os](../running/vukery-os.md). It can also play the original Swords of
 Fury's ROM in PinMAME, with vukery driving the hardware; that has only run in
 `vuk me` so far, not yet on the machine.
 

@@ -31,7 +31,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.api_reference import classes, exported, members, settings, where
-from vukery.event_names import posted
+from vukery.event_names import kinds, posted
 
 DOCS = ROOT / "docs"
 CODE = ROOT / "vukery"
@@ -258,10 +258,17 @@ def events_page() -> str:
         written_as = max(set(forms), key=forms.count)
         links = ", ".join(f"[{title(page)}](../../{page})" for page in dict.fromkeys(
             page for page, _ in named))
-        rows.append(f"| `{written_as}` | {links} |")
-    intro = ("Every event vukery posts, and the pages that say when, and what it passes. "
-             "`<name>` is a device's or a mode's name, `<n>` a number.")
-    return "\n".join(["# Events", "", intro, "", "| Event | Described in |", "|---|---|", *rows])
+        kind = kinds()[event].replace("normal", "")
+        rows.append(f"| `{written_as}` | {kind} | {links} |")
+    header = ["| Event | Kind | Described in |", "|---|---|---|"]
+    return "\n".join(["# Events", "", EVENTS_INTRO, "", *header, *rows])
+
+
+EVENTS_INTRO = (
+    "Every event vukery posts, and the pages that say when, and what it passes. `<name>` is a "
+    "device's or a mode's name, `<n>` a number. What a handler of each kind can do is on the "
+    "[Events](../../modes/events.md#four-kinds-of-event) page."
+)
 
 
 def events_named() -> Line:

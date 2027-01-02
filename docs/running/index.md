@@ -1,9 +1,10 @@
 # Running a machine
 
 !!! note "What works"
-    [COMBAT](https://github.com/deathsave/combat) (a FAST Nano) and
+    [COMBAT](https://github.com/deathsave/combat) (a FAST Nano),
     [Grand Prix](https://github.com/deathsave/grand-prix) (legacy OPP boards
-    and a CobraPin) run on [vukery-os](vukery-os.md).
+    and a CobraPin) and Swords of Vengeance (a [System 11](../hardware/system11.md)
+    on a FAST Retro) run on [vukery-os](vukery-os.md).
 
 **A machine runs [vukery-os](vukery-os.md):** flash it to a USB stick, boot the
 cabinet PC from it, and it installs itself and boots straight into the game. A

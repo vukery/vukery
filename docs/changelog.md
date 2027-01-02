@@ -8,6 +8,17 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.24<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Docs: every MPF section, and what it becomes** (Coming from MPF). All 140 of MPF's config
+  sections, each with its vukery section, the parts that do its job, or "not in vukery"; a spec
+  keeps the table complete. A config with a section vukery doesn't have points there.
+- **Docs: an Events page** (Game code): the order handlers run in, the four kinds of event
+  (normal, boolean, relay, queue) and what a handler of each can do, holding a queue event,
+  `BLOCK`, testing events, and MPF's event players. The API reference's Events page gives each
+  event's kind.
+- **Docs: Swords of Vengeance runs on vukery-os,** and is on the Machines page.
+
 ## 0.4.24 (2027-01-02)
 
 - **Full screen, a display fills the monitor again,** as before 0.4.23: stretched, on a monitor

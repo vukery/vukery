@@ -103,6 +103,15 @@ POSTING = {
     "post_relay_async",
 }
 
+# how an event's posted says what its handlers can do (the rest are normal events)
+KINDS = {
+    "post_boolean": "boolean",
+    "post_relay": "relay",
+    "post_relay_async": "relay",
+    "post_queue": "queue",
+    "post_queue_async": "queue",
+}
+
 Known = dict[str, set[str]]
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -178,7 +187,8 @@ def is_posting(node: ast.AST) -> bool:
             and node.func.attr in POSTING and bool(node.args))
 
 
-def posted_in(path: Path) -> Iterator[str]:
+def posted_in(path: Path) -> Iterator[tuple[str, str]]:
+    """Each event a file posts, and the method that posts it (``post_queue``…)."""
     tree = ast.parse(path.read_text())
     called = calls(tree)
     for function in ast.walk(tree):
@@ -186,13 +196,26 @@ def posted_in(path: Path) -> Iterator[str]:
             known = assigned(function, given(function, called.get(function.name, [])))
             for node in ast.walk(function):
                 if is_posting(node):
-                    yield from strings(node.args[0], known) or ()   # type: ignore[union-attr]
+                    how = node.func.attr                                 # type: ignore[attr-defined]
+                    events = strings(node.args[0], known) or ()          # type: ignore[attr-defined]
+                    yield from ((event, how) for event in events)
 
 
 @cache
+def kinds() -> dict[str, str]:
+    """Every event vukery posts, ``{}`` where a name goes (``multiball_{}_started``), and its
+    kind: ``normal``, ``boolean``, ``relay`` or ``queue``."""
+    found: dict[str, str] = {}
+    for path in CODE.rglob("*.py"):
+        for event, how in posted_in(path):
+            if found.get(event, "normal") == "normal":
+                found[event] = KINDS.get(how, "normal")
+    return found
+
+
 def posted() -> frozenset[str]:
     """Every event vukery posts, ``{}`` where a name goes (``multiball_{}_started``)."""
-    return frozenset(event for path in CODE.rglob("*.py") for event in posted_in(path))
+    return frozenset(kinds())
 
 
 def vukerys_own() -> frozenset[str]:
