@@ -8,6 +8,12 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.21<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **`vuk in` shows how much of the game has gone,** on one line that updates itself
+  (`Sending the game: 412 MB of 1.9 GB (21%)`), and tells the installer the game's size first,
+  so a vukery-os installer that reads it shows the same on its pairing screen.
+
 ## 0.4.21 (2027-01-01)
 
 - **`vuk me` plunges with space,** as vukery-pg does: hold it to pull the plunger back, and let

@@ -3,6 +3,7 @@ installer's side is played here by shell commands in a folder (its install login
 
 import base64
 import hashlib
+import io
 import subprocess
 from pathlib import Path
 
@@ -154,6 +155,17 @@ def describe_pairing():
         expect("  ssh-ed25519 AAAAdeploy vukery-os" in said).to_be_true()
         expect(said[-1]).to_equal("Done: the installer carries on.")
 
+    def it_tells_the_installer_the_games_size_first(tmp_path):
+        game = _game(tmp_path / "grand-prix")
+        stick_home = tmp_path / "stick"
+        stick_home.mkdir()
+        size = len("game:\n  balls_per_game: 3\n") + len("# the base mode\n")
+
+        said = pairing.pair(game, StickHere(stick_home, "game\n"), _computer(tmp_path))
+
+        expect((stick_home / "game-size").read_text()).to_equal(f"{size}\n")
+        expect(said[0]).to_equal("The game: 2 files (0 MB) from grand-prix")
+
     def it_sends_only_what_the_installer_wants(tmp_path):
         game = _game(tmp_path / "grand-prix")
         stick_home = tmp_path / "stick"
@@ -171,6 +183,51 @@ def describe_pairing():
         said = pairing.pair(tmp_path, StickHere(stick_home, "keys\n"), home)
         expect(said[0]).to_start_with("No SSH keys")
         expect((stick_home / "keys").exists()).to_be_false()
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def describe_showing_how_much_has_gone():
+    def it_says_how_much_of_how_much_in_mb_or_gb():
+        expect(pairing.progress_line(412_000_000, 1_900_000_000)).to_equal(
+            "Sending the game: 412 MB of 1.9 GB (21%)",
+        )
+
+    def it_is_all_of_it_for_a_game_of_nothing():
+        expect(pairing.progress_line(0, 0)).to_equal("Sending the game: 0 MB of 0 MB (100%)")
+
+    def it_updates_one_line_on_a_terminal_and_ends_it():
+        out = Terminal()
+        progress = pairing.Progress(2_000_000, out)
+
+        progress.add(1_000_000)
+        progress.finish()
+
+        expect(out.getvalue()).to_equal(
+            "\rSending the game: 1 MB of 2 MB (50%)\rSending the game: 2 MB of 2 MB (100%)\n",
+        )
+
+    def it_says_nothing_when_its_not_a_terminal():
+        out = io.StringIO()
+        progress = pairing.Progress(2_000_000, out)
+
+        progress.add(1_000_000)
+        progress.finish()
+
+        expect(out.getvalue()).to_equal("")
+        expect(progress.sent).to_equal(1_000_000)
+
+    def it_counts_what_is_read_of_the_games_files(tmp_path):
+        game = _game(tmp_path / "grand-prix")
+        files = pairing.game_files(game)
+        progress = pairing.Progress(pairing.game_size(game, files), io.StringIO())
+
+        pairing.write_game(game, files, io.BytesIO(), progress)
+
+        expect(progress.sent).to_equal(progress.total)
 
 
 def describe_reaching_the_stick():
