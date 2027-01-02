@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.21<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.22<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.22 (2027-01-01)
 
 - **`vuk in` shows how much of the game has gone,** on one line that updates itself
   (`Sending the game: 412 MB of 1.9 GB (21%)`), and tells the installer the game's size first,
