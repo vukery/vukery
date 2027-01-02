@@ -45,9 +45,12 @@ class DisplayConfig:
     # a window of its own size at this place on its screen, in pixels from the screen's top left,
     # instead of full screen: two displays on one monitor (MPF's one window of both)
     at: tuple[int, int] | None = None
+    # full screen on a monitor of another shape, it keeps its own, with black bars, instead of
+    # being stretched to fill the monitor
+    is_letterboxed: bool = False
 
     SETTINGS: ClassVar[frozenset[str]] = frozenset(
-        {"width", "height", "screen", "is_hidpi", "at"},
+        {"width", "height", "screen", "is_hidpi", "at", "is_letterboxed"},
     )
 
     @classmethod
@@ -63,6 +66,7 @@ class DisplayConfig:
             screen=None if screen is None else int(screen),
             is_hidpi=bool(data.get("is_hidpi", False)),
             at=_at(name, data.get("at")),
+            is_letterboxed=bool(data.get("is_letterboxed", False)),
         )
 
 
@@ -638,7 +642,8 @@ class _Telling(_Sounding):
             "type": "welcome",
             "version": protocol.VERSION,
             "displays": {
-                name: {"width": d.width, "height": d.height} for name, d in self.displays.items()
+                name: {"width": d.width, "height": d.height, "is_letterboxed": d.is_letterboxed}
+                for name, d in self.displays.items()
             },
             "scenes": dict(self.scenes),
             "font": self.font,

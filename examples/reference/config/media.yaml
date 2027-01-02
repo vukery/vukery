@@ -14,6 +14,8 @@ displays:                         # one media controller per display
     at: [0, 0]                    # not full screen: a window of its own size here, in pixels
                                   # from its monitor's top left. Displays that share a monitor
                                   # each have one (default: none, full screen)
+    is_letterboxed: false         # true: full screen on a monitor of another shape, it keeps its
+                                  # own, with black bars. Default: false, stretched to fill it
 
 media:
   port: 5051                      # where media controllers connect (default: 5051)

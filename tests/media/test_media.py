@@ -517,7 +517,9 @@ def describe_media_server():
             expect(message["showing"]).to_equal({"main": "start_screen"})
             scenes = set(message["scenes"]) - MAINTENANCE_SCENES
             expect(scenes).to_equal({"start_screen", "score", "hurry_up", "lightning"})
-            expect(message["displays"]).to_equal({"main": {"width": 800, "height": 480}})
+            expect(message["displays"]).to_equal(
+                {"main": {"width": 800, "height": 480, "is_letterboxed": False}},
+            )
         finally:
             machine.stop("test")
             pending = [t for t in asyncio.all_tasks(loop) if not t.done()]

@@ -32,7 +32,8 @@ class Box:
 
     def fitted(self, width: float, height: float) -> Box:
         """The biggest box of ``width`` by ``height``'s shape in this one, centered: a display
-        keeps its shape on a monitor of another (black bars, not stretched)."""
+        that ``is_letterboxed`` keeps its shape on a monitor of another (black bars, not
+        stretched)."""
         scale = min(self.width / width, self.height / height) if width and height else 0.0
         fitted_width, fitted_height = width * scale, height * scale
         return Box(
