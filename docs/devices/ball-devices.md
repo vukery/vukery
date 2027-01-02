@@ -69,7 +69,7 @@ Ejects go one ball at a time, in order:
 
 1. Wait for a ball, and for its count to be steady.
 2. Post `balldevice_<name>_ball_eject_attempt` (a queue event: a mode can
-   [hold it](../modes/index.md#holding-a-queue-event) to keep the ball), and wait
+   [hold it](../modes/events.md#queue-events) to keep the ball), and wait
    for the target to have room.
 3. Fire `eject_coil`, and wait up to `eject_timeouts` for the ball to leave.
 4. Wait for it to get there: a device counts it, or, for the playfield, a

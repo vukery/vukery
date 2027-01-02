@@ -9,7 +9,8 @@ knows. A few names are different, for two reasons:
 - **A yes or no reads like a question:** it starts with `is_`, `will_`, `can_`
   or `has_` (`is_game`, `will_block`, `can_enable`).
 
-The tables below list every one: in game code, and in the config. Each page's
+The tables below list every one: in game code, and in the config. [Every MPF section](#every-mpf-section)
+says what each of MPF's config sections becomes. Each page's
 **Coming from MPF** section maps the rest of what it covers. An old name is
 refused, with its new one: a mode setting `game_mode = False`, or a config with
 `auto_launch: false`, stops the machine and says what it's called now. An old
@@ -21,9 +22,9 @@ argument or method name fails as any unknown one does, and state read by its old
 A game's look comes over with it, never left behind: every slide, widget,
 animation and effect has a place in a [scene](../media/scenes.md). Effects
 drawn by the graphics card, MPF-MC's or a GMC (Godot) game's shaders, become
-[shaders](../media/scenes.md#shader): GLSL in `assets/shaders/`, which a
+[shaders](../media/actors.md#shader): GLSL in `assets/shaders/`, which a
 Godot `canvas_item` shader is ported to line by line. What a GMC node draws in
-`_draw()` becomes [shapes](../media/scenes.md#shapes-line-polygon-circle-arc),
+`_draw()` becomes [shapes](../media/actors.md#shapes-line-polygon-circle-arc),
 named after the same calls.
 
 ### Account for every one
@@ -37,11 +38,11 @@ note each:
 - **picture or text**: an `Image` or `Text`;
 - **video** (`VideoStreamPlayer`, a cutscene): a `Video`;
 - **animation** (`AnimationPlayer`, a `Tween`, `AnimatedSprite2D` frames): a
-  [move, blink or appearing](../media/scenes.md#animations-moves-blinks-and-appearing),
+  [move, blink or appearing](../media/actors.md#animations-moves-blinks-and-appearing),
   or nested scenes shown in turn;
 - **effect** (`ShaderMaterial`, `CPUParticles2D` / `GPUParticles2D`, an
-  `_draw()`): a [shader](../media/scenes.md#shader) (particles too, as sparks
-  in it) or [shapes](../media/scenes.md#shapes-line-polygon-circle-arc).
+  `_draw()`): a [shader](../media/actors.md#shader) (particles too, as sparks
+  in it) or [shapes](../media/actors.md#shapes-line-polygon-circle-arc).
 
 An MPF-MC game's slides and widgets go the same way. Nothing is left as "static"
 or "simplified" without saying what it was and why.
@@ -75,6 +76,87 @@ version says how it should behave, never how the code is laid out.
    on the machine: base first, then what base starts.
 4. **Account for every screen** (above), and [`vuk what smells`](../tools/smells.md) for the
    MPF YAML that's left.
+
+## Every MPF section
+
+What each of MPF's config sections becomes. **Same** means the section keeps its name and
+settings (a few settings are renamed: [In the config](#in-the-config)). A section that isn't a
+vukery section stops the machine with a pointer here. **Not in vukery** means no vukery game has
+needed it yet: write it in a mode from the parts below, and say so in the game's notes.
+
+**The machine and its hardware**
+
+| MPF section | vukery |
+|---|---|
+| `hardware:`, `fast:`, `system11:` | Same: [FAST](../hardware/fast.md), [System 11](../hardware/system11.md) |
+| `opp:` | `cobrapin:`, with `is_opp: true` on a chain of legacy boards ([CobraPin](../hardware/cobrapin.md)) |
+| `snux:` | `system11:` on a FAST Retro controller ([System 11](../hardware/system11.md)) |
+| `smart_virtual:`, `virtual_platform_start_active_switches:` | The `development` and `test` environments; a switch that starts active is `is_inverted` in `keyboard:` ([the dashboard](../tools/dashboard.md)) |
+| `p_roc:`, `p3_roc:`, `pkone:`, `lisy:`, `spike:`, `mypinballs:`, `pololu_maestro:`, `pololu_tic:`, `trinamics_steprocker:`, `spi_bit_bang:`, `raspberry_pi:`, `fadecandy:`, `open_pixel_control:`, `osc:`, `pin2dmd:`, `smartmatrix:`, `rpi_dmd:`, `zedmd:`, `vpe:` | Not in vukery: [FAST and CobraPin](../reference/status.md) only, until a vukery game runs on another board |
+| `machine:`, `game:`, `settings:`, `machine_vars:`, `player_vars:`, `auditor:`, `logging:` | Same ([Settings and audits](../running/settings-and-audits.md), [Logging](../running/logging.md)); a mode's player variables are its `player_vars` |
+| `mpf:`, `config:`, `plugins:`, `bcp:`, `data_manager:`, `hardware_benchmark:`, `text_ui:`, `window:`, `assets:`, `virtual_segment_display_connector:` | Not needed: vukery finds `config/*.yaml` and `assets/` itself, and its media controller speaks its own protocol. A display's window is in `displays:` |
+| `psus:` | Not in vukery: coil limits are per coil ([Coils](../devices/coils.md)) |
+
+**Switches, coils and lights**
+
+| MPF section | vukery |
+|---|---|
+| `switches:`, `coils:`, `lights:` | Same ([Switches](../devices/switches.md), [Coils](../devices/coils.md), [Lights](../devices/lights.md)) |
+| `timed_switches:` | `@on.switch("s_name", hold=seconds)` in a mode ([Modes](../modes/index.md#reacting-to-things)) |
+| `flippers:`, `autofire_coils:` | Same ([Flippers and autofire coils](../devices/flippers.md)) |
+| `kickbacks:` | An `autofire_coils:` entry, with `enable_events` and `disable_events` from the mode that lights it |
+| `dual_wound_coils:` | A flipper's `main_coil` and `hold_coil`; anything else holds one coil with `can_enable` |
+| `digital_outputs:`, `diverters:` | A small mode that enables and disables the coil ([Relays from events](../modes/rules.md#relays-from-events), [Gates and diverters](../modes/rules.md#gates-and-diverters)) |
+| `magnets:`, `shakers:` | A coil: `self.pulse(...)`, or held with `enable()` and a delay, from a mode; a show's `coils=` for a pattern ([Shows](../media/shows.md)) |
+| `servos:`, `servo_controllers:`, `steppers:`, `fast_stepper_settings:`, `motors:`, `dc_motors:`, `accelerometers:`, `speedometers:`, `score_reels:`, `score_reel_groups:`, `digital_score_reels:` | Not in vukery: a coil, a switch or a mode where one will do (a tilt bob is a switch) |
+| `light_stripes:`, `light_rings:` | Each light in `lights:`, gathered in a `light_groups:` entry ([Lights](../devices/lights.md)) |
+| `light_settings:` | A fade where it's lit: `self.light(..., fade_ms=)`, a show step's `fade`; no color correction |
+| `named_colors:` | Colors by name work in code and YAML ([Lights](../devices/lights.md)); a game's own go in `modes/shared/theme.py` |
+| `info_lights:` | Same |
+| `segment_displays:` | Same ([Segment displays](../devices/segment-displays.md)) |
+| `light_segment_displays:`, `neoseg_displays:` | Not in vukery |
+
+**Balls**
+
+| MPF section | vukery |
+|---|---|
+| `ball_devices:`, `playfields:`, `drop_targets:`, `drop_target_banks:` | Same ([Ball devices](../devices/ball-devices.md), [Drop targets](../devices/drop-targets.md)) |
+| `ball_saves:`, `ball_holds:`, `multiballs:`, `multiball_locks:` | `BallSave(...)`, `BallHold(...)`, `Multiball(...)`, `MultiballLock(...)` on the mode they belong to ([Modes](../modes/index.md#multiballs-ball-saves-and-ball-holds)); MPF's YAML still loads |
+| `ball_routings:` | A ball device's `eject_targets`, or a `BallHold` the mode releases where it should go |
+| `playfield_transfers:` | Not in vukery: one playfield |
+
+**Rules**
+
+| MPF section | vukery |
+|---|---|
+| `mode:`, `mode_settings:`, `modes:` | A `Mode` class in `modes/<name>/mode.py`, found without a list ([Modes](../modes/index.md)); `modes:` names only the optional built-in modes a game uses; a built-in mode's settings are its subclass's ([Built-in modes](../modes/built-in/index.md)) |
+| `event_player:` | `self.post(...)` in a handler ([Events](../modes/events.md)) |
+| `queue_event_player:`, `queue_relay_player:` | A queue event, posted or held ([Events](../modes/events.md#queue-events)) |
+| `random_event_player:` | `self.machine.random`, or a [`Mystery`](../modes/mystery.md) |
+| `variable_player:` | The mode's [`scoring`](../modes/scoring.md), or `self.player.<name> += ...` |
+| `shots:`, `shot_groups:`, `shot_profiles:` | [`Shot`](../modes/shots.md), [`Bank`](../modes/groups.md), a `Ladder` ([Rules from parts](../modes/rules.md#coming-from-mpf)) |
+| `state_machines:`, `timers:`, `counters:`, `accruals:`, `sequences:`, `sequence_shots:`, `combo_switches:`, `spinners:`, `achievements:`, `achievement_groups:`, `score_queues:` | A few lines of a mode, from parts ([Rules from parts](../modes/rules.md#coming-from-mpf)) |
+| `extra_balls:`, `extra_ball_groups:` | [`ExtraBall`](../modes/extra-balls.md) |
+| `credits:`, `high_score:`, `tilt:` | The [built-in modes](../modes/built-in/index.md): `credits`, `high_score`, `tilt`, each changed by a subclass |
+| `custom_code:` | A `Mode`, named for what it does (`is_game = False` if it runs outside games) |
+| `blocking:` | A scoring entry's `will_block`, or a switch handler returning `BLOCK` ([Events](../modes/events.md#blocking)) |
+| `switch_player:` | In specs, `game.switch(...)` ([Writing specs](../testing/writing-specs.md)); a whole game, [`vuk over`](../tools/over.md) |
+| `text_strings:` | Constants in `modes/shared/`, or the words in the scene itself |
+
+**Shows, displays and sound**
+
+| MPF section | vukery |
+|---|---|
+| `shows:`, `file_shows:`, `show_player:`, `light_player:`, `coil_player:`, `flasher_player:`, `blinkenlight_player:`, `blinkenlights:` | A `@show` in the mode's `shows.py`, played with `self.play_show(...)`; a light lit with `self.light(...)`; a coil with `self.pulse(...)`. A blinkenlight's colors in turn are a show's steps ([Shows](../media/shows.md)) |
+| `show_pools:`, `show_queues:` | `self.machine.random.choice(...)` of shows; one after another with `events_when_completed` ([Shows](../media/shows.md)) |
+| `segment_display_player:` | `self.segment_display(...)` ([Segment displays](../devices/segment-displays.md)) |
+| `displays:`, `dmds:`, `rgb_dmds:` | `displays:`, one window each ([Displays](../media/displays.md)) |
+| `slide_player:`, `widget_player:` | `self.show_scene(...)`: a widget is an overlay scene ([Scenes](../media/scenes.md)) |
+| `videos:`, `video_pools:` | A `Video` actor, files in `assets/videos/`; a pool is a random choice ([Scenes](../media/actors.md#video)) |
+| `display_light_player:` | Not in vukery |
+| `sound_player:`, `track_player:`, `sound_pools:` | `self.play_sound(...)`, `sound_system:`, `sound_pools:` ([Sound](../media/sound.md)) |
+| `hardware_sound_systems:`, `hardware_sound_player:` | Not in vukery: sound comes from the computer |
+| `score_queue_player:`, `bus_player:` | Not needed: a `@show` with `coils=` for chimes; the sound track's own volume |
 
 ## In game code
 

@@ -1,6 +1,6 @@
 # Machines
 
-Real machines that play on vukery today. Each one's game is open, with its
+Real machines that play on vukery today. Each open one's game comes with its
 specs, and with its own notes on what moved over from MPF and what didn't.
 
 ## Grand Prix '86
@@ -34,6 +34,18 @@ full of mold and rust to a game you can play again.
   says what moved over and what hasn't yet.
 - **Code:** [deathsave/combat](https://github.com/deathsave/combat), and
   [how to play](https://github.com/deathsave/combat/blob/main/docs/rules.md).
+
+## Swords of Vengeance
+
+A Williams Swords of Fury (System 11), rebuilt by Death Save Pinball Cult.
+
+- **Hardware:** a [FAST Retro controller](../hardware/system11.md) on the System 11's
+  drivers.
+- **Runs on:** [vukery-os](../running/vukery-os.md).
+- **From MPF:** it ran on MPF before vukery. It can also play the original Swords of Fury's
+  ROM in PinMAME, with vukery driving the hardware
+  ([Handing the machine over](../modes/handing-over.md)).
+- **Code:** not public.
 
 ## Yours
 

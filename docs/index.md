@@ -56,8 +56,10 @@ a great choice.
   package.
 - **LLM-friendly.** Typed APIs, deterministic headless tests, and MPF's
   names, events and test API kept so an LLM can help migrate an MPF game. The
-  names vukery changed are in
-  [one table](https://github.com/vukery/vukery/blob/main/docs/getting-started/coming-from-mpf.md).
+  names vukery changed, and what every MPF section becomes, are in
+  [Coming from MPF](https://github.com/vukery/vukery/blob/main/docs/getting-started/coming-from-mpf.md).
+  These docs come with vukery (`vuk what docs`), so an agent reads the ones for the version a
+  game has.
 - **Pinball basics are built in.** Attract, game, ball search, ball saves,
   tilt, bonus, high score, match, replay and a maintenance mode (switch,
   lamp and coil tests, settings, audits).

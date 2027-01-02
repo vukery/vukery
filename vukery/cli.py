@@ -225,8 +225,9 @@ def _add_what(commands: Any) -> None:
     what.add_argument(
         "topic",
         nargs="?",
-        choices=("fonts", "screens", "audits", "smells", "survives", "weighs"),
-        help="fonts: every font a text can use, to copy into a config or scene; "
+        choices=("docs", "fonts", "screens", "audits", "smells", "survives", "weighs"),
+        help="docs: where this vukery's own docs and examples are, for the version the game has; "
+        "fonts: every font a text can use, to copy into a config or scene; "
         "screens: the monitors, for a display's screen:; "
         "audits: what the auditor counted (data/audits.yaml), and switches that seem broken; "
         "smells: what's drifting in the game's code (unused, misspelled, copied, too big); "
@@ -351,6 +352,14 @@ def _print_media() -> None:
     command = shutil.which("ffmpeg")
     found = f"ffmpeg command: {command} (decodes videos, and sounds other than .wav)"
     print(found if command else FFMPEG_MISSING)
+
+
+def _what_docs() -> int:
+    """vuk what docs: where this vukery's docs and examples are."""
+    from vukery import own_docs
+
+    print(own_docs.report())
+    return 0
 
 
 def _what_fonts(game_dir: Path) -> int:
@@ -1193,6 +1202,7 @@ def _parsed(parser: argparse.ArgumentParser, argv: Sequence[str] | None) -> argp
 def _what_topic(args: argparse.Namespace) -> int:
     game_dir = Path(args.game_dir)
     topics: dict[str | None, Callable[[], int]] = {
+        "docs": _what_docs,
         "fonts": lambda: _what_fonts(game_dir),
         "screens": _what_screens,
         "audits": lambda: _what_audits(game_dir),

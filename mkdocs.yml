@@ -48,6 +48,7 @@ nav:
       - Coming from MPF: getting-started/coming-from-mpf.md
   - Game code:
       - Modes: modes/index.md
+      - Events: modes/events.md
       - Scoring and blocking: modes/scoring.md
       - Groups, banks and ladders: modes/groups.md
       - Rules from parts: modes/rules.md
@@ -71,6 +72,7 @@ nav:
   - Shows, scenes and sound:
       - Shows: media/shows.md
       - Scenes: media/scenes.md
+      - Actors: media/actors.md
       - Displays: media/displays.md
       - Sound: media/sound.md
   - Devices:

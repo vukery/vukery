@@ -4,8 +4,9 @@
     [vukery-os](https://github.com/vukery/vukery-os) is a USB installer
     image, built with [mkosi](https://github.com/systemd/mkosi). Its
     [releases](https://github.com/vukery/vukery-os/releases) install and run
-    [COMBAT](https://github.com/deathsave/combat) and
-    [Grand Prix](https://github.com/deathsave/grand-prix). A desktop Linux
+    [COMBAT](https://github.com/deathsave/combat),
+    [Grand Prix](https://github.com/deathsave/grand-prix) and
+    [Swords of Vengeance](../hardware/system11.md). A desktop Linux
     with [`vuk up`](index.md#from-boot-vuk-up) still works too.
 
 vukery-os is Debian with only what a game needs, and no desktop. You download

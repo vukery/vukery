@@ -8,6 +8,25 @@ too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taug
 
 The latest is **<!--version-->0.4.24<!--/version-->**. Check yours with `vuk --version`.
 
+## Unreleased
+
+- **Docs: every MPF section, and what it becomes** (Coming from MPF). All 140 of MPF's config
+  sections, each with its vukery section, the parts that do its job, or "not in vukery"; a spec
+  keeps the table complete. A config with a section vukery doesn't have points there.
+- **Docs: an Events page** (Game code): the order handlers run in, the four kinds of event
+  (normal, boolean, relay, queue) and what a handler of each can do, holding a queue event,
+  `BLOCK`, testing events, and MPF's event players. The API reference's Events page gives each
+  event's kind.
+- **`vuk what docs`: the docs come with vukery.** Its pages (Markdown) and examples are in the
+  package, and `vuk what docs` says where, so an agent reads the docs for the vukery a game has,
+  not vukery.com's latest. A new machine's `AGENTS.md` sends agents there first.
+- **Docs: Scenes is two pages.** Scenes keeps how a scene is built, shown, slid, filled with
+  values and tested; the new Actors page has `Text`, `Image`, `Video`, `Shader`, the shapes,
+  fonts, and moves, blinks and appearing. The Modes page sends events to the Events page.
+- **`vuk with` closes a connection it couldn't read** before going on, instead of whenever the
+  event loop got to it.
+- **Docs: Swords of Vengeance runs on vukery-os,** and is on the Machines page.
+
 ## 0.4.24 (2027-01-02)
 
 - **Full screen, a display fills the monitor again,** as before 0.4.23: stretched, on a monitor
@@ -258,7 +277,7 @@ What Swords of Vengeance drew with shaders of its own, images now do:
   from a side, not squashed).
 - **Sprite sheets:** `Image("puff").plays(columns=6, rate=24)` shows the pictures side by
   side in a file one after another, once, again and again (`will_repeat`) or there and back
-  (`will_return`). See [Sprite sheets](media/scenes.md#sprite-sheets).
+  (`will_return`). See [Sprite sheets](media/actors.md#sprite-sheets).
 - **Looping videos:** `Video("waves", will_repeat=True)`.
 - **Handing the machine over:** `self.take_switches(handler, sharing=...)` sends every switch
   change to a mode's handler instead of the machine's devices and modes, and stops ball search;
@@ -341,11 +360,11 @@ What Swords of Vengeance drew with shaders of its own, images now do:
   read an image as `iChannel0` (`picture=`). vukery checks each one has a `mainImage` when the
   machine starts; one that doesn't compile is logged and isn't drawn. `game.shaders()` names the
   shaders on a display. The hurry-up in `examples/display` turns rays behind its worth. See
-  [Scenes](media/scenes.md#shader). Fallout's two Godot shaders, ported, are in the specs.
+  [Scenes](media/actors.md#shader). Fallout's two Godot shaders, ported, are in the specs.
 - **Shapes:** `Line`, `Polygon`, `Circle` and `Arc`, named after Godot's drawing calls: points
   are fractions of the scene, sizes of its height, and an 8-digit color sees through. A line
   through many points is mitred at its corners. `game.shapes()` names those on a display. See
-  [Scenes](media/scenes.md#shapes-line-polygon-circle-arc).
+  [Scenes](media/actors.md#shapes-line-polygon-circle-arc).
 - **`.appears(after=, seconds=, fade=)`** on any actor: it shows up partway into its scene,
   for a while, fading out at the end. Its moves and blinks, and what's inside a scene that
   appears, count from then.
@@ -1076,7 +1095,7 @@ What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand,
 ## 0.0.117 (2026-12-18)
 
 - **Outlined texts:** `Text(..., outline_width=5, outline_color="000000")` draws a border around
-  each letter, so a text reads over a busy picture. [`Text`](media/scenes.md#text)
+  each letter, so a text reads over a busy picture. [`Text`](media/actors.md#text)
 
 ## 0.0.116 (2026-12-18)
 
@@ -1098,7 +1117,7 @@ What [COMBAT](https://github.com/deathsave/combat) and Grand Prix wrote by hand,
   [Overlays](media/scenes.md#overlays)
 - **Rounded corners:** a scene's background takes `corner_radius=` and `corners=`.
 - **Crossfades:** `Image(..., crossfade=seconds)` fades the new picture in over the old one when
-  its name changes. [`Image`](media/scenes.md#image)
+  its name changes. [`Image`](media/actors.md#image)
 - `game.overlays()` names the overlays on a display, in specs.
 
 ## 0.0.113 (2026-12-18)
@@ -1423,7 +1442,7 @@ player variables.
 - **Videos start on time:** opening one took a couple of seconds on a small
   computer, with the music already playing. Now each is open, with its first
   pictures read, before the machine starts, and again after each showing. See
-  [Scenes](media/scenes.md#video).
+  [Scenes](media/actors.md#video).
 - The last spec that needed a screen on Linux doesn't.
 
 ## 0.0.78 (2026-12-13)
@@ -1441,7 +1460,7 @@ player variables.
   picture start together, as "brace for vukery…" goes. See
   [Displays](media/displays.md#as-the-machine-starts).
 - **Videos:** `Video("intro")` plays `assets/videos/intro.mp4` in a scene. See
-  [Scenes](media/scenes.md#video).
+  [Scenes](media/actors.md#video).
 - **Smoother displays:** texts and pictures are kept from frame to frame
   instead of made again for each. A scene of texts sliding in takes about 3 ms
   a frame on a laptop, where it took 70.
@@ -1453,7 +1472,7 @@ player variables.
 
 - **Things fly in an arch:** `.moves(x=1.15, seconds=1.8, arch=0.7, turns=True)`
   curves an actor up and over on its way, and points an image the way it's
-  going. See [Scenes](media/scenes.md#animations-moves-blinks-and-appearing).
+  going. See [Scenes](media/actors.md#animations-moves-blinks-and-appearing).
 
 ## 0.0.75 (2026-12-13)
 
@@ -1539,7 +1558,7 @@ player variables.
   (`media: font:`), which can be hard to read there. Set `font` in
   `modes/maintenance/mode.py` to choose one. Any mode or text can ask for
   the plain one with `font="default"`. See
-  [Fonts](media/scenes.md#fonts).
+  [Fonts](media/actors.md#fonts).
 - **Both flippers hurry up the bonus:** pressing both during a game posts
   MPF's `flipper_cancel`, which the [bonus](modes/built-in/bonus.md) goes
   faster on. Until now a game had to post it.
@@ -1880,7 +1899,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   (or `.jpg`), as big as fits in proportion, or at a `width` or `height` you
   give. It enters, exits, moves and blinks like any actor. A scene naming an
   image that isn't there stops the machine with a message.
-  See [`Image`](media/scenes.md#image).
+  See [`Image`](media/actors.md#image).
 - `game.images()` in specs lists the images on a display.
 - `examples/display`'s start screen has a picture behind it.
 
@@ -1904,7 +1923,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   `assets/fonts/` by file name. Set it on a `Text` (`font=`), a `Scene` (every
   text in it), a mode (`font = ...`, built-in modes too), or the whole
   machine (`media: font:`); a name that isn't found falls back, with a
-  warning. See [Fonts](media/scenes.md#fonts).
+  warning. See [Fonts](media/actors.md#fonts).
 - **`vuk what fonts`** lists every font a text can use, ready to copy: the
   machine's own, then the computer's. **`vuk what screens`** numbers the
   monitors for a display's `screen:`.
@@ -2136,7 +2155,7 @@ Fixes from [COMBAT](https://github.com/deathsave/combat) at the shop:
   any actor from where it's placed to another point: once, there and back,
   or over and over (a scroll). `.blinks(every=, times=, fade=)` turns it off
   and on, or fades it out and in (MPF's pulsate). See
-  [Displays and scenes](media/scenes.md#animations-moves-blinks-and-appearing).
+  [Displays and scenes](media/actors.md#animations-moves-blinks-and-appearing).
 - `game.screen()` lists only what's visible at that moment.
 - The display examples blink, fade and move.
 

@@ -62,6 +62,11 @@ def describe_config():
             with pytest.raises(ConfigError, match="doesn't support \\(yet\\): shots"):
                 load_game_config(folder, "test")
 
+        def it_says_where_each_mpf_section_goes(tmp_path):
+            folder = basic_machine(tmp_path, files={"config/later.yaml": "shakers: {}\n"})
+            with pytest.raises(ConfigError, match="#every-mpf-section"):
+                load_game_config(folder, "test")
+
         @pytest.mark.parametrize("section", ["hardware", "game", "media"])
         def it_names_settings_a_section_doesnt_know(tmp_path, section):
             folder = basic_machine(
