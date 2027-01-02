@@ -34,7 +34,7 @@ code, and tech-savvy LLM users who build games with an AI assistant. If
 you'd rather build a game entirely from configuration, without code, MPF is
 a great choice.
 
-> **Status: <!--version-->0.4.22<!--/version-->.** A game engine, scoring, displays, sound and the
+> **Status: <!--version-->0.4.23<!--/version-->.** A game engine, scoring, displays, sound and the
 > FAST Nano, FAST Retro (on System 11), CobraPin and legacy OPP boards are in, with five
 > example games.
 > Two real machines play on it: [COMBAT](https://github.com/deathsave/combat)

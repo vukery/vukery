@@ -6,9 +6,9 @@ names that repeated their place, and made every yes or no a question (see
 [Coming from MPF](getting-started/coming-from-mpf.md)); **0.2.0** made state a question
 too. **0.4.0** breaks nothing: it marks what moving two more games from MPF taught.
 
-The latest is **<!--version-->0.4.22<!--/version-->**. Check yours with `vuk --version`.
+The latest is **<!--version-->0.4.23<!--/version-->**. Check yours with `vuk --version`.
 
-## Unreleased
+## 0.4.23 (2027-01-01)
 
 - **A machine's own fonts are drawn with the weight and slant their files have,** on Linux as on
   macOS. A bold-only font (`CaslonAntique-Bold.ttf`) or a medium one was drawn in Linux's
