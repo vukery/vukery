@@ -12,8 +12,8 @@ with the short version in its `AGENTS.md`.
 | A mode's scenes, shows and tables | `scenes.py`, `shows.py` and the like, next to its `mode.py` |
 | What several modes use: colors, shared scenes, helpers | `modes/shared/`, in files named for what's in them: `theme.py`, `scenes.py` |
 | A change to one of vukery's own modes | `modes/<its name>/mode.py`: a subclass, named for the game (`CombatTilt`), changing its settings or overriding [its steps](../modes/built-in/index.md#changing-one) with `super()` |
-| A display effect (storm clouds, fire, a glow, a shader from another engine) | GLSL in `assets/shaders/`, written as Shadertoy's are, shown by a [`Shader`](../media/scenes.md#shader) actor |
-| Something drawn (lightning, a reticle, sparks, Godot's `_draw()`) | [shapes](../media/scenes.md#shapes-line-polygon-circle-arc) in the mode's `scenes.py`, timed with `.appears()` |
+| A display effect (storm clouds, fire, a glow, a shader from another engine) | GLSL in `assets/shaders/`, written as Shadertoy's are, shown by a [`Shader`](../media/actors.md#shader) actor |
+| Something drawn (lightning, a reticle, sparks, Godot's `_draw()`) | [shapes](../media/actors.md#shapes-line-polygon-circle-arc) in the mode's `scenes.py`, timed with `.appears()` |
 | The hardware, displays, sounds' settings, operator settings | [YAML, in `config/`](writing-a-game.md#which-file-each-section-goes-in) |
 | Specs | `tests/`, a file for each feature (`test_multiballs.py`), with what they share in `conftest.py` and `playing.py` |
 

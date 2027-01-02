@@ -22,9 +22,9 @@ argument or method name fails as any unknown one does, and state read by its old
 A game's look comes over with it, never left behind: every slide, widget,
 animation and effect has a place in a [scene](../media/scenes.md). Effects
 drawn by the graphics card, MPF-MC's or a GMC (Godot) game's shaders, become
-[shaders](../media/scenes.md#shader): GLSL in `assets/shaders/`, which a
+[shaders](../media/actors.md#shader): GLSL in `assets/shaders/`, which a
 Godot `canvas_item` shader is ported to line by line. What a GMC node draws in
-`_draw()` becomes [shapes](../media/scenes.md#shapes-line-polygon-circle-arc),
+`_draw()` becomes [shapes](../media/actors.md#shapes-line-polygon-circle-arc),
 named after the same calls.
 
 ### Account for every one
@@ -38,11 +38,11 @@ note each:
 - **picture or text**: an `Image` or `Text`;
 - **video** (`VideoStreamPlayer`, a cutscene): a `Video`;
 - **animation** (`AnimationPlayer`, a `Tween`, `AnimatedSprite2D` frames): a
-  [move, blink or appearing](../media/scenes.md#animations-moves-blinks-and-appearing),
+  [move, blink or appearing](../media/actors.md#animations-moves-blinks-and-appearing),
   or nested scenes shown in turn;
 - **effect** (`ShaderMaterial`, `CPUParticles2D` / `GPUParticles2D`, an
-  `_draw()`): a [shader](../media/scenes.md#shader) (particles too, as sparks
-  in it) or [shapes](../media/scenes.md#shapes-line-polygon-circle-arc).
+  `_draw()`): a [shader](../media/actors.md#shader) (particles too, as sparks
+  in it) or [shapes](../media/actors.md#shapes-line-polygon-circle-arc).
 
 An MPF-MC game's slides and widgets go the same way. Nothing is left as "static"
 or "simplified" without saying what it was and why.
@@ -152,7 +152,7 @@ needed it yet: write it in a mode from the parts below, and say so in the game's
 | `segment_display_player:` | `self.segment_display(...)` ([Segment displays](../devices/segment-displays.md)) |
 | `displays:`, `dmds:`, `rgb_dmds:` | `displays:`, one window each ([Displays](../media/displays.md)) |
 | `slide_player:`, `widget_player:` | `self.show_scene(...)`: a widget is an overlay scene ([Scenes](../media/scenes.md)) |
-| `videos:`, `video_pools:` | A `Video` actor, files in `assets/videos/`; a pool is a random choice ([Scenes](../media/scenes.md#video)) |
+| `videos:`, `video_pools:` | A `Video` actor, files in `assets/videos/`; a pool is a random choice ([Scenes](../media/actors.md#video)) |
 | `display_light_player:` | Not in vukery |
 | `sound_player:`, `track_player:`, `sound_pools:` | `self.play_sound(...)`, `sound_system:`, `sound_pools:` ([Sound](../media/sound.md)) |
 | `hardware_sound_systems:`, `hardware_sound_player:` | Not in vukery: sound comes from the computer |

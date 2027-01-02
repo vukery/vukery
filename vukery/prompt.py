@@ -131,7 +131,7 @@ class PromptServer(Logs):
         except (ConnectionError, ValueError) as e:
             self.warning_log("vuk with's connection failed: %s", e)
         finally:
-            writer.close()
+            await _hang_up(writer)
             self.info_log("vuk with disconnected")
 
     async def _heard(
@@ -370,3 +370,10 @@ def _readline() -> Any:
         return importlib.import_module("readline")
     except ImportError:
         return None
+
+
+async def _hang_up(writer: asyncio.StreamWriter) -> None:
+    """Close the connection now, not whenever the event loop gets to it."""
+    writer.close()
+    with contextlib.suppress(ConnectionError):
+        await writer.wait_closed()

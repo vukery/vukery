@@ -92,7 +92,7 @@ A `spin()` while it's spinning changes nothing.
 |---|---|---|
 | `spins_for` | `5.0` | seconds it spins. `0` lands at once, with nothing to spin |
 | `show` | `sound("mystery_tick")` | plays on each tick as it spins: by default vukery's own sound, a prize wheel's peg, unless the game has a sound named `mystery_tick`. Any [show](../media/shows.md) instead (a light that blinks with each tick); `None`: quiet |
-| `scene` | the prizes' scenes, in a reel | what shows while it spins: the word MYSTERY, in the game's [font](../media/scenes.md#fonts), for each prize with no scene, and it's what lands for that prize too. A scene of its own shows instead, and `None` shows nothing |
+| `scene` | the prizes' scenes, in a reel | what shows while it spins: the word MYSTERY, in the game's [font](../media/actors.md#fonts), for each prize with no scene, and it's what lands for that prize too. A scene of its own shows instead, and `None` shows nothing |
 | `slows` | `"late"` | how it slows, above |
 | `is_repeatable` | `True` | `False`: never the same prize twice in a row: landing on the last one gives the next, unless it's the only one it can give |
 | `name` | the attribute's | its events |
