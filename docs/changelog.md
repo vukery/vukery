@@ -17,6 +17,9 @@ The latest is **<!--version-->0.4.24<!--/version-->**. Check yours with `vuk --v
   (normal, boolean, relay, queue) and what a handler of each can do, holding a queue event,
   `BLOCK`, testing events, and MPF's event players. The API reference's Events page gives each
   event's kind.
+- **`vuk what docs`: the docs come with vukery.** Its pages (Markdown) and examples are in the
+  package, and `vuk what docs` says where, so an agent reads the docs for the vukery a game has,
+  not vukery.com's latest. A new machine's `AGENTS.md` sends agents there first.
 - **Docs: Swords of Vengeance runs on vukery-os,** and is on the Machines page.
 
 ## 0.4.24 (2027-01-02)

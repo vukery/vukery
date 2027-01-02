@@ -144,6 +144,9 @@ More in [Writing specs](../testing/writing-specs.md).
 
 ## Coming from MPF
 
+What every MPF section becomes, and the names vukery changed, are in
+[Coming from MPF](../getting-started/coming-from-mpf.md).
+
 | MPF | vukery |
 |---|---|
 | `event_player: a: b` | `@on.event("a")` and `self.post("b")` |

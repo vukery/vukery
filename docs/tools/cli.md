@@ -14,6 +14,7 @@ vuk up             # on a desktop Linux machine: run the game as a service, from
 vuk on             # on the machine: start the game, or restart it if it's running
 vuk off            # stop it
 vuk what           # what's here? check your setup
+vuk what docs      # where this vukery's own docs and examples are
 vuk what fonts     # every font a text can use, to copy
 vuk what audits    # what the machine has been doing, and switches that seem broken
 vuk what survives  # each function broken in turn, and the ones no spec notices
@@ -83,6 +84,7 @@ VUK_LOG=debug vuk us
 | Command | Status | What it does | MPF equivalent |
 |---|---|---|---|
 | `vuk what` | **works** | Shows versions, where vukery was installed from, pyglet, FFmpeg and how many fonts there are | `mpf diagnosis` |
+| `vuk what docs` | **works** | Says where this vukery's own docs (a Markdown file a page) and [examples](../getting-started/examples.md) are: they come with it, so an agent reads the ones for the vukery a game has, not vukery.com's latest | |
 | `vuk what fonts` | **works** | Lists the [fonts](../media/scenes.md#fonts) a text can use, one name per line: the machine's own (`assets/fonts/`), then the computer's | |
 | `vuk what screens` | **works** | Lists the monitors, numbered for a display's `screen:` | |
 | `vuk what audits` | **works** | Prints the [audits](../running/settings-and-audits.md#the-auditor): events, switches, best and average scores, and switches that haven't closed in a while | MPF's service mode audits |
